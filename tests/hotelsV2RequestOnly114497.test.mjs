@@ -11,6 +11,34 @@ const page=readFileSync('hotel.html','utf8');
 const partner=readFileSync('js/hotels-v2-partner-workspace.js','utf8');
 const repository=readFileSync('js/hotels-v2-partner-workspace-repository.js','utf8');
 
+test('a valid scoped pending row may be accepted once; a failed refresh revokes cached actions',async()=>{
+  const workspace=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
+  workspace.assignment.capabilities.process_bookings=true;
+  const id='33333333-3333-4333-8333-333333333333', partner=workspace.partner.id;
+  const row={order_id:id,booking_id:id,status:'request_pending',arrival_date:'2028-02-29',
+    departure_date:'2028-03-03',room_allocation:[{room_type_id:workspace.rooms[0].id,allocated_guests:2}],total_price:100,currency:'EUR'};
+  let deny=false, accepts=0;
+  const rpc=async name=>{
+    if(name.endsWith('get_workspace_114493')) return {data:workspace};
+    if(name.endsWith('pending_requests_114497')) return deny?{error:{code:'42501',message:'denied'}}:
+      {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',hotel_id:HOTEL,partner_id:partner,requests:[{...row}]}};
+    assert.equal(name,'hotel_v2_partner_accept_request_114497'); accepts++;
+    return {data:{order_id:id,mode:'A',status:'confirmed',payment_required:false}};
+  };
+  const ctx={TextEncoder,window:{getSupabase:()=>({rpc})}};
+  for(const src of [readFileSync('admin/hotels-v2-workspace-core.js','utf8'),readFileSync('js/hotels-v2-partner-workspace-core.js','utf8'),repository]) vm.runInNewContext(src,ctx);
+  const repo=ctx.HotelsV2PartnerWorkspaceRepository;
+  await repo.getWorkspace(partner,HOTEL,workspace.availability.from,workspace.availability.to);
+  assert.equal((await repo.listPendingRequests114497(partner,HOTEL))[0].order_id,id);
+  assert.equal((await repo.acceptRequest114497(partner,HOTEL,id)).order_id,id);
+  await assert.rejects(repo.acceptRequest114497(partner,HOTEL,id));
+  await repo.listPendingRequests114497(partner,HOTEL);
+  deny=true; await assert.rejects(repo.listPendingRequests114497(partner,HOTEL));
+  await assert.rejects(repo.acceptRequest114497(partner,HOTEL,id));
+  deny=false; row.arrival_date='2027-02-29'; await assert.rejects(repo.listPendingRequests114497(partner,HOTEL));
+  assert.equal(accepts,1);
+});
+
 function testSyntax(path) {
   const p=spawnSync(process.execPath,['--check',path],{encoding:'utf8'});
   assert.equal(p.status,0,p.stderr);
@@ -63,7 +91,7 @@ test('new public pilot UI does not reuse legacy raw hotel_bookings.insert',()=>{
   assert.match(clientSrc,/const PILOT =/);
   assert.match(clientSrc,/hotel_v2_public_request_context_114497/);
   assert.doesNotMatch(clientSrc,/hotel_bookings/);
-  assert.match(clientSrc,/options\?\.mode!=='A'/);
+  assert.match(clientSrc,/q\.mode!=='A'/);
   assert.match(clientSrc,/status\.payment_required!==false/);
 });
 test('Partner inbox is explicitly frontend gated and uses one-shot accept',()=>{
@@ -128,9 +156,19 @@ test('Public request contract respects child ages and 1-4 choice / 5-8 bundle',(
 
 
 test('request UI pins authoritative quotes and never silently replays an ambiguous begin',()=>{
-  assert.match(clientSrc,/verifiedPrice=Number\(options\.gross\)/);
-  assert.match(clientSrc,/Number\(issued\.quote\?\.gross\)!==verifiedPrice/);
-  assert.match(clientSrc,/Number\(issued\.quote\?\.due_now\)!==0/);
+  const ctx={}; vm.runInNewContext(clientSrc,ctx);
+  const bind=ctx.HotelsV2PublicRequest114497.boundQuote, room='10000000-0000-4000-8000-000000000001';
+  const req={room_type_id:room,adults:2,child_ages:[],arrival_date:'2027-03-10',departure_date:'2027-03-12'};
+  const q={hotel_id:HOTEL,contract_version:'hotels_public_booking_114494_v1',mode:'A',available:true,
+    arrival_date:req.arrival_date,departure_date:req.departure_date,adults:2,child_ages:[],gross:123,due_now:0,currency:'EUR',
+    allocation:[{room_type_id:room,allocated_guests:2,units:1,rate_version:1}]};
+  const context={rooms:[{id:room}]};
+  const snapshot=bind(q,req,context);
+  for(const change of [{gross:null},{gross:'123'},{due_now:null},{due_now:'0'},{hotel_id:room},{mode:'B'},
+    {available:false},{child_ages:[15]},{departure_date:req.arrival_date},{allocation:[]}])
+    assert.throws(()=>bind({...q,...change},req,context));
+  assert.notEqual(bind({...q,allocation:[{...q.allocation[0],rate_version:2}]},req,context),snapshot);
+  assert.equal(bind(Object.fromEntries(Object.entries(q).reverse()),req,context),snapshot);
   assert.match(clientSrc,/beginAttempted=true/);
   assert.match(clientSrc,/finalized=true/);
   assert.match(clientSrc,/RPC\.status/);
@@ -160,7 +198,7 @@ test('new quote path follows the real backend A-only and available-date constrai
   assert.match(sql,/v_quote->'available'='true'::jsonb/);
   assert.match(sql,/hotels_public_booking_114494_private\.public_booking_state\(\) IS FALSE/);
   assert.match(clientSrc,/options\?\.available!==true/);
-  assert.match(clientSrc,/Number\(options\.due_now\)!==0/);
+  assert.match(clientSrc,/q\.due_now!==0/);
 });
 
 

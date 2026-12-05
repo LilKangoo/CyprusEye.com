@@ -105,6 +105,11 @@ COMMIT;
 
 DO $verify_no_payment$
 BEGIN
+ IF (SELECT count(*) FROM public.pr191_mail_sink)<>1 OR NOT EXISTS (
+   SELECT FROM public.pr191_mail_sink m JOIN public.hotel_bookings b ON b.id=m.booking_id
+   WHERE m.correct_recipient AND b.arrival_date='2027-05-10' AND b.status='pending')
+   THEN RAISE EXCEPTION 'receipt_not_enqueued_once_to_test_mailbox'; END IF;
+ RAISE NOTICE 'CUSTOMER_RECEIVED_REAL_TRIGGER_LOCAL_SINK=PASS';
  IF (SELECT count(*) FROM hotels_public_booking_114494_private.orders
        WHERE status='request_pending')<>2
     OR (SELECT count(*) FROM hotels_public_booking_114494_private.orders
@@ -118,3 +123,29 @@ BEGIN
  RAISE NOTICE 'ONE_NEW_PENDING_ORDER_NO_STRIPE_JOB_NO_HOLD=PASS';
 END $verify_no_payment$;
 \echo AUTHENTIC_BEGIN_CORE_SYNTHETIC_ACCEPTANCE_COMPLETE
+
+-- Separate rolled-back quote: expired before the FIRST begin, not an idempotent replay.
+BEGIN;
+DO $expiry$
+DECLARE issued jsonb; id uuid;
+BEGIN
+ issued:=public.hotel_v2_public_create_request_quote_114497(jsonb_build_object(
+   'hotel_id','9b6d99a0-923a-4fbc-be54-c066e856e6ca','adults',2,'child_ages','[]'::jsonb,
+   'arrival_date','2027-05-10','departure_date','2027-05-12',
+   'room_type_id','11111111-1111-4111-8111-111111111111','selected_extra_ids','[]'::jsonb));
+ id:=(issued->>'quote_id')::uuid;
+ UPDATE hotels_public_booking_114494_private.fixture_price SET total=total+1;
+ BEGIN PERFORM public.hotel_v2_public_begin_request_114497(id,issued->>'lookup_token',
+   '{"name":"Synthetic Guest","email":"test@example.invalid","lang":"en"}'::jsonb);
+   RAISE EXCEPTION 'accepted_repriced_quote';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'hotels_114494_stale_quote' THEN RAISE; END IF; END;
+ UPDATE hotels_public_booking_114494_private.fixture_price SET total=total-1;
+ UPDATE hotels_public_booking_114494_private.quotes q SET expires_at=clock_timestamp()-interval '1 second' WHERE q.id=(issued->>'quote_id')::uuid;
+ BEGIN PERFORM public.hotel_v2_public_begin_request_114497(id,issued->>'lookup_token',
+   '{"name":"Synthetic Guest","email":"test@example.invalid","lang":"en"}'::jsonb);
+   RAISE EXCEPTION 'accepted_expired_quote';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'hotels_114494_stale_quote' THEN RAISE; END IF; END;
+ IF EXISTS(SELECT FROM hotels_public_booking_114494_private.orders o WHERE o.id=(issued->>'quote_id')::uuid)
+   THEN RAISE EXCEPTION 'expired_quote_created_order'; END IF;
+END $expiry$;
+ROLLBACK;

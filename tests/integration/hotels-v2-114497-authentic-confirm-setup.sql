@@ -69,6 +69,8 @@ CREATE TABLE hotels_public_booking_114494_private.coverage(id uuid);
 CREATE TABLE hotels_public_booking_114494_private.account_readiness(id uuid);
 
 -- Synthetic pricing shape updated to include all values used by REAL confirm_core.
+CREATE TABLE hotels_public_booking_114494_private.fixture_price(total numeric NOT NULL);
+INSERT INTO hotels_public_booking_114494_private.fixture_price VALUES(200);
 CREATE OR REPLACE FUNCTION hotels_public_booking_114494_private.quote_core(p jsonb)
 RETURNS jsonb LANGUAGE sql STABLE AS $f$
  SELECT jsonb_build_object(
@@ -76,7 +78,7 @@ RETURNS jsonb LANGUAGE sql STABLE AS $f$
  'partner_id','40000000-0000-4000-8000-000000000001',
  'mode',coalesce(p->>'force_mode','A'),
  'available',coalesce((p->>'available')::boolean,true),
- 'currency','EUR','gross',200,'due_now',0,
+ 'currency','EUR','gross',total,'due_now',0,
  'adults',coalesce((p->>'adults')::integer,2),
  'child_ages',coalesce(p->'child_ages','[]'::jsonb),
  'extras','[]'::jsonb,
@@ -87,7 +89,7 @@ RETURNS jsonb LANGUAGE sql STABLE AS $f$
     'rate_plan_id','55555555-5555-4555-8555-555555555555',
     'room_rate_id','66666666-6666-4666-8666-666666666666',
     'allocated_guests',2,'pricing_guests',2,'units',1)),
- 'base_total',200,'extras_total',0);
+ 'base_total',total,'extras_total',0) FROM hotels_public_booking_114494_private.fixture_price;
 $f$;
 
 -- This overload is SYNTHETIC: it models availability from committed nights.
@@ -101,11 +103,11 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalo
    value->'available'='true'::jsonb
    AND NOT EXISTS (
      SELECT 1 FROM public.hotel_inventory_commitments c
-     CROSS JOIN jsonb_array_elements(value->'allocation') a
-     WHERE c.room_type_id=(a->>'room_type_id')::uuid
-       AND c.hotel_id=(value->>'hotel_id')::uuid
-       AND c.stay_date>= (value->>'arrival_date')::date
-       AND c.stay_date< (value->>'departure_date')::date
+     CROSS JOIN jsonb_array_elements(authority.value->'allocation') AS rooms(room)
+     WHERE c.room_type_id=(rooms.room->>'room_type_id')::uuid
+       AND c.hotel_id=(authority.value->>'hotel_id')::uuid
+       AND c.stay_date>= (authority.value->>'arrival_date')::date
+       AND c.stay_date< (authority.value->>'departure_date')::date
    ))
  FROM authority;
 $f$;

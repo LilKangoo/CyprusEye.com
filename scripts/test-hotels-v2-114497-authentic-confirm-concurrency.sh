@@ -68,7 +68,7 @@ echo "AUTHENTIC_SHA_PINNED_114494_CORE=PASS"
 run_accept() {
   local order="$1"
   docker exec -i -u postgres "$CTR" \
-    psql -X -q -v ON_ERROR_STOP=1 -P pager=off -U postgres -d postgres <<SQL
+    psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -P pager=off -U postgres -d postgres <<SQL
 BEGIN;
 SET LOCAL statement_timeout='15s';
 SET LOCAL ROLE authenticated;
@@ -81,6 +81,13 @@ SELECT public.hotel_v2_partner_accept_request_114497(
 COMMIT;
 SQL
 }
+require_business_rejection() {
+  local log=$1 state
+  if grep -Eq 'ERROR: +P0001: hotels_114494_final_revalidation[[:space:]]*$' "$log"; then return 0; fi
+  state=$(sed -nE 's/^.*ERROR: +([A-Z0-9]{5}):.*$/\1/p' "$log" | head -1)
+  echo "STOP: competition loser SQLSTATE=${state:-NOT_OBSERVED}; expected final availability revalidation"
+  return 1
+}
 run_accept '91111111-1111-4111-8111-111111111111' >"$TMP/first.log" 2>&1 & pid1=$!
 run_accept '92222222-2222-4222-8222-222222222222' >"$TMP/second.log" 2>&1 & pid2=$!
 result1=0;result2=0
@@ -88,15 +95,15 @@ wait "$pid1" || result1=$?
 wait "$pid2" || result2=$?
 
 if [ "$result1" -eq 0 ] && [ "$result2" -ne 0 ];then
+  require_business_rejection "$TMP/second.log"
   echo "FIRST_CONFIRMATION=COMMITTED"
   echo "SECOND_CONFIRMATION=BLOCKED"
 elif [ "$result1" -ne 0 ] && [ "$result2" -eq 0 ];then
+  require_business_rejection "$TMP/first.log"
   echo "FIRST_CONFIRMATION=BLOCKED"
   echo "SECOND_CONFIRMATION=COMMITTED"
 else
   echo "STOP: expected one success and one rejected overlap, got $result1/$result2"
-  sed -n '1,28p' "$TMP/first.log"
-  sed -n '1,28p' "$TMP/second.log"
   exit 1
 fi
 
@@ -123,6 +130,13 @@ echo "COMPETING_SAME_ROOM_APPROVALS=ONE_ONLY_PASS"
 echo "AUTHENTIC_LOCK_INVENTORY_AND_CONFIRM_CORE=PASS"
 run_sql "$BEGIN_CORE"
 echo "AUTHENTIC_SHA_PINNED_114494_BEGIN_CORE=PASS"
+run_sql "$ROOT/tests/integration/hotels-v2-114497-notification-sink.sql"
+# Keep the real insert trigger unchanged, importing no other product trigger.
+awk '/^CREATE OR REPLACE FUNCTION public\.trg_enqueue_customer_received_hotel_booking\(\)/{ok=1}
+  ok{print} ok && /^  EXECUTE FUNCTION public\.trg_enqueue_customer_received_hotel_booking\(\);$/{exit}' \
+  "$ROOT/supabase/migrations/061_customer_received_notifications.sql" > "$TMP/customer-trigger.sql"
+[[ "$(shasum -a 256 "$TMP/customer-trigger.sql" | cut -d' ' -f1)" == 088f524b262f51e36e4891532467803876ea5f8c5df3cf36fcb8f0c30cb03746 ]] || exit 2
+run_sql "$TMP/customer-trigger.sql"
 run_sql "$BEGIN_ACCEPT"
 echo "AUTHENTIC_BEGIN_CORE_IDEMPOTENCY_AND_NO_PAYMENT=PASS"
 
@@ -134,11 +148,12 @@ wait "$gpid1" || group1=$?
 wait "$gpid2" || group2=$?
 if { [ "$group1" -eq 0 ] && [ "$group2" -ne 0 ]; } ||
    { [ "$group1" -ne 0 ] && [ "$group2" -eq 0 ]; }; then
+  loser="$TMP/group1.log"
+  if [ "$group1" -eq 0 ]; then loser="$TMP/group2.log"; fi
+  require_business_rejection "$loser"
   echo "COMPETING_5_GUEST_TWO_ROOM_APPROVALS=ONE_ONLY_PASS"
 else
   echo "STOP: both-room competition expected one winner, got $group1/$group2"
-  sed -n '1,28p' "$TMP/group1.log"
-  sed -n '1,28p' "$TMP/group2.log"
   exit 1
 fi
 

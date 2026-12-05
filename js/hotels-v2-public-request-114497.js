@@ -162,6 +162,29 @@
     };
   }
 
+  // Compare the entire public server snapshot, not only its displayed total.
+  function canonical(value) {
+    if (Array.isArray(value)) return '['+value.map(canonical).join(',')+']';
+    if (value && typeof value==='object') return '{'+Object.keys(value).sort()
+      .map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+    return JSON.stringify(value);
+  }
+  function boundQuote(q,request,context) {
+    if (!q || q.contract_version!=='hotels_public_booking_114494_v1'
+      || q.hotel_id!==PILOT || q.mode!=='A' || q.available!==true || q.currency!=='EUR'
+      || q.due_now!==0 || !Number.isFinite(q.gross) || q.gross<0
+      || q.arrival_date!==request.arrival_date || q.departure_date!==request.departure_date
+      || q.adults!==request.adults || canonical(q.child_ages)!==canonical(request.child_ages)
+      || !Array.isArray(q.allocation) || q.allocation.length!==(request.room_type_id?1:2)
+      || new Set(q.allocation.map(r=>r?.room_type_id)).size!==q.allocation.length
+      || q.allocation.some(r=>!r || !context.rooms.some(room=>room.id===r.room_type_id)
+          || (request.room_type_id && r.room_type_id!==request.room_type_id)
+          || r.units!==1 || !Number.isInteger(r.allocated_guests) || r.allocated_guests<1 || r.allocated_guests>4)
+      || q.allocation.reduce((n,r)=>n+r.allocated_guests,0)!==request.adults+request.child_ages.length)
+      throw new Error('INVALID_QUOTE');
+    return canonical(q);
+  }
+
   async function mount({ hotelId, target, client, lang='en' }={}) {
     if (hotelId !== PILOT || !target || !client) return null;
     let context;
@@ -209,11 +232,11 @@
     const agesWrap=section.querySelector('[data-children-ages]');
     const roomWrap=section.querySelector('[data-request-room-wrap]');
     let verified=null;
-    let verifiedPrice=null;
+    let verifiedQuote=null,revision=0;
     let submitting=false;
     let finalized=false;
     function message(text) { feedback.textContent=String(text); }
-    function invalidate(){if(finalized)return;verified=null;verifiedPrice=null;submitButton.disabled=true;message('');}
+    function invalidate(){if(finalized)return;revision++;verified=null;verifiedQuote=null;submitButton.disabled=true;message('');}
     function refresh() {
       invalidate();
       const children=Math.min(7,Math.max(0,Number(form.elements.children.value)||0));
@@ -240,21 +263,18 @@
     previewButton.addEventListener('click',async()=>{
       if(submitting||finalized)return;
       previewButton.disabled=true;invalidate();
+      const previewRevision=revision;
       try {
         const request=prepareRequest(form,context);
         const options=await call(client,RPC.options,{p_request:request});
-        if (options?.hotel_id!==PILOT||options?.mode!=='A'
-          ||options?.can_submit!==true||options?.available!==true
-          ||options?.currency!==context.currency
-          ||Number(options.due_now)!==0
-          ||!Number.isFinite(Number(options.gross))
-          ||!Array.isArray(options.allocation)
-          ||options.allocation.length!==(request.room_type_id?1:2)) {
+        if (revision!==previewRevision) return;
+        if (options?.request_only!==true || options?.can_submit!==true || options?.available!==true) {
           message(copy.unavailable);return;
         }
+        const {request_only,can_submit,...quote}=options;
+        verifiedQuote=boundQuote(quote,request,context);
         verified=JSON.stringify(request);
-        verifiedPrice=Number(options.gross);
-        const total=verifiedPrice;
+        const total=quote.gross;
         message(copy.price+': '+(Number.isFinite(total)
           ? new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(total)
           : '—')+' · '+copy.notice);
@@ -270,15 +290,15 @@
       catch(error){invalidate();message(error?.message==='INVALID_CHILD_POLICY'?copy.childPolicyError:copy.guestError);return;}
       if(JSON.stringify(request)!==verified){invalidate();message(copy.needPreview);return;}
       submitting=true;submitButton.disabled=true;previewButton.disabled=true;
+      const inputs=form.querySelectorAll('input,select');
+      inputs.forEach(input=>{input.disabled=true;});
       let issued=null;
       let beginAttempted=false;
       try{
         issued=await call(client,RPC.quote,{p_request:request});
         if(!exactUUID(issued?.quote_id)||typeof issued.lookup_token!=='string'
-          ||issued.quote?.mode!=='A'
-          ||issued.quote?.currency!==context.currency
-          ||Number(issued.quote?.due_now)!==0
-          ||Number(issued.quote?.gross)!==verifiedPrice) throw new Error('INVALID_ISSUED_QUOTE');
+          ||!/^[0-9a-f]{64}$/.test(issued.lookup_token)
+          ||boundQuote(issued.quote,request,context)!==verifiedQuote) throw new Error('INVALID_ISSUED_QUOTE');
         const customer={
           name:String(form.elements.name.value||'').trim(),
           email:String(form.elements.email.value||'').trim(),
@@ -291,7 +311,7 @@
           p_customer:customer
         });
         if(status?.mode!=='A'||!['request_pending','confirmed'].includes(status.status)
-          ||status.payment_required!==false||!exactUUID(status.order_id))
+          ||status.payment_required!==false||status.order_id!==issued.quote_id)
           throw new Error('INVALID_RECEIPT');
         finalized=true;
         message((status.status==='confirmed'?copy.confirmed:copy.pending)+' '+copy.reference+': '+status.order_id);
@@ -318,9 +338,9 @@
         }
       }finally{
         submitting=false;
-        verified=null;verifiedPrice=null;
+        verified=null;verifiedQuote=null;
         previewButton.disabled=finalized;
-        if(finalized) form.querySelectorAll('input,select').forEach(input=>{input.disabled=true;});
+        inputs.forEach(input=>{input.disabled=finalized;});
       }
     });
     refresh();
@@ -328,5 +348,5 @@
   }
 
   return Object.freeze({PILOT,RPC,COPY,language,exactUUID,exactDate,
-    prepareRequest,validateContext,mount});
+    prepareRequest,validateContext,boundQuote,mount});
 });

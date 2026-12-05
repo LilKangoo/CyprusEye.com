@@ -102,6 +102,12 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
  RAISE NOTICE 'PAID_MODE_B_AND_UNAVAILABLE_DATES_DENIED=PASS';
+ BEGIN PERFORM public.hotel_v2_public_create_request_quote_114497('{"synthetic_due_now":1}'::jsonb);
+   RAISE EXCEPTION 'accepted_nonzero_due_now';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'hotels_114497_request_only_mode_required' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.hotel_v2_public_create_request_quote_114497('{"synthetic_due_now":null}'::jsonb);
+   RAISE EXCEPTION 'accepted_unknown_due_now';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'hotels_114497_request_only_mode_required' THEN RAISE; END IF; END;
 END $negative$;
 
 SELECT issued->>'quote_id' AS synthetic_quote_id,
@@ -126,13 +132,29 @@ BEGIN
   '{"name":"Synthetic Guest","email":"synthetic@example.invalid","lang":"pl"}'::jsonb);
  IF value->>'mode'<>'A' OR value->>'status'<>'request_pending'
  OR value->'payment_required' IS DISTINCT FROM 'false'::jsonb THEN
-  RAISE EXCEPTION 'synthetic_mode_A_request_result_bad: %',value;
+  RAISE EXCEPTION 'synthetic_mode_A_request_result_bad';
  END IF;
  RAISE NOTICE 'SYNTHETIC_MODE_A_BEGIN_ROUTE=PASS';
 END $test_begin$;
 RESET ROLE;
 COMMIT;
 \echo SYNTHETIC_REQUEST_CREATED=PASS
+
+-- Revoke the synthetic assignment after submission. Both operations must deny.
+BEGIN;
+UPDATE public.hotel_partner_hotel_permissions SET process_bookings=false;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='30000000-0000-4000-8000-000000000001';
+DO $revoked$
+DECLARE p uuid:='40000000-0000-4000-8000-000000000001';
+BEGIN
+ BEGIN PERFORM public.hotel_v2_partner_pending_requests_114497(p); RAISE EXCEPTION 'revoked_inbox_allowed';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'hotels_114497_partner_access_denied' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.hotel_v2_partner_accept_request_114497(current_setting('hotels_synthetic.quote_id')::uuid,p);
+   RAISE EXCEPTION 'revoked_accept_allowed';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'hotels_114497_acceptance_denied' THEN RAISE; END IF; END;
+END $revoked$;
+ROLLBACK;
 
 BEGIN;
 SET LOCAL ROLE authenticated;

@@ -985,11 +985,13 @@
   }
 
   function renderPartnerRequestInbox() {
-    if (!requestOnlyInboxEnabled()) return '';
+    if (state.workspace?.hotel_id!==Core.PUBLISHED_ARCHITECTURE_TARGET
+      || state.workspace?.assignment?.capabilities?.process_bookings!==true) return '';
     if (state.partnerRequestInboxError) {
       return `<section class="partner-hotel-workspace__card" data-phw-request-inbox><h3>${html(text('pendingPartnerRequests'))}</h3><p class="partner-hotel-workspace__panel-copy">${html(text('partnerRequestInboxUnavailable'))}</p></section>`;
     }
     const rows=state.pendingPartnerRequests || [];
+    if (!requestOnlyInboxEnabled()) return '';
     const allocatedRooms = (item) => {
       const entries=Array.isArray(item.room_allocation)?item.room_allocation:[];
       return entries.length ? `<ul class="partner-hotel-workspace__allocation">${entries.map(entry=>{
@@ -1002,6 +1004,7 @@
       ${rows.length ? `<div class="partner-hotel-workspace__grid">${rows.map(item=>
         `<article class="partner-hotel-workspace__card" data-phw-request-order="${html(item.order_id)}">
           <strong>${html(item.arrival_date)} – ${html(item.departure_date)}</strong>
+          <p><bdi>#${html(item.order_id)}</bdi> · ${html(presentationStatus('pending'))}</p>
           <p>${html(item.customer_name)} · ${html(item.customer_email)}</p>
           ${allocatedRooms(item)}
           <p>${html(text('customerPays'))}: ${html(presentationMoney(Number(item.total_price),item.currency || 'EUR'))}</p>

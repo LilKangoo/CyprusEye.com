@@ -155,6 +155,7 @@ BEGIN
     'can_submit',coalesce(v_enabled,false)
       AND hotels_public_booking_114494_private.public_booking_state() IS FALSE
       AND v_quote->>'mode'='A'
+      AND v_quote->'due_now'='0'::jsonb
       AND v_quote->'available'='true'::jsonb,
     'request_only',true
   );
@@ -174,12 +175,14 @@ BEGIN
   PERFORM hotels_public_booking_114497_private.require_request_only();
   v_candidate:=hotels_public_booking_114494_private.quote_core(p_request);
   IF v_candidate->>'mode' IS DISTINCT FROM 'A'
+    OR v_candidate->'due_now' IS DISTINCT FROM '0'::jsonb
     OR v_candidate->'available' IS DISTINCT FROM 'true'::jsonb THEN
     RAISE EXCEPTION USING errcode='42501',
       message='hotels_114497_request_only_mode_required';
   END IF;
   v_quote:=hotels_public_booking_114494_private.issue_quote(p_request);
   IF v_quote#>>'{quote,mode}' IS DISTINCT FROM 'A'
+    OR v_quote#>'{quote,due_now}' IS DISTINCT FROM '0'::jsonb
     OR v_quote#>'{quote,available}' IS DISTINCT FROM 'true'::jsonb THEN
     RAISE EXCEPTION USING errcode='42501',
       message='hotels_114497_request_only_mode_changed';
@@ -205,6 +208,7 @@ BEGIN
     p_quote_id,p_lookup_token
   );
   IF v_quote.authority->>'mode' IS DISTINCT FROM 'A'
+    OR v_quote.authority->'due_now' IS DISTINCT FROM '0'::jsonb
     OR v_quote.authority->'available' IS DISTINCT FROM 'true'::jsonb THEN
     RAISE EXCEPTION USING errcode='42501',
       message='hotels_114497_request_only_mode_required';
@@ -215,6 +219,8 @@ BEGIN
   -- A concurrent calendar activation must never silently promote this
   -- request-only endpoint into a payment or automatic booking.
   IF v_result->>'mode' IS DISTINCT FROM 'A'
+    OR v_result->>'order_id' IS DISTINCT FROM p_quote_id::text
+    OR v_result->>'status' IS NULL
     OR v_result->>'status' NOT IN ('request_pending','confirmed')
     OR v_result->'payment_required' IS DISTINCT FROM 'false'::jsonb THEN
     RAISE EXCEPTION USING errcode='42501',
@@ -329,6 +335,8 @@ BEGIN
   PERFORM hotels_public_booking_114494_private.confirm_core(p_order_id);
   v_result:=hotels_public_booking_114494_private.status_core(p_order_id);
   IF v_result->>'status' IS DISTINCT FROM 'confirmed'
+    OR v_result->>'order_id' IS DISTINCT FROM p_order_id::text
+    OR v_result->'payment_required' IS DISTINCT FROM 'false'::jsonb
     OR v_result->>'mode' IS DISTINCT FROM 'A' THEN
     RAISE EXCEPTION USING errcode='55000',
       message='hotels_114497_acceptance_postcondition_failed';

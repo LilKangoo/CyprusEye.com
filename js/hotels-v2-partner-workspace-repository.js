@@ -131,6 +131,8 @@
       p_to: end,
     };
     const expected = { partnerId: expectedPartnerId, hotelId: expectedHotelId, from: start, to: end };
+    const workspaceKey = expectedPartnerId+':'+expectedHotelId;
+    currentRequestOnlyOrders.delete(workspaceKey);
     let workspace;
     if (expectedHotelId === Core.PUBLISHED_ARCHITECTURE_TARGET) {
       // The converted target requires its real installed-path successor. Never
@@ -139,7 +141,6 @@
     } else {
       workspace = Core.validateWorkspace(await call(RPC.workspace, payload, 'workspace'), expected);
     }
-    const workspaceKey = `${expectedPartnerId}:${expectedHotelId}`;
     workspaceRanges.set(workspaceKey, { from: start, to: end });
     currentWorkspaces.set(workspaceKey, workspace);
     return workspace;
@@ -439,7 +440,9 @@
   }
 
   async function listPendingRequests114497(partnerId, hotelId) {
-    const {partner,hotel}=requireRequestOnlyPartner(partnerId,hotelId);
+    const {partner,hotel,workspace}=requireRequestOnlyPartner(partnerId,hotelId);
+    const key=partner+':'+hotel, pending=new Set();
+    currentRequestOnlyOrders.set(key,pending);
     const value=await call(RPC.pendingRequests114497,{p_partner_id:partner},'booking_requests');
     if (!value
       || value.contract_version!=='hotels_v2_partner_pending_requests_114497_v1'
@@ -452,15 +455,21 @@
       if (!item||!Core.requireCanonicalUuid(item.order_id,'order_id')
         || !Core.requireCanonicalUuid(item.booking_id,'booking_id')
         || item.status!=='request_pending'
-        || !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.arrival_date)
-        || !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.departure_date)
+        || exactDate(item.departure_date,'departure_date')<=exactDate(item.arrival_date,'arrival_date')
+        || item.currency!=='EUR' || !Number.isFinite(item.total_price) || item.total_price<0
+        || !Array.isArray(item.room_allocation) || ![1,2].includes(item.room_allocation.length)
+        || new Set(item.room_allocation.map(r=>r?.room_type_id)).size!==item.room_allocation.length
+        || item.room_allocation.some(r=>!workspace.rooms.some(room=>room.id===r?.room_type_id)
+            || !Number.isInteger(r.allocated_guests) || r.allocated_guests<1 || r.allocated_guests>4)
         || ids.has(item.order_id)) {
         throw new Error('Request inbox contains an invalid order.');
       }
       ids.add(item.order_id);
       return Object.freeze(item);
     });
-    currentRequestOnlyOrders.set(partner+':'+hotel,ids);
+    if(currentRequestOnlyOrders.get(key)!==pending || currentWorkspaces.get(key)!==workspace)
+      throw new Error('The request inbox was superseded.');
+    currentRequestOnlyOrders.set(key,ids);
     return Object.freeze(requests);
   }
 

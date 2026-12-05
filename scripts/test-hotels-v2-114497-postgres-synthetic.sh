@@ -83,7 +83,6 @@ if GATE_OUTPUT="$(docker exec -i -u postgres "$CTR"     psql -X -v ON_ERROR_STOP
 fi
 if ! grep -Fq "hotels_114497_release_preflight_failed" <<< "$GATE_OUTPUT"; then
   echo "STOP: MIGRATION_FAILED_FOR_WRONG_REASON"
-  printf '%s\n' "$GATE_OUTPUT" | tail -n 15
   exit 1
 fi
 ROLLED_BACK="$(docker exec -u postgres "$CTR"   psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres   -c "SELECT to_regnamespace('hotels_public_booking_114497_private') IS NULL
@@ -98,6 +97,15 @@ docker exec -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1   -U postgres -d 
 
 run_sql "EXACT TRACKED 114497 MIGRATION" "$MIGRATION"
 run_sql "AUTH, ACL AND A-ONLY ROUTE ASSERTIONS" "$ASSERT"
+
+# The real-schema gate must reject an empty predecessor before any writes.
+docker exec -u postgres "$CTR" createdb -U postgres hotels114497_rehearsal
+if native_error=$(docker exec -i -u postgres "$CTR" psql -X -q -v ON_ERROR_STOP=1 \
+  -U postgres -d hotels114497_rehearsal < "$ROOT/tests/integration/hotels-v2-114497-native-price-gate.sql" 2>&1); then
+  echo "STOP: native gate accepted empty DB"; exit 1
+fi
+[[ "$native_error" == *"native_source_not_verified: require_safety()"* ]] || { echo "STOP: wrong failure at native gate"; exit 1; }
+echo "NATIVE_GATE_DENIES_EMPTY_DATABASE=PASS"
 
 echo "MIGRATION_COMPILE=PASS"
 echo "SYNTHETIC_RLS_AND_ACL=PASS"

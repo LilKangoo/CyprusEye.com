@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import {readFileSync} from 'node:fs';
 
 // Pure browser-contract tests. No live Supabase data, quotes or bookings are written.
 // They DO NOT replace real DB JWT, inventory and concurrency acceptance.
@@ -7,11 +8,60 @@ const ROOM_A = '11111111-1111-4111-8111-111111111111';
 const ROOM_B = '22222222-2222-4222-8222-222222222222';
 const ORDER = '33333333-3333-4333-8333-333333333333';
 
+for (const scenario of ['assigned','denied','lost-response'] as const)
+test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
+  const dto=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
+  dto.assignment.capabilities.process_bookings=true;
+  await page.clock.setFixedTime(new Date(dto.availability.from+'T12:00:00Z'));
+  // Offline fixtures must never navigate to any network origin. Chromium may
+  // block even intercepted .invalid/loopback navigation in hardened runners.
+  await page.setContent('<!doctype html><html lang="en"><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></html>');
+  await page.evaluate(({dto,scenario,order})=>{
+    const w=window as any; w.__calls=[]; let pending=true;
+    w.getSupabase=()=>({rpc:async(name:string,args:Record<string,string>)=>{
+      w.__calls.push(name);
+      if(name==='hotel_v2_partner_get_workspace_114493') return {data:structuredClone(dto)};
+      if(name==='hotel_v2_partner_pending_requests_114497' && args.p_partner_id===dto.partner.id){
+        if(scenario==='denied') return {error:{code:'42501',message:'denied'}};
+        return {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',partner_id:dto.partner.id,
+          hotel_id:dto.hotel_id,requests:pending?[{order_id:order,booking_id:order,arrival_date:'2027-04-10',departure_date:'2027-04-12',
+          status:'request_pending',total_price:200,currency:'EUR',customer_name:'Local Guest',customer_email:'guest@example.invalid',
+          room_allocation:[{room_type_id:dto.rooms[0].id,allocated_guests:2}]}]:[]}};
+      }
+      if(name==='hotel_v2_partner_accept_request_114497' && args.p_order_id===order && args.p_partner_id===dto.partner.id && scenario!=='denied'){
+        pending=false;
+        if(scenario==='lost-response') throw new Error('network timeout');
+        return {data:{mode:'A',status:'confirmed',payment_required:false,order_id:order}};
+      }
+      return {error:{code:'PGRST202',message:'optional read unavailable'}};
+    }});
+  },{dto,scenario,order:ORDER});
+  for(const path of ['admin/hotels-v2-workspace-core.js','js/hotels-v2-partner-workspace-core.js',
+    'js/hotels-v2-partner-workspace-repository.js','js/hotels-v2-workspace-help.js','js/hotels-v2-partner-workspace.js'])
+    await page.addScriptTag({path});
+  await page.evaluate(async d=>{await (window as any).HotelsV2PartnerWorkspace.open({
+    partnerId:d.partner.id,assignment:{assignment_id:d.assignment.id,hotel_id:d.hotel_id}});},dto);
+  await page.locator('[data-phw-section="bookings"]').first().click();
+  const inbox=page.locator('[data-phw-request-inbox]');
+  if(scenario==='denied'){
+    await expect(inbox).toContainText('unavailable');
+    await expect(page.locator('[data-phw-request-accept]')).toHaveCount(0);
+  }else{
+    await expect(inbox).toContainText(ORDER); await expect(inbox).toContainText('guest@example.invalid');
+    page.once('dialog',dialog=>dialog.accept()); await inbox.locator('[data-phw-request-accept]').click();
+    await expect(inbox).not.toContainText(ORDER);
+  }
+  const calls:string[]=await page.evaluate(()=>(window as any).__calls);
+  expect(calls.filter(n=>n==='hotel_v2_partner_accept_request_114497')).toHaveLength(scenario==='denied'?0:1);
+});
+
 async function mountMock(page: import('@playwright/test').Page, options: {
   lang?: string;
   available?: boolean;
   beginFails?: boolean;
   childAge?: number;
+  drift?: boolean;
+  wrongReceipt?: boolean;
 } = {}) {
   await page.setContent('<!doctype html><html><body><main id="mount"></main></body></html>');
   await page.addScriptTag({ path: 'js/hotels-v2-public-request-114497.js' });
@@ -40,25 +90,26 @@ async function mountMock(page: import('@playwright/test').Page, options: {
         {min_guest_count:5,max_guest_count:8,allocation_mode:'required_bundle'}
       ],extras:[]
     };
-    const quote = {
-      hotel_id:hotelId,mode:'A',can_submit:true,available:params.available !== false,
-      currency:'EUR',gross:200,due_now:0,allocation:[{room_type_id:roomA}]
-    };
     const client = {
-      rpc: async (name: string) => {
+      rpc: async (name: string, args: {p_request?: {room_type_id:string|null;adults:number;child_ages:number[];arrival_date:string;departure_date:string}}) => {
+        const req=args.p_request;
+        const quote=req && {contract_version:'hotels_public_booking_114494_v1',hotel_id:hotelId,mode:'A',
+          available:params.available !== false,adults:req.adults,child_ages:req.child_ages,arrival_date:req.arrival_date,
+          departure_date:req.departure_date,currency:'EUR',gross:200,due_now:0,
+          allocation:req.room_type_id?[{room_type_id:req.room_type_id,units:1,allocated_guests:req.adults+req.child_ages.length}]
+            :[{room_type_id:roomA,units:1,allocated_guests:3},{room_type_id:roomB,units:1,allocated_guests:2}]};
         win.__rpcCalls!.push(name);
         switch(name) {
           case 'hotel_v2_public_request_context_114497':
             return { data: context, error: null };
           case 'hotel_v2_public_get_request_options_114497':
-            return { data: quote, error: null };
+            return { data: {...quote,request_only:true,can_submit:true}, error: null };
           case 'hotel_v2_public_create_request_quote_114497':
-            return { data: { quote_id:order,lookup_token:'a'.repeat(64),quote:{
-              mode:'A',currency:'EUR',due_now:0,gross:200
-            } }, error:null };
+            return { data: { quote_id:order,lookup_token:'a'.repeat(64),
+              quote:params.drift?{...quote,rate_revision:2}:quote }, error:null };
           case 'hotel_v2_public_begin_request_114497':
             if (params.beginFails) return { data:null,error:{code:'PGRST_ERROR',message:'network timeout'} };
-            return { data:{ order_id:order, mode:'A',status:'request_pending',
+            return { data:{ order_id:params.wrongReceipt?roomB:order, mode:'A',status:'request_pending',
               payment_required:false }, error:null };
           case 'hotel_v2_public_booking_status_114494':
             return { data:{ order_id:order, mode:'A',status:'request_pending',
@@ -70,7 +121,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
     };
     win.HotelsV2PublicRequest114497.mount({
       hotelId,target:document.querySelector('#mount'),client,lang:params.lang||'pl'
-    }).then(result => { win.__mountResult=result; });
+    }).then((result: unknown) => { win.__mountResult=result; });
   }, { hotelId:HOTEL,roomA:ROOM_A,roomB:ROOM_B,order:ORDER,params:options });
   await expect(page.locator('[data-hotel-request-only-114497]')).toHaveCount(1);
 }
@@ -81,6 +132,25 @@ async function enterDates(page: import('@playwright/test').Page) {
   await page.locator('[name="arrival_date"]').fill('2027-04-10');
   await page.locator('[name="departure_date"]').fill('2027-04-12');
 }
+
+test('same-price quote drift blocks begin; inputs can be reviewed again',async({page})=>{
+  await mountMock(page,{drift:true,lang:'en'}); await enterDates(page);
+  await page.locator('[data-request-preview]').click(); await page.locator('[data-request-submit]').click();
+  await expect(page.locator('[data-request-feedback]')).toContainText('changed');
+  await expect(page.locator('[name="arrival_date"]')).toBeEnabled();
+  expect(await page.evaluate(()=>(window as any).__rpcCalls)).not.toContain('hotel_v2_public_begin_request_114497');
+});
+
+test('mobile group request binds both rooms and reconciles a foreign receipt only by read',async({page})=>{
+  await page.setViewportSize({width:375,height:812}); await mountMock(page,{wrongReceipt:true,lang:'en'});
+  await enterDates(page); await page.locator('[name="adults"]').fill('5');
+  await expect(page.locator('[data-request-room-wrap]')).toBeHidden();
+  await page.locator('[data-request-preview]').click(); await page.locator('[data-request-submit]').click();
+  await expect(page.locator('[data-request-feedback]')).toContainText(ORDER);
+  const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
+  expect(calls.filter(s=>s==='hotel_v2_public_begin_request_114497')).toHaveLength(1);
+  expect(calls.at(-1)).toBe('hotel_v2_public_booking_status_114494');
+});
 
 test('7 Kamares A-only quote, submit, reference and duplicate-submit protection', async ({ page }) => {
   await mountMock(page);
