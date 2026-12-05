@@ -99,6 +99,46 @@ jobs:
             supabase/manual/hotels-v2-live-worker/runtime.test.mjs \
             supabase/manual/hotels-v2-scheduler/scheduler.test.mjs
 
+  hotels_v2_web_build_contract:
+    name: Hotels V2 / deployable web build (no production secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --include=dev
+      - name: Build Cloudflare Pages web artifact
+        run: npm run build
+      - name: Verify hotel booking scripts included in public artifact
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const html=fs.readFileSync('dist/hotel.html','utf8');
+          for(const name of ['hotels-v2-public-request-114497.js','hotels-v2-paid-booking-v1.js']){
+            assert.ok(html.includes('/js/'+name),name+' missing from hotel.html');
+            assert.ok(fs.statSync('dist/js/'+name).size>0,name+' missing from dist');
+          }
+          for(const name of ['admin/hotels-v2-workspace.js','admin/hotels-v2-workspace-repository.js','js/hotels-v2-partner-workspace.js','js/hotels-v2-partner-workspace-repository.js']){
+            assert.ok(fs.statSync(path.join('dist',name)).size>0,name+' missing from dist');
+          }
+          for(const name of ['supabase','tests','.env','.git']){
+            assert.ok(!fs.existsSync(path.join('dist',name)),name+' unexpectedly public');
+          }
+          console.log('HOTELS_WEB_BUILD_CONTRACT=PASS');
+          JS
+
   tests:
     runs-on: ubuntu-24.04
     steps:
