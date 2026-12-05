@@ -75,6 +75,8 @@ async function mountMock(page: import('@playwright/test').Page, options: {
   drift?: boolean;
   wrongReceipt?: boolean;
   statusAfterSubmit?: 'declined'|'confirmed';
+  gateOff?: boolean;
+  foreignLookup?: boolean;
 } = {}) {
   await page.setContent('<!doctype html><html><body><main id="mount"></main></body></html>');
   await page.addScriptTag({ path: 'js/hotels-v2-public-request-114497.js' });
@@ -87,7 +89,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
     win.__rpcCalls = [];
     const context = {
       contract_version: 'hotels_v2_public_request_context_114497_v1',
-      hotel_id: hotelId, can_submit: true, minimum_stay_nights: 2,
+      hotel_id: hotelId, can_submit: !params.gateOff, minimum_stay_nights: 2,
       maximum_stay_nights: 365, currency: 'EUR',
       children_policy: 'minimum_age', minimum_child_age: 15,
       rooms: [
@@ -125,8 +127,10 @@ async function mountMock(page: import('@playwright/test').Page, options: {
             return { data:{ order_id:params.wrongReceipt?roomB:order, mode:'A',status:'request_pending',
               payment_required:false }, error:null };
           case 'hotel_v2_public_booking_status_114494':
+            if ((args as any).p_lookup_token!=='a'.repeat(64)||(args as any).p_order_id!==order)
+              return {data:null,error:{code:'42501',message:'lookup denied'}};
             return { data:{ order_id:order, mode:'A',status:params.statusAfterSubmit||'request_pending',
-              payment_required:false }, error:null };
+              payment_required:false,quote:{hotel_id:params.foreignLookup?roomB:hotelId,mode:'A'} }, error:null };
           default:
             return { data:null,error:{code:'PGRST202',message:'unsupported test RPC'} };
         }
@@ -136,7 +140,8 @@ async function mountMock(page: import('@playwright/test').Page, options: {
       hotelId,target:document.querySelector('#mount'),client,lang:params.lang||'pl'
     }).then((result: unknown) => { win.__mountResult=result; });
   }, { hotelId:HOTEL,roomA:ROOM_A,roomB:ROOM_B,order:ORDER,params:options });
-  await expect(page.locator('[data-hotel-request-only-114497]')).toHaveCount(1);
+  await expect(page.locator('[data-hotel-request-only-114497]')).toHaveCount(options.gateOff?0:1);
+  await expect(page.locator('[data-hotel-request-lookup-114497]')).toHaveCount(1);
 }
 
 async function enterDates(page: import('@playwright/test').Page) {
@@ -223,4 +228,48 @@ test('guest refreshes current request status without replay or exposed lookup to
   expect(calls.filter(n=>n==='hotel_v2_public_begin_request_114497')).toHaveLength(1);
   expect(calls.filter(n=>n==='hotel_v2_public_booking_status_114494')).toHaveLength(1);
   expect(await page.locator('[data-request-feedback]').innerText()).not.toContain('a'.repeat(64));
+});
+
+test('guest downloads private receipt and recovers status after reopening with submission gate off',async({page})=>{
+  await mountMock(page,{lang:'pl'});
+  await enterDates(page);
+  await page.locator('[data-request-preview]').click();
+  await page.locator('[data-request-submit]').click();
+  const receipt=page.locator('[data-save-private-receipt]');
+  await expect(receipt).toBeVisible();
+  const dlPromise=page.waitForEvent('download');
+  await receipt.click();
+  const dl=await dlPromise;
+  const path=await dl.path();
+  if(!path)throw Error('private receipt unavailable');
+  const content=readFileSync(path,'utf8');
+  expect(content).toContain(ORDER);
+  expect(content).toContain('a'.repeat(64));
+  expect(content).not.toContain('test@example.invalid');
+  expect(await page.locator('body').innerText()).not.toContain('a'.repeat(64));
+  await mountMock(page,{gateOff:true,statusAfterSubmit:'confirmed',lang:'pl'});
+  await page.locator('[data-hotel-request-lookup-114497] summary').click();
+  await page.locator('[data-prior-request-reference]').fill(ORDER);
+  await page.locator('[data-prior-request-code]').fill('a'.repeat(64));
+  await page.locator('[data-prior-request-form] button').click();
+  await expect(page.locator('[data-prior-request-feedback]')).toContainText('potwierdzone');
+  await expect(page.locator('[data-prior-request-code]')).toHaveValue('');
+  const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
+  expect(calls).toEqual(['hotel_v2_public_request_context_114497','hotel_v2_public_booking_status_114494']);
+});
+
+test('prior request lookup rejects foreign property and invalid private code without a write',async({page})=>{
+  await mountMock(page,{gateOff:true,foreignLookup:true,lang:'en'});
+  await page.locator('[data-hotel-request-lookup-114497] summary').click();
+  await page.locator('[data-prior-request-reference]').fill(ORDER);
+  await page.locator('[data-prior-request-code]').fill('b'.repeat(64));
+  await page.locator('[data-prior-request-form] button').click();
+  await expect(page.locator('[data-prior-request-feedback]')).toContainText('could not be verified');
+  await page.locator('[data-prior-request-code]').fill('a'.repeat(64));
+  await page.locator('[data-prior-request-form] button').click();
+  await expect(page.locator('[data-prior-request-feedback]')).toContainText('could not be verified');
+  await expect(page.locator('[data-prior-request-code]')).toHaveValue('');
+  expect(await page.evaluate(()=>(window as any).__rpcCalls)).toEqual([
+    'hotel_v2_public_request_context_114497','hotel_v2_public_booking_status_114494','hotel_v2_public_booking_status_114494'
+  ]);
 });

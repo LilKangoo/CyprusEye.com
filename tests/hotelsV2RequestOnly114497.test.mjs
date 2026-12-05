@@ -236,3 +236,34 @@ test('native decline is scoped to new type A requests and cannot release confirm
  assert.match(sql,/hotels_114497_acceptance_fulfillment_conflict/);
  assert.match(sql,/mode='A' AND status='declined'/);
 });
+
+test('private receipt is local-only; recovery validates property, mode and order',()=>{
+ const ctx={};vm.runInNewContext(clientSrc,ctx);
+ const api=ctx.HotelsV2PublicRequest114497;
+ const id='33333333-3333-4333-8333-333333333333',token='a'.repeat(64);
+ const receipt=api.privateReceiptText(api.COPY.pl,id,token);
+ assert.match(receipt,new RegExp(id));
+ assert.match(receipt,new RegExp(token));
+ assert.throws(()=>api.privateReceiptText(api.COPY.pl,id,'wrong'));
+ const good={order_id:id,mode:'A',status:'confirmed',payment_required:false,quote:{hotel_id:HOTEL,mode:'A'}};
+ assert.equal(api.validLookupReceipt(good,id),true);
+ assert.equal(api.validLookupReceipt({...good,quote:{hotel_id:id,mode:'A'}},id),false);
+ assert.equal(api.validLookupReceipt({...good,mode:'B'},id),false);
+ assert.equal(api.validLookupReceipt({...good,payment_required:true},id),false);
+ const lookup=clientSrc.slice(clientSrc.indexOf('function mountPriorRequestLookup'),clientSrc.indexOf('async function mount('));
+ assert.match(lookup,/RPC\.status/);
+ assert.match(lookup,/codeField\.value=''/);
+ assert.doesNotMatch(lookup,/RPC\.begin|RPC\.quote/);
+ assert.doesNotMatch(clientSrc,/localStorage|sessionStorage|document\.cookie/);
+ assert.match(clientSrc,/if \(!context.can_submit\) return mountPriorRequestLookup/);
+});
+test('native release runner is syntactically valid and requires an explicit isolated authentic baseline',()=>{
+ const file='scripts/rehearse-hotels-v2-114497-native-release.sh';
+ const parsed=spawnSync('bash',['-n',file],{encoding:'utf8'});
+ assert.equal(parsed.status,0,parsed.stderr);
+ const text=readFileSync(file,'utf8');
+ for(const guard of ['APPROVED_LOCAL_TEST_ONLY','synthetic-actors-only','BEGIN TRANSACTION READ ONLY',
+  'CREATE DATABASE hotels114497_rehearsal TEMPLATE hotels114497_baseline',
+  'catalog_epoch_is_exact_114493','require_safety','DROP DATABASE hotels114497_rehearsal',
+  'SIGNED_JWT_POSTGREST_AND_MAIL_TRANSPORT=NOT_TESTED']) assert.ok(text.includes(guard),guard);
+});

@@ -25,6 +25,10 @@
       declined: 'The Hotel Partner declined your request.', checkStatus: 'Check request status', statusUnavailable: 'The current status could not be verified. Check again.',
       needPreview: 'Check the price and dates first.', quoteChanged: 'Price or availability changed. Review your dates.',
       disabled: 'Request booking is currently unavailable.', network: 'The submission result is uncertain. Do not retry automatically.',
+      lookupHeading: 'Check an earlier request', privateCode: 'Private access code',
+      saveReceipt: 'Download private request receipt', privateHint: 'Keep this file private. The reference and code let you check your request after closing this page.',
+      lookupHint: 'Enter the reference and private access code from your saved receipt. This does not create another booking.',
+      receiptError: 'Could not save your receipt. Try again before closing the page.',
       reference: 'Request reference', extras: 'Optional extras', error: 'Unable to complete the request.',
       guestError: 'Choose a valid guest count and provide each child’s age.',
       childMinimum: 'Minimum child age: {age} years.', childPolicyError: 'The children’s ages do not meet the property policy.',
@@ -40,6 +44,10 @@
       declined: 'Partner hotelu odrzucił Twoje zapytanie.', checkStatus: 'Sprawdź status zapytania', statusUnavailable: 'Nie udało się sprawdzić aktualnego statusu. Spróbuj ponownie.',
       needPreview: 'Najpierw sprawdź cenę i daty.', quoteChanged: 'Zmieniła się cena lub dostępność. Sprawdź daty ponownie.',
       disabled: 'Wysyłanie zapytań jest obecnie niedostępne.', network: 'Nie znamy wyniku wysłania. Nie ponawiaj automatycznie.',
+      lookupHeading: 'Sprawdź wcześniejsze zapytanie', privateCode: 'Prywatny kod dostępu',
+      saveReceipt: 'Pobierz prywatne potwierdzenie zapytania', privateHint: 'Zachowaj plik dla siebie. Numer i kod pozwolą sprawdzić status również po zamknięciu strony.',
+      lookupHint: 'Wpisz numer i prywatny kod z zapisanego potwierdzenia. Nie utworzy to kolejnej rezerwacji.',
+      receiptError: 'Nie udało się zapisać potwierdzenia. Spróbuj ponownie przed zamknięciem strony.',
       reference: 'Numer zapytania', extras: 'Dodatkowe opcje', error: 'Nie udało się wysłać zapytania.',
       guestError: 'Podaj poprawną liczbę gości i wiek każdego dziecka.',
       childMinimum: 'Minimalny wiek dziecka: {age} lat.', childPolicyError: 'Wiek dzieci nie spełnia zasad obiektu.',
@@ -55,6 +63,10 @@
       declined: 'שותף המלון דחה את הבקשה שלך.', checkStatus: 'בדיקת מצב הבקשה', statusUnavailable: 'לא ניתן לאמת את המצב הנוכחי. יש לבדוק שוב.',
       needPreview: 'בדקו תחילה את התאריכים והמחיר.', quoteChanged: 'המחיר או הזמינות השתנו. בדקו שוב.',
       disabled: 'שליחת בקשות אינה זמינה כעת.', network: 'תוצאת השליחה אינה ידועה. אין לשלוח שוב באופן אוטומטי.',
+      lookupHeading: 'בדיקת בקשה קודמת', privateCode: 'קוד גישה פרטי',
+      saveReceipt: 'הורדת אישור בקשה פרטי', privateHint: 'יש לשמור את הקובץ באופן פרטי. המספר והקוד מאפשרים לבדוק את מצב הבקשה גם לאחר סגירת הדף.',
+      lookupHint: 'יש להזין את המספר וקוד הגישה הפרטי מהאישור שנשמר. פעולה זו אינה יוצרת הזמנה נוספת.',
+      receiptError: 'לא ניתן לשמור את האישור. יש לנסות שוב לפני סגירת הדף.',
       reference: 'מספר בקשה', extras: 'תוספות', error: 'לא ניתן לשלוח את הבקשה.',
       guestError: 'הזינו מספר אורחים תקין וגיל לכל ילד.',
       childMinimum: 'גיל מינימלי לילדים: {age} שנים.', childPolicyError: 'גילי הילדים אינם עומדים במדיניות הנכס.',
@@ -188,6 +200,62 @@
     return canonical(q);
   }
 
+
+  function exactToken(value) {
+    return typeof value==='string' && /^[0-9a-f]{64}$/.test(value);
+  }
+  function statusMessageFor(copy,value) {
+    return (value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
+      +' '+copy.reference+': '+value.order_id;
+  }
+  function validLookupReceipt(value,id) {
+    return exactUUID(id) && value?.order_id===id && value.mode==='A'
+      && value.payment_required===false
+      && value.quote?.hotel_id===PILOT && value.quote?.mode==='A'
+      && ['request_pending','confirmed','declined'].includes(value.status);
+  }
+  function privateReceiptText(copy,reference,token) {
+    if(!exactUUID(reference)||!exactToken(token))throw new Error('INVALID_RECEIPT');
+    return ['CyprusEye.com — 7 Kamares',copy.privateHint,copy.lookupHint,
+      copy.reference+': '+reference,copy.privateCode+': '+token].join('\n\n')+'\n';
+  }
+  function mountPriorRequestLookup(target,client,locale,copy) {
+    const section=document.createElement('section');
+    section.className='offer-card offer-section hotels-v2-request-lookup';
+    section.setAttribute('data-hotel-request-lookup-114497','');
+    section.dir=locale==='he'?'rtl':'ltr';
+    section.innerHTML=
+      '<details><summary>'+safeHtml(copy.lookupHeading)+'</summary><p>'+safeHtml(copy.lookupHint)+'</p>'
+      +'<form data-prior-request-form autocomplete="off"><div class="offer-form">'
+      +'<label>'+safeHtml(copy.reference)+'<input data-prior-request-reference required maxlength="36" autocomplete="off" spellcheck="false" autocapitalize="none" dir="ltr"></label>'
+      +'<label>'+safeHtml(copy.privateCode)+'<input data-prior-request-code type="password" required maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" dir="ltr"></label>'
+      +'<button type="submit" class="btn-primary">'+safeHtml(copy.checkStatus)+'</button>'
+      +'<div role="status" aria-live="polite" data-prior-request-feedback></div></div></form></details>';
+    const form=section.querySelector('[data-prior-request-form]');
+    const idField=form.querySelector('[data-prior-request-reference]');
+    const codeField=form.querySelector('[data-prior-request-code]');
+    const button=form.querySelector('button');
+    const feedback=form.querySelector('[data-prior-request-feedback]');
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(button.disabled)return;
+      const id=idField.value.trim();
+      const token=codeField.value.trim();
+      codeField.value='';
+      feedback.textContent='';
+      if(!exactUUID(id)||!exactToken(token)){feedback.textContent=copy.statusUnavailable;return;}
+      button.disabled=true;idField.disabled=true;codeField.disabled=true;
+      try{
+        const result=await call(client,RPC.status,{p_order_id:id,p_lookup_token:token});
+        if(!validLookupReceipt(result,id))throw new Error('INVALID_RECEIPT');
+        feedback.textContent=statusMessageFor(copy,result);
+      }catch(_){feedback.textContent=copy.statusUnavailable;}
+      finally{button.disabled=false;idField.disabled=false;codeField.disabled=false;}
+    });
+    target.appendChild(section);
+    return section;
+  }
+
   async function mount({ hotelId, target, client, lang='en' }={}) {
     if (hotelId !== PILOT || !target || !client) return null;
     let context;
@@ -197,9 +265,10 @@
       // Missing migration, unsafe catalog or inaccessible RPC = no form.
       return null;
     }
-    if (!context.can_submit) return null;
     const locale=language(lang);
     const copy=COPY[locale];
+    // Read existing receipts independently of the gate for new submissions.
+    if (!context.can_submit) return mountPriorRequestLookup(target,client,locale,copy);
     const section=document.createElement('section');
     section.className='offer-card offer-section hotels-v2-request-only';
     section.setAttribute('data-hotel-request-only-114497','');
@@ -225,15 +294,24 @@
           <button type="button" class="btn-primary" data-request-preview>${safeHtml(copy.preview)}</button>
           <button type="submit" class="btn-primary" data-request-submit disabled>${safeHtml(copy.submit)}</button>
           <button type="button" class="btn-primary" data-request-status hidden>${safeHtml(copy.checkStatus)}</button>
+          <div data-private-receipt hidden>
+            <p>${safeHtml(copy.privateHint)}</p>
+            <button type="button" class="btn-primary" data-save-private-receipt>${safeHtml(copy.saveReceipt)}</button>
+            <span role="status" aria-live="polite" data-private-receipt-feedback></span>
+          </div>
         </div>
       </form>
     `;
     target.appendChild(section);
+    mountPriorRequestLookup(target,client,locale,copy);
     const form=section.querySelector('[data-request-form]');
     const feedback=section.querySelector('[data-request-feedback]');
     const previewButton=section.querySelector('[data-request-preview]');
     const submitButton=section.querySelector('[data-request-submit]');
     const statusButton=section.querySelector('[data-request-status]');
+    const receiptArea=section.querySelector('[data-private-receipt]');
+    const saveReceiptButton=section.querySelector('[data-save-private-receipt]');
+    const receiptFeedback=section.querySelector('[data-private-receipt-feedback]');
     const agesWrap=section.querySelector('[data-children-ages]');
     const roomWrap=section.querySelector('[data-request-room-wrap]');
     let verified=null;
@@ -245,10 +323,26 @@
       return value?.order_id===id&&value.mode==='A'&&value.payment_required===false
         &&['request_pending','confirmed','declined'].includes(value.status);
     }
-    function statusMessage(value){
-      return (value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
-        +' '+copy.reference+': '+value.order_id;
-    }
+    function statusMessage(value){return statusMessageFor(copy,value);}
+    saveReceiptButton.addEventListener('click',()=>{
+      if(!finalized||!receiptLookup||submitting)return;
+      let objectUrl=null;
+      let link=null;
+      receiptFeedback.textContent='';
+      try{
+        // Explicit local download only; the secret never enters URL parameters,
+        // persistent web storage, a DOM attribute, analytics or a new RPC.
+        const content=privateReceiptText(copy,receiptLookup.id,receiptLookup.token);
+        objectUrl=root.URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
+        link=document.createElement('a');
+        link.href=objectUrl;link.download='CyprusEye-7-Kamares-'+receiptLookup.id+'.txt';
+        link.hidden=true;section.appendChild(link);link.click();
+      }catch(_){receiptFeedback.textContent=copy.receiptError;}
+      finally{
+        if(link)link.remove();
+        if(objectUrl)root.setTimeout(()=>root.URL.revokeObjectURL(objectUrl),1000);
+      }
+    });
     statusButton.addEventListener('click',async()=>{
       if(!finalized||!receiptLookup||submitting||statusButton.disabled)return;
       statusButton.disabled=true;
@@ -368,6 +462,7 @@
         previewButton.disabled=finalized;
         inputs.forEach(input=>{input.disabled=finalized;});
         statusButton.hidden=!finalized||!receiptLookup;
+        receiptArea.hidden=!finalized||!receiptLookup;
       }
     });
     refresh();
@@ -375,5 +470,5 @@
   }
 
   return Object.freeze({PILOT,RPC,COPY,language,exactUUID,exactDate,
-    prepareRequest,validateContext,boundQuote,mount});
+    prepareRequest,validateContext,boundQuote,validLookupReceipt,privateReceiptText,mount});
 });
