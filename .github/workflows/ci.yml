@@ -80,6 +80,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - name: Install locked dependencies for TypeScript AST tests
+        run: npm ci --ignore-scripts --include=dev
       - name: Test payment, cancellation, notices and scheduler with synthetic inputs
         run: |
           node --test \
