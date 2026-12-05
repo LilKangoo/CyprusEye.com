@@ -114,6 +114,12 @@ CREATE TABLE public.partner_service_fulfillments(
  accepted_at timestamptz,accepted_by uuid,contact_revealed_at timestamptz,
  rejected_at timestamptz,rejected_by uuid,rejected_reason text
 );
+-- Minimal queue contract matching the real insert/default/unique-key shape.
+CREATE TABLE public.admin_notification_jobs(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),category text NOT NULL,event text NOT NULL,
+ record_id text NOT NULL,table_name text,payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+ dedupe_key text UNIQUE,status text NOT NULL DEFAULT 'pending'
+);
 CREATE TABLE public.partner_audit_log(
  partner_id uuid,actor_user_id uuid,action text,entity_type text,entity_id uuid,metadata jsonb
 );

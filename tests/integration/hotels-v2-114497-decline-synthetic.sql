@@ -101,6 +101,49 @@ BEGIN
  OR EXISTS(SELECT FROM public.hotel_booking_room_allocations)
  THEN RAISE EXCEPTION 'decline_side_effect_contract'; END IF;
 END $verify$;
+DO $mail_queue$
+DECLARE id uuid:=current_setting('synthetic.decline_order')::uuid;
+BEGIN
+ IF (SELECT count(*) FROM public.admin_notification_jobs WHERE record_id=id::text AND event='hotel_request_decision')<>1
+ OR (SELECT count(*) FROM hotels_public_booking_114497_private.decision_delivery WHERE order_id=id AND decision='declined' AND state='queued')<>1
+ OR EXISTS(SELECT 1 FROM public.admin_notification_jobs WHERE record_id=id::text AND payload::text LIKE '%@%')
+ THEN RAISE EXCEPTION 'decision_queue_contract'; END IF;
+END $mail_queue$;
+SET LOCAL ROLE authenticated;
+DO $deny_mail$
+BEGIN
+ BEGIN
+  PERFORM public.hotel_v2_service_claim_request_decision_114497(current_setting('synthetic.decline_order')::uuid);
+  RAISE EXCEPTION 'authenticated_claim_allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $deny_mail$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $not_processing$
+BEGIN
+ BEGIN
+  PERFORM public.hotel_v2_service_claim_request_decision_114497(current_setting('synthetic.decline_order')::uuid);
+  RAISE EXCEPTION 'non_processing_claim_allowed';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'hotels_114497_decision_job_denied' THEN RAISE; END IF; END;
+END $not_processing$;
+RESET ROLE;
+UPDATE public.admin_notification_jobs SET status='processing' WHERE event='hotel_request_decision';
+SET LOCAL ROLE service_role;
+DO $delivery$
+DECLARE id uuid:=current_setting('synthetic.decline_order')::uuid; result jsonb; attempt uuid;
+BEGIN
+ result:=public.hotel_v2_service_claim_request_decision_114497(id);
+ attempt:=(result->>'attempt_id')::uuid;
+ IF result->>'state'<>'claimed' OR result->>'email'<>'synthetic@example.invalid' OR result->>'decision'<>'declined'
+ OR public.hotel_v2_service_claim_request_decision_114497(id)->>'state'<>'review_required'
+ OR public.hotel_v2_service_finish_request_decision_114497(id,gen_random_uuid(),true)
+ OR NOT public.hotel_v2_service_finish_request_decision_114497(id,attempt,true)
+ OR public.hotel_v2_service_finish_request_decision_114497(id,attempt,true)
+ OR public.hotel_v2_service_claim_request_decision_114497(id)->>'state'<>'sent'
+ THEN RAISE EXCEPTION 'decision_delivery_once'; END IF;
+END $delivery$;
+RESET ROLE;
+\echo DECISION_QUEUE_AND_SERVICE_SINGLE_CLAIM=PASS
 SET LOCAL ROLE anon;
 DO $read$
 BEGIN

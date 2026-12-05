@@ -503,6 +503,96 @@ REVOKE ALL ON FUNCTION public.hotel_v2_partner_decline_request_114497(uuid,uuid,
 FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_decline_request_114497(uuid,uuid,text) TO authenticated;
 
+
+-- Decision delivery is separate from the historical receipt and financial lifecycle.
+-- Only this release's marked orders can emit this event.
+CREATE TABLE hotels_public_booking_114497_private.decision_delivery(
+ order_id uuid PRIMARY KEY REFERENCES hotels_public_booking_114497_private.request_orders(order_id),
+ decision text NOT NULL CHECK(decision IN ('confirmed','declined')),
+ state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','sending','sent','uncertain')),
+ attempt_id uuid,
+ attempted_at timestamptz,
+ sent_at timestamptz,
+ CHECK((state='queued' AND attempt_id IS NULL AND attempted_at IS NULL AND sent_at IS NULL)
+ OR (state IN ('sending','uncertain') AND attempt_id IS NOT NULL AND attempted_at IS NOT NULL AND sent_at IS NULL)
+ OR (state='sent' AND attempt_id IS NOT NULL AND attempted_at IS NOT NULL AND sent_at IS NOT NULL))
+);
+ALTER TABLE hotels_public_booking_114497_private.decision_delivery ENABLE ROW LEVEL SECURITY;
+ALTER TABLE hotels_public_booking_114497_private.decision_delivery FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON hotels_public_booking_114497_private.decision_delivery FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION hotels_public_booking_114497_private.enqueue_decision()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $decision$
+DECLARE v_key text;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM hotels_public_booking_114497_private.request_orders WHERE order_id=NEW.id) THEN RETURN NEW; END IF;
+ INSERT INTO hotels_public_booking_114497_private.decision_delivery(order_id,decision)
+ VALUES(NEW.id,NEW.status);
+ v_key:='hotels_114497_decision:'||NEW.id::text;
+ -- Existing worker claims this ordinary queue row. No guest data or token in the payload.
+ INSERT INTO public.admin_notification_jobs(category,event,record_id,table_name,payload,dedupe_key)
+ VALUES('hotels','hotel_request_decision',NEW.id::text,'hotel_request_decision_114497',
+ jsonb_build_object('category','hotels','event','hotel_request_decision','record_id',NEW.id::text,'table','hotel_request_decision_114497'),v_key);
+ RETURN NEW;
+END $decision$;
+REVOKE ALL ON FUNCTION hotels_public_booking_114497_private.enqueue_decision() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER hotels_114497_enqueue_decision
+AFTER UPDATE OF status ON hotels_public_booking_114494_private.orders
+FOR EACH ROW WHEN(OLD.status='request_pending' AND NEW.mode='A' AND NEW.status IN ('confirmed','declined'))
+EXECUTE FUNCTION hotels_public_booking_114497_private.enqueue_decision();
+
+-- Dispatcher can only claim a real queued event; no browser/payload-selected address,
+-- reason, price or status. Atomic one-use lease prevents SMTP retry after ambiguity.
+CREATE FUNCTION public.hotel_v2_service_claim_request_decision_114497(p_order_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','auth' AS $claim$
+DECLARE d hotels_public_booking_114497_private.decision_delivery%rowtype;
+ v_booking public.hotel_bookings%rowtype;
+ v_attempt uuid;
+ v_email text;
+ v_lang text;
+BEGIN
+ SELECT * INTO d FROM hotels_public_booking_114497_private.decision_delivery WHERE order_id=p_order_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION USING errcode='42501',message='hotels_114497_decision_job_denied'; END IF;
+ IF d.state='sent' THEN RETURN jsonb_build_object('state','sent'); END IF;
+ IF d.state IN ('sending','uncertain') THEN RETURN jsonb_build_object('state','review_required'); END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.admin_notification_jobs j
+ WHERE j.category='hotels' AND j.event='hotel_request_decision' AND j.record_id=p_order_id::text
+ AND j.table_name='hotel_request_decision_114497' AND j.dedupe_key='hotels_114497_decision:'||p_order_id::text
+ AND j.status='processing')
+ THEN RAISE EXCEPTION USING errcode='42501',message='hotels_114497_decision_job_denied'; END IF;
+ SELECT b.* INTO STRICT v_booking FROM public.hotel_bookings b
+ JOIN hotels_public_booking_114494_private.orders o ON o.booking_id=b.id
+ JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id
+ WHERE o.id=p_order_id AND o.mode='A' AND o.status=d.decision
+ AND q.authority->>'hotel_id'='9b6d99a0-923a-4fbc-be54-c066e856e6ca'
+ AND b.hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'
+ AND b.status=CASE d.decision WHEN 'confirmed' THEN 'confirmed' ELSE 'cancelled' END;
+ v_email:=btrim(v_booking.customer_email);
+ IF v_email IS NULL OR length(v_email)>254 OR v_email !~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
+ THEN RAISE EXCEPTION USING errcode='22023',message='hotels_114497_invalid_single_mailbox'; END IF;
+ v_lang:=CASE to_jsonb(v_booking)->>'lang' WHEN 'pl' THEN 'pl' WHEN 'he' THEN 'he' ELSE 'en' END;
+ v_attempt:=gen_random_uuid();
+ UPDATE hotels_public_booking_114497_private.decision_delivery
+ SET state='sending',attempt_id=v_attempt,attempted_at=clock_timestamp() WHERE order_id=p_order_id;
+ RETURN jsonb_build_object('state','claimed','attempt_id',v_attempt,'order_id',p_order_id,
+ 'decision',d.decision,'email',v_email,'lang',v_lang,'arrival_date',v_booking.arrival_date,'departure_date',v_booking.departure_date);
+END $claim$;
+REVOKE ALL ON FUNCTION public.hotel_v2_service_claim_request_decision_114497(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_service_claim_request_decision_114497(uuid) TO service_role;
+
+CREATE FUNCTION public.hotel_v2_service_finish_request_decision_114497(p_order_id uuid,p_attempt_id uuid,p_sent boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','auth' AS $finish$
+BEGIN
+ IF p_attempt_id IS NULL OR p_sent IS NULL THEN RETURN false; END IF;
+ UPDATE hotels_public_booking_114497_private.decision_delivery
+ SET state=CASE WHEN p_sent THEN 'sent' ELSE 'uncertain' END,
+ sent_at=CASE WHEN p_sent THEN clock_timestamp() ELSE NULL END
+ WHERE order_id=p_order_id AND attempt_id=p_attempt_id AND state='sending';
+ RETURN FOUND;
+END $finish$;
+REVOKE ALL ON FUNCTION public.hotel_v2_service_finish_request_decision_114497(uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_service_finish_request_decision_114497(uuid,uuid,boolean) TO service_role;
+
 DO $post_114497$
 DECLARE
   v_rpc record;
@@ -526,6 +616,16 @@ BEGIN
     RAISE EXCEPTION USING errcode='55000',
       message='hotels_114497_post_install_gate_failed';
   END IF;
+
+  IF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid='hotels_public_booking_114497_private.decision_delivery'::regclass
+    AND relrowsecurity AND relforcerowsecurity)
+  OR NOT has_function_privilege('service_role','public.hotel_v2_service_claim_request_decision_114497(uuid)','EXECUTE')
+  OR has_function_privilege('anon','public.hotel_v2_service_claim_request_decision_114497(uuid)','EXECUTE')
+  OR has_function_privilege('authenticated','public.hotel_v2_service_claim_request_decision_114497(uuid)','EXECUTE')
+  OR NOT has_function_privilege('service_role','public.hotel_v2_service_finish_request_decision_114497(uuid,uuid,boolean)','EXECUTE')
+  OR has_function_privilege('anon','public.hotel_v2_service_finish_request_decision_114497(uuid,uuid,boolean)','EXECUTE')
+  OR has_function_privilege('authenticated','public.hotel_v2_service_finish_request_decision_114497(uuid,uuid,boolean)','EXECUTE')
+  THEN RAISE EXCEPTION 'hotels_114497_decision_service_acl_failed'; END IF;
 
   FOR v_rpc IN
     SELECT * FROM (VALUES
