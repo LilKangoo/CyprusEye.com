@@ -100,3 +100,39 @@ test('failed or inconsistent claim never invokes transport',async()=>{
  }
  assert.equal(sends,0);
 });
+
+
+// Execute only the new scoped Edge decision gate; no handler, JWT, or service client.
+const legacySrc=ts.createSourceFile('partner-fulfillment-action.ts',
+ fs.readFileSync('supabase/functions/partner-fulfillment-action/index.ts','utf8'),ts.ScriptTarget.Latest,true);
+const legacyDecl=legacySrc.statements.filter(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='legacyHotelRequestActionAllowed');
+assert.equal(legacyDecl.length,1);
+const lc=vm.createContext({});
+vm.runInContext(ts.transpileModule(legacyDecl[0].getText(legacySrc),{
+ compilerOptions:{target:ts.ScriptTarget.ES2020}
+}).outputText,lc);
+const PILOT='9b6d99a0-923a-4fbc-be54-c066e856e6ca';
+test('legacy Edge guard does not touch Cars, Trips, Transport, Shop or another hotel',async()=>{
+ let calls=0;
+ const sb={rpc:async()=>{calls++;throw Error('must not call');}};
+ for(const cat of ['cars','trips','transport','shop','']){
+   for(const action of ['accept','reject','mark_paid','send_deposit_email'])
+    assert.equal(await lc.legacyHotelRequestActionAllowed(sb,cat,PILOT,ORDER,action),true);
+ }
+ assert.equal(await lc.legacyHotelRequestActionAllowed(sb,'hotels',ATTEMPT,ORDER,'reject'),true);
+ assert.equal(calls,0);
+});
+test('pilot legacy Edge guard accepts only a valid scoped response and fails closed on RPC loss',async()=>{
+ const good={contract_version:'hotels_v2_legacy_request_access_114497_v1',fulfillment_id:ORDER,
+ action:'accept',managed:false,allowed:true};
+ const invoke=async response=>lc.legacyHotelRequestActionAllowed({rpc:async(name,args)=>{
+  assert.equal(name,'hotel_v2_service_legacy_request_access_114497');
+  assert.equal(args.p_fulfillment_id,ORDER);assert.equal(args.p_action,'accept');return response;
+ }},'hotels',PILOT,ORDER,'accept');
+ assert.equal(await invoke({data:good}),true);
+ assert.equal(await invoke({data:{...good,managed:true,allowed:false}}),false);
+ for(const data of [null,{...good,allowed:'true'},{...good,managed:null},{...good,fulfillment_id:ATTEMPT},{...good,action:'reject'}])
+   assert.equal(await invoke({data}),false);
+ assert.equal(await invoke({error:{code:'PGRST202'}}),false);
+ assert.equal(await lc.legacyHotelRequestActionAllowed({rpc:async()=>{throw Error('timeout');}},'hotels',PILOT,ORDER,'accept'),false);
+});
