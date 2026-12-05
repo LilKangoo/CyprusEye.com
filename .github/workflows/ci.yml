@@ -135,6 +135,9 @@ jobs:
       - name: Hotels V2 browser request-only acceptance (mocked RPC)
         run: npx playwright test --config=playwright.hotels114497.config.ts
 
+      - name: Hotels V2 paid booking browser acceptance (offline mocked RPC)
+        run: npx playwright test --config=playwright.hotels-paid-v1.config.ts
+
       - name: Check shared navigation
         run: npm run navigation:check
 
