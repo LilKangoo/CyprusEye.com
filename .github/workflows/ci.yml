@@ -6,6 +6,25 @@ on:
   pull_request:
 
 jobs:
+  hotels_ical_worker:
+    name: Hotels iCal / offline worker and parser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.4.5
+      - name: Run existing iCal transport, parser and RPC contracts without provider access
+        working-directory: supabase/functions/hotels-v2-external-calendar-sync
+        run: deno test --no-prompt --cached-only --allow-read=. core_test.ts index_test.ts static_test.ts
+
   tests:
     runs-on: ubuntu-24.04
     steps:
