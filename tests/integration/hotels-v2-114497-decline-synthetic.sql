@@ -102,11 +102,11 @@ BEGIN
  THEN RAISE EXCEPTION 'decline_side_effect_contract'; END IF;
 END $verify$;
 DO $mail_queue$
-DECLARE id uuid:=current_setting('synthetic.decline_order')::uuid;
+DECLARE v_order_id uuid:=current_setting('synthetic.decline_order')::uuid;
 BEGIN
- IF (SELECT count(*) FROM public.admin_notification_jobs WHERE record_id=id::text AND event='hotel_request_decision')<>1
- OR (SELECT count(*) FROM hotels_public_booking_114497_private.decision_delivery WHERE order_id=id AND decision='declined' AND state='queued')<>1
- OR EXISTS(SELECT 1 FROM public.admin_notification_jobs WHERE record_id=id::text AND payload::text LIKE '%@%')
+ IF (SELECT count(*) FROM public.admin_notification_jobs WHERE record_id=v_order_id::text AND event='hotel_request_decision')<>1
+ OR (SELECT count(*) FROM hotels_public_booking_114497_private.decision_delivery WHERE order_id=v_order_id AND decision='declined' AND state='queued')<>1
+ OR EXISTS(SELECT 1 FROM public.admin_notification_jobs WHERE record_id=v_order_id::text AND payload::text LIKE '%@%')
  THEN RAISE EXCEPTION 'decision_queue_contract'; END IF;
 END $mail_queue$;
 SET LOCAL ROLE authenticated;
