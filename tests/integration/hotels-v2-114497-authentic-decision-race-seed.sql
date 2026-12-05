@@ -22,8 +22,6 @@ BEGIN
  VALUES(bid,'9b6d99a0-923a-4fbc-be54-c066e856e6ca','2027-07-10','2027-07-12',
  'Synthetic Guest','guest@example.invalid',200,'pending');
  INSERT INTO hotels_public_booking_114497_private.request_orders(order_id) VALUES(oid);
- INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
- VALUES('99999999-9999-4999-8999-999999999993','40000000-0000-4000-8000-000000000001',
- 'hotels','9b6d99a0-923a-4fbc-be54-c066e856e6ca',bid,'pending_acceptance');
+ -- The synthetic booking INSERT trigger creates the corresponding fulfillment.
 END $seed$;
 COMMIT;

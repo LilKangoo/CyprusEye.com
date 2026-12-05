@@ -114,6 +114,17 @@ CREATE TABLE public.partner_service_fulfillments(
  accepted_at timestamptz,accepted_by uuid,contact_revealed_at timestamptz,
  rejected_at timestamptz,rejected_by uuid,rejected_reason text
 );
+-- SYNTHETIC-only representation of the pre-existing hotel booking -> fulfillment
+-- trigger. This does not claim to validate the production trigger.
+CREATE FUNCTION public.fixture_create_hotel_fulfillment() RETURNS trigger LANGUAGE plpgsql AS $f$
+BEGIN
+ INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
+ VALUES(NEW.id,'40000000-0000-4000-8000-000000000001','hotels',NEW.hotel_id,NEW.id,'pending_acceptance');
+ RETURN NEW;
+END $f$;
+CREATE TRIGGER fixture_create_hotel_fulfillment AFTER INSERT ON public.hotel_bookings
+FOR EACH ROW EXECUTE FUNCTION public.fixture_create_hotel_fulfillment();
+
 -- Minimal queue contract matching the real insert/default/unique-key shape.
 CREATE TABLE public.admin_notification_jobs(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),category text NOT NULL,event text NOT NULL,

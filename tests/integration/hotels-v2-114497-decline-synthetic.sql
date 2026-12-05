@@ -22,15 +22,13 @@ BEGIN
  PERFORM set_config('synthetic.decline_token',issued->>'lookup_token',true);
 END $guest$;
 RESET ROLE;
-INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
-SELECT '70000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',
- 'hotels','9b6d99a0-923a-4fbc-be54-c066e856e6ca',booking_id,'pending_acceptance'
-FROM hotels_public_booking_114494_private.orders WHERE id=current_setting('synthetic.decline_order')::uuid;
+UPDATE public.partner_service_fulfillments f SET id='70000000-0000-4000-8000-000000000001'
+FROM hotels_public_booking_114494_private.orders o WHERE f.booking_id=o.booking_id AND f.resource_type='hotels'
+AND o.id=current_setting('synthetic.decline_order')::uuid;
 -- Use a confirmed order from the earlier committed fixture, not a previous session GUC.
-INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
-SELECT '70000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001',
- 'hotels','9b6d99a0-923a-4fbc-be54-c066e856e6ca',booking_id,'pending_acceptance'
-FROM hotels_public_booking_114494_private.orders WHERE status='confirmed';
+UPDATE public.partner_service_fulfillments f SET id='70000000-0000-4000-8000-000000000003'
+FROM hotels_public_booking_114494_private.orders o WHERE f.booking_id=o.booking_id AND f.resource_type='hotels'
+AND o.status='confirmed';
 DO $confirmed$
 DECLARE x uuid;
 BEGIN
@@ -44,18 +42,37 @@ SELECT '70000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000
 FROM hotels_public_booking_114494_private.orders WHERE id=current_setting('synthetic.decline_order')::uuid;
 UPDATE public.partner_service_fulfillments SET status='awaiting_payment'
 WHERE id='70000000-0000-4000-8000-000000000002';
+-- The production shared relation is certified and must not receive new triggers.
+-- Test the service-only interlock used by the legacy Edge action.
+INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
+VALUES('70000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001','hotels',
+ '9b6d99a0-923a-4fbc-be54-c066e856e6ca','70000000-0000-4000-8000-000000000005','pending_acceptance');
+SET LOCAL ROLE service_role;
 DO $legacy$
-DECLARE s text;
+DECLARE act text; result jsonb;
 BEGIN
- FOREACH s IN ARRAY ARRAY['accepted','awaiting_payment','rejected'] LOOP
- BEGIN
-   UPDATE public.partner_service_fulfillments SET status=s WHERE id='70000000-0000-4000-8000-000000000001';
-   RAISE EXCEPTION 'legacy_decision_bypassed_native';
- EXCEPTION WHEN insufficient_privilege THEN
-   IF SQLERRM<>'hotels_114497_use_native_request_decision' THEN RAISE; END IF;
- END;
+ FOREACH act IN ARRAY ARRAY['accept','reject','mark_paid','send_deposit_email'] LOOP
+   result:=public.hotel_v2_service_legacy_request_access_114497('70000000-0000-4000-8000-000000000001',act);
+   IF result->'allowed' IS DISTINCT FROM 'false'::jsonb OR result->'managed' IS DISTINCT FROM 'true'::jsonb
+   THEN RAISE EXCEPTION 'pending_legacy_decision_allowed'; END IF;
+   result:=public.hotel_v2_service_legacy_request_access_114497('70000000-0000-4000-8000-000000000003',act);
+   IF result->'allowed' IS DISTINCT FROM to_jsonb(act<>'reject') OR result->'managed' IS DISTINCT FROM 'true'::jsonb
+   THEN RAISE EXCEPTION 'confirmed_legacy_action_inconsistent'; END IF;
+   result:=public.hotel_v2_service_legacy_request_access_114497('70000000-0000-4000-8000-000000000004',act);
+   IF result->'allowed' IS DISTINCT FROM 'true'::jsonb OR result->'managed' IS DISTINCT FROM 'false'::jsonb
+   THEN RAISE EXCEPTION 'historical_legacy_action_changed'; END IF;
  END LOOP;
 END $legacy$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+DO $legacy_acl$
+BEGIN
+ BEGIN
+  PERFORM public.hotel_v2_service_legacy_request_access_114497('70000000-0000-4000-8000-000000000001','accept');
+  RAISE EXCEPTION 'authenticated_service_guard_allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $legacy_acl$;
+RESET ROLE;
 -- Confirmed requests retain existing partner commission/payment lifecycle.
 UPDATE public.partner_service_fulfillments SET status='awaiting_payment'
 WHERE id='70000000-0000-4000-8000-000000000003';
@@ -101,6 +118,16 @@ BEGIN
  OR EXISTS(SELECT FROM public.hotel_booking_room_allocations)
  THEN RAISE EXCEPTION 'decline_side_effect_contract'; END IF;
 END $verify$;
+SET LOCAL ROLE service_role;
+DO $declined_legacy$
+DECLARE act text;
+BEGIN
+ FOREACH act IN ARRAY ARRAY['accept','reject','mark_paid','send_deposit_email'] LOOP
+  IF public.hotel_v2_service_legacy_request_access_114497('70000000-0000-4000-8000-000000000001',act)->'allowed'
+  IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'declined_legacy_action_allowed'; END IF;
+ END LOOP;
+END $declined_legacy$;
+RESET ROLE;
 DO $mail_queue$
 DECLARE v_order_id uuid:=current_setting('synthetic.decline_order')::uuid;
 BEGIN
@@ -143,6 +170,19 @@ BEGIN
  THEN RAISE EXCEPTION 'decision_delivery_once'; END IF;
 END $delivery$;
 RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $confirmed_delivery$
+DECLARE v_order uuid:=current_setting('synthetic.confirmed_order')::uuid;
+ receipt jsonb;
+BEGIN
+ receipt:=public.hotel_v2_service_claim_request_decision_114497(v_order);
+ IF receipt->>'state'<>'claimed' OR receipt->>'decision'<>'confirmed'
+ OR NOT public.hotel_v2_service_finish_request_decision_114497(v_order,(receipt->>'attempt_id')::uuid,false)
+ OR public.hotel_v2_service_claim_request_decision_114497(v_order)->>'state'<>'review_required'
+ THEN RAISE EXCEPTION 'confirmed_delivery_uncertain_not_preserved'; END IF;
+END $confirmed_delivery$;
+RESET ROLE;
+\echo CONFIRMED_AND_DECLINED_DECISION_DELIVERY=PASS
 \echo DECISION_QUEUE_AND_SERVICE_SINGLE_CLAIM=PASS
 SET LOCAL ROLE anon;
 DO $read$

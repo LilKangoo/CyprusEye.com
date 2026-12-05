@@ -57,6 +57,7 @@ BEGIN
   VALUES(order_id,req,hotels_public_booking_114494_private.quote_core(req),repeat('a',64));
   INSERT INTO hotels_public_booking_114494_private.orders(id,booking_id,mode,status,actor_id)
   VALUES(order_id,booking_id,'A','request_pending','30000000-0000-4000-8000-000000000001');
+  INSERT INTO hotels_public_booking_114497_private.request_orders(order_id) VALUES(order_id);
   INSERT INTO public.hotel_bookings
   (id,hotel_id,arrival_date,departure_date,customer_name,customer_email,total_price,status)
   VALUES(booking_id,'9b6d99a0-923a-4fbc-be54-c066e856e6ca',
