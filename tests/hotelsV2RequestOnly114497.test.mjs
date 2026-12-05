@@ -71,7 +71,7 @@ test('server rejects non-A booking and payment modes at every write step',()=>{
   assert.match(sql,/v_quote\.authority->>'mode' IS DISTINCT FROM 'A'/);
   assert.match(sql,/v_quote\.authority->'available' IS DISTINCT FROM 'true'::jsonb/);
   assert.match(sql,/v_result->'payment_required' IS DISTINCT FROM 'false'::jsonb/);
-  assert.match(sql,/v_result->>'status' NOT IN \('request_pending','confirmed'\)/);
+  assert.match(sql,/v_result->>'status' NOT IN \('request_pending','confirmed','declined'\)/);
   assert.match(sql,/hotels_public_booking_114494_private\.begin_core\(/);
   assert.match(sql,/hotels_public_booking_114494_private\.confirm_core\(/);
 });
@@ -220,4 +220,18 @@ test('Partner request inbox suppresses stale customer rows on workspace switches
   const gate=(partner.match(/if \(generation!==state\.generation \|\| state\.workspace!==workspace\) return;/g)||[]);
   assert.equal(gate.length,2,'must guard both success and error callbacks');
   assert.match(partner,/state\.pendingPartnerRequests=requests/);
+});
+
+test('native decline is scoped to new type A requests and cannot release confirmed inventory or change payment policy',()=>{
+ assert.match(sql,/CREATE FUNCTION public\.hotel_v2_partner_decline_request_114497/);
+ assert.match(sql,/JOIN hotels_public_booking_114497_private\.request_orders s ON s\.order_id=o\.id/);
+ assert.match(sql,/FOR UPDATE OF o/);
+ assert.match(sql,/v_order\.status IS DISTINCT FROM 'request_pending'/);
+ assert.match(sql,/v_order\.paid_at IS NOT NULL/);
+ assert.match(sql,/SET status='declined'/);
+ assert.match(sql,/UPDATE public\.hotel_bookings SET status='cancelled'/);
+ assert.match(sql,/WHERE id=v_f\.id/);
+ assert.match(sql,/OLD\.resource_type='hotels'/);
+ assert.match(sql,/hotels_114497_use_native_request_decision/);
+ assert.match(sql,/mode='A' AND status='declined'/);
 });

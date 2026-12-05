@@ -1,0 +1,101 @@
+\set ON_ERROR_STOP on
+-- Run ONLY after the isolated synthetic test. No native schema certification.
+BEGIN;
+UPDATE hotels_public_booking_114494_private.global_flag SET enabled=false;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN hold_id uuid;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN paid_at timestamptz;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN payment_id text;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN session_id text;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN transfer_id text;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN checkout_url text;
+ALTER TABLE hotels_public_booking_114494_private.orders ADD COLUMN confirmed_at timestamptz;
+CREATE TABLE hotels_public_booking_114494_private.payment_jobs(order_id uuid);
+CREATE TABLE public.hotel_booking_room_allocations(booking_id uuid);
+SET LOCAL ROLE anon;
+DO $guest$
+DECLARE issued jsonb;
+BEGIN
+ issued:=public.hotel_v2_public_create_request_quote_114497('{}'::jsonb);
+ PERFORM public.hotel_v2_public_begin_request_114497((issued->>'quote_id')::uuid,issued->>'lookup_token',
+ '{"name":"Synthetic Guest","email":"synthetic@example.invalid","lang":"pl"}'::jsonb);
+ PERFORM set_config('synthetic.decline_order',issued->>'quote_id',true);
+ PERFORM set_config('synthetic.decline_token',issued->>'lookup_token',true);
+END $guest$;
+RESET ROLE;
+INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
+SELECT '70000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',
+ 'hotels','9b6d99a0-923a-4fbc-be54-c066e856e6ca',booking_id,'pending_acceptance'
+FROM hotels_public_booking_114494_private.orders WHERE id=current_setting('synthetic.decline_order')::uuid;
+-- Deliberate same booking id for another product: guard must not touch it.
+INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
+SELECT '70000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',
+ 'cars','9b6d99a0-923a-4fbc-be54-c066e856e6ca',booking_id,'pending_acceptance'
+FROM hotels_public_booking_114494_private.orders WHERE id=current_setting('synthetic.decline_order')::uuid;
+UPDATE public.partner_service_fulfillments SET status='awaiting_payment'
+WHERE id='70000000-0000-4000-8000-000000000002';
+DO $legacy$
+DECLARE s text;
+BEGIN
+ FOREACH s IN ARRAY ARRAY['accepted','awaiting_payment','rejected'] LOOP
+ BEGIN
+   UPDATE public.partner_service_fulfillments SET status=s WHERE id='70000000-0000-4000-8000-000000000001';
+   RAISE EXCEPTION 'legacy_decision_bypassed_native';
+ EXCEPTION WHEN insufficient_privilege THEN
+   IF SQLERRM<>'hotels_114497_use_native_request_decision' THEN RAISE; END IF;
+ END;
+ END LOOP;
+END $legacy$;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='30000000-0000-4000-8000-000000000001';
+DO $decision$
+DECLARE p constant uuid:='40000000-0000-4000-8000-000000000001';
+ id uuid:=current_setting('synthetic.decline_order')::uuid;
+ first_receipt jsonb;
+BEGIN
+ BEGIN
+   PERFORM public.hotel_v2_partner_decline_request_114497(current_setting('hotels_synthetic.quote_id')::uuid,p,'No availability');
+   RAISE EXCEPTION 'confirmed_stay_declined';
+ EXCEPTION WHEN others THEN
+   IF SQLERRM NOT IN ('hotels_114497_decline_fulfillment_scope','hotels_114497_decline_not_pending_unpaid') THEN RAISE; END IF;
+ END;
+ PERFORM set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000002',true);
+ BEGIN
+   PERFORM public.hotel_v2_partner_decline_request_114497(id,p,'No availability');
+   RAISE EXCEPTION 'foreign_actor_declined';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'synthetic_membership_denied' THEN RAISE; END IF; END;
+ PERFORM set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000001',true);
+ first_receipt:=public.hotel_v2_partner_decline_request_114497(id,p,'No availability');
+ IF first_receipt->>'status'<>'declined' OR first_receipt->'payment_required' IS DISTINCT FROM 'false'::jsonb
+ OR public.hotel_v2_partner_decline_request_114497(id,p,'No availability') IS DISTINCT FROM first_receipt
+ THEN RAISE EXCEPTION 'decline_replay_failed'; END IF;
+ BEGIN
+   PERFORM public.hotel_v2_partner_accept_request_114497(id,p);
+   RAISE EXCEPTION 'declined_order_confirmed';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'hotels_114497_acceptance_denied' THEN RAISE; END IF; END;
+ IF jsonb_array_length(public.hotel_v2_partner_pending_requests_114497(p)->'requests')<>0
+ THEN RAISE EXCEPTION 'declined_still_pending'; END IF;
+END $decision$;
+RESET ROLE;
+DO $verify$
+BEGIN
+ IF (SELECT status FROM public.partner_service_fulfillments WHERE id='70000000-0000-4000-8000-000000000001')<>'rejected'
+ OR (SELECT status FROM public.partner_service_fulfillments WHERE id='70000000-0000-4000-8000-000000000002')<>'awaiting_payment'
+ OR (SELECT count(*) FROM public.partner_audit_log)<>1
+ OR (SELECT b.status FROM public.hotel_bookings b JOIN hotels_public_booking_114494_private.orders o ON o.booking_id=b.id
+     WHERE o.id=current_setting('synthetic.decline_order')::uuid)<>'cancelled'
+ OR EXISTS(SELECT FROM hotels_public_booking_114494_private.payment_jobs)
+ OR EXISTS(SELECT FROM public.hotel_booking_room_allocations)
+ THEN RAISE EXCEPTION 'decline_side_effect_contract'; END IF;
+END $verify$;
+SET LOCAL ROLE anon;
+DO $read$
+BEGIN
+ IF public.hotel_v2_public_begin_request_114497(current_setting('synthetic.decline_order')::uuid,current_setting('synthetic.decline_token'),
+ '{"name":"Synthetic Guest","email":"synthetic@example.invalid","lang":"pl"}'::jsonb)->>'status'<>'declined'
+ THEN RAISE EXCEPTION 'declined_receipt_lost'; END IF;
+END $read$;
+RESET ROLE;
+ROLLBACK;
+\echo DECLINE_ATOMIC_STATUS_AND_LEGACY_GUARD=PASS
+\echo OTHER_PRODUCT_STATUS_UNCHANGED=PASS
+\echo NATIVE_DECLINE_TRIGGER_INTEGRATION=NOT_TESTED

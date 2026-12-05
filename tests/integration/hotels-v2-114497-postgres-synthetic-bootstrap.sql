@@ -105,6 +105,17 @@ CREATE TABLE hotels_public_booking_114494_private.quotes(
 );
 CREATE TABLE hotels_public_booking_114494_private.orders(
  id uuid PRIMARY KEY,booking_id uuid,mode text,status text
+ CONSTRAINT orders_status_check CHECK (status IN ('request_pending','payment_pending','confirmed','payment_failed','expired','compensation_required','compensated'))
+);
+-- Synthetic shared relation; only the new hotel-scoped guard is tested here.
+CREATE TABLE public.partner_service_fulfillments(
+ id uuid PRIMARY KEY,partner_id uuid NOT NULL,resource_type text NOT NULL,
+ resource_id uuid,booking_id uuid NOT NULL,status text NOT NULL,
+ accepted_at timestamptz,accepted_by uuid,contact_revealed_at timestamptz,
+ rejected_at timestamptz,rejected_by uuid,rejected_reason text
+);
+CREATE TABLE public.partner_audit_log(
+ partner_id uuid,actor_user_id uuid,action text,entity_type text,entity_id uuid,metadata jsonb
 );
 
 -- Minimal, deliberately fake 114494 pricing logic for this DDL contract test.

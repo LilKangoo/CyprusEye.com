@@ -42,6 +42,59 @@ REVOKE ALL ON hotels_public_booking_114497_private.request_mode_gate
 INSERT INTO hotels_public_booking_114497_private.request_mode_gate(singleton,hotel_id)
 VALUES(true,'9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid);
 
+
+-- Extend only the existing private hotel-order state machine; historical states stay valid.
+-- Never treat a declined request as an expired or failed payment.
+DO $decline_predecessor$
+BEGIN
+ IF (SELECT pg_get_constraintdef(oid,true) FROM pg_constraint
+ WHERE conrelid='hotels_public_booking_114494_private.orders'::regclass
+ AND conname='orders_status_check' AND contype='c') IS DISTINCT FROM
+ 'CHECK (status = ANY (ARRAY[''request_pending''::text, ''payment_pending''::text, ''confirmed''::text, ''payment_failed''::text, ''expired''::text, ''compensation_required''::text, ''compensated''::text]))'
+ THEN RAISE EXCEPTION 'hotels_114497_order_status_predecessor_mismatch'; END IF;
+END $decline_predecessor$;
+ALTER TABLE hotels_public_booking_114494_private.orders
+ DROP CONSTRAINT orders_status_check,
+ ADD CONSTRAINT orders_status_check CHECK (
+ status IN ('request_pending','payment_pending','confirmed','payment_failed','expired','compensation_required','compensated')
+ OR (mode='A' AND status='declined'));
+
+-- Identify only new requests issued through this release, never historical orders.
+CREATE TABLE hotels_public_booking_114497_private.request_orders (
+ order_id uuid PRIMARY KEY REFERENCES hotels_public_booking_114494_private.orders(id)
+);
+ALTER TABLE hotels_public_booking_114497_private.request_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE hotels_public_booking_114497_private.request_orders FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON hotels_public_booking_114497_private.request_orders FROM PUBLIC,anon,authenticated,service_role;
+
+-- The shared legacy Partner panel may be used for existing commission/payment
+-- handling AFTER native confirmation. It may not independently decide a new
+-- type-A hotel request. Other resources and historical bookings are untouched.
+CREATE FUNCTION hotels_public_booking_114497_private.guard_legacy_fulfillment_decision()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog' AS $guard$
+DECLARE v_status text;
+BEGIN
+ SELECT o.status INTO v_status FROM hotels_public_booking_114494_private.orders o
+ JOIN hotels_public_booking_114497_private.request_orders s ON s.order_id=o.id
+ WHERE o.booking_id=OLD.booking_id AND o.mode='A';
+ IF NOT FOUND THEN RETURN NEW; END IF;
+ IF (NEW.status IN ('accepted','awaiting_payment') AND v_status<>'confirmed')
+ OR (NEW.status='rejected' AND v_status<>'declined')
+ OR (v_status='declined' AND NEW.status NOT IN ('rejected','closed')) THEN
+   RAISE EXCEPTION USING errcode='42501',message='hotels_114497_use_native_request_decision';
+ END IF;
+ RETURN NEW;
+END $guard$;
+REVOKE ALL ON FUNCTION hotels_public_booking_114497_private.guard_legacy_fulfillment_decision()
+FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER aa_hotels_114497_guard_legacy_fulfillment_decision
+BEFORE UPDATE OF status ON public.partner_service_fulfillments
+FOR EACH ROW WHEN (OLD.resource_type='hotels'
+ AND OLD.resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid
+ AND OLD.status IS DISTINCT FROM NEW.status)
+EXECUTE FUNCTION hotels_public_booking_114497_private.guard_legacy_fulfillment_decision();
+
 CREATE FUNCTION hotels_public_booking_114497_private.require_request_only()
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'pg_catalog','public','auth' AS $f$
@@ -213,6 +266,11 @@ BEGIN
     RAISE EXCEPTION USING errcode='42501',
       message='hotels_114497_request_only_mode_required';
   END IF;
+  -- Same order advisory key as authentic begin_core; no adoption of historical orders.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_quote_id::text,114494));
+  IF EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.orders WHERE id=p_quote_id)
+    AND NOT EXISTS(SELECT 1 FROM hotels_public_booking_114497_private.request_orders WHERE order_id=p_quote_id)
+  THEN RAISE EXCEPTION USING errcode='42501',message='hotels_114497_non_request_order'; END IF;
   v_result:=hotels_public_booking_114494_private.begin_core(
     p_quote_id,p_lookup_token,p_customer
   );
@@ -221,11 +279,13 @@ BEGIN
   IF v_result->>'mode' IS DISTINCT FROM 'A'
     OR v_result->>'order_id' IS DISTINCT FROM p_quote_id::text
     OR v_result->>'status' IS NULL
-    OR v_result->>'status' NOT IN ('request_pending','confirmed')
+    OR v_result->>'status' NOT IN ('request_pending','confirmed','declined')
     OR v_result->'payment_required' IS DISTINCT FROM 'false'::jsonb THEN
     RAISE EXCEPTION USING errcode='42501',
       message='hotels_114497_request_only_mode_changed';
   END IF;
+  INSERT INTO hotels_public_booking_114497_private.request_orders(order_id)
+    VALUES(p_quote_id) ON CONFLICT(order_id) DO NOTHING;
   RETURN v_result;
 END $f$;
 REVOKE ALL ON FUNCTION public.hotel_v2_public_begin_request_114497(uuid,text,jsonb)
@@ -348,6 +408,101 @@ REVOKE ALL ON FUNCTION public.hotel_v2_partner_accept_request_114497(uuid,uuid)
 GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_accept_request_114497(uuid,uuid)
   TO authenticated;
 
+
+-- Decline only a still-unpaid, unallocated, pending request issued by this release.
+-- A confirmation race is serialized using the same orders row lock as confirm_core.
+-- No refund, cancellation of confirmed stays, commission or payment-policy changes.
+CREATE FUNCTION public.hotel_v2_partner_decline_request_114497(
+ p_order_id uuid,p_partner_id uuid,p_reason text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','auth' AS $decline$
+DECLARE
+ v_order hotels_public_booking_114494_private.orders%rowtype;
+ v_booking public.hotel_bookings%rowtype;
+ v_f public.partner_service_fulfillments%rowtype;
+ v_reason text:=btrim(coalesce(p_reason,''));
+ v_result jsonb;
+ v_count integer;
+BEGIN
+ PERFORM hotels_public_booking_114497_private.require_request_only();
+ IF auth.uid() IS NULL OR p_order_id IS NULL OR p_partner_id IS NULL
+ OR length(v_reason) NOT BETWEEN 3 AND 500
+ THEN RAISE EXCEPTION USING errcode='22023',message='hotels_114497_invalid_decline'; END IF;
+ PERFORM public.hotel_v2_h3_2a_require_partner_membership(p_partner_id);
+ IF NOT EXISTS (
+   SELECT 1 FROM public.partner_resources r
+   JOIN public.hotel_partner_hotel_permissions p ON p.assignment_id=r.id
+   WHERE r.id='a082c085-a6ea-46fd-8548-c8d9c6ee2c34'::uuid
+     AND r.partner_id=p_partner_id AND p.partner_id=p_partner_id
+     AND r.resource_type='hotels'
+     AND r.resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid
+     AND p.hotel_id=r.resource_id AND p.has_mutation_capability AND p.process_bookings
+ ) THEN RAISE EXCEPTION USING errcode='42501',message='hotels_114497_decline_denied'; END IF;
+ SELECT o.* INTO v_order FROM hotels_public_booking_114494_private.orders o
+ JOIN hotels_public_booking_114497_private.request_orders s ON s.order_id=o.id
+ JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id
+ WHERE o.id=p_order_id AND o.mode='A'
+ AND q.authority->>'partner_id'=p_partner_id::text
+ AND q.authority->>'hotel_id'='9b6d99a0-923a-4fbc-be54-c066e856e6ca'
+ FOR UPDATE OF o;
+ IF NOT FOUND THEN RAISE EXCEPTION USING errcode='42501',message='hotels_114497_decline_denied'; END IF;
+ SELECT * INTO STRICT v_booking FROM public.hotel_bookings
+ WHERE id=v_order.booking_id AND hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca' FOR UPDATE;
+
+ -- Pilot currently has exactly one assigned Partner. Multiple or mismatched legacy
+ -- fulfillments must be reconciled, never silently rejected for another Partner.
+ PERFORM 1 FROM public.partner_service_fulfillments
+ WHERE resource_type='hotels' AND booking_id=v_booking.id ORDER BY id FOR UPDATE;
+ SELECT count(*) INTO v_count FROM public.partner_service_fulfillments
+ WHERE resource_type='hotels' AND booking_id=v_booking.id;
+ IF v_count<>1 THEN RAISE EXCEPTION 'hotels_114497_decline_fulfillment_scope'; END IF;
+ SELECT * INTO STRICT v_f FROM public.partner_service_fulfillments
+ WHERE resource_type='hotels' AND booking_id=v_booking.id
+ AND resource_id=v_booking.hotel_id AND partner_id=p_partner_id;
+ IF v_order.status='declined' THEN
+   IF v_booking.status IS DISTINCT FROM 'cancelled' OR v_f.status IS DISTINCT FROM 'rejected'
+   OR v_f.rejected_reason IS DISTINCT FROM v_reason
+   THEN RAISE EXCEPTION 'hotels_114497_decline_replay_conflict'; END IF;
+   RETURN hotels_public_booking_114494_private.status_core(p_order_id);
+ END IF;
+ IF v_order.status IS DISTINCT FROM 'request_pending'
+ OR v_booking.status IS DISTINCT FROM 'pending'
+ OR v_order.hold_id IS NOT NULL OR v_order.paid_at IS NOT NULL
+ OR v_order.payment_id IS NOT NULL OR v_order.session_id IS NOT NULL
+ OR v_order.transfer_id IS NOT NULL OR v_order.checkout_url IS NOT NULL
+ OR v_order.confirmed_at IS NOT NULL
+ OR v_f.status NOT IN ('pending_acceptance','closed')
+ OR v_f.accepted_at IS NOT NULL OR v_f.accepted_by IS NOT NULL
+ OR v_f.contact_revealed_at IS NOT NULL
+ OR EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.payment_jobs WHERE order_id=p_order_id)
+ OR EXISTS(SELECT 1 FROM public.hotel_booking_room_allocations WHERE booking_id=v_booking.id)
+ THEN RAISE EXCEPTION USING errcode='PT409',message='hotels_114497_decline_not_pending_unpaid'; END IF;
+
+ UPDATE hotels_public_booking_114494_private.orders SET status='declined' WHERE id=p_order_id;
+ UPDATE public.hotel_bookings SET status='cancelled' WHERE id=v_booking.id;
+ UPDATE public.partner_service_fulfillments
+ SET status='rejected',rejected_at=clock_timestamp(),rejected_by=auth.uid(),rejected_reason=v_reason
+ WHERE id=v_f.id;
+ INSERT INTO public.partner_audit_log(partner_id,actor_user_id,action,entity_type,entity_id,metadata)
+ VALUES(p_partner_id,auth.uid(),'fulfillment_rejected','service_fulfillment',v_f.id,
+ jsonb_build_object('resource_type','hotels','booking_id',v_booking.id,'reason',v_reason,'order_id',p_order_id));
+
+ v_result:=hotels_public_booking_114494_private.status_core(p_order_id);
+ IF v_result->>'status' IS DISTINCT FROM 'declined'
+ OR v_result->>'order_id' IS DISTINCT FROM p_order_id::text
+ OR v_result->>'mode' IS DISTINCT FROM 'A'
+ OR v_result->'payment_required' IS DISTINCT FROM 'false'::jsonb
+ OR (SELECT status FROM public.hotel_bookings WHERE id=v_booking.id) IS DISTINCT FROM 'cancelled'
+ OR (SELECT status FROM public.partner_service_fulfillments WHERE id=v_f.id) IS DISTINCT FROM 'rejected'
+ OR EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.payment_jobs WHERE order_id=p_order_id)
+ OR EXISTS(SELECT 1 FROM public.hotel_booking_room_allocations WHERE booking_id=v_booking.id)
+ THEN RAISE EXCEPTION 'hotels_114497_decline_postcondition'; END IF;
+ RETURN v_result;
+END $decline$;
+REVOKE ALL ON FUNCTION public.hotel_v2_partner_decline_request_114497(uuid,uuid,text)
+FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_decline_request_114497(uuid,uuid,text) TO authenticated;
+
 DO $post_114497$
 DECLARE
   v_rpc record;
@@ -380,7 +535,8 @@ BEGIN
       ('public.hotel_v2_public_create_request_quote_114497(jsonb)',true),
       ('public.hotel_v2_public_begin_request_114497(uuid,text,jsonb)',true),
       ('public.hotel_v2_partner_pending_requests_114497(uuid)',false),
-      ('public.hotel_v2_partner_accept_request_114497(uuid,uuid)',false)
+      ('public.hotel_v2_partner_accept_request_114497(uuid,uuid)',false),
+      ('public.hotel_v2_partner_decline_request_114497(uuid,uuid,text)',false)
     ) AS expected(signature,anon_allowed)
   LOOP
     v_oid:=to_regprocedure(v_rpc.signature);

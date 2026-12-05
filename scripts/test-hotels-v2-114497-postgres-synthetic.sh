@@ -97,6 +97,7 @@ docker exec -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1   -U postgres -d 
 
 run_sql "EXACT TRACKED 114497 MIGRATION" "$MIGRATION"
 run_sql "AUTH, ACL AND A-ONLY ROUTE ASSERTIONS" "$ASSERT"
+run_sql "SCOPED DECLINE, LEGACY INTERLOCK AND TERMINAL STATUS" "$ROOT/tests/integration/hotels-v2-114497-decline-synthetic.sql"
 
 # The real-schema gate must reject an empty predecessor before any writes.
 docker exec -u postgres "$CTR" createdb -U postgres hotels114497_rehearsal
