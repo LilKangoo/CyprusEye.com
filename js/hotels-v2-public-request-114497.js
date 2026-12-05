@@ -22,6 +22,7 @@
       price: 'Estimated total', preview: 'Check availability and price',
       submit: 'Send request to the Hotel Partner', pending: 'Your request was received and awaits Partner confirmation.',
       confirmed: 'Your request is confirmed.', unavailable: 'These dates are not currently available.',
+      declined: 'The Hotel Partner declined your request.', checkStatus: 'Check request status', statusUnavailable: 'The current status could not be verified. Check again.',
       needPreview: 'Check the price and dates first.', quoteChanged: 'Price or availability changed. Review your dates.',
       disabled: 'Request booking is currently unavailable.', network: 'The submission result is uncertain. Do not retry automatically.',
       reference: 'Request reference', extras: 'Optional extras', error: 'Unable to complete the request.',
@@ -36,6 +37,7 @@
       price: 'Szacunkowa suma', preview: 'Sprawdź dostępność i cenę',
       submit: 'Wyślij zapytanie do Partnera', pending: 'Zapytanie zostało przyjęte i oczekuje na potwierdzenie Partnera.',
       confirmed: 'Twoje zapytanie zostało potwierdzone.', unavailable: 'Te terminy nie są obecnie dostępne.',
+      declined: 'Partner hotelu odrzucił Twoje zapytanie.', checkStatus: 'Sprawdź status zapytania', statusUnavailable: 'Nie udało się sprawdzić aktualnego statusu. Spróbuj ponownie.',
       needPreview: 'Najpierw sprawdź cenę i daty.', quoteChanged: 'Zmieniła się cena lub dostępność. Sprawdź daty ponownie.',
       disabled: 'Wysyłanie zapytań jest obecnie niedostępne.', network: 'Nie znamy wyniku wysłania. Nie ponawiaj automatycznie.',
       reference: 'Numer zapytania', extras: 'Dodatkowe opcje', error: 'Nie udało się wysłać zapytania.',
@@ -50,6 +52,7 @@
       price: 'מחיר משוער', preview: 'בדיקת זמינות ומחיר',
       submit: 'שליחת בקשה לשותף המלון', pending: 'הבקשה התקבלה וממתינה לאישור השותף.',
       confirmed: 'הבקשה אושרה.', unavailable: 'התאריכים אינם זמינים כעת.',
+      declined: 'שותף המלון דחה את הבקשה שלך.', checkStatus: 'בדיקת מצב הבקשה', statusUnavailable: 'לא ניתן לאמת את המצב הנוכחי. יש לבדוק שוב.',
       needPreview: 'בדקו תחילה את התאריכים והמחיר.', quoteChanged: 'המחיר או הזמינות השתנו. בדקו שוב.',
       disabled: 'שליחת בקשות אינה זמינה כעת.', network: 'תוצאת השליחה אינה ידועה. אין לשלוח שוב באופן אוטומטי.',
       reference: 'מספר בקשה', extras: 'תוספות', error: 'לא ניתן לשלוח את הבקשה.',
@@ -221,6 +224,7 @@
           <div role="status" aria-live="polite" data-request-feedback></div>
           <button type="button" class="btn-primary" data-request-preview>${safeHtml(copy.preview)}</button>
           <button type="submit" class="btn-primary" data-request-submit disabled>${safeHtml(copy.submit)}</button>
+          <button type="button" class="btn-primary" data-request-status hidden>${safeHtml(copy.checkStatus)}</button>
         </div>
       </form>
     `;
@@ -229,13 +233,34 @@
     const feedback=section.querySelector('[data-request-feedback]');
     const previewButton=section.querySelector('[data-request-preview]');
     const submitButton=section.querySelector('[data-request-submit]');
+    const statusButton=section.querySelector('[data-request-status]');
     const agesWrap=section.querySelector('[data-children-ages]');
     const roomWrap=section.querySelector('[data-request-room-wrap]');
     let verified=null;
     let verifiedQuote=null,revision=0;
     let submitting=false;
-    let finalized=false;
+    let finalized=false,receiptLookup=null;
     function message(text) { feedback.textContent=String(text); }
+    function validReceipt(value,id){
+      return value?.order_id===id&&value.mode==='A'&&value.payment_required===false
+        &&['request_pending','confirmed','declined'].includes(value.status);
+    }
+    function statusMessage(value){
+      return (value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
+        +' '+copy.reference+': '+value.order_id;
+    }
+    statusButton.addEventListener('click',async()=>{
+      if(!finalized||!receiptLookup||submitting||statusButton.disabled)return;
+      statusButton.disabled=true;
+      try{
+        const result=await call(client,RPC.status,{
+          p_order_id:receiptLookup.id,p_lookup_token:receiptLookup.token
+        });
+        if(!validReceipt(result,receiptLookup.id))throw new Error('INVALID_RECEIPT');
+        message(statusMessage(result));
+      }catch(_){message(copy.statusUnavailable+' '+copy.reference+': '+receiptLookup.id);}
+      finally{statusButton.disabled=false;}
+    });
     function invalidate(){if(finalized)return;revision++;verified=null;verifiedQuote=null;submitButton.disabled=true;message('');}
     function refresh() {
       invalidate();
@@ -304,17 +329,18 @@
           email:String(form.elements.email.value||'').trim(),
           lang:locale
         };
+        receiptLookup={id:issued.quote_id,token:issued.lookup_token};
         beginAttempted=true;
         const status=await call(client,RPC.begin,{
           p_quote_id:issued.quote_id,
           p_lookup_token:issued.lookup_token,
           p_customer:customer
         });
-        if(status?.mode!=='A'||!['request_pending','confirmed'].includes(status.status)
+        if(status?.mode!=='A'||!['request_pending','confirmed','declined'].includes(status.status)
           ||status.payment_required!==false||status.order_id!==issued.quote_id)
           throw new Error('INVALID_RECEIPT');
         finalized=true;
-        message((status.status==='confirmed'?copy.confirmed:copy.pending)+' '+copy.reference+': '+status.order_id);
+        message(statusMessage(status));
       }catch(error){
         if (beginAttempted && issued?.quote_id) {
           // Read-only lookup is safe; never retry the booking write automatically.
@@ -327,10 +353,10 @@
             });
             if(status?.order_id===issued.quote_id && status?.mode==='A'
               && status.payment_required===false
-              && ['request_pending','confirmed'].includes(status.status)) resolved=status;
+              && ['request_pending','confirmed','declined'].includes(status.status)) resolved=status;
           } catch (_) { /* Preserve an uncertain result without replay. */ }
           message(resolved
-            ? (resolved.status==='confirmed'?copy.confirmed:copy.pending)+' '+copy.reference+': '+resolved.order_id
+            ? statusMessage(resolved)
             : copy.network+' '+copy.reference+': '+issued.quote_id);
         } else {
           // No begin mutation was attempted, so a fresh Preview is safe.
@@ -341,6 +367,7 @@
         verified=null;verifiedQuote=null;
         previewButton.disabled=finalized;
         inputs.forEach(input=>{input.disabled=finalized;});
+        statusButton.hidden=!finalized||!receiptLookup;
       }
     });
     refresh();

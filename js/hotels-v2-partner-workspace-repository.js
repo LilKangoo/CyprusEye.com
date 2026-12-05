@@ -31,6 +31,7 @@
     submitExternalCalendarProposal114493: 'hotel_v2_partner_apply_external_calendar_plan_114493',
     pendingRequests114497: 'hotel_v2_partner_pending_requests_114497',
     acceptRequest114497: 'hotel_v2_partner_accept_request_114497',
+    declineRequest114497: 'hotel_v2_partner_decline_request_114497',
   });
 
   const reviewedPlans = new Map();
@@ -494,7 +495,27 @@
     return Object.freeze(value);
   }
 
+  async function declineRequest114497(partnerId,hotelId,orderId,reason) {
+    const {partner,hotel}=requireRequestOnlyPartner(partnerId,hotelId);
+    const order=exactUuid(orderId,'order_id');
+    const cleanReason=typeof reason==='string'?reason.trim():'';
+    if(cleanReason.length<3||cleanReason.length>500) throw new Error('Invalid decline reason.');
+    const allowed=currentRequestOnlyOrders.get(partner+':'+hotel);
+    if(!allowed?.has(order)) throw new Error('Refresh the exact request inbox before declining.');
+    allowed.delete(order);
+    const value=await call(RPC.declineRequest114497,{
+      p_order_id:order,p_partner_id:partner,p_reason:cleanReason,
+    },'booking_requests');
+    if(!value||value.order_id!==order||value.mode!=='A'||value.status!=='declined'||value.payment_required!==false){
+      const error=new Error('Decline returned an unverifiable receipt. Reload the inbox; no retry was sent.');
+      error.saveSucceeded=true;
+      throw error;
+    }
+    return Object.freeze(value);
+  }
+
   function clearReviewedPlans() {
+    currentRequestOnlyOrders.clear();
     reviewedPlans.clear();
     reviewedExternalCalendarPlans.clear();
     reviewedSevenArchesPricingPlans.clear();
@@ -506,6 +527,7 @@
     getBookingsPaymentsPresentation,
     listPendingRequests114497,
     acceptRequest114497,
+    declineRequest114497,
     previewContentPlan: (draft) => preview('content', draft),
     applyContentPlan: (plan, correlationId, idempotencyKey) => apply('content', plan, correlationId, idempotencyKey),
     previewPricingPlan: (draft) => preview('pricing', draft),

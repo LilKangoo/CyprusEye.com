@@ -8,7 +8,7 @@ const ROOM_A = '11111111-1111-4111-8111-111111111111';
 const ROOM_B = '22222222-2222-4222-8222-222222222222';
 const ORDER = '33333333-3333-4333-8333-333333333333';
 
-for (const scenario of ['assigned','denied','lost-response'] as const)
+for (const scenario of ['assigned','denied','lost-response','declined','decline-lost-response'] as const)
 test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
   const dto=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
   dto.assignment.capabilities.process_bookings=true;
@@ -33,6 +33,11 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
         if(scenario==='lost-response') throw new Error('network timeout');
         return {data:{mode:'A',status:'confirmed',payment_required:false,order_id:order}};
       }
+      if(name==='hotel_v2_partner_decline_request_114497'&&args.p_order_id===order&&args.p_partner_id===dto.partner.id&&args.p_reason==='No availability'&&scenario.startsWith('decline')){
+        pending=false;
+        if(scenario==='decline-lost-response')throw new Error('network timeout');
+        return {data:{mode:'A',status:'declined',payment_required:false,order_id:order}};
+      }
       return {error:{code:'PGRST202',message:'optional read unavailable'}};
     }});
   },{dto,scenario,order:ORDER});
@@ -48,11 +53,18 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
     await expect(page.locator('[data-phw-request-accept]')).toHaveCount(0);
   }else{
     await expect(inbox).toContainText(ORDER); await expect(inbox).toContainText('guest@example.invalid');
-    page.once('dialog',dialog=>dialog.accept()); await inbox.locator('[data-phw-request-accept]').click();
+    if(scenario.startsWith('decline')){
+      page.once('dialog',dialog=>dialog.accept('No availability'));
+      await inbox.locator('[data-phw-request-decline]').click();
+    }else{
+      page.once('dialog',dialog=>dialog.accept());
+      await inbox.locator('[data-phw-request-accept]').click();
+    }
     await expect(inbox).not.toContainText(ORDER);
   }
   const calls:string[]=await page.evaluate(()=>(window as any).__calls);
-  expect(calls.filter(n=>n==='hotel_v2_partner_accept_request_114497')).toHaveLength(scenario==='denied'?0:1);
+  expect(calls.filter(n=>n==='hotel_v2_partner_accept_request_114497')).toHaveLength(scenario==='denied'||scenario.startsWith('decline')?0:1);
+  expect(calls.filter(n=>n==='hotel_v2_partner_decline_request_114497')).toHaveLength(scenario.startsWith('decline')?1:0);
 });
 
 async function mountMock(page: import('@playwright/test').Page, options: {
@@ -62,6 +74,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
   childAge?: number;
   drift?: boolean;
   wrongReceipt?: boolean;
+  statusAfterSubmit?: 'declined'|'confirmed';
 } = {}) {
   await page.setContent('<!doctype html><html><body><main id="mount"></main></body></html>');
   await page.addScriptTag({ path: 'js/hotels-v2-public-request-114497.js' });
@@ -112,7 +125,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
             return { data:{ order_id:params.wrongReceipt?roomB:order, mode:'A',status:'request_pending',
               payment_required:false }, error:null };
           case 'hotel_v2_public_booking_status_114494':
-            return { data:{ order_id:order, mode:'A',status:'request_pending',
+            return { data:{ order_id:order, mode:'A',status:params.statusAfterSubmit||'request_pending',
               payment_required:false }, error:null };
           default:
             return { data:null,error:{code:'PGRST202',message:'unsupported test RPC'} };
@@ -195,4 +208,19 @@ test('Hebrew view is RTL and child minimum age follows server policy', async ({ 
   await enterDates(page);
   await page.locator('[data-request-preview]').click();
   await expect(page.locator('[data-request-submit]')).toBeDisabled();
+});
+
+test('guest refreshes current request status without replay or exposed lookup token',async({page})=>{
+  await mountMock(page,{lang:'pl',statusAfterSubmit:'declined'});
+  await enterDates(page);
+  await page.locator('[data-request-preview]').click();
+  await page.locator('[data-request-submit]').click();
+  await expect(page.locator('[data-request-status]')).toBeVisible();
+  await page.locator('[data-request-status]').click();
+  await expect(page.locator('[data-request-feedback]')).toContainText('odrzucił');
+  await expect(page.locator('[data-request-submit]')).toBeDisabled();
+  const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
+  expect(calls.filter(n=>n==='hotel_v2_public_begin_request_114497')).toHaveLength(1);
+  expect(calls.filter(n=>n==='hotel_v2_public_booking_status_114494')).toHaveLength(1);
+  expect(await page.locator('[data-request-feedback]').innerText()).not.toContain('a'.repeat(64));
 });
