@@ -26,6 +26,17 @@ INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,reso
 SELECT '70000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',
  'hotels','9b6d99a0-923a-4fbc-be54-c066e856e6ca',booking_id,'pending_acceptance'
 FROM hotels_public_booking_114494_private.orders WHERE id=current_setting('synthetic.decline_order')::uuid;
+-- Use a confirmed order from the earlier committed fixture, not a previous session GUC.
+INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
+SELECT '70000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001',
+ 'hotels','9b6d99a0-923a-4fbc-be54-c066e856e6ca',booking_id,'pending_acceptance'
+FROM hotels_public_booking_114494_private.orders WHERE status='confirmed';
+DO $confirmed$
+DECLARE x uuid;
+BEGIN
+ SELECT id INTO STRICT x FROM hotels_public_booking_114494_private.orders WHERE status='confirmed';
+ PERFORM set_config('synthetic.confirmed_order',x::text,true);
+END $confirmed$;
 -- Deliberate same booking id for another product: guard must not touch it.
 INSERT INTO public.partner_service_fulfillments(id,partner_id,resource_type,resource_id,booking_id,status)
 SELECT '70000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',
@@ -45,6 +56,9 @@ BEGIN
  END;
  END LOOP;
 END $legacy$;
+-- Confirmed requests retain existing partner commission/payment lifecycle.
+UPDATE public.partner_service_fulfillments SET status='awaiting_payment'
+WHERE id='70000000-0000-4000-8000-000000000003';
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claim.sub='30000000-0000-4000-8000-000000000001';
 DO $decision$
@@ -53,10 +67,10 @@ DECLARE p constant uuid:='40000000-0000-4000-8000-000000000001';
  first_receipt jsonb;
 BEGIN
  BEGIN
-   PERFORM public.hotel_v2_partner_decline_request_114497(current_setting('hotels_synthetic.quote_id')::uuid,p,'No availability');
+   PERFORM public.hotel_v2_partner_decline_request_114497(current_setting('synthetic.confirmed_order')::uuid,p,'No availability');
    RAISE EXCEPTION 'confirmed_stay_declined';
- EXCEPTION WHEN others THEN
-   IF SQLERRM NOT IN ('hotels_114497_decline_fulfillment_scope','hotels_114497_decline_not_pending_unpaid') THEN RAISE; END IF;
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN
+   IF SQLERRM<>'hotels_114497_decline_not_pending_unpaid' THEN RAISE; END IF;
  END;
  PERFORM set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000002',true);
  BEGIN
