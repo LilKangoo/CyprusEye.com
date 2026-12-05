@@ -231,7 +231,8 @@ test('native decline is scoped to new type A requests and cannot release confirm
  assert.match(sql,/SET status='declined'/);
  assert.match(sql,/UPDATE public\.hotel_bookings SET status='cancelled'/);
  assert.match(sql,/WHERE id=v_f\.id/);
- assert.match(sql,/OLD\.resource_type='hotels'/);
- assert.match(sql,/hotels_114497_use_native_request_decision/);
+ assert.match(sql,/CREATE FUNCTION public\.hotel_v2_service_legacy_request_access_114497/);
+ assert.doesNotMatch(sql,/CREATE TRIGGER[\s\S]{0,200}ON public\.partner_service_fulfillments/);
+ assert.match(sql,/hotels_114497_acceptance_fulfillment_conflict/);
  assert.match(sql,/mode='A' AND status='declined'/);
 });

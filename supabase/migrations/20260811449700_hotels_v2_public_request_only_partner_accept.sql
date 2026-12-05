@@ -67,33 +67,34 @@ ALTER TABLE hotels_public_booking_114497_private.request_orders ENABLE ROW LEVEL
 ALTER TABLE hotels_public_booking_114497_private.request_orders FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON hotels_public_booking_114497_private.request_orders FROM PUBLIC,anon,authenticated,service_role;
 
--- The shared legacy Partner panel may be used for existing commission/payment
--- handling AFTER native confirmation. It may not independently decide a new
--- type-A hotel request. Other resources and historical bookings are untouched.
-CREATE FUNCTION hotels_public_booking_114497_private.guard_legacy_fulfillment_decision()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path TO 'pg_catalog' AS $guard$
-DECLARE v_status text;
+-- Preserve the exact historical catalog: do not add a trigger, policy or
+-- constraint to public.partner_service_fulfillments. Ordinary Partners have
+-- only SELECT under its existing RLS; their service-role Edge action calls
+-- this private-order interlock before any existing mutation or payment path.
+-- Install with pilot OFF, deploy and verify the scoped Edge guard, then enable.
+CREATE FUNCTION public.hotel_v2_service_legacy_request_access_114497(
+ p_fulfillment_id uuid,p_action text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','auth' AS $legacy$
+DECLARE f public.partner_service_fulfillments%rowtype;
+ v_status text;
 BEGIN
+ IF p_action IS NULL OR p_action NOT IN ('accept','reject','mark_paid','send_deposit_email') THEN
+   RAISE EXCEPTION USING errcode='22023',message='hotels_114497_invalid_legacy_action'; END IF;
+ SELECT * INTO f FROM public.partner_service_fulfillments WHERE id=p_fulfillment_id
+ AND resource_type='hotels' AND resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid;
+ IF NOT FOUND THEN RAISE EXCEPTION USING errcode='42501',message='hotels_114497_legacy_scope_denied'; END IF;
  SELECT o.status INTO v_status FROM hotels_public_booking_114494_private.orders o
  JOIN hotels_public_booking_114497_private.request_orders s ON s.order_id=o.id
- WHERE o.booking_id=OLD.booking_id AND o.mode='A';
- IF NOT FOUND THEN RETURN NEW; END IF;
- IF (NEW.status IN ('accepted','awaiting_payment') AND v_status<>'confirmed')
- OR (NEW.status='rejected' AND v_status<>'declined')
- OR (v_status='declined' AND NEW.status NOT IN ('rejected','closed')) THEN
-   RAISE EXCEPTION USING errcode='42501',message='hotels_114497_use_native_request_decision';
- END IF;
- RETURN NEW;
-END $guard$;
-REVOKE ALL ON FUNCTION hotels_public_booking_114497_private.guard_legacy_fulfillment_decision()
+ WHERE o.booking_id=f.booking_id AND o.mode='A';
+ RETURN jsonb_build_object('contract_version','hotels_v2_legacy_request_access_114497_v1',
+ 'fulfillment_id',f.id,'action',p_action,'managed',v_status IS NOT NULL,
+ 'allowed',CASE WHEN v_status IS NULL THEN true
+ WHEN v_status='confirmed' AND p_action IN ('accept','mark_paid','send_deposit_email') THEN true ELSE false END);
+END $legacy$;
+REVOKE ALL ON FUNCTION public.hotel_v2_service_legacy_request_access_114497(uuid,text)
 FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER aa_hotels_114497_guard_legacy_fulfillment_decision
-BEFORE UPDATE OF status ON public.partner_service_fulfillments
-FOR EACH ROW WHEN (OLD.resource_type='hotels'
- AND OLD.resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid
- AND OLD.status IS DISTINCT FROM NEW.status)
-EXECUTE FUNCTION hotels_public_booking_114497_private.guard_legacy_fulfillment_decision();
+GRANT EXECUTE ON FUNCTION public.hotel_v2_service_legacy_request_access_114497(uuid,text) TO service_role;
 
 CREATE FUNCTION hotels_public_booking_114497_private.require_request_only()
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER
@@ -338,6 +339,7 @@ BEGIN
       b.customer_email,b.total_price,
       q.authority->'allocation' AS room_allocation
     FROM hotels_public_booking_114494_private.orders o
+    JOIN hotels_public_booking_114497_private.request_orders s ON s.order_id=o.id
     JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id
     JOIN public.hotel_bookings b ON b.id=o.booking_id
     WHERE o.mode='A' AND o.status='request_pending'
@@ -366,6 +368,8 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'pg_catalog','public','auth' AS $f$
 DECLARE
   v_result jsonb;
+  v_order hotels_public_booking_114494_private.orders%rowtype;
+  v_f public.partner_service_fulfillments%rowtype;
 BEGIN
   PERFORM hotels_public_booking_114497_private.require_request_only();
   IF auth.uid() IS NULL OR p_order_id IS NULL OR p_partner_id IS NULL THEN
@@ -382,15 +386,31 @@ BEGIN
       AND r.resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid
       AND p.hotel_id=r.resource_id
       AND p.has_mutation_capability AND p.process_bookings
-  ) OR NOT EXISTS(
-    SELECT 1 FROM hotels_public_booking_114494_private.orders o
-    JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id
-    WHERE o.id=p_order_id AND o.mode='A'
-      AND q.authority->>'partner_id'=p_partner_id::text
-      AND o.status IN ('request_pending','confirmed')
   ) THEN
     RAISE EXCEPTION USING errcode='42501',
       message='hotels_114497_acceptance_denied';
+  END IF;
+  SELECT o.* INTO v_order FROM hotels_public_booking_114494_private.orders o
+  JOIN hotels_public_booking_114497_private.request_orders s ON s.order_id=o.id
+  JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id
+  WHERE o.id=p_order_id AND o.mode='A' AND q.authority->>'partner_id'=p_partner_id::text
+    AND q.authority->>'hotel_id'='9b6d99a0-923a-4fbc-be54-c066e856e6ca'
+  FOR UPDATE OF o;
+  IF NOT FOUND OR v_order.status NOT IN ('request_pending','confirmed') THEN
+    RAISE EXCEPTION USING errcode='42501',message='hotels_114497_acceptance_denied';
+  END IF;
+  IF v_order.status='request_pending' THEN
+    PERFORM 1 FROM public.partner_service_fulfillments WHERE resource_type='hotels'
+      AND booking_id=v_order.booking_id ORDER BY id FOR UPDATE;
+    IF (SELECT count(*) FROM public.partner_service_fulfillments WHERE resource_type='hotels' AND booking_id=v_order.booking_id)<>1 THEN
+      RAISE EXCEPTION USING errcode='PT409',message='hotels_114497_acceptance_fulfillment_scope'; END IF;
+    SELECT * INTO v_f FROM public.partner_service_fulfillments WHERE resource_type='hotels'
+      AND booking_id=v_order.booking_id AND resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid
+      AND partner_id=p_partner_id;
+    IF NOT FOUND OR v_f.status IS DISTINCT FROM 'pending_acceptance' OR v_f.accepted_at IS NOT NULL
+      OR v_f.accepted_by IS NOT NULL OR v_f.rejected_at IS NOT NULL OR v_f.rejected_by IS NOT NULL
+      OR v_f.contact_revealed_at IS NOT NULL THEN
+      RAISE EXCEPTION USING errcode='PT409',message='hotels_114497_acceptance_fulfillment_conflict'; END IF;
   END IF;
   PERFORM hotels_public_booking_114494_private.confirm_core(p_order_id);
   v_result:=hotels_public_booking_114494_private.status_core(p_order_id);
@@ -617,6 +637,10 @@ BEGIN
       message='hotels_114497_post_install_gate_failed';
   END IF;
 
+  IF NOT has_function_privilege('service_role','public.hotel_v2_service_legacy_request_access_114497(uuid,text)','EXECUTE')
+    OR has_function_privilege('anon','public.hotel_v2_service_legacy_request_access_114497(uuid,text)','EXECUTE')
+    OR has_function_privilege('authenticated','public.hotel_v2_service_legacy_request_access_114497(uuid,text)','EXECUTE')
+  THEN RAISE EXCEPTION 'hotels_114497_legacy_service_acl_failed'; END IF;
   IF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid='hotels_public_booking_114497_private.decision_delivery'::regclass
     AND relrowsecurity AND relforcerowsecurity)
   OR NOT has_function_privilege('service_role','public.hotel_v2_service_claim_request_decision_114497(uuid)','EXECUTE')

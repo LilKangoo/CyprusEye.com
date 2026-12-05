@@ -10,7 +10,7 @@ type TransportRejectCode =
   | "route_not_supported"
   | "other";
 
-const PARTNER_FULFILLMENT_ACTION_VERSION = "2026-06-01-transport-deposit-hotfix";
+const PARTNER_FULFILLMENT_ACTION_VERSION = "2026-12-05-hotels-v2-scoped-decision";
 
 type PartnerFulfillmentActionRequest = {
   fulfillment_id?: string;
@@ -1509,6 +1509,17 @@ async function sendCustomerConfirmedEmail(orderId: string) {
   }
 }
 
+// A non-pilot product never invokes this RPC. A missing, malformed or denied
+// pilot response cannot fall through to the historical mutation path.
+async function legacyHotelRequestActionAllowed(supabase: any, category: string, resourceId: string, fulfillmentId: string, action: string): Promise<boolean> {
+  if(category!=="hotels" || resourceId!=="9b6d99a0-923a-4fbc-be54-c066e856e6ca") return true;
+  try {
+    const {data,error}=await supabase.rpc("hotel_v2_service_legacy_request_access_114497",{p_fulfillment_id:fulfillmentId,p_action:action});
+    return !error && data?.contract_version==="hotels_v2_legacy_request_access_114497_v1"
+      && data.fulfillment_id===fulfillmentId && data.action===action
+      && typeof data.managed==="boolean" && data.allowed===true;
+  }catch(_){return false;}
+}
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: buildCorsHeaders(req) });
@@ -1668,6 +1679,12 @@ serve(async (req) => {
     return new Response(JSON.stringify({ error: "Partner suspended" }), {
       status: 403,
       headers: { ...buildCorsHeaders(req), "Content-Type": "application/json" },
+    });
+  }
+
+  if (!(await legacyHotelRequestActionAllowed(supabase,serviceCategory,String(fulfillment.resource_id||""),fulfillmentId,action))) {
+    return new Response(JSON.stringify({ok:false,code:"hotels_114497_use_native_request_decision",error:"Use the Hotel V2 request workspace for this booking."}),{
+      status:409,headers:{...buildCorsHeaders(req),"Content-Type":"application/json"}
     });
   }
 
