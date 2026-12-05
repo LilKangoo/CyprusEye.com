@@ -61,6 +61,11 @@
       calendarProviderNote: 'All provider options use an ICS export URL. Provider is saved separately from the source code.',
       wizardTitle: "Connect a calendar — guided setup",
       wizardIntro: "First send a request to Admin. After approval, add the private export URL. This does not turn on synchronization or booking.",
+      wizardIntroDirect: "Add a calendar source to your assigned Hotel without individual Admin approval. Next set the private URL, enable the source and sync. Bookings stay OFF.",
+      wizardAirbnbDirect: "Airbnb: Calendar → your listing → Availability → Connect calendars → Connect to another website → copy the export link. Set this private URL on the new source card after saving.",
+      wizardNextDirect: "After saving: Set URL → Enable → Run manual sync. The source is connected only after a successful health check and imported day blocks.",
+      wizardSubmitDirect: "3. Review and save calendar source",
+      directSaved: "Calendar change saved. Connection is not confirmed until the worker imports availability successfully.",
       wizardProvider: "1. Choose the booking platform",
       wizardRoom: "2. Match the apartment",
       wizardPlaceholder: "Choose the correct apartment",
@@ -168,6 +173,11 @@
       calendarProviderNote: 'Wszystkie opcje dostawcy używają adresu eksportu ICS. Dostawca jest zapisywany niezależnie od kodu źródła.',
       wizardTitle: "Połącz kalendarz — prosty kreator",
       wizardIntro: "Najpierw wyślij zgłoszenie do administratora. Po zatwierdzeniu dodasz prywatny link eksportu. To nie włącza automatycznie synchronizacji ani rezerwacji.",
+      wizardIntroDirect: "Dodaj kalendarz bezpośrednio do przypisanego hotelu, bez indywidualnej zgody administratora. Następnie ustaw prywatny URL, włącz źródło i wykonaj synchronizację. Rezerwacje pozostają wyłączone.",
+      wizardAirbnbDirect: "Airbnb: Kalendarz → Twoja oferta → Dostępność → Połącz kalendarze → Połącz z inną stroną → skopiuj link eksportu. Ustaw go po zapisaniu źródła.",
+      wizardNextDirect: "Po zapisaniu: Ustaw URL → Włącz → Uruchom ręczną synchronizację. Połączenie potwierdza dopiero udany import i blokady terminów.",
+      wizardSubmitDirect: "3. Sprawdź i zapisz źródło",
+      directSaved: "Zmiana kalendarza została zapisana. Połączenie będzie potwierdzone dopiero po udanym imporcie dostępności.",
       wizardProvider: "1. Wybierz platformę",
       wizardRoom: "2. Przypisz apartament",
       wizardPlaceholder: "Wybierz właściwy apartament",
@@ -275,6 +285,11 @@
       calendarProviderNote: 'כל אפשרויות הספק משתמשות בכתובת יצוא ICS. הספק נשמר בנפרד מקוד המקור.',
       wizardTitle: "חיבור יומן — אשף פשוט",
       wizardIntro: "ראשית שולחים בקשה לאישור מנהל. לאחר האישור מוסיפים קישור יצוא פרטי. הפעולה אינה מפעילה אוטומטית סנכרון או הזמנות.",
+      wizardIntroDirect: "מוסיפים מקור יומן ישירות למלון המשויך, ללא אישור מנהל נפרד. לאחר מכן מגדירים קישור פרטי, מפעילים ומסנכרנים. ההזמנות נשארות כבויות.",
+      wizardAirbnbDirect: "Airbnb: יומן → הנכס → זמינות → חיבור יומנים → חיבור לאתר אחר → העתקת קישור הייצוא. הגדירו את הקישור בכרטיס המקור לאחר השמירה.",
+      wizardNextDirect: "לאחר השמירה: הגדרת קישור → הפעלה → סנכרון ידני. החיבור מאושר רק אחרי ייבוא מוצלח ועדכון חסימות תאריכים.",
+      wizardSubmitDirect: "3. בדיקה ושמירת מקור היומן",
+      directSaved: "השינוי ביומן נשמר. החיבור יאושר רק לאחר ייבוא זמינות מוצלח.",
       wizardProvider: "1. בחרו פלטפורמה",
       wizardRoom: "2. התאימו את הדירה",
       wizardPlaceholder: "בחרו את הדירה הנכונה",
@@ -431,7 +446,7 @@
     opener: null, roomEditor: null, commercialPreview: null, commercialRequest: null,
     pricingProposal: null, pricingControl: null, pricingControlError: null,
     mediaDraft: { property: [], rooms: {} }, photoDraft: { property: null, rooms: {} },
-    externalCalendar: null, externalCalendarError: null,
+    externalCalendar: null, externalCalendarError: null, externalCalendarDirect: false,
     presentation: null, presentationError: null, helpController: null, lastRefresh: null,
   };
 
@@ -807,6 +822,15 @@
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="rates_pricing"><h2>${html(text('pricing'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('reviewedPricingIntro'))}</p>${proposal}${unavailable}${form}</section>`;
   }
 
+  // Release gate: keep the current Admin-proposal UI until the 114496
+  // backend, authenticated DB tests, and worker health are accepted.
+  // This flag is intentionally not enabled in production by this change.
+  function directExternalCalendarEnabled() {
+    return state.externalCalendarDirect === true
+      && state.workspace?.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+      && capability('manage_availability');
+  }
+
   function externalCalendarProviderLabel(sourceType) {
     return text(sourceType === 'booking_com' ? 'bookingCom' : sourceType === 'airbnb' ? 'airbnb' : 'genericIcal');
   }
@@ -837,7 +861,7 @@
     return `<details class="partner-hotel-workspace__card phw-calendar-wizard">
       <summary>${html(text('wizardTitle'))}</summary>
       <form class="partner-hotel-workspace__form phw-calendar-wizard__form" data-phw-external-create data-phw-calendar-wizard>
-        <p class="partner-hotel-workspace__panel-copy">${html(text('wizardIntro'))}</p>
+        <p class="partner-hotel-workspace__panel-copy">${html(text(directExternalCalendarEnabled() ? 'wizardIntroDirect' : 'wizardIntro'))}</p>
         <fieldset class="phw-calendar-wizard__providers">
           <legend>${html(text('wizardProvider'))}</legend>
           <div class="phw-calendar-wizard__options">
@@ -848,7 +872,7 @@
         </fieldset>
         <p data-phw-wizard-hint class="partner-hotel-workspace__panel-copy">${html(text('wizardChooseHint'))}</p>
         ${guide('booking_com','wizardBooking','https://www.youtube.com/watch?v=Smj-WfWpi4o','wizardLinkBooking')}
-        ${guide('airbnb','wizardAirbnb','https://www.airbnb.com/help/article/99','wizardLinkAirbnb')}
+        ${guide('airbnb',directExternalCalendarEnabled() ? 'wizardAirbnbDirect' : 'wizardAirbnb','https://www.airbnb.com/help/article/99','wizardLinkAirbnb')}
         ${guide('ical','wizardIcal',null,null)}
         <label class="partner-hotel-workspace__field">${html(text('wizardRoom'))}
           <select name="room_type_id" required><option value="" disabled selected>${html(text('wizardPlaceholder'))}</option>${roomOptions}</select>
@@ -865,8 +889,8 @@
           <p class="partner-hotel-workspace__panel-copy">${html(text('wizardUnitsNote'))}</p>
           <label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" minlength="3" maxlength="500" value="${html(text('wizardReason'))}" required></label>
         </details>
-        <p class="phw-calendar-wizard__next">${html(text('wizardNext'))}</p>
-        <button type="submit" class="btn-sm primary" ${roomOptions ? '' : 'disabled'}>${html(text('wizardSubmit'))}</button>
+        <p class="phw-calendar-wizard__next">${html(text(directExternalCalendarEnabled() ? 'wizardNextDirect' : 'wizardNext'))}</p>
+        <button type="submit" class="btn-sm primary" ${roomOptions ? '' : 'disabled'}>${html(text(directExternalCalendarEnabled() ? 'wizardSubmitDirect' : 'wizardSubmit'))}</button>
       </form>
     </details>`;
   }
@@ -1129,6 +1153,8 @@
   function externalCalendarDraft(intent) { return Core.buildExternalCalendarDraft(state.externalCalendar, intent); }
 
   async function review(domain, draft, opener) {
+    const generation = state.generation;
+    const directCalendar = domain === 'external_calendar' && directExternalCalendarEnabled();
     setStatus(text('loading'));
     try {
       const preview = domain === 'content' ? await Repository.previewContentPlan(draft)
@@ -1136,8 +1162,9 @@
           : domain === 'seven_arches_pricing' ? await Repository.previewSevenArchesPricingProposal(draft)
           : domain === 'availability' ? await Repository.previewAvailabilityPlan(draft)
             : await Repository.previewExternalCalendarPlan(draft, state.externalCalendar);
+      if (generation !== state.generation) return;
       if (!preview.changed) { setStatus(text('noChange'), 'success'); return; }
-      state.pending = { domain, preview, opener };
+      state.pending = { domain, preview, opener, directCalendar };
       openReview();
     } catch (error) { setStatus(error.userMessage || error.message, error.isStale ? 'warning' : 'error'); }
   }
@@ -1168,7 +1195,7 @@
     state.dialog.dir = state.language === 'he' ? 'rtl' : 'ltr';
     const affectedRooms = impact.affected_room_type_ids || [];
     const affectedRates = impact.affected_room_rate_ids || [];
-    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(text(domain === 'external_calendar' ? 'submitProposal' : 'save'))}</button></footer></div>`;
+    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
     state.dialog.showModal();
     focusables(state.dialog)[0]?.focus();
   }
@@ -1177,8 +1204,13 @@
   async function saveReview(button) {
     if (!state.pending) return;
     button.disabled = true;
-    const { domain, preview } = state.pending;
+    const pending = state.pending;
+    const { domain, preview, directCalendar } = pending;
+    const generation = state.generation;
     try {
+      if (domain === 'external_calendar' && directCalendar !== directExternalCalendarEnabled()) {
+        throw new Error(text('retry'));
+      }
       const correlation = Core.newUuid(); const idempotency = Core.newUuid();
       const result = domain === 'content'
         ? await Repository.applyContentPlan(preview.reviewed_plan, correlation, idempotency)
@@ -1188,7 +1220,10 @@
             ? await Repository.submitSevenArchesPricingProposal(preview.reviewed_plan, correlation, idempotency)
           : domain === 'availability'
             ? await Repository.applyAvailabilityPlan(preview.reviewed_plan, correlation, idempotency)
-            : await Repository.submitExternalCalendarProposal(preview.reviewed_plan, correlation, idempotency, state.pending.secretUrl || null);
+            : directCalendar
+              ? await Repository.applyExternalCalendarDirect114496(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null)
+              : await Repository.submitExternalCalendarProposal(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null);
+      if (generation !== state.generation || state.pending !== pending) return;
       if (result.workspace) state.workspace = result.workspace;
       if (domain === 'external_calendar') state.externalCalendar = result.control;
       if (domain === 'content') { state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} }; }
@@ -1205,8 +1240,9 @@
         }
       }
       closeReview(); render(); setStatus(text(domain === 'seven_arches_pricing'
-        ? 'proposalSubmitted' : domain === 'external_calendar' ? 'providerProposalSubmitted' : 'saved'), 'success');
+        ? 'proposalSubmitted' : domain === 'external_calendar' ? (directCalendar ? 'directSaved' : 'providerProposalSubmitted') : 'saved'), 'success');
     } catch (error) {
+      if (generation !== state.generation || state.pending !== pending) return;
       closeReview();
       setStatus(error.userMessage || error.message, error.isStale || error.saveSucceeded ? 'warning' : 'error');
     }
@@ -1274,14 +1310,14 @@
   }
 
   async function load() {
-    const generation = ++state.generation; state.loading = true;
+    const generation = ++state.generation; state.loading = true; state.externalCalendarDirect = false;
     state.root.innerHTML = `<div class="phw-empty" role="status" aria-busy="true"><h2>${html(text('loading'))}</h2><div class="phw-skeleton"></div><div class="phw-skeleton"></div></div>`;
     try {
       const from = todayIso(); const to = addDays(from, 30);
       const workspace = await Repository.getWorkspace(state.partnerId, state.assignment.hotel_id, from, to);
       if (generation !== state.generation) return;
       state.workspace = workspace;
-      state.externalCalendar = null; state.externalCalendarError = null; state.pricingControl = null; state.pricingControlError = null;
+      state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.pricingControl = null; state.pricingControlError = null;
       state.presentation = null; state.presentationError = null;
       try {
         state.presentation = await Repository.getBookingsPaymentsPresentation(
@@ -1309,7 +1345,18 @@
       }
       if (workspace.assignment.capabilities.manage_availability === true) {
         try {
-          state.externalCalendar = await Repository.getExternalCalendarControl(state.partnerId, workspace.hotel_id);
+          const partnerId = state.partnerId;
+          const control = await Repository.getExternalCalendarControl(partnerId, workspace.hotel_id);
+          if (generation !== state.generation) return;
+          state.externalCalendar = control;
+          if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+            // Missing/denied/invalid capability leaves the explicit legacy proposal path intact.
+            let enabled = false;
+            try { enabled = await Repository.getExternalCalendarDirectCapability114496(partnerId, workspace.hotel_id); }
+            catch (_) { enabled = false; }
+            if (generation !== state.generation) return;
+            state.externalCalendarDirect = enabled === true;
+          }
         } catch (error) {
           state.externalCalendarError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
         }
@@ -1328,12 +1375,12 @@
     state.partnerId = Core.requireCanonicalUuid(options.partnerId, 'partner_id');
     Core.requireCanonicalUuid(options.assignment?.assignment_id, 'assignment_id'); Core.requireCanonicalUuid(options.assignment?.hotel_id, 'hotel_id');
     state.assignment = options.assignment; state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    state.language = initialLanguage(); state.section = 'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    state.language = initialLanguage(); state.section = 'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     document.body.classList.add('phw-open'); if (state.portal) state.portal.hidden = true; state.root.hidden = false; await load(); state.root.focus?.();
   }
   function close(options = {}) {
     document.body.classList.remove('phw-open');
-    state.generation += 1; Repository?.clearReviewedPlans?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    state.generation += 1; Repository?.clearReviewedPlans?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     if (state.root) { state.root.hidden = true; state.root.innerHTML = ''; }
     if (options.restorePortal !== false && state.portal) state.portal.hidden = false;
     state.opener?.focus?.(); state.opener = null;
