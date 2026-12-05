@@ -185,6 +185,62 @@ if [ "$BUNDLE" != "t" ]; then
 fi
 echo "FIVE_GUESTS_TWO_ROOMS_ALLOCATED_3_PLUS_2_PRICE_2_PLUS_2=PASS"
 echo "AUTHENTIC_114494_GROUP_ATOMICITY=PASS"
+
+# Race two decisions for the SAME order, using the original pinned confirm_core
+# and the real new decline RPC. No production table, customer or payment transport.
+run_sql "$ROOT/tests/integration/hotels-v2-114497-authentic-decision-race-seed.sql"
+run_decline() {
+  local order="$1"
+  docker exec -i -u postgres "$CTR" \
+    psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -P pager=off -U postgres -d postgres <<SQL
+BEGIN;
+SET LOCAL statement_timeout='15s';
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='30000000-0000-4000-8000-000000000001';
+SELECT pg_sleep(0.25);
+SELECT public.hotel_v2_partner_decline_request_114497(
+  '$order'::uuid,'40000000-0000-4000-8000-000000000001'::uuid,'Synthetic no availability');
+COMMIT;
+SQL
+}
+decision_order='99999999-9999-4999-8999-999999999991'
+run_accept "$decision_order" >"$TMP/decision-accept.log" 2>&1 & apid=$!
+run_decline "$decision_order" >"$TMP/decision-decline.log" 2>&1 & dpid=$!
+accept_rc=0;decline_rc=0
+wait "$apid" || accept_rc=$?
+wait "$dpid" || decline_rc=$?
+if [ "$accept_rc" -eq 0 ] && [ "$decline_rc" -ne 0 ];then
+  grep -Eq 'ERROR: +PT409: hotels_114497_decline_not_pending_unpaid[[:space:]]*$' "$TMP/decision-decline.log" || { echo "STOP: unexpected decline loser";exit 1; }
+  expected='confirmed'
+elif [ "$accept_rc" -ne 0 ] && [ "$decline_rc" -eq 0 ];then
+  grep -Eq 'ERROR: +(42501: hotels_114497_acceptance_denied|P0001: hotels_114494_terminal_order)[[:space:]]*$' "$TMP/decision-accept.log" || { echo "STOP: unexpected accept loser";exit 1; }
+  expected='declined'
+else
+  echo "STOP: same-order competing decisions must have exactly one winner, got $accept_rc/$decline_rc"
+  exit 1
+fi
+DECISION="$(docker exec -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1 \
+  -U postgres -d postgres -c "
+  SELECT o.status='$expected'
+   AND b.status=CASE WHEN o.status='confirmed' THEN 'confirmed' ELSE 'cancelled' END
+   AND (SELECT count(*) FROM public.hotel_booking_room_allocations a WHERE a.booking_id=b.id)
+      =CASE WHEN o.status='confirmed' THEN 1 ELSE 0 END
+   AND (SELECT count(*) FROM public.hotel_inventory_commitments c JOIN public.hotel_booking_room_allocations a
+     ON a.id=c.booking_allocation_id WHERE a.booking_id=b.id)
+      =CASE WHEN o.status='confirmed' THEN 2 ELSE 0 END
+   AND (SELECT f.status FROM public.partner_service_fulfillments f WHERE f.resource_type='hotels' AND f.booking_id=b.id)
+      =CASE WHEN o.status='declined' THEN 'rejected' ELSE 'pending_acceptance' END
+   AND (SELECT count(*) FROM public.partner_audit_log WHERE metadata->>'order_id'=o.id::text)
+      =CASE WHEN o.status='declined' THEN 1 ELSE 0 END
+   AND NOT EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.payment_jobs WHERE order_id=o.id)
+   AND o.hold_id IS NULL AND o.paid_at IS NULL
+  FROM hotels_public_booking_114494_private.orders o JOIN public.hotel_bookings b ON b.id=o.booking_id
+  WHERE o.id='$decision_order';
+  ")"
+[ "$DECISION" = t ] || { echo "STOP: same-order terminal state/inventory mismatch";exit 1; }
+echo "AUTHENTIC_CONFIRM_VS_DECLINE_ONE_WINNER=PASS"
+echo "DECISION_PAYMENT_JOBS_ZERO=PASS"
+
 echo "SIMULATED_CALENDAR_PRICE_AND_CONSTRAINTS=YES"
 echo "FULL_REAL_114494_INTEGRATION=NOT_TESTED"
 echo "PRODUCTION_CHANGES=NONE"
