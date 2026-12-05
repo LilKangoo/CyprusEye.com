@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import worker,{tick,ENDPOINT,CRON} from './scheduler.mjs';
+const now=()=>1000000, event={cron:CRON,scheduledTime:now()}, env={HOTELS_SCHEDULER_ENABLED:'YES',HOTELS_LIVE_WORKER_TOKEN:'a'.repeat(43)};
+const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
+const never=()=>assert.fail('unexpected fetch');
+test('disabled by default, no secret or fetch needed',async()=>assert.deepEqual(await tick(event,{},never,now),{state:'disabled',calls:0}));
+test('stale or foreign cron rejected before network',async()=>{for(const e of [{...event,cron:'0 * * * *'},{...event,scheduledTime:0},{}])await assert.rejects(tick(e,env,never,now));});
+test('missing or malformed token rejected',async()=>{for(const t of [undefined,'short','a'.repeat(43)+'\n'])await assert.rejects(tick(event,{...env,HOTELS_LIVE_WORKER_TOKEN:t},never,now),/TOKEN_REQUIRED/);});
+test('no public execution route',async()=>assert.equal(worker.fetch().status,404));
+test('fixed project URL and private token, no database or Stripe credentials',async()=>{let calls=0;const r=await tick(event,{...env,URL:'https://example.invalid'},async(u,o)=>{calls++;assert.equal(u,ENDPOINT);assert.equal(o.method,'POST');assert.equal(o.redirect,'error');assert.equal(o.headers['x-hotels-worker-token'],env.HOTELS_LIVE_WORKER_TOKEN);assert.equal(o.headers.Authorization,undefined);return json({ok:true,state:'idle'});},now);assert.deepEqual(r,{state:'idle',calls:1});assert.equal(calls,1);});
+test('bounded sequential jobs, no more than three',async()=>{let n=0;assert.deepEqual(await tick(event,env,async()=>{n++;return json({ok:true,state:'finished',kind:'checkout'});},now),{state:'bounded',calls:3});assert.equal(n,3);});
+test('idle after one job stops tick',async()=>{let n=0;assert.deepEqual(await tick(event,env,async()=>json(++n===1?{ok:true,state:'recovered',kind:'checkout'}:{ok:true,state:'idle'}),now),{state:'idle',calls:2});});
+test('defer/reconcile stop rather than immediate repeat',async()=>{for(const state of ['deferred','reconcile'])assert.deepEqual(await tick(event,env,async()=>json({ok:true,state,kind:'checkout'}),now),{state,calls:1});});
+test('failed provider call is not retried in same tick and no payload in error',async()=>{let n=0;await assert.rejects(tick(event,env,async()=>{n++;throw Error('private response');},now),/^Error: WORKER_UNREACHABLE$/);assert.equal(n,1);});
+test('HTTP failure and redirects fail closed without leaking response',async()=>{for(const status of [301,401,503]){let n=0;await assert.rejects(tick(event,env,async()=>{n++;return json({secret:'private'},status);},now),/WORKER_HTTP_NONPASS/);assert.equal(n,1);}});
+test('bad or oversized response rejected',async()=>{for(const r of [new Response('ok'),json({ok:false,state:'idle'}),json({ok:true,state:'finished',kind:'unknown'}),json({ok:true,state:'idle',extra:'x'}),json({ok:true,state:'idle',extra:'x'.repeat(2048)})])await assert.rejects(tick(event,env,async()=>r,now),/WORKER_BAD_RECEIPT/);});
+test('wall-clock budget bounds subsequent calls',async()=>{let time=now();assert.deepEqual(await tick(event,env,async()=>{time+=45000;return json({ok:true,state:'finished',kind:'checkout'});},()=>time),{state:'bounded',calls:1});});

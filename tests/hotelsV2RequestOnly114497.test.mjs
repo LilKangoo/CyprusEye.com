@@ -210,7 +210,17 @@ test('Partner review shows real room allocation and handles ambiguous confirmati
   assert.match(partner,/root\.confirm\(summary\)/);
   assert.match(partner,/text\(attempted\?'partnerAcceptanceUncertain':'partnerRequestInboxUnavailable'\)/);
   assert.match(partner,/if \(attempted\)/);
-  assert.match(partner,/try \{ await load\(\); \} catch/);
+  const acceptStart=partner.indexOf("if (button.matches('[data-phw-request-accept]'))");
+  const acceptEnd=partner.indexOf("if (button.matches('[data-phw-more]'))",acceptStart);
+  assert.ok(acceptStart>=0 && acceptEnd>acceptStart,'expected complete acceptance handler');
+  const acceptHandler=partner.slice(acceptStart,acceptEnd);
+  const recoveryStart=acceptHandler.indexOf('// An ambiguous server response');
+  assert.ok(recoveryStart>=0,'expected ambiguous-response recovery');
+  const recovery=acceptHandler.slice(recoveryStart);
+  assert.match(recovery,/const refreshing = load\(\);\s*const refreshGeneration = state.generation;\s*try \{ await refreshing; \} catch \(_\) \{\}\s*if \(refreshGeneration !== state.generation\) return;/);
+  assert.equal((recovery.match(/\bload\(\)/g)||[]).length,1,'one read refresh only');
+  assert.equal((acceptHandler.match(/Repository\.acceptRequest114497\(/g)||[]).length,1,'one acceptance call site only');
+  assert.doesNotMatch(recovery,/Repository\.(?:acceptRequest114497|declineRequest114497)\(/);
   assert.match(partner,/Repository\.acceptRequest114497\(/);
   assert.doesNotMatch(partner,/no action was taken/);
 });

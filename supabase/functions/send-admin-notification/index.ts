@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import nodemailer from "npm:nodemailer@6.9.11";
+import { deliverStayNotice, paidPendingNoticeDecision } from "./stay-notice-v1.mjs";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 type Category = "shop" | "cars" | "hotels" | "trips" | "transport" | "partners";
@@ -15,6 +16,7 @@ type AdminEvent =
   | "partner_pending_acceptance"
   | "customer_received"
   | "hotel_request_decision"
+  | "hotel_stay_status_v1"
   | "customer_deposit_requested"
   | "customer_deposit_paid"
   | "partner_deposit_paid"
@@ -3519,6 +3521,29 @@ serve(async (req) => {
 
   let event = body.event || (body.type && body.type.toUpperCase() === "INSERT" ? "created" : "created");
 
+  if (event === "hotel_stay_status_v1") {
+    // The queue chooses an opaque delivery id only. Never accept addresses from body.
+    if (!secretRequired || hasQuerySecret || req.headers.get("x-admin-notify-secret")?.trim() !== secretRequired
+      || categoryFromBody !== "hotels" || body.category !== "hotels" || tableLower !== "hotel_stay_notice_v1") {
+      return new Response(JSON.stringify({ok:false,code:"hotel_notice_denied"}),{
+        status:403,headers:{...corsHeaders,"Content-Type":"application/json"}
+      });
+    }
+    const result=await deliverStayNotice({supabase,id:recordId,send:async (mail: {to:string;subject:string;text:string;html:string})=>{
+      const transport=buildMailTransport();
+      if(!transport){
+        const relayed=await tryRelayEmail({to:[mail.to],subject:mail.subject,text:mail.text,html:mail.html,secret:secretRequired});
+        return relayed.ok===true;
+      }
+      const from=buildFromHeader(Deno.env.get("SMTP_FROM")||"no-reply@wakacjecypr.com");
+      const info=await transport.sendMail({from,to:mail.to,subject:mail.subject,text:mail.text,html:mail.html});
+      return Array.isArray(info.accepted)&&info.accepted.length===1
+        && String(info.accepted[0]).toLowerCase()===mail.to.toLowerCase()
+        && Array.isArray(info.rejected)&&info.rejected.length===0;
+    }});
+    return new Response(JSON.stringify(result),{status:result.ok?200:409,headers:{...corsHeaders,"Content-Type":"application/json"}});
+  }
+
   if (event === "hotel_request_decision") {
     // No query-string secret or fallback to generic admin recipients for this event.
     if (!secretRequired || hasQuerySecret || req.headers.get("x-admin-notify-secret")?.trim() !== secretRequired
@@ -3595,6 +3620,14 @@ serve(async (req) => {
   }
 
   if (event === "partner_pending_acceptance") {
+    if (categoryFromBody === "hotels" && tableLower === "partner_service_fulfillments") {
+      const decision=await paidPendingNoticeDecision(supabase,recordId);
+      if(decision!=="continue"){
+        return new Response(JSON.stringify(decision==="skip"?{ok:true,skipped:true,reason:"native_paid_auto_confirmation"}:{ok:false,code:"hotel_notice_guard_unavailable"}),{
+          status:decision==="skip"?200:503,headers:{...corsHeaders,"Content-Type":"application/json"}
+        });
+      }
+    }
     if (!record) {
       if (tableLower === "partner_service_fulfillments") {
         const { data, error } = await supabase

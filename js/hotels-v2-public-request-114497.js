@@ -22,7 +22,7 @@
       price: 'Estimated total', preview: 'Check availability and price',
       submit: 'Send request to the Hotel Partner', pending: 'Your request was received and awaits Partner confirmation.',
       confirmed: 'Your request is confirmed.', unavailable: 'These dates are not currently available.',
-      declined: 'The Hotel Partner declined your request.', checkStatus: 'Check request status', statusUnavailable: 'The current status could not be verified. Check again.',
+      declined: 'The Hotel Partner declined your request.', cancelled: 'Your stay has been cancelled. Contact the booking team about settlement.', checkStatus: 'Check request status', statusUnavailable: 'The current status could not be verified. Check again.',
       needPreview: 'Check the price and dates first.', quoteChanged: 'Price or availability changed. Review your dates.',
       disabled: 'Request booking is currently unavailable.', network: 'The submission result is uncertain. Do not retry automatically.',
       lookupHeading: 'Check an earlier request', privateCode: 'Private access code',
@@ -41,7 +41,7 @@
       price: 'Szacunkowa suma', preview: 'Sprawdź dostępność i cenę',
       submit: 'Wyślij zapytanie do Partnera', pending: 'Zapytanie zostało przyjęte i oczekuje na potwierdzenie Partnera.',
       confirmed: 'Twoje zapytanie zostało potwierdzone.', unavailable: 'Te terminy nie są obecnie dostępne.',
-      declined: 'Partner hotelu odrzucił Twoje zapytanie.', checkStatus: 'Sprawdź status zapytania', statusUnavailable: 'Nie udało się sprawdzić aktualnego statusu. Spróbuj ponownie.',
+      declined: 'Partner hotelu odrzucił Twoje zapytanie.', cancelled: 'Twój pobyt został anulowany. Skontaktuj się z zespołem w sprawie rozliczenia.', checkStatus: 'Sprawdź status zapytania', statusUnavailable: 'Nie udało się sprawdzić aktualnego statusu. Spróbuj ponownie.',
       needPreview: 'Najpierw sprawdź cenę i daty.', quoteChanged: 'Zmieniła się cena lub dostępność. Sprawdź daty ponownie.',
       disabled: 'Wysyłanie zapytań jest obecnie niedostępne.', network: 'Nie znamy wyniku wysłania. Nie ponawiaj automatycznie.',
       lookupHeading: 'Sprawdź wcześniejsze zapytanie', privateCode: 'Prywatny kod dostępu',
@@ -60,7 +60,7 @@
       price: 'מחיר משוער', preview: 'בדיקת זמינות ומחיר',
       submit: 'שליחת בקשה לשותף המלון', pending: 'הבקשה התקבלה וממתינה לאישור השותף.',
       confirmed: 'הבקשה אושרה.', unavailable: 'התאריכים אינם זמינים כעת.',
-      declined: 'שותף המלון דחה את הבקשה שלך.', checkStatus: 'בדיקת מצב הבקשה', statusUnavailable: 'לא ניתן לאמת את המצב הנוכחי. יש לבדוק שוב.',
+      declined: 'שותף המלון דחה את הבקשה שלך.', cancelled: 'השהייה בוטלה. יש לפנות לצוות ההזמנות בנוגע להסדר הכספי.', checkStatus: 'בדיקת מצב הבקשה', statusUnavailable: 'לא ניתן לאמת את המצב הנוכחי. יש לבדוק שוב.',
       needPreview: 'בדקו תחילה את התאריכים והמחיר.', quoteChanged: 'המחיר או הזמינות השתנו. בדקו שוב.',
       disabled: 'שליחת בקשות אינה זמינה כעת.', network: 'תוצאת השליחה אינה ידועה. אין לשלוח שוב באופן אוטומטי.',
       lookupHeading: 'בדיקת בקשה קודמת', privateCode: 'קוד גישה פרטי',
@@ -205,14 +205,14 @@
     return typeof value==='string' && /^[0-9a-f]{64}$/.test(value);
   }
   function statusMessageFor(copy,value) {
-    return (value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
+    return (value.status==='cancelled'?copy.cancelled:value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
       +' '+copy.reference+': '+value.order_id;
   }
   function validLookupReceipt(value,id) {
     return exactUUID(id) && value?.order_id===id && value.mode==='A'
       && value.payment_required===false
       && value.quote?.hotel_id===PILOT && value.quote?.mode==='A'
-      && ['request_pending','confirmed','declined'].includes(value.status);
+      && ['request_pending','confirmed','declined','cancelled'].includes(value.status);
   }
   function privateReceiptText(copy,reference,token) {
     if(!exactUUID(reference)||!exactToken(token))throw new Error('INVALID_RECEIPT');
@@ -321,7 +321,7 @@
     function message(text) { feedback.textContent=String(text); }
     function validReceipt(value,id){
       return value?.order_id===id&&value.mode==='A'&&value.payment_required===false
-        &&['request_pending','confirmed','declined'].includes(value.status);
+        &&['request_pending','confirmed','declined','cancelled'].includes(value.status);
     }
     function statusMessage(value){return statusMessageFor(copy,value);}
     saveReceiptButton.addEventListener('click',()=>{
@@ -430,7 +430,7 @@
           p_lookup_token:issued.lookup_token,
           p_customer:customer
         });
-        if(status?.mode!=='A'||!['request_pending','confirmed','declined'].includes(status.status)
+        if(status?.mode!=='A'||!['request_pending','confirmed','declined','cancelled'].includes(status.status)
           ||status.payment_required!==false||status.order_id!==issued.quote_id)
           throw new Error('INVALID_RECEIPT');
         finalized=true;
@@ -447,7 +447,7 @@
             });
             if(status?.order_id===issued.quote_id && status?.mode==='A'
               && status.payment_required===false
-              && ['request_pending','confirmed','declined'].includes(status.status)) resolved=status;
+              && ['request_pending','confirmed','declined','cancelled'].includes(status.status)) resolved=status;
           } catch (_) { /* Preserve an uncertain result without replay. */ }
           message(resolved
             ? statusMessage(resolved)

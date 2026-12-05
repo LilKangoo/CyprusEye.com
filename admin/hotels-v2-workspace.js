@@ -9513,6 +9513,7 @@
         closeWorkspace();
         document.querySelector('.hotels-tab-button[data-tab="bookings"]')?.click?.();
       });
+      bindCancellationV1(panel);
       return;
     }
     panel.innerHTML = `${workspacePanelHeader(workspacePresentationText('bookingsTitle'), workspacePresentationText('bookingsDescription'))}
@@ -9527,6 +9528,7 @@
       closeWorkspace();
       document.querySelector('.hotels-tab-button[data-tab="bookings"]')?.click?.();
     });
+    bindCancellationV1(panel);
   }
 
   function adminPresentationMoney(value, currency) {
@@ -9670,6 +9672,100 @@
     });
   }
 
+  // The backend owns every cancellation decision and inventory transition.
+  function cancellationCopyV1(lang){
+    const texts={
+      en:{title:'Cancel a confirmed stay',desc:'7 Kamares native bookings only. Review cancellation terms before proceeding. This cancels the stay, not the payment. Any refund must be handled manually in the relevant Stripe Dashboard. Notify the guest and partner separately.',ref:'Booking or order UUID',preview:'Review booking',reason:'Reason',customer_request:'Customer request',property_request:'Property request',operational_issue:'Operational issue',review:'I reviewed the cancellation terms. Any refund will be handled in Stripe, outside CyprusEye.',apply:'Cancel stay and release room nights',confirm:'Cancel this stay? Room nights will be released. No refund is issued by this action.',unavailable:'Unable to verify this booking. No cancellation was submitted.',uncertain:'Result not verified. Do not retry automatically. Review the same reference again.',success:'Stay cancelled. Any refund must be handled manually in Stripe. Notify the guest and partner separately.',dates:'Stay dates',gross:'Original total',online:'Original online amount (not refund amount)',nights:'Room nights',alloc:'Allocations',mode:'Booking mode',status:'Status',confirmed:'Confirmed',cancelled:'Cancelled',blocked:'Not eligible for cancellation',gate_off:'Cancellation release is disabled',global_booking_on:'Global release state incompatible',not_confirmed:'Not a confirmed stay',not_future:'Stay has started or is today',quote_mismatch:'Booking and quote differ',allocation_mismatch:'Allocation needs review',fulfillment_mismatch:'Partner fulfillment needs review',confirmation_mail_unresolved:'Confirmation email delivery unresolved',payment_mismatch:'Payment or outstanding jobs require review'},
+      pl:{title:'Anuluj potwierdzony pobyt',desc:'Tylko natywne rezerwacje 7 Kamares. Sprawdź warunki anulowania. Operacja anuluje pobyt, nie płatność. Ewentualny zwrot wykonaj ręcznie w odpowiednim panelu Stripe. Osobno poinformuj gościa i partnera.',ref:'UUID rezerwacji lub zamówienia',preview:'Sprawdź rezerwację',reason:'Powód',customer_request:'Prośba klienta',property_request:'Prośba obiektu',operational_issue:'Problem operacyjny',review:'Sprawdziłem warunki anulowania. Ewentualny zwrot zostanie obsłużony w Stripe, poza CyprusEye.',apply:'Anuluj pobyt i zwolnij terminy',confirm:'Anulować pobyt? Terminy zostaną zwolnione. Ta operacja nie zwraca środków.',unavailable:'Nie udało się zweryfikować rezerwacji. Nie wysłano anulowania.',uncertain:'Wynik niepotwierdzony. Nie ponawiaj automatycznie. Sprawdź ponownie ten sam numer.',success:'Pobyt anulowany. Ewentualny zwrot wykonaj ręcznie w Stripe. Osobno poinformuj gościa i partnera.',dates:'Termin pobytu',gross:'Pierwotna cena',online:'Pierwotna kwota online (nie kwota zwrotu)',nights:'Pokojonoce',alloc:'Przydziały',mode:'Tryb rezerwacji',status:'Status',confirmed:'Potwierdzona',cancelled:'Anulowana',blocked:'Anulowanie niedostępne',gate_off:'Funkcja anulowania wyłączona',global_booking_on:'Niezgodny stan globalnych rezerwacji',not_confirmed:'Pobyt niepotwierdzony',not_future:'Pobyt rozpoczęty lub dzisiejszy',quote_mismatch:'Niezgodność rezerwacji i wyceny',allocation_mismatch:'Przydział wymaga weryfikacji',fulfillment_mismatch:'Obsługa partnera wymaga weryfikacji',confirmation_mail_unresolved:'Niepotwierdzony stan e-maila potwierdzającego',payment_mismatch:'Płatność lub zadania wymagają weryfikacji'},
+      he:{title:'ביטול שהייה מאושרת',desc:'הזמנות מקוריות של 7 Kamares בלבד. יש לבדוק את תנאי הביטול. פעולה זו מבטלת את השהייה, לא את התשלום. כל החזר יטופל ידנית בלוח הבקרה המתאים של Stripe. יש להודיע לאורח ולשותף בנפרד.',ref:'מזהה הזמנה מלא',preview:'בדיקת הזמנה',reason:'סיבה',customer_request:'בקשת הלקוח',property_request:'בקשת המלון',operational_issue:'בעיה תפעולית',review:'בדקתי את תנאי הביטול. כל החזר יטופל ב-Stripe, מחוץ ל-CyprusEye.',apply:'ביטול שהייה ושחרור לילות',confirm:'לבטל את השהייה ולשחרר את הלילות? פעולה זו אינה מבצעת החזר כספי.',unavailable:'לא ניתן לאמת את ההזמנה. לא נשלח ביטול.',uncertain:'התוצאה לא אומתה. אין לנסות שוב אוטומטית. יש לבדוק את אותו מספר.',success:'השהייה בוטלה. כל החזר יטופל ידנית ב-Stripe. יש להודיע לאורח ולשותף בנפרד.',dates:'תאריכי שהייה',gross:'מחיר מקורי',online:'סכום מקוון מקורי (לא החזר)',nights:'לילות חדר',alloc:'הקצאות',mode:'סוג הזמנה',status:'מצב',confirmed:'מאושר',cancelled:'בוטל',blocked:'לא ניתן לבטל',gate_off:'אפשרות הביטול כבויה',global_booking_on:'מצב הזמנות כללי לא מתאים',not_confirmed:'השהייה לא מאושרת',not_future:'השהייה התחילה או מתחילה היום',quote_mismatch:'אי התאמה להצעה',allocation_mismatch:'הקצאה דורשת בדיקה',fulfillment_mismatch:'טיפול שותף דורש בדיקה',confirmation_mail_unresolved:'מסירת אישור לא הוכרעה',payment_mismatch:'תשלום או משימות דורשים בדיקה'}
+    };return texts[lang]||texts.en;
+  }
+  function cancellationCardV1(){
+    const lang=pricingUiLanguage(),c=cancellationCopyV1(lang),h=escapeHtml;
+    return `<section class="hotel-workspace-card" data-hotel-cancellation-v1 ${lang==='he'?'dir="rtl"':''}><h4>${h(c.title)}</h4><p>${h(c.desc)}</p><label>${h(c.ref)}<input data-cancel-v1-ref maxlength="36" autocomplete="off" dir="ltr"></label><button class="btn-secondary" type="button" data-cancel-v1-preview>${h(c.preview)}</button><p role="status" aria-live="polite" data-cancel-v1-feedback></p><div data-cancel-v1-summary hidden></div><div data-cancel-v1-controls hidden><label>${h(c.reason)}<select data-cancel-v1-reason>${['customer_request','property_request','operational_issue'].map(k=>`<option value="${k}">${h(c[k])}</option>`).join('')}</select></label><label><input type="checkbox" data-cancel-v1-reviewed> ${h(c.review)}</label><button class="btn-primary" type="button" data-cancel-v1-apply disabled>${h(c.apply)}</button></div></section>`;
+  }
+  function bindCancellationV1(panel){
+    if(state.workspace?.property?.id!=='9b6d99a0-923a-4fbc-be54-c066e856e6ca')return;
+    panel.insertAdjacentHTML('beforeend',cancellationCardV1());
+    const card=panel.querySelector('[data-hotel-cancellation-v1]');if(!card)return;
+    const c=cancellationCopyV1(pricingUiLanguage()),get=k=>card.querySelector('[data-cancel-v1-'+k+']');
+    const ref=get('ref'),preview=get('preview'),feedback=get('feedback'),summary=get('summary'),controls=get('controls'),reason=get('reason'),reviewed=get('reviewed'),apply=get('apply');
+    let generation=0,review=null,busy=false;
+    const active=()=>card.isConnected&&state.activeTab==='bookings'&&state.workspace?.property?.id==='9b6d99a0-923a-4fbc-be54-c066e856e6ca';
+    const sync=()=>{apply.disabled=busy||!review?.can_cancel||!reviewed.checked;};
+    function invalidate(){generation++;review=null;reviewed.checked=false;controls.hidden=true;summary.hidden=true;summary.textContent='';feedback.textContent='';sync();}
+    function render(r){
+      review=r;summary.hidden=false;summary.textContent=`${c.status}: ${c[r.status]||r.status} · ${c.mode}: ${r.mode} · ${c.dates}: ${r.arrival_date} – ${r.departure_date} · ${c.gross}: €${r.gross.toFixed(2)} · ${c.alloc}: ${r.allocations} · ${c.nights}: ${r.room_nights} · ${c.ref}: ${r.order_id}`;
+      controls.hidden=!r.can_cancel;reviewed.checked=false;
+      feedback.textContent=r.status==='cancelled'?c.success:r.can_cancel?'':c.blocked+': '+r.blockers.map(k=>c[k]||k).join(' · ');sync();
+    }
+    ref.addEventListener('input',()=>{if(!busy)invalidate();});reviewed.addEventListener('change',sync);reason.addEventListener('change',()=>{reviewed.checked=false;sync();});
+    preview.addEventListener('click',async()=>{
+      if(busy||!active())return;invalidate();const seq=generation;busy=true;ref.disabled=true;preview.disabled=true;
+      try{const r=await Repository.previewCancellationV1(ref.value.trim().toLowerCase());if(active()&&seq===generation)render(r);}
+      catch(_){if(active()&&seq===generation)feedback.textContent=c.unavailable;}
+      finally{busy=false;if(active()&&seq===generation){ref.disabled=false;preview.disabled=false;sync();}}
+    });
+    apply.addEventListener('click',async()=>{
+      if(busy||!active()||!review?.can_cancel||!reviewed.checked||!root.confirm(c.confirm))return;
+      const reviewedOrder=review,selected=reason.value;busy=true;invalidate();const seq=generation;ref.disabled=true;preview.disabled=true;reason.disabled=true;reviewed.disabled=true;
+      try{const result=await Repository.cancelConfirmedV1(reviewedOrder,selected,true);if(active()&&seq===generation)render(result);}
+      catch(_){if(active()&&seq===generation)feedback.textContent=c.uncertain;}
+      finally{busy=false;if(active()&&seq===generation){ref.disabled=false;preview.disabled=false;reason.disabled=false;reviewed.disabled=false;sync();}}
+    });
+  }
+
+  // Admin-only, read-only reconciliation inbox. The source RPC is global to 114494,
+  // not a per-property list. Never provide a payment/refund/retry action here.
+  function paymentEscalationCopy114494(lang) {
+    const copy = {
+      en:{title:'Payment issues requiring review',desc:'All Hotels 114494 escalations (not limited to the selected property). Read-only: verify provider records before any intervention.',load:'Load payment issues',refresh:'Refresh',loading:'Checking payment issues…',empty:'No urgent payment jobs returned by the server.',error:'Unable to verify payment issues. Refresh to try again.',order:'Order reference',job:'Job reference',kind:'Operation',status:'Status',attempts:'Attempts',filter:'Search by order or job reference',count:'Matching issues',prev:'Previous',next:'Next',checkout:'Checkout',expire_session:'Close checkout',refund:'Refund',reversal:'Reverse transfer',pending:'Pending',processing:'Processing',failed:'Failed',uncertain:'Needs review',succeeded:'Succeeded'},
+      pl:{title:'Płatności wymagające weryfikacji',desc:'Wszystkie eskalacje Hotels 114494 (nie tylko wybrany obiekt). Widok tylko do odczytu: przed interwencją sprawdź dane operatora płatności.',load:'Wczytaj problemy płatnicze',refresh:'Odśwież',loading:'Sprawdzanie płatności…',empty:'Serwer nie zwrócił pilnych zadań płatniczych.',error:'Nie udało się zweryfikować płatności. Odśwież widok.',order:'Numer rezerwacji',job:'Numer zadania',kind:'Operacja',status:'Status',attempts:'Próby',filter:'Szukaj numeru rezerwacji lub zadania',count:'Pasujące problemy',prev:'Poprzednia',next:'Następna',checkout:'Sesja płatności',expire_session:'Zamknięcie sesji',refund:'Zwrot',reversal:'Cofnięcie transferu',pending:'Oczekujące',processing:'Przetwarzanie',failed:'Niepowodzenie',uncertain:'Do weryfikacji',succeeded:'Zakończone'},
+      he:{title:'תשלומים הדורשים בדיקה',desc:'כל החריגות של Hotels 114494, לא רק הנכס הנבחר. לקריאה בלבד: יש לבדוק את רשומות ספק התשלום לפני פעולה.',load:'טעינת חריגות תשלום',refresh:'רענון',loading:'בדיקת תשלומים…',empty:'השרת לא החזיר משימות תשלום דחופות.',error:'לא ניתן לאמת את מצב התשלומים. יש לרענן.',order:'מספר הזמנה',job:'מספר משימה',kind:'פעולה',status:'מצב',attempts:'ניסיונות',filter:'חיפוש לפי מספר הזמנה או משימה',count:'חריגות תואמות',prev:'הקודם',next:'הבא',checkout:'תשלום',expire_session:'סגירת תשלום',refund:'החזר',reversal:'ביטול העברה',pending:'ממתין',processing:'בטיפול',failed:'נכשל',uncertain:'דורש בדיקה',succeeded:'הושלם'}
+    };
+    return copy[lang] || copy.en;
+  }
+  function paymentEscalationCard114494() {
+    const lang=pricingUiLanguage(), c=paymentEscalationCopy114494(lang);
+    return `<section class="hotel-workspace-card" data-hotel-payment-escalations ${lang==='he'?'dir="rtl"':''}><h4>${escapeHtml(c.title)}</h4><p>${escapeHtml(c.desc)}</p><button class="btn-secondary" type="button" data-payment-escalation-load>${escapeHtml(c.load)}</button><div role="status" aria-live="polite" data-payment-escalation-status></div><div data-payment-escalation-results hidden><label>${escapeHtml(c.filter)}<input type="search" maxlength="36" data-payment-escalation-search></label><p data-payment-escalation-count></p><div data-payment-escalation-list></div><div><button class="btn-secondary" type="button" data-payment-escalation-prev>${escapeHtml(c.prev)}</button> <button class="btn-secondary" type="button" data-payment-escalation-next>${escapeHtml(c.next)}</button></div></div></section>`;
+  }
+  function paymentEscalationPage114494(rows,query,page) {
+    const q=String(query||'').trim().toLowerCase();
+    const filtered=rows.filter(r=>r.order_id.includes(q)||r.job_id.includes(q));
+    const pages=Math.max(1,Math.ceil(filtered.length/50));
+    const current=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0));
+    return {rows:filtered.slice(current*50,current*50+50),total:filtered.length,pages,page:current};
+  }
+  function bindPaymentEscalations114494(panel) {
+    const card=panel.querySelector('[data-hotel-payment-escalations]');
+    if (!card) return;
+    const c=paymentEscalationCopy114494(pricingUiLanguage());
+    const property=state.workspace?.property?.id;
+    const get=key=>card.querySelector('[data-payment-escalation-'+key+']');
+    const load=get('load'),feedback=get('status'),results=get('results'),search=get('search'),count=get('count'),list=get('list'),prev=get('prev'),next=get('next');
+    let rows=[],page=0,generation=0;
+    const active=()=>card.isConnected && state.activeTab==='payments' && state.workspace?.property?.id===property;
+    function draw(){
+      if(!active()||results.hidden)return;
+      const p=paymentEscalationPage114494(rows,search.value,page);page=p.page;
+      count.textContent=c.count+': '+p.total+' · '+(page+1)+'/'+p.pages;
+      list.innerHTML=p.rows.length?`<ul class="hotel-simple-list">${p.rows.map(r=>`<li><div><strong>${escapeHtml(c[r.kind])} · ${escapeHtml(c[r.status])}</strong><p>${escapeHtml(c.order)}: <code>${escapeHtml(r.order_id)}</code></p><small>${escapeHtml(c.job)}: <code>${escapeHtml(r.job_id)}</code> · ${escapeHtml(c.attempts)}: ${r.attempts}</small></div></li>`).join('')}</ul>`:'';
+      prev.disabled=page===0;next.disabled=page+1>=p.pages;
+    }
+    search.addEventListener('input',()=>{page=0;draw();});
+    prev.addEventListener('click',()=>{page--;draw();});next.addEventListener('click',()=>{page++;draw();});
+    load.addEventListener('click',async()=>{
+      if(!active()||load.disabled)return;
+      const current=++generation;load.disabled=true;rows=[];page=0;results.hidden=true;list.replaceChildren();count.textContent='';feedback.textContent=c.loading;
+      try {
+        const value=await Repository.getPaymentEscalations114494();
+        if(!active()||current!==generation)return;
+        rows=value;results.hidden=false;feedback.textContent=rows.length?'':c.empty;draw();
+      } catch(_) {if(active()&&current===generation)feedback.textContent=c.error;}
+      finally {if(active()&&current===generation){load.disabled=false;load.textContent=c.refresh;}}
+    });
+  }
+
   function renderPaymentsPanel(panel) {
     const payment = Core.asObject(state.workspace.payment_due);
     const exact = Core.asObject(payment.exact_override);
@@ -9692,6 +9788,10 @@
     bindStripePaymentsState(panel, stripeView);
     panel.insertAdjacentHTML('beforeend', stripePlatformReadinessCard());
     bindStripePlatformReadiness(panel);
+    if (state.workspace.property.id === '9b6d99a0-923a-4fbc-be54-c066e856e6ca') {
+      panel.insertAdjacentHTML('beforeend', paymentEscalationCard114494());
+      bindPaymentEscalations114494(panel);
+    }
     panel.querySelector('[data-open-hotel-deposit]')?.addEventListener('click', openCentralHotelDepositSettings);
     panel.querySelector('[data-open-h3-payment-setup]')?.addEventListener('click', () => { state.activeTab = 'booking_setup'; renderWorkspace(); });
   }

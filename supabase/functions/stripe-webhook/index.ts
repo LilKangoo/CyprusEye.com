@@ -757,6 +757,19 @@ serve(async (req) => {
     return new Response(`Webhook Error: ${err?.message || "signature verification failed"}`, { status: 400 });
   }
 
+  // Hotels V2 paid bookings have a separate, signed webhook and scoped SQL lifecycle.
+  // This is a routing exclusion only. Do not fulfill or acknowledge a hotel booking here.
+  // The marker is read exclusively from the Stripe-signature-verified event above.
+  if (event.data?.object?.metadata?.cypruseye_contract === "hotels-114494" &&
+      ["checkout.session.completed", "checkout.session.expired",
+       "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
+       "payment_intent.succeeded", "payment_intent.payment_failed", "charge.refunded"].includes(event.type)) {
+    return new Response(JSON.stringify({ received: true, routed: "hotels_v2_separate_webhook" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
+  }
+
   let supabase: any;
   try {
     supabase = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"));

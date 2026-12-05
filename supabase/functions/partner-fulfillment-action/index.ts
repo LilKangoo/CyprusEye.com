@@ -1511,6 +1511,19 @@ async function sendCustomerConfirmedEmail(orderId: string) {
 
 // A non-pilot product never invokes this RPC. A missing, malformed or denied
 // pilot response cannot fall through to the historical mutation path.
+// Independent B/C interlock. Pilot actions require BOTH native guard receipts.
+// A missing paid-release RPC fails closed; deploy only after installing candidate SQL OFF.
+async function legacyHotelPaidActionAllowed(supabase: any, category: string, resourceId: string, fulfillmentId: string, action: string): Promise<boolean> {
+  if(category!=="hotels" || resourceId!=="9b6d99a0-923a-4fbc-be54-c066e856e6ca") return true;
+  if(!["accept","reject","mark_paid","send_deposit_email"].includes(action)) return false;
+  try {
+    const {data,error}=await supabase.rpc("hotel_v2_service_paid_legacy_guard_v1",{p_fulfillment_id:fulfillmentId,p_action:action});
+    return !error && data?.contract_version==="hotels_v2_paid_legacy_guard_v1"
+      && data.fulfillment_id===fulfillmentId && data.action===action
+      && data.managed===false && data.allowed===true;
+  }catch(_){return false;}
+}
+
 async function legacyHotelRequestActionAllowed(supabase: any, category: string, resourceId: string, fulfillmentId: string, action: string): Promise<boolean> {
   if(category!=="hotels" || resourceId!=="9b6d99a0-923a-4fbc-be54-c066e856e6ca") return true;
   try {
@@ -1684,6 +1697,12 @@ serve(async (req) => {
 
   if (!(await legacyHotelRequestActionAllowed(supabase,serviceCategory,String(fulfillment.resource_id||""),fulfillmentId,action))) {
     return new Response(JSON.stringify({ok:false,code:"hotels_114497_use_native_request_decision",error:"Use the Hotel V2 request workspace for this booking."}),{
+      status:409,headers:{...buildCorsHeaders(req),"Content-Type":"application/json"}
+    });
+  }
+
+  if (!(await legacyHotelPaidActionAllowed(supabase,serviceCategory,String(fulfillment.resource_id||""),fulfillmentId,action))) {
+    return new Response(JSON.stringify({ok:false,code:"hotels_paid_v1_use_payment_lifecycle",error:"This booking uses Hotel V2 payment processing. Check its status in the Hotel workspace."}),{
       status:409,headers:{...buildCorsHeaders(req),"Content-Type":"application/json"}
     });
   }

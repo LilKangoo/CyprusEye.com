@@ -25,7 +25,8 @@
   <script type="module" src="/js/authUi.js?v=4"></script>
   <script src="/js/hotel-pricing.js?v=20260403_1"></script>
   <script src="/js/hotel-booking-ui.js?v=20260509_lang1"></script>
-  <script src="/js/hotels-v2-public-request-114497.js?v=20261205_private_receipt"></script>
+  <script src="/js/hotels-v2-public-request-114497.js?v=20261205_stage10"></script>
+  <script src="/js/hotels-v2-paid-booking-v1.js?v=20261205_stage10"></script>
   <script src="/js/hotels-v2-seven-arches-public-pricing.js?v=20260913_114489"></script>
   <script src="/js/footer-referral.js" defer></script>
   <link rel="stylesheet" href="/assets/css/compact-header.css?v=2" />
@@ -726,6 +727,15 @@
       const form = $('#bookForm');
       if (form) form.hidden = true;
       hotelPageBookingUi?.renderPublicDisplayOnly?.(hotel, form);
+      if (document.querySelector('[data-hotel-paid-booking-v1]')) {
+        const notice = form?.parentElement?.querySelector('[data-seven-arches-public-display] > p');
+        if (notice) notice.textContent=pageText('Sprawdź aktualną dostępność i warunki płatności poniżej.', 'Check current availability and payment terms below.', 'בדקו זמינות ותנאי תשלום למטה.');
+        setNodeText('#hotelHeroCtaLabel', pageText('Sprawdź i zarezerwuj','Check and book','בדיקה והזמנה'));
+        setNodeText('#hotelHeroCtaMeta', pageText('Sposób rezerwacji potwierdza system.','The system verifies the booking method.','המערכת מאמתת את אופן ההזמנה.'));
+        setNodeText('#hotelBookingTitle', pageText('Rezerwacja pobytu','Book your stay','הזמנת שהייה'));
+        setNodeText('#priceLive', pageText('Sprawdź cenę poniżej.','Check the price below.','בדקו מחיר למטה.'));
+        return true;
+      }
       // After server-gated request mount, replace the old 'booking disabled' notice,
       // but retain the converted pilot's safely disabled legacy insert form.
       if (document.querySelector('[data-hotel-request-only-114497]')) {
@@ -1362,7 +1372,13 @@
         // The new request-only widget is a separate, server-gated path.
         // Never unhide/reuse the legacy direct-insert form for converted pilot.
         try {
-          const requestWidget = await window.HotelsV2PublicRequest114497?.mount?.({
+          const paidWidget = await window.HotelsV2PaidBookingV1?.mount?.({
+            hotelId: hotel.id,
+            target: document.getElementById('bookingSection'),
+            client: (await import('/js/supabaseClient.js')).supabase,
+            lang: getHotelPageLanguage(),
+          });
+          const requestWidget = paidWidget || await window.HotelsV2PublicRequest114497?.mount?.({
             hotelId: hotel.id,
             target: document.getElementById('bookingSection'),
             client: (await import('/js/supabaseClient.js')).supabase,

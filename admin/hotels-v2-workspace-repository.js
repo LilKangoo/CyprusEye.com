@@ -391,6 +391,57 @@
     return workspace;
   }
 
+  // Admin-only cancellation review. Keep financial and contact follow-up explicit.
+  function validateCancellationV1(row,reference) {
+    const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    const iso=v=>typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v+'T12:00:00Z')) && new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+    const money=v=>typeof v==='number' && Number.isFinite(v) && v>=0 && Number.isSafeInteger(Math.round(v*100)) && Math.abs(v*100-Math.round(v*100))<1e-6;
+    const allowed=['gate_off','global_booking_on','not_confirmed','not_future','quote_mismatch','allocation_mismatch','fulfillment_mismatch','confirmation_mail_unresolved','payment_mismatch'];
+    const reasons=['customer_request','property_request','operational_issue'];
+    if(!row || row.contract_version!=='hotel_cancel_v1' || row.hotel_id!=='9b6d99a0-923a-4fbc-be54-c066e856e6ca' || typeof reference!=='string' || !uuid.test(reference) || typeof row.order_id!=='string' || !uuid.test(row.order_id) || typeof row.booking_id!=='string' || !uuid.test(row.booking_id) || ![row.order_id,row.booking_id].includes(reference)
+      || !['A','B','C'].includes(row.mode) || !['request_pending','payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','declined','cancelled'].includes(row.status)
+      || !iso(row.arrival_date) || !iso(row.departure_date) || row.departure_date<=row.arrival_date || row.currency!=='EUR' || !money(row.gross) || !money(row.original_online_due) || row.original_online_due>row.gross || (row.mode==='A' && row.original_online_due!==0)
+      || typeof row.can_cancel!=='boolean' || !Array.isArray(row.blockers) || row.blockers.some(x=>!allowed.includes(x)) || new Set(row.blockers).size!==row.blockers.length
+      || !Number.isSafeInteger(row.allocations) || row.allocations<0 || !Number.isSafeInteger(row.room_nights) || row.room_nights<0 || row.finance_status!=='review_required' || row.contact_status!=='review_required') throw Error('Invalid cancellation response');
+    if(row.status==='cancelled'){
+      if(row.can_cancel || row.fingerprint!==null || row.blockers.length || !reasons.includes(row.reason) || typeof row.cancelled_at!=='string' || !Number.isFinite(Date.parse(row.cancelled_at)) || row.allocations<1 || row.room_nights<1)throw Error('Invalid cancellation receipt');
+    }else if(typeof row.fingerprint!=='string' || !/^[0-9a-f]{64}$/.test(row.fingerprint) || row.can_cancel!==(row.blockers.length===0) || (row.can_cancel&&(row.status!=='confirmed'||row.allocations<1||row.room_nights<1)))throw Error('Invalid cancellation review');
+    return Object.freeze({order_id:row.order_id,booking_id:row.booking_id,hotel_id:row.hotel_id,mode:row.mode,status:row.status,arrival_date:row.arrival_date,departure_date:row.departure_date,gross:row.gross,original_online_due:row.original_online_due,currency:row.currency,can_cancel:row.can_cancel,fingerprint:row.fingerprint,blockers:Object.freeze([...row.blockers]),allocations:row.allocations,room_nights:row.room_nights,finance_status:row.finance_status,contact_status:row.contact_status,reason:row.status==='cancelled'?row.reason:null,cancelled_at:row.status==='cancelled'?row.cancelled_at:null});
+  }
+  async function previewCancellationV1(reference){
+    if(typeof reference!=='string'||!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(reference))throw Error('Invalid reference');
+    return validateCancellationV1(await runRpc('hotel_v2_admin_preview_cancellation_v1',{p_reference:reference},'Review confirmed hotel cancellation'),reference);
+  }
+  async function cancelConfirmedV1(review,reason,reviewed){
+    if(reviewed!==true||review?.can_cancel!==true||review.status!=='confirmed'||typeof review.fingerprint!=='string'||!/^[0-9a-f]{64}$/.test(review.fingerprint)||!['customer_request','property_request','operational_issue'].includes(reason))throw Error('Cancellation review required');
+    const result=validateCancellationV1(await runRpc('hotel_v2_admin_cancel_confirmed_v1',{p_order_id:review.order_id,p_fingerprint:review.fingerprint,p_reason:reason,p_reviewed:true},'Cancel confirmed hotel booking'),review.order_id);
+    if(result.status!=='cancelled'||result.booking_id!==review.booking_id||result.reason!==reason||result.mode!==review.mode||result.arrival_date!==review.arrival_date||result.departure_date!==review.departure_date||result.gross!==review.gross||result.original_online_due!==review.original_online_due||result.allocations!==review.allocations||result.room_nights!==review.room_nights)throw Error('Unverified cancellation receipt');
+    return result;
+  }
+
+  // Read only: the existing server function performs the Admin authorization.
+  function validatePaymentEscalations114494(value) {
+    const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    if (!Array.isArray(value)) throw new Error('Invalid payment escalation response');
+    const seen = new Set();
+    return value.map(row => {
+      if (!row || typeof row.job_id !== 'string' || !uuid.test(row.job_id)
+        || typeof row.order_id !== 'string' || !uuid.test(row.order_id) || seen.has(row.job_id)
+        || !['checkout','expire_session','refund','reversal'].includes(row.kind)
+        || !['pending','processing','failed','uncertain','succeeded'].includes(row.status)
+        || !Number.isSafeInteger(row.attempts) || row.attempts < 0
+        || row.priority !== 'urgent' || row.processor_cost_bearer !== 'platform') {
+        throw new Error('Invalid payment escalation row');
+      }
+      seen.add(row.job_id);
+      return Object.freeze({job_id:row.job_id,order_id:row.order_id,kind:row.kind,status:row.status,attempts:row.attempts});
+    });
+  }
+  async function getPaymentEscalations114494() {
+    const rows = await runRpc('hotel_v2_admin_get_payment_escalations_114494', {}, 'Load hotel payment escalations', {preserveArray:true});
+    return validatePaymentEscalations114494(rows);
+  }
+
   async function getBookingsPaymentsPresentation(hotelId, options = {}) {
     const id = Core.normalizeUuid(hotelId);
     const settings = options && typeof options === 'object' ? options : { limit: options };
@@ -1819,6 +1870,9 @@
     listProperties,
     getWorkspace,
     getBookingsPaymentsPresentation,
+    getPaymentEscalations114494,
+    previewCancellationV1,
+    cancelConfirmedV1,
     getPartnerPropertyProposals,
     previewPartnerPropertyProposalPlan,
     applyPartnerPropertyProposalPlan,

@@ -12,5 +12,5 @@
     "strict": true,
     "types": ["jest", "node"]
   },
-  "exclude": ["node_modules", "dist", "build", ".jest-dist", "supabase/functions/**"]
+  "exclude": ["node_modules", "dist", "build", ".jest-dist", "supabase/functions/**", "scripts/hotels-v2-stage14-stripe-sandbox.ts"]
 }
