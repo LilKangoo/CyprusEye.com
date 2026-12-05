@@ -50,3 +50,16 @@ test('RPC grant is authenticated only; anon and service role denied', () => {
   assert.match(migration, /has_function_privilege\('anon',v_oid,'EXECUTE'\)/);
   assert.match(migration, /has_function_privilege\('service_role',v_oid,'EXECUTE'\)/);
 });
+
+test('direct capability and writes are pilot-only, authenticated, fail-closed in the database', () => {
+  assert.match(migration,/CREATE TABLE hotels_calendar_direct_114496_private\.pilot_gate/);
+  assert.match(migration,/enabled boolean NOT NULL DEFAULT false/);
+  assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+  assert.match(migration,/CREATE FUNCTION public\.hotel_v2_partner_external_calendar_direct_capability_114496/);
+  assert.match(migration,/access_snapshot_114493\(p_partner_id,p_hotel_id,'manage_availability'\)/);
+  assert.match(migration,/v_access->'has_mutation_capability' IS DISTINCT FROM 'true'::jsonb/);
+  assert.match(migration,/p_reviewed_plan->>'hotel_id' IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca'/);
+  assert.match(migration,/hotels_114496_direct_disabled/);
+  assert.match(migration,/FOR SHARE/);
+  assert.match(migration,/hotels_114496_post_capability_gate_mismatch/);
+});

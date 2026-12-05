@@ -1,5 +1,6 @@
 -- DRAFT MIGRATION / #190. DO NOT MERGE WITHOUT AUTHENTICATED DB + WORKER ACCEPTANCE.
--- Only adds a new versioned partner RPC. Public booking / payments remain OFF.
+-- Adds a versioned Partner capability and direct RPC with a private default-OFF pilot gate.
+-- Does not change existing global calendar, public booking or payment settings.
 BEGIN;
 SET LOCAL statement_timeout='60s';
 SET LOCAL lock_timeout='5s';
@@ -16,7 +17,9 @@ BEGIN
       WHERE version='20260811449400')<>1 THEN
     RAISE EXCEPTION 'hotels_114496_predecessors_missing';
   END IF;
-  IF to_regprocedure('public.hotel_v2_partner_apply_external_calendar_direct_114496(jsonb,uuid,uuid,text)') IS NOT NULL THEN
+  IF to_regnamespace('hotels_calendar_direct_114496_private') IS NOT NULL
+    OR to_regprocedure('public.hotel_v2_partner_external_calendar_direct_capability_114496(uuid,uuid)') IS NOT NULL
+    OR to_regprocedure('public.hotel_v2_partner_apply_external_calendar_direct_114496(jsonb,uuid,uuid,text)') IS NOT NULL THEN
     RAISE EXCEPTION 'hotels_114496_already_installed';
   END IF;
   IF hotels_post_114493_private.catalog_epoch_is_exact_114493() IS DISTINCT FROM true THEN
@@ -46,6 +49,60 @@ BEGIN
   END LOOP;
 END
 $precheck_114496$;
+
+-- BEGIN ISOLATED WRAPPER OBJECTS (the full migration retains its native precheck).
+CREATE SCHEMA hotels_calendar_direct_114496_private AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA hotels_calendar_direct_114496_private FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE TABLE hotels_calendar_direct_114496_private.pilot_gate (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  hotel_id uuid NOT NULL UNIQUE CHECK (hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid),
+  enabled boolean NOT NULL DEFAULT false
+);
+ALTER TABLE hotels_calendar_direct_114496_private.pilot_gate ENABLE ROW LEVEL SECURITY;
+ALTER TABLE hotels_calendar_direct_114496_private.pilot_gate FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON hotels_calendar_direct_114496_private.pilot_gate FROM PUBLIC,anon,authenticated,service_role;
+INSERT INTO hotels_calendar_direct_114496_private.pilot_gate(hotel_id)
+VALUES ('9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid);
+
+CREATE FUNCTION hotels_calendar_direct_114496_private.require_pilot_access(
+  p_partner_id uuid,p_hotel_id uuid
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','auth' AS $access$
+DECLARE v_access jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR p_partner_id IS NULL
+    OR p_hotel_id IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid THEN
+    RAISE EXCEPTION USING errcode='42501',message='hotels_114496_pilot_access_denied';
+  END IF;
+  IF hotels_post_114493_private.catalog_epoch_is_exact_114493() IS DISTINCT FROM true THEN
+    RAISE EXCEPTION USING errcode='55000',message='hotels_114496_catalog_epoch_mismatch';
+  END IF;
+  v_access:=hotels_post_114493_private.access_snapshot_114493(p_partner_id,p_hotel_id,'manage_availability');
+  IF v_access->'has_mutation_capability' IS DISTINCT FROM 'true'::jsonb
+    OR v_access#>'{capabilities,manage_availability}' IS DISTINCT FROM 'true'::jsonb THEN
+    RAISE EXCEPTION USING errcode='42501',message='hotels_114496_pilot_access_denied';
+  END IF;
+END $access$;
+REVOKE ALL ON FUNCTION hotels_calendar_direct_114496_private.require_pilot_access(uuid,uuid)
+FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.hotel_v2_partner_external_calendar_direct_capability_114496(
+  p_partner_id uuid,p_hotel_id uuid
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','auth' AS $capability$
+BEGIN
+  PERFORM hotels_calendar_direct_114496_private.require_pilot_access(p_partner_id,p_hotel_id);
+  RETURN jsonb_build_object(
+    'contract_version','hotels_v2_calendar_direct_capability_114496_v1',
+    'partner_id',p_partner_id,'hotel_id',p_hotel_id,
+    'can_apply',EXISTS(SELECT 1 FROM hotels_calendar_direct_114496_private.pilot_gate
+      WHERE singleton AND hotel_id=p_hotel_id AND enabled)
+  );
+END $capability$;
+REVOKE ALL ON FUNCTION public.hotel_v2_partner_external_calendar_direct_capability_114496(uuid,uuid)
+FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_external_calendar_direct_capability_114496(uuid,uuid) TO authenticated;
 
 CREATE FUNCTION public.hotel_v2_partner_apply_external_calendar_direct_114496(
   p_reviewed_plan jsonb,
@@ -83,6 +140,20 @@ BEGIN
     RAISE EXCEPTION USING
       ERRCODE='22023',
       MESSAGE='hotels_v2_calendar_direct_invalid_plan_114496';
+  END IF;
+
+  -- Never trust the UI release switch or the caller's claimed property.
+  IF p_reviewed_plan->>'hotel_id' IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca'
+    OR coalesce(p_reviewed_plan->>'partner_id','') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    RAISE EXCEPTION USING errcode='42501',message='hotels_114496_pilot_access_denied';
+  END IF;
+  PERFORM hotels_calendar_direct_114496_private.require_pilot_access(
+    (p_reviewed_plan->>'partner_id')::uuid,(p_reviewed_plan->>'hotel_id')::uuid);
+  -- Serialize with the operator switch; never auto-enable anything.
+  PERFORM 1 FROM hotels_calendar_direct_114496_private.pilot_gate
+    WHERE singleton AND enabled AND hotel_id=(p_reviewed_plan->>'hotel_id')::uuid FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING errcode='42501',message='hotels_114496_direct_disabled';
   END IF;
 
   v_operations := p_reviewed_plan->'operations';
@@ -135,8 +206,10 @@ GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_apply_external_calendar_direct
   jsonb,uuid,uuid,text
 ) TO authenticated;
 
+-- END ISOLATED WRAPPER OBJECTS
+
 DO $postcheck_114496$
-DECLARE v_oid oid;
+DECLARE v_oid oid; v_capability oid;
 BEGIN
   v_oid:=to_regprocedure('public.hotel_v2_partner_apply_external_calendar_direct_114496(jsonb,uuid,uuid,text)');
   IF v_oid IS NULL OR NOT EXISTS (
@@ -155,6 +228,21 @@ BEGIN
     OR has_function_privilege('service_role',v_oid,'EXECUTE') THEN
     RAISE EXCEPTION 'hotels_114496_post_function_acl_mismatch';
   END IF;
+  v_capability:=to_regprocedure('public.hotel_v2_partner_external_calendar_direct_capability_114496(uuid,uuid)');
+  IF v_capability IS NULL OR NOT EXISTS (
+    SELECT 1 FROM pg_proc p WHERE p.oid=v_capability AND p.prosecdef AND p.proowner='postgres'::regrole
+    AND EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig,ARRAY[]::text[])) setting(value)
+      WHERE regexp_replace(setting.value,'[[:space:]]','','g')='search_path=pg_catalog,public,auth')
+  ) OR has_function_privilege('authenticated',v_capability,'EXECUTE') IS DISTINCT FROM true
+    OR has_function_privilege('anon',v_capability,'EXECUTE')
+    OR has_function_privilege('service_role',v_capability,'EXECUTE')
+    OR (SELECT count(*) FROM hotels_calendar_direct_114496_private.pilot_gate WHERE singleton AND NOT enabled)<>1
+    OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='hotels_calendar_direct_114496_private.pilot_gate'::regclass
+      AND relrowsecurity AND relforcerowsecurity)
+    OR has_schema_privilege('anon','hotels_calendar_direct_114496_private','USAGE')
+    OR has_schema_privilege('authenticated','hotels_calendar_direct_114496_private','USAGE')
+    OR has_schema_privilege('service_role','hotels_calendar_direct_114496_private','USAGE')
+  THEN RAISE EXCEPTION 'hotels_114496_post_capability_gate_mismatch'; END IF;
   IF hotels_post_114493_private.catalog_epoch_is_exact_114493() IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'hotels_114496_post_catalog_epoch_mismatch';
   END IF;

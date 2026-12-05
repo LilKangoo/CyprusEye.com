@@ -32,6 +32,7 @@ function setup(hotelId=HOTEL, scenario={}) {
   };
   const rpc = async (name, payload) => {
     calls.push({name,payload});
+    if(name==='hotel_v2_partner_external_calendar_direct_capability_114496') return {data:scenario.capability,error:null};
     if (scenario.error && name === 'hotel_v2_partner_apply_external_calendar_direct_114496') {
       return {data:null,status:scenario.error.status,error:{code:scenario.error.code,message:scenario.error.message}};
     }
@@ -112,4 +113,17 @@ test('secret URL must match exact private preview fingerprint and is never used 
   assert.equal(result.hotel_id,HOTEL);
   assert.equal(h.calls[1].payload.p_ical_url,url);
   assert.equal(h.calls[1].name,'hotel_v2_partner_apply_external_calendar_direct_114496');
+});
+
+test('server capability is exact, typed, scoped and never enabled by a different hotel',async()=>{
+  const p='77777777-7777-4777-8777-777777777777';
+  const base={contract_version:'hotels_v2_calendar_direct_capability_114496_v1',partner_id:p,hotel_id:HOTEL,can_apply:true};
+  assert.equal(await setup(HOTEL,{capability:base}).repository.getExternalCalendarDirectCapability114496(p,HOTEL),true);
+  assert.equal(await setup(HOTEL,{capability:{...base,can_apply:false}}).repository.getExternalCalendarDirectCapability114496(p,HOTEL),false);
+  for(const capability of [{...base,can_apply:'true'},{...base,partner_id:OTHER},{...base,hotel_id:OTHER},null]) {
+    await assert.rejects(setup(HOTEL,{capability}).repository.getExternalCalendarDirectCapability114496(p,HOTEL),/Invalid direct calendar capability/);
+  }
+  const other=setup(OTHER,{capability:base});
+  assert.equal(await other.repository.getExternalCalendarDirectCapability114496(p,OTHER),false);
+  assert.equal(other.calls.length,0);
 });

@@ -19,9 +19,11 @@ test('workspace UI has valid JavaScript syntax', () => {
 
 test('direct route is disabled by default and limited to published pilot hotel', () => {
   const gate = get('function directExternalCalendarEnabled()', 'function externalCalendarProviderLabel');
-  assert.match(gate, /CYPRUSEYE_HOTELS_ICAL_DIRECT_114496_ENABLED === true/);
+  assert.match(gate, /state\.externalCalendarDirect === true/);
+  assert.match(gate, /capability\('manage_availability'\)/);
+  assert.match(source, /Repository\.getExternalCalendarDirectCapability114496\(/);
   assert.match(gate, /state\.workspace\?\.hotel_id === Core\.PUBLISHED_ARCHITECTURE_TARGET/);
-  assert.doesNotMatch(source, /CYPRUSEYE_HOTELS_ICAL_DIRECT_114496_ENABLED\s*=\s*true/);
+  assert.doesNotMatch(source, /CYPRUSEYE_HOTELS_ICAL_DIRECT_114496_ENABLED/);
 });
 
 test('only explicit release gate routes calendar writes to versioned direct RPC', () => {
@@ -63,3 +65,12 @@ function getFrom(s, start, end) {
   assert.ok(a>=0 && b>a, 'Expected direct repository method');
   return s.slice(a,b);
 }
+
+test('calendar review pins routing and stale async responses cannot switch it',()=>{
+  const review=get('async function review(domain, draft, opener)','function commercialColumns');
+  const save=get('async function saveReview(button)','function openExternalCalendarAction');
+  assert.match(review,/const directCalendar = domain === 'external_calendar' && directExternalCalendarEnabled\(\)/);
+  assert.match(review,/if \(generation !== state\.generation\) return/);
+  assert.match(save,/directCalendar !== directExternalCalendarEnabled\(\)/);
+  assert.match(save,/generation !== state\.generation \|\| state\.pending !== pending/);
+});

@@ -30,6 +30,7 @@
     submitExternalCalendarProposal: 'hotel_v2_partner_apply_external_calendar_plan',
     submitExternalCalendarProposal114493: 'hotel_v2_partner_apply_external_calendar_plan_114493',
     applyExternalCalendarDirect114496: 'hotel_v2_partner_apply_external_calendar_direct_114496',
+    externalCalendarDirectCapability114496: 'hotel_v2_partner_external_calendar_direct_capability_114496',
   });
 
   const reviewedPlans = new Map();
@@ -357,6 +358,21 @@
     });
   }
 
+  async function getExternalCalendarDirectCapability114496(partnerId, hotelId) {
+    const partner = exactUuid(partnerId, 'partner_id');
+    const hotel = exactUuid(hotelId, 'hotel_id');
+    if (hotel !== Core.PUBLISHED_ARCHITECTURE_TARGET) return false;
+    const value = await call(RPC.externalCalendarDirectCapability114496, {
+      p_partner_id: partner, p_hotel_id: hotel,
+    }, 'external_calendar');
+    if (value?.contract_version !== 'hotels_v2_calendar_direct_capability_114496_v1'
+      || value.partner_id !== partner || value.hotel_id !== hotel
+      || typeof value.can_apply !== 'boolean') {
+      throw new Error('Invalid direct calendar capability.');
+    }
+    return value.can_apply;
+  }
+
   async function previewExternalCalendarPlan(draft, control) {
     const cleanDraft = Core.buildExternalCalendarDraft(control, draft.intent);
     if (stable(cleanDraft) !== stable(draft)) {
@@ -485,6 +501,7 @@
     previewAvailabilityPlan: (draft) => preview('availability', draft),
     applyAvailabilityPlan: (plan, correlationId, idempotencyKey) => apply('availability', plan, correlationId, idempotencyKey),
     getExternalCalendarControl,
+    getExternalCalendarDirectCapability114496,
     previewExternalCalendarPlan,
     submitExternalCalendarProposal,
     applyExternalCalendarDirect114496,
