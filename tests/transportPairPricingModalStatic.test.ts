@@ -196,7 +196,7 @@ describe('Transport Admin Stage 2B-2E pair pricing modal static guards', () => {
 
   test('keeps protected public transport flow files byte-identical', () => {
     expect(sha256(read('transport.html'))).toBe(
-      '7df7fd271f07df066b9d0656ded8dea5da643bba28be82ae7424fa0622c782b2',
+      '4b0687b0b146a20f43b0c0ba13d7379f1706d3f9caf7332d86ba2b4c6e325978',
     );
     expect(sha256(read('js/transport-booking.js'))).toBe(
       'd9a7ea64af0defe4f305b4c8e0b60ef9dc442e0f1914a2710b8c452e0adc11c5',

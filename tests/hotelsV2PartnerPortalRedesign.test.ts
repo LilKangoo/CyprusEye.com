@@ -92,9 +92,9 @@ describe('Partner hotel redesign presentation boundaries', () => {
   test('both real entrypoints reference the same redesigned assets', () => {
     for (const file of ['partners.html', 'partners/index.html']) {
       const html = read(file);
-      expect(html).toContain('hotels-v2-workspace.css?v=20260906_1');
-      expect(html).toContain('hotels-v2-partner-workspace.js?v=20260906_1');
-      expect(html).toContain('hotels-v2-partner-workspace-repository.js?v=20260922_114492');
+      expect(html).toContain('hotels-v2-workspace.css?v=20261123_calendar_wizard');
+      expect(html).toContain('hotels-v2-partner-workspace.js?v=20261205_request_decline_status');
+      expect(html).toContain('hotels-v2-partner-workspace-repository.js?v=20261205_request_decline_status');
     }
   });
 });

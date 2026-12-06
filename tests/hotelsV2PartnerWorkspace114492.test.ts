@@ -12,12 +12,12 @@ function load(rpc = jest.fn()): any {
 }
 const scope = () => { const d = fixture(); return [d.partner.id, d.hotel_id, d.availability.from, d.availability.to]; };
 
-describe('114492 exact post-conversion Partner workspace', () => {
-  test('real synthetic DTO routes once to 114492 with complete projections and no fallback', async () => {
+describe('114493 installed-path Partner workspace with 114492 DTO validation', () => {
+  test('real synthetic 114492 DTO routes once to 114493 with complete projections and no fallback', async () => {
     const dto = fixture(); const rpc = jest.fn().mockResolvedValue({ data: dto, error: null });
     const { repository } = load(rpc);
     expect(await repository.getWorkspace(...scope())).toEqual(dto);
-    expect(rpc.mock.calls).toEqual([['hotel_v2_partner_get_workspace_114492', {
+    expect(rpc.mock.calls).toEqual([['hotel_v2_partner_get_workspace_114493', {
       p_partner_id: dto.partner.id, p_hotel_id: dto.hotel_id, p_from: dto.availability.from, p_to: dto.availability.to,
     }]]);
   });
@@ -38,9 +38,10 @@ describe('114492 exact post-conversion Partner workspace', () => {
     expect(() => load().core.validateWorkspace114492(d)).toThrow();
   });
   test.each([404, 401, 403, 500])('fails closed without legacy retry on HTTP %i', async status => {
-    const rpc = jest.fn().mockResolvedValue({ data: null, status, error: { code: status === 404 ? 'PGRST202' : '42501', message: 'Could not find the function public.hotel_v2_partner_get_workspace_114492 in the schema cache' } });
-    await expect(load(rpc).repository.getWorkspace(...scope())).rejects.toMatchObject({ isWorkspace114492NotInstalled: status === 404 });
+    const rpc = jest.fn().mockResolvedValue({ data: null, status, error: { code: status === 404 ? 'PGRST202' : '42501', message: 'Could not find the function public.hotel_v2_partner_get_workspace_114493 in the schema cache' } });
+    await expect(load(rpc).repository.getWorkspace(...scope())).rejects.toMatchObject({ isWorkspace114493NotInstalled: status === 404 });
     expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls[0][0]).toBe('hotel_v2_partner_get_workspace_114493');
   });
   test('scoped staff retains permitted reads but cannot connect Stripe', () => {
     const d = fixture(); d.partner.role = 'staff';
