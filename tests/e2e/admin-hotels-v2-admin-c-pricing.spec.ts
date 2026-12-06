@@ -1154,7 +1154,7 @@ for (const locale of ['pl', 'he'] as const) {
 test('ADMIN-C keeps the accepted 7 Kamares pricing graph read-only while preview remains available', async ({ page }) => {
   await installPricingHarness(page, { sevenKamares: true, locale: 'pl' });
   await expect(page.locator('[data-hotel-workspace-tab="pricing"]')).toHaveText('Ceny i plany taryfowe');
-  await expect(page.locator('#hotelWorkspaceActivePanel')).toContainText('Panel cen 7 Kamares jest tylko do odczytu');
+  await expect(page.locator('#hotelWorkspaceActivePanel').getByRole('heading', { name: 'The generic ADMIN-C pricing editor remains read-only', exact: true })).toBeVisible();
   await expect(page.locator('[data-preview-pricing]')).toHaveText('Podgląd pobytu');
   await expect(page.locator('[data-add-pricing-plan]')).toHaveCount(0);
   await expect(page.locator('[data-add-pricing-product]')).toHaveCount(0);
