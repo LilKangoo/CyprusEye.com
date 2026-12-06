@@ -6,18 +6,20 @@ import { chromium } from '@playwright/test';
 const source = readFileSync('js/hotels-v2-partner-workspace.js', 'utf8');
 const css = readFileSync('partners/hotels-v2-workspace.css', 'utf8');
 const roomId = '9b6d99a0-923a-4fbc-be54-c066e856e6ca';
+const gate = source.indexOf('  function directExternalCalendarEnabled()');
 const begin = source.indexOf('  function generatedCalendarCode(');
 const render = source.indexOf('  function renderCalendarWizard(', begin);
 const end = source.indexOf('  function renderExternalCalendars()', render);
-assert.ok(begin !== -1 && render > begin && end > render);
+assert.ok(gate !== -1 && begin > gate && render > begin && end > render);
 const builder = vm.runInNewContext(
-  '(function(){ ' + source.slice(begin,end) + '; return renderCalendarWizard; })()',
-  { text: (key) => key, html: (value) => String(value) },
+  '(function(){ ' + source.slice(gate,end) + '; return renderCalendarWizard; })()',
+  { text: (key) => key, html: (value) => String(value), state: { externalCalendarDirect: false } },
 );
 const content = builder('<option value="' + roomId + '">Upper Floor Apartment</option>');
-const listenerStart = source.indexOf("    state.root.addEventListener('input', (event) => {");
+const wizardInput = source.indexOf("if (event.target.matches('[data-phw-wizard-code]'))");
+const listenerStart = source.lastIndexOf("    state.root.addEventListener('input', (event) => {", wizardInput);
 const listenerEnd = source.indexOf("      if (event.target.matches('[data-phw-guest-filter]')) {", listenerStart);
-assert.ok(listenerStart !== -1 && listenerEnd > listenerStart);
+assert.ok(listenerStart !== -1 && wizardInput > listenerStart && listenerEnd > wizardInput);
 const listeners = source.slice(listenerStart, listenerEnd);
 const autoCode = source.slice(begin, render);
 const install = [
@@ -30,11 +32,11 @@ const install = [
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.setContent('<!doctype html><html><body style="background:#090d18;"><main class="partner-hotel-workspace">' + content + '</main></body></html>');
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: install });
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
 
   await page.locator('.phw-calendar-wizard > summary').click();
   assert.equal(await page.locator('input[name="source_type"]').count(), 3);
