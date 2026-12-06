@@ -410,8 +410,13 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     await expect(referral.locator('summary')).toHaveText('I have a referral code');
 
     await page.locator('#carHomeModal .modal-close').click();
+    await expect(referral).toHaveCount(0);
+    // The clear button clears the form field. Start the next interaction without the saved referral.
+    await page.evaluate(() => (window as any).CE_REFERRAL_BOOTSTRAP.clearReferralCode());
     await page.locator(`[data-select-car-offer-id="${THRESHOLD_OFFER}"]`).click();
     const reopenedReferral = page.locator('[data-car-optional-panel="referral"]');
+    await expect(reopenedReferral).not.toHaveAttribute('open', '');
+    await expect(page.locator('#res_referral_code')).toHaveValue('');
     await reopenedReferral.locator('summary').click();
     await page.locator('#res_referral_code').fill('REOPENED');
     await page.locator('#res_referral_code').blur();
