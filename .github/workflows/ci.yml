@@ -141,11 +141,14 @@ jobs:
 
   tests:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0  # navigation regression compares against historical commit a876023f
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -154,17 +157,17 @@ jobs:
           cache: npm
 
       - name: Hotels V2 request-only 114497 contract tests
-        run: node --test tests/hotelsV2RequestOnly114497.test.mjs tests/hotelsV2Combined114496114497.test.mjs tests/hotelsV2PartnerOperations.test.mjs tests/hotelsV2OperationalStatus.test.mjs tests/hotelsV2PartnerBookingHistory.test.mjs
+        run: bash .github/runtime-typecheck/offline.sh node --test tests/hotelsV2RequestOnly114497.test.mjs tests/hotelsV2Combined114496114497.test.mjs tests/hotelsV2PartnerOperations.test.mjs tests/hotelsV2OperationalStatus.test.mjs tests/hotelsV2PartnerBookingHistory.test.mjs
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --include=dev
 
       - name: Hotels request notification routing (test mailboxes; no delivery)
-        run: node --test tests/hotels114497NotificationRouting.test.mjs
+        run: bash .github/runtime-typecheck/offline.sh node --test tests/hotels114497NotificationRouting.test.mjs
 
       - name: Test Hotels V2 direct iCal release gates
         run: |
-          node --test \
+          bash .github/runtime-typecheck/offline.sh node --test \
             tests/hotelsV2CalendarDirect114496Repository.test.mjs \
             tests/hotelsV2CalendarDirect114496UiStage2.test.mjs \
             tests/hotelsV2CalendarDirect114496MigrationStage2.test.mjs
@@ -187,26 +190,28 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Hotels V2 browser request-only acceptance (mocked RPC)
-        run: npx playwright test --config=playwright.hotels114497.config.ts
+        run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --config=playwright.hotels114497.config.ts
 
       - name: Hotels V2 paid booking browser acceptance (offline mocked RPC)
-        run: npx playwright test --config=playwright.hotels-paid-v1.config.ts
+        run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --config=playwright.hotels-paid-v1.config.ts
 
       - name: Check shared navigation
-        run: npm run navigation:check
+        run: bash .github/runtime-typecheck/offline.sh npm run navigation:check
 
       - name: Run lint
-        run: npm run lint
+        run: bash .github/runtime-typecheck/offline.sh npm run lint
 
       - name: Run unit tests
-        run: npm test -- --watch=false
+        run: bash .github/runtime-typecheck/offline.sh npm test -- --watch=false
 
       - name: Run Playwright tests
-        run: npm run test:e2e
+        run: bash .github/runtime-typecheck/offline.sh npm run test:e2e
 
   lighthouse:
     needs: tests
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -216,6 +221,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -224,14 +230,14 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --include=dev
 
       - name: Run Lighthouse CI
         run: |
           if [ "${{ matrix.form-factor }}" = "desktop" ]; then
-            npx lhci autorun \
+            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun \
               --collect.settings.emulatedFormFactor=desktop \
               --collect.settings.screenEmulation.disabled=true;
           else
-            npx lhci autorun;
+            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun;
           fi
