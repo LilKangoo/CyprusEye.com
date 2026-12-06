@@ -10,56 +10,82 @@
  * - Attributes: product variations
  */
 
-import { test, expect, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { enableSupabaseStub } from './utils/supabase';
 
-// Test configuration
 const ADMIN_URL = '/admin/dashboard.html';
-const SUPABASE_URL = process.env.SUPABASE_URL || '';
-const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY || '';
 
-// Helper to wait for Supabase
-async function waitForSupabase(page: Page) {
-  await page.waitForFunction(() => typeof (window as any).supabase !== 'undefined', { timeout: 10000 });
-}
+test.use({ serviceWorkers: 'block' });
 
-// Helper to navigate to shop tab
-async function navigateToShopTab(page: Page, tabName: string) {
-  await page.click('button.admin-nav-item[data-view="shop"]');
-  await page.waitForSelector('#viewShop:not([hidden])', { state: 'visible' });
-  await page.waitForSelector('#viewShop .admin-tabs', { state: 'visible' });
-
-  const normalizedName = String(tabName || '').trim().toLowerCase();
-  const tabByName: Record<string, string> = {
-    'zamowienia': 'orders',
-    'zamówienia': 'orders',
-    'orders': 'orders',
-    'produkty': 'products',
-    'products': 'products',
-    'kategorie': 'categories',
-    'categories': 'categories',
-    'vendorzy': 'vendors',
-    'dostawcy': 'vendors',
-    'vendors': 'vendors',
-    'rabaty': 'discounts',
-    'znizki': 'discounts',
-    'zniżki': 'discounts',
-    'discounts': 'discounts',
-    'wysylka': 'shipping',
-    'wysyłka': 'shipping',
-    'shipping': 'shipping',
-    'ustawienia': 'settings',
-    'settings': 'settings',
-  };
-
-  const tabKey = tabByName[normalizedName] || normalizedName;
-  const tabButton = page.locator(`#viewShop .admin-tabs .admin-tab[data-shop-tab="${tabKey}"]`).first();
-  const hasDataTab = (await tabButton.count()) > 0;
-  if (hasDataTab) {
-    await tabButton.click();
-  } else {
-    await page.click(`#viewShop .admin-tabs .admin-tab:has-text("${tabName}")`);
+test.beforeEach(async ({ page, baseURL }) => {
+  if (!baseURL) throw new Error('Shop Admin tests require a local application URL');
+  const app = new URL(baseURL);
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(app.hostname)) {
+    throw new Error('Shop Admin tests are restricted to a loopback application URL');
   }
-  await page.waitForTimeout(500);
+  await page.route('**/*', route => new URL(route.request().url()).origin === app.origin
+    ? route.continue()
+    : route.abort());
+  await page.clock.setFixedTime(new Date('2026-09-10T12:00:00Z'));
+  await page.addInitScript(() => {
+    (window as any).__supabaseStub = {
+      ...(window as any).__supabaseStub,
+      onReady(stub: any) {
+        const profile = {
+          id: 'shop-admin', email: 'shop.admin@example.invalid', username: 'testshopadmin',
+          name: 'Shop Admin', is_admin: true,
+        };
+        stub.seedUser({ email: profile.email, password: 'offline-shop-test', profile });
+        stub.seedTable('profiles', [profile]);
+        stub.seedTable('admin_users_overview', [profile]);
+        stub.seedTable('site_settings', [{ id: 1, force_refresh_version: 0 }]);
+        stub.seedTable('shop_categories', [
+          { id: 'category-test', name: 'Testowa półka', slug: 'test-shelf', sort_order: 0, is_active: true },
+          { id: 'category-child', name: 'Akcesoria', slug: 'accessories', sort_order: 1, is_active: false, parent_id: 'category-test', parent: { name: 'Testowa półka' } },
+        ]);
+        stub.seedTable('shop_vendors', [
+          { id: 'vendor-test', name: 'Testowy sprzedawca', slug: 'test-seller', is_active: true },
+          { id: 'vendor-inactive', name: 'Archiwalny sprzedawca', slug: 'archived-seller', is_active: false },
+        ]);
+        stub.seedTable('shop_discounts', [
+          { id: 'discount-active', code: 'ONLINE10', discount_type: 'percentage', discount_value: 10, is_active: true },
+          { id: 'discount-expired', code: 'EXPIRED5', discount_type: 'fixed', discount_value: 5, is_active: true, expires_at: '2026-09-01T00:00:00Z' },
+        ]);
+        stub.seedTable('shop_shipping_zones', [
+          { id: 'zone-europe', name: 'Europa', countries: ['PL', 'DE'], is_active: true, sort_order: 0, methods: [] },
+        ]);
+        stub.seedTable('shop_shipping_classes', [{ id: 'shipping-basic', name: 'Zwykła', slug: 'basic', is_active: true }]);
+        stub.seedTable('shop_tax_classes', [{ id: 'tax-basic', name: 'Standardowa', slug: 'standard', is_active: true }]);
+        stub.seedTable('shop_customer_groups', [{ id: 'group-retail', name: 'Detaliczni', slug: 'retail', is_active: true }]);
+        stub.seedTable('shop_attributes', [{ id: 'attribute-size', name: 'Rozmiar', slug: 'size', type: 'select', values: [] }]);
+        stub.seedTable('shop_settings', [{ id: 1, shop_name: 'Offline Shop', order_number_prefix: 'TEST', default_currency: 'EUR' }]);
+        stub.setSession({ id: profile.id, email: profile.email, user_metadata: { name: profile.name } });
+      },
+    };
+  });
+  await enableSupabaseStub(page);
+  await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('button.admin-nav-item[data-view="shop"]')).toBeVisible();
+});
+
+async function navigateToShopTab(page: Page, tab: 'categories' | 'vendors' | 'discounts' | 'shipping' | 'settings' | 'products') {
+  await page.locator('button.admin-nav-item[data-view="shop"]').click();
+  await expect(page.locator('#viewShop')).toBeVisible();
+  await page.locator(`#viewShop [data-shop-tab="${tab}"]`).click();
+  if (tab === 'discounts') await page.locator('#btnCouponsToggleAdvanced').click();
+  const panel = page.locator(`#shopTab${tab[0].toUpperCase()}${tab.slice(1)}`);
+  await expect(panel).toBeVisible();
+  const ready: Partial<Record<typeof tab, [string, string]>> = {
+    categories: ['#shopCategoriesTableBody', 'Testowa półka'],
+    vendors: ['#shopVendorsTableBody', 'Testowy sprzedawca'],
+    discounts: ['#shopDiscountsTableBody', 'ONLINE10'],
+    shipping: ['#shopShippingZonesContainer', 'Europa'],
+  };
+  const row = ready[tab];
+  if (row) await expect(panel.locator(row[0])).toContainText(row[1]);
+  if (tab === 'discounts') await expect(page.locator('#couponsCenterShopTab').locator(panel)).toBeVisible();
+  if (tab === 'settings') await expect(panel.locator('#shopSettingName')).toHaveValue('Offline Shop');
 }
 
 // =====================================================
@@ -68,18 +94,16 @@ async function navigateToShopTab(page: Page, tabName: string) {
 test.describe('Shop Categories CRUD', () => {
   
   test.beforeEach(async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Kategorie');
+    await navigateToShopTab(page, 'categories');
   });
 
   test('should display categories table with correct columns', async ({ page }) => {
     // Expected columns: Obraz, Nazwa, Slug, Nadrzędna, Produkty, Kolejność, Status, Akcje
-    const headers = await page.locator('#shopCategoriesTab th').allTextContents();
+    const headers = await page.locator('#shopCategoriesTable th').allTextContents();
     expect(headers).toContain('Obraz');
     expect(headers).toContain('Nazwa');
     expect(headers).toContain('Slug');
-    expect(headers).toContain('Nadrzędna');
+    expect(headers).toContain('Kategoria nadrzędna');
     expect(headers).toContain('Produkty');
     expect(headers).toContain('Kolejność');
     expect(headers).toContain('Status');
@@ -87,7 +111,7 @@ test.describe('Shop Categories CRUD', () => {
   });
 
   test('should open new category modal with correct fields', async ({ page }) => {
-    await page.click('button:has-text("Dodaj kategorię")');
+    await page.locator('#btnAddShopCategory').click();
     await page.waitForSelector('#shopCategoryModal', { state: 'visible' });
     
     // Check modal title
@@ -107,7 +131,7 @@ test.describe('Shop Categories CRUD', () => {
   });
 
   test('should validate required fields on category form', async ({ page }) => {
-    await page.click('button:has-text("Dodaj kategorię")');
+    await page.locator('#btnAddShopCategory').click();
     await page.waitForSelector('#shopCategoryModal', { state: 'visible' });
     
     // Try to submit empty form
@@ -119,7 +143,7 @@ test.describe('Shop Categories CRUD', () => {
   });
 
   test('should create category with all fields', async ({ page }) => {
-    await page.click('button:has-text("Dodaj kategorię")');
+    await page.locator('#btnAddShopCategory').click();
     await page.waitForSelector('#shopCategoryModal', { state: 'visible' });
     
     // Fill Polish content
@@ -127,7 +151,7 @@ test.describe('Shop Categories CRUD', () => {
     await page.fill('#shopCategoryDescription', 'Opis testowej kategorii');
     
     // Switch to English tab
-    await page.click('button[data-lang="en"]');
+    await page.locator('#shopCategoryModal button[data-lang="en"]').click();
     await page.fill('#shopCategoryNameEn', 'Test Category');
     await page.fill('#shopCategoryDescriptionEn', 'Test category description');
     
@@ -152,7 +176,7 @@ test.describe('Shop Categories CRUD', () => {
     
     // Filter by active only
     await statusFilter.selectOption('active');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopCategoriesTableBody .badge')).toHaveCount(1);
     
     // All visible badges should be "Aktywna"
     const badges = await page.locator('#shopCategoriesTableBody .badge').allTextContents();
@@ -167,7 +191,7 @@ test.describe('Shop Categories CRUD', () => {
     
     // Filter by root categories only
     await parentFilter.selectOption('root');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopCategoriesTableBody tr')).toHaveCount(1);
     
     // No "↳" symbol should be visible (indicates child category)
     const parentCells = await page.locator('#shopCategoriesTableBody tr td:nth-child(4)').allTextContents();
@@ -181,7 +205,7 @@ test.describe('Shop Categories CRUD', () => {
     await expect(searchInput).toBeVisible();
     
     await searchInput.fill('test');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopCategoriesTableBody tr')).toHaveCount(1);
     
     // All visible categories should contain "test" in name
     const names = await page.locator('#shopCategoriesTableBody tr td:nth-child(2)').allTextContents();
@@ -217,11 +241,7 @@ test.describe('Shop Categories CRUD', () => {
     // Click delete on first category
     await page.click('#shopCategoriesTableBody tr:first-child button:has-text("🗑️")');
     
-    await page.waitForTimeout(1000);
-    
-    // Count should decrease
-    const countAfter = await page.locator('#shopCategoriesTableBody tr').count();
-    expect(countAfter).toBe(countBefore - 1);
+    await expect(page.locator('#shopCategoriesTableBody tr')).toHaveCount(countBefore - 1);
   });
 });
 
@@ -231,14 +251,12 @@ test.describe('Shop Categories CRUD', () => {
 test.describe('Shop Vendors CRUD', () => {
   
   test.beforeEach(async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Vendorzy');
+    await navigateToShopTab(page, 'vendors');
   });
 
   test('should display vendors table with correct columns', async ({ page }) => {
     // Expected: Logo, Nazwa, Email, Produkty, Sprzedaż, Przychód, Prowizja, Status, Akcje
-    const headers = await page.locator('#shopVendorsTab th').allTextContents();
+    const headers = await page.locator('#shopVendorsTable th').allTextContents();
     expect(headers).toContain('Logo');
     expect(headers).toContain('Nazwa');
     expect(headers).toContain('Email');
@@ -251,12 +269,12 @@ test.describe('Shop Vendors CRUD', () => {
   });
 
   test('should open new vendor modal with all fields', async ({ page }) => {
-    await page.click('button:has-text("Dodaj dostawcę")');
+    await page.locator('#btnAddShopVendor').click();
     await page.waitForSelector('#shopVendorModal', { state: 'visible' });
     
     // Check title
     const title = await page.locator('#shopVendorModalTitle').textContent();
-    expect(title).toBe('Nowy dostawca');
+    expect(title).toBe('Nowy vendor');
     
     // Check fields - Polish tab
     await expect(page.locator('#shopVendorName')).toBeVisible();
@@ -273,7 +291,7 @@ test.describe('Shop Vendors CRUD', () => {
   });
 
   test('should create vendor with full contact info', async ({ page }) => {
-    await page.click('button:has-text("Dodaj dostawcę")');
+    await page.locator('#btnAddShopVendor').click();
     await page.waitForSelector('#shopVendorModal', { state: 'visible' });
     
     // Fill form
@@ -281,7 +299,7 @@ test.describe('Shop Vendors CRUD', () => {
     await page.fill('#shopVendorDescription', 'Opis testowego dostawcy');
     
     // Switch to English
-    await page.click('button[data-lang="en"]');
+    await page.locator('#shopVendorModal button[data-lang="en"]').click();
     await page.fill('#shopVendorNameEn', 'Test Vendor');
     await page.fill('#shopVendorDescriptionEn', 'Test vendor description');
     
@@ -306,7 +324,7 @@ test.describe('Shop Vendors CRUD', () => {
     await expect(statusFilter).toBeVisible();
     
     await statusFilter.selectOption('active');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopVendorsTableBody .badge')).toHaveCount(1);
     
     const badges = await page.locator('#shopVendorsTableBody .badge').allTextContents();
     badges.forEach(badge => {
@@ -319,7 +337,7 @@ test.describe('Shop Vendors CRUD', () => {
     await expect(searchInput).toBeVisible();
     
     await searchInput.fill('test');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopVendorsTableBody tr')).toHaveCount(1);
     
     const names = await page.locator('#shopVendorsTableBody tr td:nth-child(2)').allTextContents();
     names.forEach(name => {
@@ -334,14 +352,12 @@ test.describe('Shop Vendors CRUD', () => {
 test.describe('Shop Discounts CRUD', () => {
   
   test.beforeEach(async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Rabaty');
+    await navigateToShopTab(page, 'discounts');
   });
 
   test('should display discounts table with correct columns', async ({ page }) => {
     // Expected: Kod, Nazwa, Typ, Wartość, Użycia, Min. kwota, Ważność, Status, Akcje
-    const headers = await page.locator('#shopDiscountsTab th').allTextContents();
+    const headers = await page.locator('#shopDiscountsTable th').allTextContents();
     expect(headers).toContain('Kod');
     expect(headers).toContain('Nazwa');
     expect(headers).toContain('Typ');
@@ -354,12 +370,12 @@ test.describe('Shop Discounts CRUD', () => {
   });
 
   test('should open new discount modal with all fields', async ({ page }) => {
-    await page.click('button:has-text("Dodaj rabat")');
+    await page.locator('#btnAddShopDiscount').click();
     await page.waitForSelector('#shopDiscountModal', { state: 'visible' });
     
     // Check title
     const title = await page.locator('#shopDiscountModalTitle').textContent();
-    expect(title).toBe('Nowy kod rabatowy');
+    expect(title).toBe('Nowy rabat');
     
     // Check fields
     await expect(page.locator('#shopDiscountCode')).toBeVisible();
@@ -376,7 +392,7 @@ test.describe('Shop Discounts CRUD', () => {
   });
 
   test('should have correct discount type options', async ({ page }) => {
-    await page.click('button:has-text("Dodaj rabat")');
+    await page.locator('#btnAddShopDiscount').click();
     await page.waitForSelector('#shopDiscountModal', { state: 'visible' });
     
     const options = await page.locator('#shopDiscountType option').allTextContents();
@@ -386,7 +402,7 @@ test.describe('Shop Discounts CRUD', () => {
   });
 
   test('should create percentage discount', async ({ page }) => {
-    await page.click('button:has-text("Dodaj rabat")');
+    await page.locator('#btnAddShopDiscount').click();
     await page.waitForSelector('#shopDiscountModal', { state: 'visible' });
     
     await page.fill('#shopDiscountCode', 'TEST20');
@@ -402,7 +418,7 @@ test.describe('Shop Discounts CRUD', () => {
   });
 
   test('should create fixed amount discount', async ({ page }) => {
-    await page.click('button:has-text("Dodaj rabat")');
+    await page.locator('#btnAddShopDiscount').click();
     await page.waitForSelector('#shopDiscountModal', { state: 'visible' });
     
     await page.fill('#shopDiscountCode', 'SAVE10');
@@ -415,7 +431,7 @@ test.describe('Shop Discounts CRUD', () => {
   });
 
   test('should create free shipping discount', async ({ page }) => {
-    await page.click('button:has-text("Dodaj rabat")');
+    await page.locator('#btnAddShopDiscount').click();
     await page.waitForSelector('#shopDiscountModal', { state: 'visible' });
     
     await page.fill('#shopDiscountCode', 'FREESHIP');
@@ -432,7 +448,7 @@ test.describe('Shop Discounts CRUD', () => {
     await expect(typeFilter).toBeVisible();
     
     await typeFilter.selectOption('percentage');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopDiscountsTableBody tr')).toHaveCount(1);
     
     const types = await page.locator('#shopDiscountsTableBody tr td:nth-child(3)').allTextContents();
     types.forEach(type => {
@@ -445,7 +461,7 @@ test.describe('Shop Discounts CRUD', () => {
     await expect(statusFilter).toBeVisible();
     
     await statusFilter.selectOption('active');
-    await page.waitForTimeout(500);
+    await expect(page.locator('#shopDiscountsTableBody .badge')).toHaveCount(1);
     
     const badges = await page.locator('#shopDiscountsTableBody .badge').allTextContents();
     badges.forEach(badge => {
@@ -454,14 +470,9 @@ test.describe('Shop Discounts CRUD', () => {
   });
 
   test('should show expired status for past discounts', async ({ page }) => {
-    // Create expired discount via Supabase directly, then verify display
-    const expiredRow = page.locator('#shopDiscountsTableBody tr:has(.badge:has-text("Wygasł"))');
-    
-    if (await expiredRow.count() > 0) {
-      // Row should have reduced opacity
-      const opacity = await expiredRow.evaluate(el => getComputedStyle(el).opacity);
-      expect(parseFloat(opacity)).toBeLessThan(1);
-    }
+    const expiredRow = page.locator('#shopDiscountsTableBody tr').filter({ hasText: 'EXPIRED5' });
+    await expect(expiredRow.locator('.badge')).toHaveText('Wygasł');
+    await expect(expiredRow).toHaveCSS('opacity', '0.6');
   });
 });
 
@@ -471,120 +482,114 @@ test.describe('Shop Discounts CRUD', () => {
 test.describe('Shop Shipping CRUD', () => {
   
   test.beforeEach(async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Wysyłka');
+    await navigateToShopTab(page, 'shipping');
   });
 
   test('should display shipping zones section', async ({ page }) => {
-    await expect(page.locator('h4:has-text("Strefy wysyłkowe")')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Strefy wysyłki/i, level: 3 })).toBeVisible();
     await expect(page.locator('#shopShippingZonesContainer')).toBeVisible();
   });
 
   test('should display shipping classes section', async ({ page }) => {
-    await expect(page.locator('h4:has-text("Klasy wysyłkowe")')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Klasy wysyłkowe/i, level: 3 })).toBeVisible();
     await expect(page.locator('#shopShippingClassesTableBody')).toBeVisible();
   });
 
   test('should display tax classes section', async ({ page }) => {
-    await expect(page.locator('h4:has-text("Klasy podatkowe")')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Klasy podatkowe/i, level: 3 })).toBeVisible();
     await expect(page.locator('#shopTaxClassesTableBody')).toBeVisible();
   });
 
   test('should display customer groups section', async ({ page }) => {
-    await expect(page.locator('h4:has-text("Grupy klientów")')).toBeVisible();
-    await expect(page.locator('#shopCustomerGroupsTableBody')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Grupy klientów/i, level: 3 })).toBeVisible();
+    await expect(page.locator('#shopCustomerGroupsTableBody')).toContainText('Detaliczni');
   });
 
   test('should display product attributes section', async ({ page }) => {
-    await expect(page.locator('h4:has-text("Atrybuty produktów")')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Atrybuty produktów/i, level: 3 })).toBeVisible();
     await expect(page.locator('#shopAttributesTableBody')).toBeVisible();
   });
 
   test('should open add shipping zone modal', async ({ page }) => {
-    await page.click('button:has-text("Dodaj strefę")');
+    await page.locator('#shopTabShipping').getByRole('button', { name: /Nowa strefa/ }).click();
     await page.waitForSelector('#shopShippingZoneModal', { state: 'visible' });
     
-    await expect(page.locator('#shopShippingZoneName')).toBeVisible();
-    await expect(page.locator('#shopShippingZoneCountries')).toBeVisible();
+    await expect(page.locator('#shippingZoneName')).toBeVisible();
+    await expect(page.locator('#shippingZoneCountries')).toBeVisible();
   });
 
   test('should create shipping zone with methods', async ({ page }) => {
-    await page.click('button:has-text("Dodaj strefę")');
+    await page.locator('#shopTabShipping').getByRole('button', { name: /Nowa strefa/ }).click();
     await page.waitForSelector('#shopShippingZoneModal', { state: 'visible' });
     
-    await page.fill('#shopShippingZoneName', 'Strefa Testowa');
-    await page.fill('#shopShippingZoneNameEn', 'Test Zone');
-    await page.fill('#shopShippingZoneCountries', 'PL,DE');
+    await page.fill('#shippingZoneName', 'Strefa Testowa');
+    await page.fill('#shippingZoneNameEn', 'Test Zone');
+    await page.fill('#shippingZoneCountries', 'PL,DE');
     
     await page.click('button:has-text("Zapisz strefę")');
     
     await expect(page.locator('#shopShippingZoneModal')).toBeHidden();
+    const zone = page.locator('#shopShippingZonesContainer .admin-card').filter({ hasText: 'Strefa Testowa' });
+    await expect(zone).toContainText('PL, DE');
+    await expect(zone.getByRole('button', { name: /Dodaj metodę dostawy/ })).toBeVisible();
   });
 
   test('should open shipping method modal from zone', async ({ page }) => {
-    // Click "Dodaj metodę" in first zone
-    const addMethodBtn = page.locator('.shipping-zone-card button:has-text("Dodaj metodę")').first();
-    if (await addMethodBtn.isVisible()) {
-      await addMethodBtn.click();
-      await page.waitForSelector('#shopShippingMethodModal', { state: 'visible' });
-      
-      await expect(page.locator('#shippingMethodName')).toBeVisible();
-      await expect(page.locator('#shippingMethodType')).toBeVisible();
-      await expect(page.locator('#shippingMethodCost')).toBeVisible();
-    }
+    const zone = page.locator('#shopShippingZonesContainer .admin-card').filter({ hasText: 'Europa' });
+    await zone.getByRole('button', { name: /Dodaj metodę dostawy/ }).click();
+    const modal = page.locator('#shopShippingMethodModal');
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('#shippingMethodName')).toBeVisible();
+    await expect(modal.locator('#shippingMethodType')).toBeVisible();
+    await expect(modal.locator('#shippingMethodCost')).toBeVisible();
   });
 
   test('should create shipping class', async ({ page }) => {
-    await page.click('button:has-text("Dodaj klasę wysyłkową")');
+    await page.locator('button[onclick="showShippingClassForm()"]').click();
     await page.waitForSelector('#shopShippingClassModal', { state: 'visible' });
     
-    await page.fill('#shopShippingClassName', 'Klasa Testowa');
-    await page.fill('#shopShippingClassSlug', 'test-class');
-    await page.fill('#shopShippingClassExtraCost', '5');
+    await page.fill('#shippingClassName', 'Klasa Testowa');
+    await page.fill('#shippingClassExtraCost', '5');
     
-    await page.click('button:has-text("Zapisz")');
-    
+    await page.locator('#shopShippingClassForm button[type="submit"]').click();
     await expect(page.locator('#shopShippingClassModal')).toBeHidden();
+    await expect(page.locator('#shopShippingClassesTableBody')).toContainText('Klasa Testowa');
   });
 
   test('should create tax class', async ({ page }) => {
-    await page.click('button:has-text("Dodaj klasę podatkową")');
+    await page.locator('button[onclick="showTaxClassForm()"]').click();
     await page.waitForSelector('#shopTaxClassModal', { state: 'visible' });
     
-    await page.fill('#shopTaxClassName', 'VAT 23%');
-    await page.fill('#shopTaxClassSlug', 'vat-23');
+    await page.fill('#taxClassName', 'VAT 23%');
     
-    await page.click('button:has-text("Zapisz")');
-    
+    await page.locator('#shopTaxClassForm button[type="submit"]').click();
     await expect(page.locator('#shopTaxClassModal')).toBeHidden();
+    await expect(page.locator('#shopTaxClassesTableBody')).toContainText('VAT 23%');
   });
 
   test('should create customer group', async ({ page }) => {
-    await page.click('button:has-text("Dodaj grupę")');
+    await page.locator('#shopTabShipping').getByRole('button', { name: /Nowa grupa/ }).click();
     await page.waitForSelector('#shopCustomerGroupModal', { state: 'visible' });
     
-    await page.fill('#shopCustomerGroupName', 'Grupa Testowa');
-    await page.fill('#shopCustomerGroupSlug', 'test-group');
-    await page.selectOption('#shopCustomerGroupDiscountType', 'percentage');
-    await page.fill('#shopCustomerGroupDiscountValue', '10');
+    await page.fill('#customerGroupName', 'Grupa Testowa');
+    await page.selectOption('#customerGroupDiscountType', 'percentage');
+    await page.fill('#customerGroupDiscountValue', '10');
     
-    await page.click('button:has-text("Zapisz")');
-    
+    await page.locator('#shopCustomerGroupForm button[type="submit"]').click();
     await expect(page.locator('#shopCustomerGroupModal')).toBeHidden();
+    await expect(page.locator('#shopCustomerGroupsTableBody')).toContainText('Grupa Testowa');
   });
 
   test('should create product attribute', async ({ page }) => {
-    await page.click('button:has-text("Dodaj atrybut")');
+    await page.locator('#shopTabShipping').getByRole('button', { name: /Nowy atrybut/ }).click();
     await page.waitForSelector('#shopAttributeModal', { state: 'visible' });
     
-    await page.fill('#shopAttributeName', 'Kolor');
-    await page.fill('#shopAttributeSlug', 'color');
-    await page.selectOption('#shopAttributeType', 'select');
+    await page.fill('#attributeName', 'Kolor');
+    await page.selectOption('#attributeType', 'select');
     
-    await page.click('button:has-text("Zapisz")');
-    
+    await page.locator('#shopAttributeForm button[type="submit"]').click();
     await expect(page.locator('#shopAttributeModal')).toBeHidden();
+    await expect(page.locator('#shopAttributesTableBody')).toContainText('Kolor');
   });
 });
 
@@ -594,60 +599,60 @@ test.describe('Shop Shipping CRUD', () => {
 test.describe('Shop Settings', () => {
   
   test.beforeEach(async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Ustawienia');
+    await navigateToShopTab(page, 'settings');
   });
 
   test('should display all settings sections', async ({ page }) => {
-    await expect(page.locator('h4:has-text("Ogólne")')).toBeVisible();
-    await expect(page.locator('h4:has-text("System XP")')).toBeVisible();
-    await expect(page.locator('h4:has-text("Recenzje")')).toBeVisible();
-    await expect(page.locator('h4:has-text("Powiadomienia")')).toBeVisible();
-    await expect(page.locator('h4:has-text("Magazyn")')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Ustawienia ogólne/i, level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /XP i Gamifikacja/i, level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Recenzje i społeczność/i, level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Powiadomienia/i, level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Magazyn/i, level: 3 })).toBeVisible();
   });
 
   test('should have general settings fields', async ({ page }) => {
-    await expect(page.locator('#shopSettingsName')).toBeVisible();
-    await expect(page.locator('#shopSettingsEmail')).toBeVisible();
-    await expect(page.locator('#shopSettingsOrderPrefix')).toBeVisible();
-    await expect(page.locator('#shopSettingsCurrency')).toBeVisible();
+    await expect(page.locator('#shopSettingName')).toBeVisible();
+    await expect(page.locator('#shopSettingEmail')).toBeVisible();
+    await expect(page.locator('#shopSettingOrderPrefix')).toBeVisible();
+    await expect(page.locator('#shopSettingCurrency')).toBeVisible();
   });
 
   test('should have XP settings fields', async ({ page }) => {
-    await expect(page.locator('#shopSettingsXpEnabled')).toBeVisible();
-    await expect(page.locator('#shopSettingsXpPerEuro')).toBeVisible();
-    await expect(page.locator('#shopSettingsXpPerReview')).toBeVisible();
+    await expect(page.locator('#shopSettingXpEnabled')).toBeVisible();
+    await expect(page.locator('#shopSettingXpPerEuro')).toBeVisible();
+    await expect(page.locator('#shopSettingXpPerReview')).toBeVisible();
   });
 
   test('should have review settings fields', async ({ page }) => {
-    await expect(page.locator('#shopSettingsReviewsEnabled')).toBeVisible();
-    await expect(page.locator('#shopSettingsReviewModeration')).toBeVisible();
-    await expect(page.locator('#shopSettingsReviewVerifiedOnly')).toBeVisible();
+    await expect(page.locator('#shopSettingReviewsEnabled')).toBeVisible();
+    await expect(page.locator('#shopSettingReviewsModeration')).toBeVisible();
+    await expect(page.locator('#shopSettingReviewsVerifiedOnly')).toBeVisible();
   });
 
   test('should have notification settings fields', async ({ page }) => {
-    await expect(page.locator('#shopSettingsNotifyAbandonedCart')).toBeVisible();
-    await expect(page.locator('#shopSettingsNotifyOrderConfirm')).toBeVisible();
-    await expect(page.locator('#shopSettingsNotifyShipped')).toBeVisible();
-    await expect(page.locator('#shopSettingsNotifyReviewRequest')).toBeVisible();
+    await expect(page.locator('#shopSettingAbandonedCart')).toBeVisible();
+    await expect(page.locator('#shopSettingOrderConfirmation')).toBeVisible();
+    await expect(page.locator('#shopSettingShippingNotification')).toBeVisible();
+    await expect(page.locator('#shopSettingReviewReminder')).toBeVisible();
   });
 
   test('should have inventory settings fields', async ({ page }) => {
-    await expect(page.locator('#shopSettingsLowStockThreshold')).toBeVisible();
-    await expect(page.locator('#shopSettingsReserveCartTime')).toBeVisible();
-    await expect(page.locator('#shopSettingsHideOutOfStock')).toBeVisible();
-    await expect(page.locator('#shopSettingsAllowBackorder')).toBeVisible();
+    await expect(page.locator('#shopSettingLowStockThreshold')).toBeVisible();
+    await expect(page.locator('#shopSettingCartReservation')).toBeVisible();
+    await expect(page.locator('#shopSettingHideOutOfStock')).toBeVisible();
+    await expect(page.locator('#shopSettingBackorders')).toBeVisible();
   });
 
   test('should save settings successfully', async ({ page }) => {
-    await page.fill('#shopSettingsName', 'Test Shop Name');
-    await page.fill('#shopSettingsOrderPrefix', 'TST-');
+    await page.fill('#shopSettingName', 'Test Shop Name');
+    await page.fill('#shopSettingOrderPrefix', 'TST-');
     
     await page.click('button:has-text("Zapisz ustawienia")');
     
     // Should show success toast
-    await expect(page.locator('.toast:has-text("Zapisano")')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('status').filter({ hasText: /Ustawienia zapisane|Settings saved/ })).toBeVisible();
+    const settings = await page.evaluate(() => (window as any).__supabaseStub.getTableRows('shop_settings'));
+    expect(settings).toEqual([expect.objectContaining({ id: 1, shop_name: 'Test Shop Name', order_number_prefix: 'TST-' })]);
   });
 });
 
@@ -657,67 +662,54 @@ test.describe('Shop Settings', () => {
 test.describe('Shop Admin Integration', () => {
   
   test('should load category dropdown in product form', async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Produkty');
+    await navigateToShopTab(page, 'products');
     
-    await page.click('button:has-text("Dodaj produkt")');
+    await page.locator('#btnAddShopProduct').click();
     await page.waitForSelector('#shopProductModal', { state: 'visible' });
     
     // Category dropdown should have options
-    const options = await page.locator('#shopProductCategory option').count();
-    expect(options).toBeGreaterThan(0);
+    await expect(page.locator('#shopProductCategory option').filter({ hasText: 'Testowa półka' })).toHaveCount(1);
   });
 
   test('should load vendor dropdown in product form', async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Produkty');
+    await navigateToShopTab(page, 'products');
     
-    await page.click('button:has-text("Dodaj produkt")');
+    await page.locator('#btnAddShopProduct').click();
     await page.waitForSelector('#shopProductModal', { state: 'visible' });
     
     // Vendor dropdown should have options
-    const options = await page.locator('#shopProductVendor option').count();
-    expect(options).toBeGreaterThan(0);
+    await expect(page.locator('#shopProductVendor option').filter({ hasText: 'Testowy sprzedawca' })).toHaveCount(1);
   });
 
   test('should load shipping class dropdown in product form', async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Produkty');
+    await navigateToShopTab(page, 'products');
     
-    await page.click('button:has-text("Dodaj produkt")');
+    await page.locator('#btnAddShopProduct').click();
     await page.waitForSelector('#shopProductModal', { state: 'visible' });
     
     // Shipping class dropdown should have options
-    const options = await page.locator('#shopProductShippingClass option').count();
-    expect(options).toBeGreaterThan(0);
+    await expect(page.locator('#shopProductShippingClass option').filter({ hasText: 'Zwykła' })).toHaveCount(1);
   });
 
   test('should load tax class dropdown in product form', async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Produkty');
+    await navigateToShopTab(page, 'products');
     
-    await page.click('button:has-text("Dodaj produkt")');
+    await page.locator('#btnAddShopProduct').click();
     await page.waitForSelector('#shopProductModal', { state: 'visible' });
     
     // Tax class dropdown should have options
-    const options = await page.locator('#shopProductTaxClass option').count();
-    expect(options).toBeGreaterThan(0);
+    await expect(page.locator('#shopProductTaxClass option').filter({ hasText: 'Standardowa' })).toHaveCount(1);
   });
 
   test('should load parent dropdown in category form', async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await waitForSupabase(page);
-    await navigateToShopTab(page, 'Kategorie');
+    await navigateToShopTab(page, 'categories');
     
-    await page.click('button:has-text("Dodaj kategorię")');
+    await page.locator('#btnAddShopCategory').click();
     await page.waitForSelector('#shopCategoryModal', { state: 'visible' });
     
-    // Parent dropdown should have "Brak" option
-    const firstOption = await page.locator('#shopCategoryParent option').first().textContent();
-    expect(firstOption).toBe('Brak (główna)');
+    const rootOption = page.locator('#shopCategoryParent option').first();
+    await expect(rootOption).toHaveText('None (Top Level)');
+    await expect(rootOption).toHaveAttribute('value', '');
+    await expect(page.locator('#shopCategoryParent option[value="category-test"]')).toHaveText('Testowa półka');
   });
 });

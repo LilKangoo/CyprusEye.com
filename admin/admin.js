@@ -38557,6 +38557,15 @@ function initEventListeners() {
     });
   });
 
+  $('#shopCategorySearch')?.addEventListener('input', renderShopCategories);
+  $('#shopCategoryStatusFilter')?.addEventListener('change', renderShopCategories);
+  $('#shopCategoryParentFilter')?.addEventListener('change', renderShopCategories);
+  $('#shopVendorSearch')?.addEventListener('input', renderShopVendors);
+  $('#shopVendorStatusFilter')?.addEventListener('change', renderShopVendors);
+  $('#shopDiscountSearch')?.addEventListener('input', renderShopDiscounts);
+  $('#shopDiscountTypeFilter')?.addEventListener('change', renderShopDiscounts);
+  $('#shopDiscountStatusFilter')?.addEventListener('change', renderShopDiscounts);
+
   document.querySelectorAll('[data-coupons-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = String(btn.getAttribute('data-coupons-tab') || '').trim();
