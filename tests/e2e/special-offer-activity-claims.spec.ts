@@ -23,6 +23,7 @@ async function prepareActivityStub(page: Page, options: {
   noEntry?: boolean;
   noOfficialPosts?: boolean;
 } = {}) {
+  await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
   await page.addInitScript(({ offerId, entryId, userId, postId, secondPostId, session, entryStatus, seedExistingActivity, unsafePostUrl, noEntry, noOfficialPosts }) => {
     (window as any).__supabaseStub = {
       ...(window as any).__supabaseStub,
