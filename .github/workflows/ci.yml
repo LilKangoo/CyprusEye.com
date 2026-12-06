@@ -133,7 +133,7 @@ jobs:
           for(const name of ['admin/hotels-v2-workspace.js','admin/hotels-v2-workspace-repository.js','js/hotels-v2-partner-workspace.js','js/hotels-v2-partner-workspace-repository.js']){
             assert.ok(fs.statSync(path.join('dist',name)).size>0,name+' missing from dist');
           }
-          for(const name of ['supabase','tests','.env','.git']){
+          for(const name of ['supabase','tests','.env','.git','.github']){
             assert.ok(!fs.existsSync(path.join('dist',name)),name+' unexpectedly public');
           }
           console.log('HOTELS_WEB_BUILD_CONTRACT=PASS');
@@ -150,7 +150,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.17.1
           cache: npm
 
       - name: Hotels V2 request-only 114497 contract tests
@@ -169,6 +169,20 @@ jobs:
             tests/hotelsV2CalendarDirect114496UiStage2.test.mjs \
             tests/hotelsV2CalendarDirect114496MigrationStage2.test.mjs
 
+      - name: Setup Deno for Stripe signature contract
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.4.5
+
+      - name: Cache frozen Stripe signature dependencies without running tests
+        run: deno test --no-config --lock=.github/runtime-typecheck/stripe-signature.deno.lock --frozen --no-prompt --no-run tests/integration/hotels-v2-stripe-connect-signature.deno.ts
+
+      - name: Verify real Stripe SDK signature offline (no runtime permissions)
+        run: deno test --no-config --lock=.github/runtime-typecheck/stripe-signature.deno.lock --frozen --no-prompt --cached-only tests/integration/hotels-v2-stripe-connect-signature.deno.ts
+
+      - name: Run type checks
+        run: python3 .github/runtime-typecheck/typecheck.py
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
@@ -183,9 +197,6 @@ jobs:
 
       - name: Run lint
         run: npm run lint
-
-      - name: Run type checks
-        run: npm run typecheck
 
       - name: Run unit tests
         run: npm test -- --watch=false

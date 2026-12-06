@@ -42,7 +42,7 @@ test('registration and login persist session across navigation until logout', as
   const registerToast = page.locator('#authMessage');
   await expect(registerToast).toContainText('Sprawdź e-mail i potwierdź konto.');
 
-  const snapshot = await page.evaluate<StubSnapshot>((email) => {
+  const snapshot = await page.evaluate<StubSnapshot, string>((email) => {
     const stub = (window as any).__supabaseStub;
     if (!stub) {
       return null;
@@ -115,7 +115,7 @@ test('restores session when getUser initially returns null but auth event provid
       { data: { user: null }, error: null },
     ];
     existing.initialSessionEventDelay = 100;
-    existing.onReady = (stub) => {
+    existing.onReady = (stub: { reset?: () => void; seedUser: (input: { email: string; password: string; profile: { name: string; xp: number } }) => { id: string; email: string }; setSession: (user: { id: string; email: string; user_metadata: { name: string } }) => void }) => {
       if (typeof stub.reset === 'function') {
         stub.reset();
       }

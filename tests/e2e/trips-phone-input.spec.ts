@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { enableSupabaseStub, waitForSupabaseStub } from './utils/supabase';
 
@@ -28,7 +29,7 @@ const TRIP_ROW = {
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
-async function prepareTripsStub(page: any) {
+async function prepareTripsStub(page: Page) {
   await page.addInitScript((seed) => {
     (window as any).__supabaseStub = {
       ...(window as any).__supabaseStub,

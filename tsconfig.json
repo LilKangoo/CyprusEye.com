@@ -5,13 +5,34 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "target": "ES2020",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "ESNext",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "moduleResolution": "node",
+    "paths": {
+      "/js/xp.js": [
+        "./tests/e2e/browser-xp.d.ts"
+      ]
+    },
     "noEmit": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "strict": true,
-    "types": ["jest", "node"]
+    "types": [
+      "jest",
+      "node"
+    ]
   },
-  "exclude": ["node_modules", "dist", "build", ".jest-dist", "supabase/functions/**", "scripts/hotels-v2-stage14-stripe-sandbox.ts"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build",
+    ".jest-dist",
+    "supabase/functions/**",
+    "scripts/hotels-v2-stage14-stripe-sandbox.ts",
+    "tests/integration/hotels-v2-stripe-connect-signature.deno.ts"
+  ]
 }
