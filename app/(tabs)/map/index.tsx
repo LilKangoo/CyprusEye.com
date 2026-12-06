@@ -34,7 +34,7 @@ export default function MapScreen() {
     });
   const insets = useSafeAreaInsets();
   const controlsTopOffset = insets.top + 120;
-  const cameraRef = useRef<MapLibreGL.Camera>(null);
+  const cameraRef = useRef<import('@maplibre/maplibre-react-native').CameraRef>(null);
   const [hasCentered, setHasCentered] = useState(false);
   const [showTutorial, setShowTutorial] = useState(true);
   const [tutorialStep, setTutorialStep] = useState(0);
@@ -291,7 +291,7 @@ export default function MapScreen() {
 
   return (
     <View style={styles.container}>
-      <MapLibreGL.MapView styleURL={activeMapStyle.url} style={styles.map} logoEnabled={false}>
+      <MapLibreGL.MapView mapStyle={activeMapStyle.url} style={styles.map} logoEnabled={false}>
         <MapLibreGL.Camera
           ref={cameraRef}
           zoomLevel={10}

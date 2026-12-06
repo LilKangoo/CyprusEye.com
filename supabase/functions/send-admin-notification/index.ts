@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import nodemailer from "npm:nodemailer@6.9.11";
+import { deliverStayNotice, paidPendingNoticeDecision } from "./stay-notice-v1.mjs";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 type Category = "shop" | "cars" | "hotels" | "trips" | "transport" | "partners";
@@ -14,6 +15,8 @@ type AdminEvent =
   | "partner_accepted"
   | "partner_pending_acceptance"
   | "customer_received"
+  | "hotel_request_decision"
+  | "hotel_stay_status_v1"
   | "customer_deposit_requested"
   | "customer_deposit_paid"
   | "partner_deposit_paid"
@@ -3380,6 +3383,68 @@ async function hydrateTransportFinancialSummaryForEmail(
   }
 }
 
+
+/** Only the server-issued claim can select the recipient. No request-body fields. */
+function renderHotelRequestDecision(claim: any, orderId: string): {to: string; subject: string; text: string; html: string} | null {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const mailbox = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+  if (!claim || claim.state !== "claimed" || claim.order_id !== orderId || !uuid.test(orderId)
+    || typeof claim.attempt_id !== "string" || !uuid.test(claim.attempt_id)
+    || !["confirmed","declined"].includes(claim.decision)
+    || typeof claim.email !== "string" || claim.email.length > 254 || !mailbox.test(claim.email)
+    || typeof claim.arrival_date !== "string" || !date.test(claim.arrival_date)
+    || typeof claim.departure_date !== "string" || !date.test(claim.departure_date)
+    || claim.departure_date <= claim.arrival_date
+    || !["en","pl","he"].includes(claim.lang)) return null;
+  const accepted = claim.decision === "confirmed";
+  const copy = {
+    en: {confirmed:"Your hotel stay is confirmed",declined:"Your hotel request was declined", dates:"Stay",ref:"Request reference",
+      accepted:"The Hotel Partner has confirmed your requested stay at 7 Kamares. No online payment was taken for this request. Please contact the hotel for arrangements.",
+      rejected:"The Hotel Partner has declined your requested stay at 7 Kamares. No online payment was taken. You can check other available dates on CyprusEye."},
+    pl: {confirmed:"Twój pobyt został potwierdzony",declined:"Twoje zapytanie o pobyt zostało odrzucone", dates:"Termin pobytu",ref:"Numer zapytania",
+      accepted:"Partner hotelu potwierdził Twój pobyt w 7 Kamares. Nie pobrano płatności online za to zapytanie. Ustal szczegóły pobytu bezpośrednio z obiektem.",
+      rejected:"Partner hotelu odrzucił Twoje zapytanie o pobyt w 7 Kamares. Nie pobrano płatności online. Możesz sprawdzić inne terminy na CyprusEye."},
+    he: {confirmed:"השהייה שלך אושרה",declined:"בקשת השהייה שלך נדחתה",dates:"תאריכי השהייה",ref:"מספר בקשה",
+      accepted:"שותף המלון אישר את השהייה שביקשת ב-7 Kamares. לא נגבה תשלום מקוון עבור הבקשה. יש לתאם את פרטי השהייה עם המלון.",
+      rejected:"שותף המלון דחה את בקשת השהייה ב-7 Kamares. לא נגבה תשלום מקוון. ניתן לבדוק תאריכים אחרים ב-CyprusEye."}
+  }[claim.lang as "en"|"pl"|"he"];
+  const heading = accepted ? copy.confirmed : copy.declined;
+  const subject = heading + " — 7 Kamares";
+  const dates = copy.dates + ": " + claim.arrival_date + " – " + claim.departure_date;
+  const reference = copy.ref + ": " + orderId;
+  const message = accepted ? copy.accepted : copy.rejected;
+  return {to:claim.email,subject,text:[heading,message,dates,reference,"https://cypruseye.com"].join("\n\n"),
+    html:"<div dir=\""+(claim.lang==="he"?"rtl":"ltr")+"\" lang=\""+claim.lang+"\"><h2>"+heading+"</h2><p>"+message+"</p><p>"+dates+"</p><p>"+reference+"</p><p><a href=\"https://cypruseye.com\">CyprusEye.com</a></p></div>"};
+}
+
+/** Pure orchestration: never reattempt an ambiguous transport call, never log PII. */
+async function deliverHotelRequestDecision(params: {
+  supabase: any; orderId: string;
+  send: (mail: {to:string;subject:string;text:string;html:string}) => Promise<boolean>;
+}): Promise<{ok:boolean;code:string}> {
+  const {supabase,orderId,send}=params;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(orderId))
+    return {ok:false,code:"invalid_order"};
+  try {
+    const {data,error}=await supabase.rpc("hotel_v2_service_claim_request_decision_114497",{p_order_id:orderId});
+    if(error||!data) return {ok:false,code:"claim_failed"};
+    if(data.state==="sent") return {ok:true,code:"already_sent"};
+    if(data.state==="review_required") return {ok:false,code:"review_required"};
+    const mail=renderHotelRequestDecision(data,orderId);
+    if(!mail) return {ok:false,code:"invalid_claim"};
+    let sent=false;
+    try{sent=(await send(mail))===true;}catch(_){sent=false;}
+    const finished=await supabase.rpc("hotel_v2_service_finish_request_decision_114497",{
+      p_order_id:orderId,p_attempt_id:data.attempt_id,p_sent:sent
+    });
+    if(finished.error||finished.data!==true) return {ok:false,code:"review_required"};
+    return sent?{ok:true,code:"sent"}:{ok:false,code:"review_required"};
+  } catch(_) {
+    return {ok:false,code:"review_required"};
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -3456,6 +3521,53 @@ serve(async (req) => {
 
   let event = body.event || (body.type && body.type.toUpperCase() === "INSERT" ? "created" : "created");
 
+  if (event === "hotel_stay_status_v1") {
+    // The queue chooses an opaque delivery id only. Never accept addresses from body.
+    if (!secretRequired || hasQuerySecret || req.headers.get("x-admin-notify-secret")?.trim() !== secretRequired
+      || categoryFromBody !== "hotels" || body.category !== "hotels" || tableLower !== "hotel_stay_notice_v1") {
+      return new Response(JSON.stringify({ok:false,code:"hotel_notice_denied"}),{
+        status:403,headers:{...corsHeaders,"Content-Type":"application/json"}
+      });
+    }
+    const result=await deliverStayNotice({supabase,id:recordId,send:async (mail: {to:string;subject:string;text:string;html:string})=>{
+      const transport=buildMailTransport();
+      if(!transport){
+        const relayed=await tryRelayEmail({to:[mail.to],subject:mail.subject,text:mail.text,html:mail.html,secret:secretRequired});
+        return relayed.ok===true;
+      }
+      const from=buildFromHeader(Deno.env.get("SMTP_FROM")||"no-reply@wakacjecypr.com");
+      const info=await transport.sendMail({from,to:mail.to,subject:mail.subject,text:mail.text,html:mail.html});
+      return Array.isArray(info.accepted)&&info.accepted.length===1
+        && String(info.accepted[0]).toLowerCase()===mail.to.toLowerCase()
+        && Array.isArray(info.rejected)&&info.rejected.length===0;
+    }});
+    return new Response(JSON.stringify(result),{status:result.ok?200:409,headers:{...corsHeaders,"Content-Type":"application/json"}});
+  }
+
+  if (event === "hotel_request_decision") {
+    // No query-string secret or fallback to generic admin recipients for this event.
+    if (!secretRequired || hasQuerySecret || req.headers.get("x-admin-notify-secret")?.trim() !== secretRequired
+      || categoryFromBody !== "hotels" || body.category !== "hotels" || tableLower !== "hotel_request_decision_114497") {
+      return new Response(JSON.stringify({ok:false,code:"hotel_decision_denied"}),{
+        status:403,headers:{...corsHeaders,"Content-Type":"application/json"}
+      });
+    }
+    const result=await deliverHotelRequestDecision({supabase,orderId:recordId,send:async mail=>{
+      const transport=buildMailTransport();
+      if(!transport){
+        // Use the existing relay only if SMTP was never attempted.
+        const relayed=await tryRelayEmail({to:[mail.to],subject:mail.subject,text:mail.text,html:mail.html,secret:secretRequired});
+        return relayed.ok===true;
+      }
+      const from=buildFromHeader(Deno.env.get("SMTP_FROM")||"no-reply@wakacjecypr.com");
+      const info=await transport.sendMail({from,to:mail.to,subject:mail.subject,text:mail.text,html:mail.html});
+      return Array.isArray(info.accepted)&&info.accepted.length===1
+        && String(info.accepted[0]).toLowerCase()===mail.to.toLowerCase()
+        && Array.isArray(info.rejected)&&info.rejected.length===0;
+    }});
+    return new Response(JSON.stringify(result),{status:result.ok?200:409,headers:{...corsHeaders,"Content-Type":"application/json"}});
+  }
+
   if (tableLower === "shop_order_history") {
     const toStatus = String((body.record as any)?.to_status || "").toLowerCase();
     const alreadySent = Boolean((body.record as any)?.notification_sent);
@@ -3508,6 +3620,14 @@ serve(async (req) => {
   }
 
   if (event === "partner_pending_acceptance") {
+    if (categoryFromBody === "hotels" && tableLower === "partner_service_fulfillments") {
+      const decision=await paidPendingNoticeDecision(supabase,recordId);
+      if(decision!=="continue"){
+        return new Response(JSON.stringify(decision==="skip"?{ok:true,skipped:true,reason:"native_paid_auto_confirmation"}:{ok:false,code:"hotel_notice_guard_unavailable"}),{
+          status:decision==="skip"?200:503,headers:{...corsHeaders,"Content-Type":"application/json"}
+        });
+      }
+    }
     if (!record) {
       if (tableLower === "partner_service_fulfillments") {
         const { data, error } = await supabase

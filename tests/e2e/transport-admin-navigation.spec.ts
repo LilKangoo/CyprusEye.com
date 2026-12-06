@@ -282,7 +282,7 @@ async function seedStage2CMatchingPair(page: any, options: {
   multipleOutboundRules?: boolean;
   reverseRule?: boolean;
 } = {}) {
-  await page.evaluate((seedOptions) => {
+  await page.evaluate((seedOptions: { matchingRoutes?: boolean; multipleOutboundRules?: boolean; reverseRule?: boolean }) => {
     const stub = (window as any).__supabaseStub;
     const routes = stub.getTableRows('transport_routes');
     const outbound = routes.find((row: any) => row.id === 'route-lca-paphos');
@@ -1702,7 +1702,7 @@ test.describe('Transport Admin Stage 2D controlled pair save', () => {
 
 test.describe('Transport Admin Stage 2E partial-save recovery', () => {
   async function failNext(page: any, failure: Record<string, unknown>) {
-    await page.evaluate((entry) => {
+    await page.evaluate((entry: Record<string, unknown>) => {
       (window as any).__supabaseStub.failNextMutation(entry);
     }, failure);
   }

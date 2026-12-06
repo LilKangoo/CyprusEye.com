@@ -52,9 +52,9 @@ describe('Hotels V2 H3.2B independent Partner workspace static security', () => 
     expect(repository).toContain('expectedHotelId === Core.PUBLISHED_ARCHITECTURE_TARGET');
   });
 
-  test('leaves the accepted fulfillment mutation source byte-exact and uses bookings/payments as existing-flow visibility only', () => {
+  test('pins the approved pilot-scoped fulfillment guard and keeps the Partner UI out of the legacy mutation path', () => {
     expect(sha256('supabase/functions/partner-fulfillment-action/index.ts'))
-      .toBe('802aa0b8d3a1204f93adefcf598a77c764fde4a6e15dfe2624366c0a99c1297b');
+      .toBe('ed427b1d774962badb82382ec23554ea84f9c8b20bed65dc8c80f4518a4745b5');
     expect(workspace).not.toContain('partner-fulfillment-action');
     expect(core).toContain("'process_bookings'");
     expect(core).toContain("'view_payment_status'");
@@ -68,8 +68,8 @@ describe('Hotels V2 H3.2B independent Partner workspace static security', () => 
     expect(partnerDiscovery).toContain('data-assigned-hotel-workspace');
     expect(html).toContain('/js/hotels-v2-partner-workspace-core.js?v=20260922_114492');
     expect(html).toContain('/js/hotels-v2-workspace-help.js?v=20260831_2');
-    expect(html).toContain('/js/hotels-v2-partner-workspace-repository.js?v=20260922_114492');
+    expect(html).toContain('/js/hotels-v2-partner-workspace-repository.js?v=20261205_request_decline_status');
     expect(html).toContain('/js/hotels-v2-partner-media.js?v=20260825_1');
-    expect(html).toContain('/js/hotels-v2-partner-workspace.js?v=20260906_1');
+    expect(html).toContain('/js/hotels-v2-partner-workspace.js?v=20261205_request_decline_status');
   });
 });

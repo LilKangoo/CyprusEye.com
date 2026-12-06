@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {checkoutUrl,RPC} from '../supabase/functions/hotels-v2-payment-worker/core.mjs';
+const ctx=vm.createContext({URL,Date});vm.runInContext(readFileSync('js/hotels-v2-paid-booking-v1.js','utf8'),ctx);
+const client=ctx.HotelsV2PaidBookingV1;
+const now=Date.now(),hold=new Date(now+900000).toISOString();
+const good=['https://checkout.stripe.com/c/pay/cs_test_fixture#opaque%2F','https://checkout.stripe.com/opaque-checkout/abc?x=%2F&y=1#payload:abc!','https://checkout.stripe.com/pay/another-path#hash+_~='];
+for(const url of good)test('provider URL verbatim '+new URL(url).pathname,()=>{assert.equal(checkoutUrl(url),true);assert.equal(client.checkoutLink(url,hold,now),url);});
+for(const [i,url] of ['http://checkout.stripe.com/a','https://checkout.stripe.com.evil/a','https://checkout.stripe.com@evil.example/a','https://evil@checkout.stripe.com/a','https://checkout.stripe.com:443/a','https://checkout.stripe.com//evil','https://checkout.stripe.com/a/../','https://checkout.stripe.com/a/%2e%2e/','https://checkout.stripe.com/a\\b','https://checkout.stripe.com/a\n','https://checkout.stripe.com/a%zz','https://checkout.stripe.com/','https://checkout.stripe.com/?x=1','https://checkout.stripe.com/a'+'x'.repeat(4096)].entries())test('reject unsafe URL '+i,()=>{assert.equal(checkoutUrl(url),false);assert.equal(client.checkoutLink(url,hold,now),null);});
+test('expired hold stays hidden',()=>assert.equal(client.checkoutLink(good[1],new Date(now-1).toISOString(),now),null));
+test('worker targets new scoped RPC and not historical path-specific function',()=>assert.equal(RPC.finish,'hotel_v2_service_finish_paid_job_v3'));

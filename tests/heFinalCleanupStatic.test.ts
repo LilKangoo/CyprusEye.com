@@ -27,7 +27,9 @@ describe('HE final cleanup static guards', () => {
     expect(source).toContain('getPartnerLinksHeReadiness');
     expect(source).toContain('Shop HE is excluded until checkout/payment QA is complete.');
     expect(source).toContain('Blog HE requires manual public_ready review before public links.');
-    expect(source).toContain('Copy HE 🇮🇱');
+    expect(html).toContain('id="btnPartnerLinksCopyOfferHe" class="btn-sm primary" type="button">Copy HE link</button>');
+    expect(source).toContain('setCopyDisabled(els.btnPartnerLinksCopyOfferHe, offerHe)');
+    expect(source).toContain('bindPartnerLinksCopy(els.btnPartnerLinksCopyOfferHe, els.partnerLinksPreviewOfferLinkHe)');
   });
 
   test('known HE fallback risks no longer route UI text directly to PL', () => {

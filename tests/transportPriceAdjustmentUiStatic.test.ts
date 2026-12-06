@@ -137,11 +137,17 @@ describe('Transport Price 4.0C-E UI and email integration', () => {
     expect(emailHydrator).toContain('(record as any).balance_due = balanceDue');
     expect(emailHydrator).toContain('clearTransportEmailFinancialFields(record)');
 
-    const partnerPendingStart = sendAdminNotification.indexOf('if (event === "partner_pending_acceptance") {\n    if (!record)');
+    // Hotels may perform its scoped paid-order guard before loading the record.
+    // Locate the branch independently of that first statement, not by whitespace.
+    const partnerPendingMarker = 'if (event === "partner_pending_acceptance") {';
+    expect(sendAdminNotification.split(partnerPendingMarker)).toHaveLength(2);
+    const partnerPendingStart = sendAdminNotification.indexOf(partnerPendingMarker);
     expect(partnerPendingStart).toBeGreaterThanOrEqual(0);
     const partnerPendingEnd = sendAdminNotification.indexOf('if (event === "customer_deposit_requested")', partnerPendingStart);
     expect(partnerPendingEnd).toBeGreaterThan(partnerPendingStart);
     const partnerPendingBranch = sendAdminNotification.slice(partnerPendingStart, partnerPendingEnd);
+    expect(partnerPendingBranch).toContain('if (!record)');
+    expect(partnerPendingBranch).toMatch(/if \(categoryFromBody === "transport"\) \{\s*await hydrateTransportFinancialSummaryForEmail\(supabase, record\)/);
     expect(partnerPendingBranch).toContain('await hydrateTransportFinancialSummaryForEmail(supabase, record)');
 
     const customerReceivedBranch = sendAdminNotification.slice(

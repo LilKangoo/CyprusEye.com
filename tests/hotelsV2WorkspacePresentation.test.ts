@@ -285,7 +285,29 @@ describe('Hotels V2 centralized contextual help and presentation contract', () =
     expect(adminRepository).toContain('getBookingsPaymentsPresentation');
     expect(partnerRepository).toContain('Presentation.unavailablePresentation');
     expect(adminRepository).toContain('Presentation.unavailablePresentation');
-    expect(partnerRepository).not.toMatch(/hotel_v2_partner_get_bookings_payments_presentation|partner_get_hotel_booking_operational_context/);
+    // The existing 111500 partner-assigned history bridge is separate from the
+    // availability-derived presentation. Keep the original ban on unapproved
+    // presentation RPCs, and permit only the single, scoped read in history.
+    expect(partnerRepository).not.toMatch(/hotel_v2_partner_get_bookings_payments_presentation/);
+    expect(partnerRepository.match(/partner_get_hotel_booking_operational_context/g)).toHaveLength(1);
+    expect(partnerRepository.match(/\.rpc\(BOOKING_HISTORY_RPC,/g)).toHaveLength(1);
+    const historyStart = partnerRepository.indexOf("const BOOKING_HISTORY_RPC = 'partner_get_hotel_booking_operational_context';");
+    const presentationStart = partnerRepository.indexOf('async function getBookingsPaymentsPresentation(');
+    const presentationEnd = partnerRepository.indexOf('\n  async function ', presentationStart + 1);
+    expect(historyStart).toBeGreaterThanOrEqual(0);
+    expect(presentationStart).toBeGreaterThan(historyStart);
+    expect(presentationEnd).toBeGreaterThan(presentationStart);
+    const historySource = partnerRepository.slice(historyStart, presentationStart);
+    const presentationSource = partnerRepository.slice(presentationStart, presentationEnd);
+    expect(historySource).toContain('async function getBookingHistory(');
+    expect(historySource).toContain('workspace.assignment?.capabilities?.process_bookings !== true');
+    expect(historySource).toContain('workspace.sections?.bookings?.available !== true');
+    expect(historySource).toContain('p_partner_id:partner, p_booking_ids:null, p_hotel_ids:[hotel]');
+    expect(historySource).toContain('p_start_date:start, p_end_date:end, p_limit:BOOKING_HISTORY_LIMIT');
+    expect(historySource).toContain('currentWorkspaces.get(key) !== workspace');
+    expect(historySource).toContain('row.hotel_id !== hotel');
+    expect(historySource).not.toMatch(/\.(?:from|insert|update|upsert|delete)\(/);
+    expect(presentationSource).not.toMatch(/BOOKING_HISTORY_RPC|partner_get_hotel_booking_operational_context|\.rpc\(|\bcall\(/);
     expect(adminRepository).not.toMatch(/hotel_v2_admin_get_bookings_payments_presentation|partner_get_hotel_booking_operational_context/);
     expect(`${partnerRepository}\n${adminRepository}`).not.toMatch(/\.from\(['"](?:hotel_bookings|service_deposit_requests|partner_service_fulfillments)['"]\)/);
     expect(partner).toContain('Repository.getBookingsPaymentsPresentation');

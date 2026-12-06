@@ -224,7 +224,7 @@ async function seedThreeVehicleAdminOrder(page: any) {
   const vehicleA = OFFER_ID;
   const vehicleB = 'ca300001-0000-4000-8000-000000000002';
   const vehicleC = 'ca300001-0000-4000-8000-000000000003';
-  await page.evaluate(({ vehicleA, vehicleB, vehicleC }) => {
+  await page.evaluate(({ vehicleA, vehicleB, vehicleC }: { vehicleA: string; vehicleB: string; vehicleC: string }) => {
     const stub = (window as any).__supabaseStub;
     const base = stub.getTableRows('car_offers').find((row: any) => row.id === vehicleA);
     stub.seedTable('car_offers', [

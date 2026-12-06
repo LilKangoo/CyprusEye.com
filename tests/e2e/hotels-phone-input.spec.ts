@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { enableSupabaseStub, waitForSupabaseStub } from './utils/supabase';
 
@@ -31,7 +32,7 @@ const HOTEL_ROW = {
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
-async function prepareHotelsStub(page: any) {
+async function prepareHotelsStub(page: Page) {
   await page.addInitScript((seed) => {
     window.localStorage.removeItem('ce_cache_home_hotels_v1');
     window.localStorage.removeItem('ce_cache_hotel_amenities_v1');

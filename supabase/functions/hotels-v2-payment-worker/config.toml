@@ -1,0 +1,3 @@
+# Stripe signs raw webhook payloads; worker route separately checks its secret.
+# Sandbox candidate only; no automatic deployment.
+verify_jwt = false

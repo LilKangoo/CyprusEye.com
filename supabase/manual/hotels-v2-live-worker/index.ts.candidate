@@ -1,0 +1,15 @@
+// LIVE candidate, no activation unless readConfig accepts explicit release settings.
+import Stripe from 'npm:stripe@23.2.0';
+import {readConfig,createService,createLiveAdapter,createHandler} from './runtime.mjs';
+let handler: ((req: Request) => Promise<Response>) | null = null;
+Deno.serve(async (req: Request) => {
+  if(!handler){
+    try{
+      const config=readConfig(Deno.env.toObject());
+      const stripe=new Stripe(config.key,{apiVersion:'2026-11-18.endive',httpClient:Stripe.createFetchHttpClient(),maxNetworkRetries:0,timeout:8000});
+      const service=createService(config);
+      handler=createHandler({config,service,adapterFactory:()=>createLiveAdapter(stripe,config,Stripe.createSubtleCryptoProvider())});
+    }catch(_){return new Response('{"ok":false,"code":"LIVE_NOT_CONFIGURED"}',{status:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});}
+  }
+  return handler(req);
+});

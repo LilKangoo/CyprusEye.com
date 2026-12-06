@@ -1,0 +1,21 @@
+# CyprusEye Hotels V2 scheduler and disabled hosted worker (Stage 20)
+
+This adds an independent Cloudflare Worker scheduler candidate, **not an activated sales release**. It calls only the CyprusEye live worker's fixed `/worker` route using a dedicated secret. No Stripe keys or database/service-role credentials in Cloudflare. No public `workers.dev` route, preview URL, or ordinary HTTP work execution. The default configuration has no cron and is disabled. The live configuration is intentionally separate and must not be deployed yet.
+
+The scheduler handles at most three jobs per minute in sequential calls, stops on idle/defer/reconcile, and has bounded time and response size. Never retry a failed HTTP request in the same tick; the existing database lease/idempotency mechanism controls subsequent retries. Refund/reversal job names refer to the accepted read-only provider reconciliation; the scheduler cannot issue refund or reversal requests.
+
+We do not put the worker token in `pg_net`: the production catalog showed that `anon` and `authenticated` could SELECT the queue. Do not change global grants or disable existing jobs as part of this rollout. The Cloudflare scheduler can fit the Workers Free quota (1440 scheduled invocations/day, at most three subrequests each); actual account limits and scheduled invocation timing must be checked before activation. No paid upgrade requested. Supabase function invocations are also subject to existing plan quotas.
+
+## Disabled production deployment
+
+Stage 20 copies the exact previously accepted Stage 18 live runtime files into an isolated function deployment directory, renaming only `index.ts.candidate` to `index.ts`. It creates **only** `hotels-v2-payment-worker-live` in project `daoohnbnnowmmcizgvrq`, with gateway JWT checking disabled as required for Stripe webhooks. Application runtime remains disabled: the deployment is refused if any `HOTELS_LIVE_*` secret is already present. The installed function must return HTTP 503 with `LIVE_NOT_CONFIGURED` on BOTH routes without credentials. A pre-existing function is not overwritten; it must match all three accepted source files. A read-only download verifies the installed source. No Stripe calls, DB migrations, secrets changes, cron installation, old webhook replacement or booking flags.
+
+## Remaining release gates (not optional)
+
+- Full native catalog rehearsal: install 114496/114497 and the paid release, live queue alternative, cancellation and stay-notice candidates against authentic isolated catalog with synthetic actors. Never install sandbox queue in production. Resolve CI baseline failures or document an explicit scoped release decision; no silent green status.
+- Preserve and deploy only the actual deployed-source-based legacy webhook patch after checking its current hash. Deploy the correct notification/partner/calendar functions, verify existing live dependencies and routing. Do not touch other projects or their endpoints.
+- Install database migrations with all customer-facing flags OFF. Verify actual RPC/RLS/auth and calendar permissions. Configure actual room source(s), coverage and freshness using approved partner URLs through secure UI, never chat.
+- Create a dedicated card/wallet-only payment configuration in the correct Stripe live account, restricted key and dedicated signed endpoint. Configure the new endpoint secrets in Supabase; leave `HOTELS_LIVE_RUNTIME` unset until release preflight. Confirm external mail delivery to a controlled recipient.
+- Configure the same random worker token as a Cloudflare secret. Only after hosted preflight, deploy live cron configuration and verify real scheduled tick with paid gate OFF. Confirm Stripe account, connected account capability and exact direct endpoint delivery. Activate pilot request A before B/C where appropriate. Final controlled live smoke requires explicit handling of real funds and calendar availability; refunds are manually handled in Stripe, not via this platform. Do not turn off webhook processing for existing orders during sales rollback.
+
+Docs: https://developers.cloudflare.com/workers/configuration/cron-triggers/ ; https://developers.cloudflare.com/workers/platform/limits/ ; https://supabase.com/docs/guides/functions/deploy

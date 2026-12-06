@@ -52,7 +52,7 @@ function tierRows() {
 function schedules() {
   const tiers = tierRows();
   return (Object.entries(identities) as Array<[RoomKey, typeof identities.upper]>).map(([roomKey, identity]) => ({
-    id: identity.scheduleId,
+    id: identity.scheduleId as string,
     hotel_id: HOTEL,
     code: `${roomKey}-independent`,
     name_i18n: { en: `${roomKey === 'upper' ? 'Upper' : 'Ground'} independent schedule` },
@@ -69,10 +69,10 @@ function schedules() {
       pricing_fingerprint: null, rule_count: null, guest_counts: null, migration_blocker: null,
     },
     sharing_mode: 'independent',
-    linked_room_rate_ids: [identity.roomRateId],
+    linked_room_rate_ids: [identity.roomRateId] as string[],
     tiers: tiers.filter((tier) => tier.roomKey === roomKey).map(({ roomKey: _roomKey, identity: _identity, ...tier }) => ({
       ...tier,
-      schedule_id: identity.scheduleId,
+      schedule_id: identity.scheduleId as string,
     })),
     tiers_fingerprint: MD5,
     link_fingerprint: MD5,

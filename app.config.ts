@@ -18,12 +18,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: false,
     bundleIdentifier: 'com.example.cyprusexplorer',
     infoPlist: {
+      UIBackgroundModes: ['location'],
       NSLocationWhenInUseUsageDescription:
         'Aplikacja potrzebuje dostępu do lokalizacji, aby pokazać Twoją pozycję na mapie.',
       NSLocationAlwaysAndWhenInUseUsageDescription:
         'Dostęp do lokalizacji w tle pozwala na monitorowanie geostref i wysyłanie powiadomień.',
     },
-    backgroundModes: ['location'],
   },
   android: {
     package: 'com.example.cyprusexplorer',
@@ -32,10 +32,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.ACCESS_COARSE_LOCATION',
       'android.permission.ACCESS_BACKGROUND_LOCATION',
     ],
-    foregroundService: {
-      notificationTitle: 'Geofencing aktywne',
-      notificationBody: 'Aplikacja monitoruje wejścia i wyjścia ze stref.',
-    },
   },
   plugins: [
     'expo-router',

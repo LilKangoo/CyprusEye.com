@@ -6,42 +6,212 @@ on:
   pull_request:
 
 jobs:
+  hotels_114497_postgres_contract:
+    name: Hotels 114497 / isolated PostgreSQL contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+      - name: Test exact 114497 migration in disposable, no-network PostgreSQL
+        env:
+          HOTELS_114497_SYNTHETIC_ONLY: YES
+        run: bash scripts/test-hotels-v2-114497-postgres-synthetic.sh
+
+  hotels_114497_authentic_core_overlap:
+    name: Hotels 114497 / authentic confirm and lock overlap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+      - name: Verify same-room concurrent acceptance against SHA-pinned 114494 function bodies
+        env:
+          HOTELS_114497_SYNTHETIC_ONLY: YES
+        run: bash scripts/test-hotels-v2-114497-authentic-confirm-concurrency.sh
+
+  hotels_ical_worker:
+    name: Hotels iCal / offline worker and parser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.4.5
+      - name: Run existing iCal transport, parser and RPC contracts without provider access
+        working-directory: supabase/functions/hotels-v2-external-calendar-sync
+        run: deno test --no-prompt --cached-only --allow-read=. core_test.ts index_test.ts static_test.ts
+
+  hotels_ical_sql_wrapper:
+    name: Hotels iCal / isolated SQL wrapper access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile exact new wrapper objects on synthetic no-network PostgreSQL
+        env:
+          HOTELS_114496_SYNTHETIC_ONLY: "YES"
+        run: bash scripts/test-hotels-v2-114496-direct-wrapper.sh
+
+  hotels_v2_operations_contract:
+    name: Hotels V2 / payment, cancellation, mail and scheduler contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies for TypeScript AST tests
+        run: npm ci --ignore-scripts --include=dev
+      - name: Test payment, cancellation, notices and scheduler with synthetic inputs
+        run: |
+          node --test \
+            tests/hotelsV2AdminCancellationV1.test.mjs \
+            tests/hotelsV2AdminPaymentEscalations114494.test.mjs \
+            tests/hotelsV2CancelledClientReceipt.test.mjs \
+            tests/hotelsV2OpaqueCheckoutUrl.test.mjs \
+            tests/hotelsV2PaidBookingV1.test.mjs \
+            tests/hotelsV2PaidLegacyGuard.test.mjs \
+            tests/hotelsV2PaymentRuntime.test.mjs \
+            tests/hotelsV2PaymentWorkerCore.test.mjs \
+            tests/integration/hotels-v2-stay-notice-v1.test.mjs \
+            supabase/manual/hotels-v2-live-worker/core.test.mjs \
+            supabase/manual/hotels-v2-live-worker/runtime.test.mjs \
+            supabase/manual/hotels-v2-scheduler/scheduler.test.mjs
+
+  hotels_v2_web_build_contract:
+    name: Hotels V2 / deployable web build (no production secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --include=dev
+      - name: Build Cloudflare Pages web artifact
+        run: npm run build
+      - name: Verify hotel booking scripts included in public artifact
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const html=fs.readFileSync('dist/hotel.html','utf8');
+          for(const name of ['hotels-v2-public-request-114497.js','hotels-v2-paid-booking-v1.js']){
+            assert.ok(html.includes('/js/'+name),name+' missing from hotel.html');
+            assert.ok(fs.statSync('dist/js/'+name).size>0,name+' missing from dist');
+          }
+          for(const name of ['admin/hotels-v2-workspace.js','admin/hotels-v2-workspace-repository.js','js/hotels-v2-partner-workspace.js','js/hotels-v2-partner-workspace-repository.js']){
+            assert.ok(fs.statSync(path.join('dist',name)).size>0,name+' missing from dist');
+          }
+          for(const name of ['supabase','tests','.env','.git','.github']){
+            assert.ok(!fs.existsSync(path.join('dist',name)),name+' unexpectedly public');
+          }
+          console.log('HOTELS_WEB_BUILD_CONTRACT=PASS');
+          JS
+
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # navigation regression compares against historical commit a876023f
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.17.1
           cache: npm
 
+      - name: Hotels V2 request-only 114497 contract tests
+        run: bash .github/runtime-typecheck/offline.sh node --test tests/hotelsV2RequestOnly114497.test.mjs tests/hotelsV2Combined114496114497.test.mjs tests/hotelsV2PartnerOperations.test.mjs tests/hotelsV2OperationalStatus.test.mjs tests/hotelsV2PartnerBookingHistory.test.mjs
+
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --include=dev
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps
+      - name: Hotels request notification routing (test mailboxes; no delivery)
+        run: bash .github/runtime-typecheck/offline.sh node --test tests/hotels114497NotificationRouting.test.mjs
 
-      - name: Check shared navigation
-        run: npm run navigation:check
+      - name: Test Hotels V2 direct iCal release gates
+        run: |
+          bash .github/runtime-typecheck/offline.sh node --test \
+            tests/hotelsV2CalendarDirect114496Repository.test.mjs \
+            tests/hotelsV2CalendarDirect114496UiStage2.test.mjs \
+            tests/hotelsV2CalendarDirect114496MigrationStage2.test.mjs
 
-      - name: Run lint
-        run: npm run lint
+      - name: Setup Deno for Stripe signature contract
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.4.5
+
+      - name: Cache frozen Stripe signature dependencies without running tests
+        run: deno test --no-config --lock=.github/runtime-typecheck/stripe-signature.deno.lock --frozen --no-prompt --no-run tests/integration/hotels-v2-stripe-connect-signature.deno.ts
+
+      - name: Verify real Stripe SDK signature offline (no runtime permissions)
+        run: deno test --no-config --lock=.github/runtime-typecheck/stripe-signature.deno.lock --frozen --no-prompt --cached-only tests/integration/hotels-v2-stripe-connect-signature.deno.ts
 
       - name: Run type checks
-        run: npm run typecheck
+        run: python3 .github/runtime-typecheck/typecheck.py
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Hotels V2 browser request-only acceptance (mocked RPC)
+        run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --config=playwright.hotels114497.config.ts
+
+      - name: Hotels V2 paid booking browser acceptance (offline mocked RPC)
+        run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --config=playwright.hotels-paid-v1.config.ts
+
+      - name: Check shared navigation
+        run: bash .github/runtime-typecheck/offline.sh npm run navigation:check
+
+      - name: Run lint
+        run: bash .github/runtime-typecheck/offline.sh npm run lint
 
       - name: Run unit tests
-        run: npm test -- --watch=false
+        run: bash .github/runtime-typecheck/offline.sh npm test -- --watch=false
 
       - name: Run Playwright tests
-        run: npm run test:e2e
+        run: bash .github/runtime-typecheck/offline.sh npm run test:e2e
 
   lighthouse:
     needs: tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +219,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -57,14 +230,14 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --include=dev
 
       - name: Run Lighthouse CI
         run: |
           if [ "${{ matrix.form-factor }}" = "desktop" ]; then
-            npx lhci autorun \
+            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun \
               --collect.settings.emulatedFormFactor=desktop \
               --collect.settings.screenEmulation.disabled=true;
           else
-            npx lhci autorun;
+            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun;
           fi

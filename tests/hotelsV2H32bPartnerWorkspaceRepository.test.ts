@@ -91,24 +91,35 @@ function preview(): any {
 }
 
 describe('Hotels V2 H3.2B independent Partner workspace repository', () => {
-  test('exposes the H3.2B RPCs plus the three reviewed Stage 2D external-calendar RPCs', () => {
+  test('exposes only the reviewed H3.2B, 114493, 114496 and 114497 RPC contracts', () => {
     const repository = loadRepository({ rpc: jest.fn() });
     expect(repository.RPC).toEqual({
       workspace: 'hotel_v2_partner_get_workspace',
-      workspace114492: 'hotel_v2_partner_get_workspace_114492',
+      workspace114493: 'hotel_v2_partner_get_workspace_114493',
       previewContent: 'hotel_v2_partner_preview_content_plan',
       applyContent: 'hotel_v2_partner_apply_content_plan',
       previewPricing: 'hotel_v2_partner_preview_pricing_plan',
       applyPricing: 'hotel_v2_partner_apply_pricing_plan',
       previewSevenArchesPricingProposal: 'hotel_v2_partner_preview_seven_arches_pricing_proposal',
+      previewSevenArchesPricingProposal114493: 'hotel_v2_partner_preview_seven_arches_pricing_proposal_114493',
       submitSevenArchesPricingProposal: 'hotel_v2_partner_submit_seven_arches_pricing_proposal',
+      submitSevenArchesPricingProposal114493: 'hotel_v2_partner_submit_seven_arches_pricing_proposal_114493',
       sevenArchesPricingControl: 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114488',
+      sevenArchesPricingControl114493: 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114493',
       previewCommercialStay: 'hotel_v2_partner_preview_commercial_stay',
       previewAvailability: 'hotel_v2_partner_preview_availability_plan',
       applyAvailability: 'hotel_v2_partner_apply_availability_plan',
       externalCalendarControl: 'hotel_v2_partner_get_external_calendar_control',
+      externalCalendarControl114493: 'hotel_v2_partner_get_external_calendar_control_114493',
       previewExternalCalendar: 'hotel_v2_partner_preview_external_calendar_plan',
+      previewExternalCalendar114493: 'hotel_v2_partner_preview_external_calendar_plan_114493',
       submitExternalCalendarProposal: 'hotel_v2_partner_apply_external_calendar_plan',
+      submitExternalCalendarProposal114493: 'hotel_v2_partner_apply_external_calendar_plan_114493',
+      pendingRequests114497: 'hotel_v2_partner_pending_requests_114497',
+      acceptRequest114497: 'hotel_v2_partner_accept_request_114497',
+      declineRequest114497: 'hotel_v2_partner_decline_request_114497',
+      applyExternalCalendarDirect114496: 'hotel_v2_partner_apply_external_calendar_direct_114496',
+      externalCalendarDirectCapability114496: 'hotel_v2_partner_external_calendar_direct_capability_114496',
     });
   });
 

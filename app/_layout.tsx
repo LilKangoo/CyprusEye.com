@@ -17,8 +17,9 @@ Notifications.setNotificationHandler({
 
 export default function RootLayout() {
   useEffect(() => {
-    MapLibreGL.setAccessToken?.(null);
-    MapLibreGL.setTelemetryEnabled?.(false);
+    if ('setTelemetryEnabled' in MapLibreGL && typeof MapLibreGL.setTelemetryEnabled === 'function') {
+      MapLibreGL.setTelemetryEnabled(false);
+    }
   }, []);
 
   return (

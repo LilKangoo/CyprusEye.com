@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { enableSupabaseStub, waitForSupabaseStub } from './utils/supabase';
 
@@ -82,9 +83,9 @@ const TRANSPORT_PRICING_RULES = [
     priority: 1,
     is_active: true,
     deposit_enabled: false,
-    deposit_mode: null,
-    deposit_value: null,
-    deposit_base_floor: null,
+    deposit_mode: null as 'fixed_amount' | 'percent_total' | 'per_person' | null,
+    deposit_value: null as number | null,
+    deposit_base_floor: null as number | null,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
   },
@@ -106,15 +107,15 @@ const TRANSPORT_PRICING_RULES = [
     priority: 1,
     is_active: true,
     deposit_enabled: false,
-    deposit_mode: null,
-    deposit_value: null,
-    deposit_base_floor: null,
+    deposit_mode: null as 'fixed_amount' | 'percent_total' | 'per_person' | null,
+    deposit_value: null as number | null,
+    deposit_base_floor: null as number | null,
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
   },
 ];
 
-async function prepareTransportStub(page: any, pricingRules = TRANSPORT_PRICING_RULES) {
+async function prepareTransportStub(page: Page, pricingRules = TRANSPORT_PRICING_RULES) {
   await page.addInitScript((seed) => {
     (window as any).__supabaseStub = {
       ...(window as any).__supabaseStub,

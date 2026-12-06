@@ -135,7 +135,7 @@ async function callSendAdminNotification(params: {
 
   async function doFetch(headers: Record<string, string>) {
     const url = `${params.base}/send-admin-notification${
-      params.secret ? `?secret=${encodeURIComponent(params.secret)}` : ""
+      params.secret && !["hotel_request_decision", "hotel_stay_status_v1"].includes(String(params.payload.event)) ? `?secret=${encodeURIComponent(params.secret)}` : ""
     }`;
 
     const resp = await fetch(url, {

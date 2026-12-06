@@ -1,0 +1,30 @@
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const repository=readFileSync('admin/hotels-v2-workspace-repository.js','utf8');
+const ui=readFileSync('admin/hotels-v2-workspace.js','utf8');
+const slice=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert(i>=0&&j>i);return s.slice(i,j);};
+const repositoryFunctions=slice(repository,'  function validatePaymentEscalations114494(', '  async function getBookingsPaymentsPresentation(');
+const uiFunctions=slice(ui,'  function paymentEscalationCopy114494(', '  function renderPaymentsPanel(');
+const ctx=vm.createContext({});
+vm.runInContext(repositoryFunctions+'\n'+uiFunctions,ctx);
+const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const row=n=>({job_id:id(n),order_id:id(n+1000),kind:'refund',status:'uncertain',attempts:3,priority:'urgent',processor_cost_bearer:'platform'});
+const clean=x=>JSON.parse(JSON.stringify(x));
+test('valid array including single row and empty; no extra private data survives',()=>{assert.equal(ctx.validatePaymentEscalations114494([]).length,0);const r=ctx.validatePaymentEscalations114494([{...row(1),customer_email:'private@example.invalid'}])[0];assert.equal(r.job_id,id(1));assert.equal(r.customer_email,undefined);});
+test('malformed, duplicate, foreign states and non-urgent rows fail closed',()=>{for(const x of [null,{},[row(1),row(1)],[{...row(1),job_id:'<script>'}],[{...row(1),kind:'pay'}],[{...row(1),status:'unknown'}],[{...row(1),attempts:-1}],[{...row(1),priority:'normal'}],[{...row(1),processor_cost_bearer:'partner'}]])assert.throws(()=>ctx.validatePaymentEscalations114494(x));});
+test('repository uses exactly existing authorized RPC and preserves array',async()=>{ctx.runRpc=async(n,a,label,o)=>{assert.equal(n,'hotel_v2_admin_get_payment_escalations_114494');assert.deepEqual(clean(a),{});assert.equal(o.preserveArray,true);return [row(1)];};assert.equal((await ctx.getPaymentEscalations114494()).length,1);ctx.runRpc=async()=>{throw Error('42501');};await assert.rejects(()=>ctx.getPaymentEscalations114494());});
+test('pagination and exact order/job search',()=>{const rows=ctx.validatePaymentEscalations114494(Array.from({length:105},(_,i)=>row(i)));assert.equal(ctx.paymentEscalationPage114494(rows,'',0).rows.length,50);assert.equal(ctx.paymentEscalationPage114494(rows,'',99).rows.length,5);assert.equal(ctx.paymentEscalationPage114494(rows,id(1010),99).rows[0].job_id,id(10));assert.equal(ctx.paymentEscalationPage114494(rows,'missing',0).total,0);});
+test('all three languages have complete labels; UI scope explicit',()=>{const en=ctx.paymentEscalationCopy114494('en');for(const lang of ['pl','he']){const other=ctx.paymentEscalationCopy114494(lang);assert.deepEqual(Object.keys(other),Object.keys(en));}ctx.pricingUiLanguage=()=> 'en';ctx.escapeHtml=String;assert.match(ctx.paymentEscalationCard114494(),/not limited to the selected property/);ctx.pricingUiLanguage=()=> 'he';assert.match(ctx.paymentEscalationCard114494(),/dir="rtl"/);});
+test('rendered Admin panel uses read-only binder and restricted pilot scope',()=>{assert.match(ui,/state\.workspace\.property\.id === '9b6d99a0-923a-4fbc-be54-c066e856e6ca'[\s\S]{0,250}bindPaymentEscalations114494\(panel\)/);assert.doesNotMatch(uiFunctions,/\.rpc\(|\.insert\(|\.update\(|\.delete\(/);});
+function fixture(){
+  const nodes=Object.fromEntries(['load','status','results','search','count','list','prev','next'].map(k=>[k,{hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',handlers:{},addEventListener(e,fn){this.handlers[e]=fn;},replaceChildren(){this.innerHTML='';}}]));
+  nodes.results.hidden=true;
+  const card={isConnected:true,querySelector(s){return nodes[s.slice('[data-payment-escalation-'.length,-1)];}};
+  ctx.state={activeTab:'payments',workspace:{property:{id:'pilot'}}};ctx.pricingUiLanguage=()=> 'en';ctx.escapeHtml=String;
+  const panel={querySelector:()=>card};return {nodes,card,panel};
+}
+test('loads issues, search and pagination without mutation',async()=>{const {nodes,panel}=fixture();ctx.Repository={getPaymentEscalations114494:async()=>ctx.validatePaymentEscalations114494(Array.from({length:51},(_,i)=>row(i)))};ctx.bindPaymentEscalations114494(panel);await nodes.load.handlers.click();assert.equal(nodes.results.hidden,false);assert.match(nodes.count.textContent,/51 · 1\/2/);assert.equal(nodes.next.disabled,false);nodes.next.handlers.click();assert.match(nodes.count.textContent,/51 · 2\/2/);nodes.search.value=id(1004);nodes.search.handlers.input();assert.match(nodes.count.textContent,/1 · 1\/1/);assert.match(nodes.list.innerHTML,new RegExp(id(4)));});
+test('failure clears previous data rather than reporting no issues',async()=>{const {nodes,panel}=fixture();ctx.Repository={getPaymentEscalations114494:async()=>ctx.validatePaymentEscalations114494([row(1)])};ctx.bindPaymentEscalations114494(panel);await nodes.load.handlers.click();assert.match(nodes.list.innerHTML,new RegExp(id(1)));ctx.Repository.getPaymentEscalations114494=async()=>{throw Error('denied');};await nodes.load.handlers.click();assert.equal(nodes.results.hidden,true);assert.equal(nodes.list.innerHTML,'');assert.match(nodes.status.textContent,/Unable to verify/);});
+test('detached or changed property response cannot populate the old card',async()=>{const {nodes,panel,card}=fixture();let resolve;ctx.Repository={getPaymentEscalations114494:()=>new Promise(r=>resolve=r)};ctx.bindPaymentEscalations114494(panel);const pending=nodes.load.handlers.click();assert.equal(nodes.load.disabled,true);card.isConnected=false;resolve([row(1)]);await pending;assert.equal(nodes.results.hidden,true);assert.equal(nodes.list.innerHTML,'');});

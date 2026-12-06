@@ -185,15 +185,35 @@ test('row level security returns only own profile/XP data and guests cannot add 
   await page.waitForLoadState('domcontentloaded');
   const xpResult = await page.evaluate(async () => {
     const mod = await import('/js/xp.js');
+    const stub = (window as any).__supabaseStub;
+    if (!stub || stub.state.currentSession !== null) throw new Error('Expected anonymous stub session');
+    const before = JSON.stringify(stub.state.xpEvents);
+    const rpcCount = stub.getRpcCalls().length;
+    const previousHandler = stub.rpcHandlers?.award_poi;
+    // Synthetic authorization boundary; the real database permissions require separate verification.
+    stub.setRpcHandler('award_poi', (_params: unknown, ctx: { state: { currentSession: unknown } }) => {
+      if (ctx.state.currentSession !== null) throw new Error('Expected guest RPC');
+      return { data: null, error: { code: '42501', message: 'Brak zalogowanego użytkownika.' } };
+    });
     try {
-      await mod.addXp(25, 'guest-test');
-      return { success: true };
+      await mod.awardPoi('guest-test');
+      return { success: true, message: '', rpcObserved: false, unchanged: false };
     } catch (error) {
-      return { success: false, message: (error as Error).message };
+      const calls = stub.getRpcCalls().slice(rpcCount);
+      return {
+        success: false,
+        message: (error as Error).message,
+        rpcObserved: calls.some((call: { name: string; params: { p_poi_id?: string } }) => call.name === 'award_poi' && call.params.p_poi_id === 'guest-test'),
+        unchanged: JSON.stringify(stub.state.xpEvents) === before,
+      };
+    } finally {
+      stub.setRpcHandler('award_poi', previousHandler);
     }
   });
   expect(xpResult.success).toBe(false);
   expect(xpResult.message).toContain('Brak zalogowanego użytkownika');
+  expect(xpResult.rpcObserved).toBe(true);
+  expect(xpResult.unchanged).toBe(true);
 });
 
 test('logout clears session state and restores login controls', async ({ page }) => {
