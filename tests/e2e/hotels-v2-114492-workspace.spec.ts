@@ -15,7 +15,7 @@ async function setup(page: Page, absent = false) {
     const w = window as any; w.__calls492 = []; w.__dto492 = dto;
     w.getSupabase = () => ({ rpc: async (name: string, args: any) => {
       w.__calls492.push(name);
-      if (name === 'hotel_v2_partner_get_workspace_114492' && !absent) {
+      if (name === 'hotel_v2_partner_get_workspace_114493' && !absent) {
         if (args.p_from !== dto.availability.from || args.p_to !== dto.availability.to) throw new Error('Synthetic fixture range mismatch');
         return { data: structuredClone(dto), error: null };
       }
@@ -33,7 +33,7 @@ async function setup(page: Page, absent = false) {
   });
 }
 
-for (const width of [1440, 390]) test(`114492 published workspace reads on ${width}px without mutation or legacy fallback`, async ({ page }) => {
+for (const width of [1440, 390]) test(`114493 installed workspace with 114492 DTO reads on ${width}px without mutation or legacy fallback`, async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width, height: 900 }); await setup(page);
   await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
@@ -56,13 +56,13 @@ for (const width of [1440, 390]) test(`114492 published workspace reads on ${wid
       stripe: w.__dto492.stripe_connection.account_status, architecture: w.__dto492.property.architecture_version };
   });
   expect(state).toMatchObject({ pricing: true, availability: true, stripe: 'NOT_CONNECTED', architecture: 'rooms_v2' });
-  expect(state.calls.filter((n: string) => n.includes('get_workspace'))).toEqual(['hotel_v2_partner_get_workspace_114492']);
+  expect(state.calls.filter((n: string) => n.includes('get_workspace'))).toEqual(['hotel_v2_partner_get_workspace_114493']);
   expect(state.calls.some((n: string) => /preview|apply|submit|oauth/.test(n))).toBe(false);
   expect(errors).toEqual([]);
 });
 
 test('missing successor shows actionable unavailable state without historical or raw fallback', async ({ page }) => {
   await setup(page, true);
-  await expect(page.getByRole('alert')).toContainText('audited post-conversion Partner workspace is not installed yet');
-  expect(await page.evaluate(() => (window as any).__calls492)).toEqual(['hotel_v2_partner_get_workspace_114492']);
+  await expect(page.getByRole('alert')).toContainText('The Partner workspace RPC hotel_v2_partner_get_workspace_114493 is unavailable in the API schema cache. No fallback was attempted.');
+  expect(await page.evaluate(() => (window as any).__calls492)).toEqual(['hotel_v2_partner_get_workspace_114493']);
 });

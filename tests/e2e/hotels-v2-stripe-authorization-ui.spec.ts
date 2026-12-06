@@ -12,7 +12,7 @@ test('Admin exact audited grant UI: read, explicit confirm, fresh Get, one Set',
     w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
       w.__calls.push({name,args});
       if(name==='hotel_v2_admin_get_partner_stripe_onboarding_authorization') return {data:{contract_version:'hotels_v2_partner_stripe_authorization_control_v1',partner_id:id,version:0,enabled:false,platform_enabled:false,account_exists:false,account_status:'NOT_CONNECTED'},error:null};
-      if(name==='hotel_v2_admin_get_capability_lifecycle') return {data:{contract_version:'hotels_v2_capability_lifecycle_v1',version:0,feature_flags:{hotel_rooms_v2_enabled:false,hotel_external_sync_enabled:true,hotel_instant_booking_enabled:false,hotel_stripe_connect_enabled:false},public_booking_enabled:false,architecture:'legacy',expected_public_change:false,audit_chain_exact:true,capabilities:[
+      if(name==='hotel_v2_admin_get_capability_lifecycle_114490') return {data:{contract_version:'hotels_v2_capability_lifecycle_v1',version:0,feature_flags:{hotel_rooms_v2_enabled:false,hotel_external_sync_enabled:true,hotel_instant_booking_enabled:false,hotel_stripe_connect_enabled:false},public_booking_enabled:false,architecture:'legacy',expected_public_change:false,audit_chain_exact:true,capabilities:[
         {key:'rooms',enabled:false,blocked_reasons:[],requires_confirmation:true},
         {key:'external',enabled:true,blocked_reasons:['external_calendar_has_separate_reviewed_source_lifecycle'],requires_confirmation:true},
         {key:'stripe',enabled:false,blocked_reasons:['verified_server_configuration_required'],requires_confirmation:true},
@@ -42,7 +42,7 @@ test('Admin exact audited grant UI: read, explicit confirm, fresh Get, one Set',
   await page.getByRole('button',{name:'Confirm authorization',exact:true}).click();
   await expect(page.locator('[data-stripe-authorization-state]')).toContainText('granted at version 1');
   const calls=await page.evaluate(()=>(window as any).__calls);
-  expect(calls.map((c:any)=>c.name)).toEqual(['hotel_v2_admin_get_partner_stripe_onboarding_authorization','hotel_v2_admin_get_capability_lifecycle','hotel_v2_admin_get_partner_stripe_onboarding_authorization','hotel_v2_admin_set_partner_stripe_onboarding_authorization']);
+  expect(calls.map((c:any)=>c.name)).toEqual(['hotel_v2_admin_get_partner_stripe_onboarding_authorization','hotel_v2_admin_get_capability_lifecycle_114490','hotel_v2_admin_get_partner_stripe_onboarding_authorization','hotel_v2_admin_set_partner_stripe_onboarding_authorization']);
   expect(calls[3].args.p_partner_id).toBe(partner);
   await expect(page.locator('[data-stripe-authorization-decision]')).toHaveCount(0);
 });
