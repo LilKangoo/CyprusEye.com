@@ -61,6 +61,11 @@
       calendarProviderNote: 'All provider options use an ICS export URL. Provider is saved separately from the source code.',
       wizardTitle: "Connect a calendar — guided setup",
       wizardIntro: "First send a request to Admin. After approval, add the private export URL. This does not turn on synchronization or booking.",
+      wizardIntroDirect: "Add a calendar source to your assigned Hotel without individual Admin approval. Next set the private URL, enable the source and sync. Bookings stay OFF.",
+      wizardAirbnbDirect: "Airbnb: Calendar → your listing → Availability → Connect calendars → Connect to another website → copy the export link. Set this private URL on the new source card after saving.",
+      wizardNextDirect: "After saving: Set URL → Enable → Run manual sync. The source is connected only after a successful health check and imported day blocks.",
+      wizardSubmitDirect: "3. Review and save calendar source",
+      directSaved: "Calendar change saved. Connection is not confirmed until the worker imports availability successfully.",
       wizardProvider: "1. Choose the booking platform",
       wizardRoom: "2. Match the apartment",
       wizardPlaceholder: "Choose the correct apartment",
@@ -97,6 +102,7 @@
       commissionReadOnly: 'Commission is server-derived and read-only.', noPricingChanges: 'Change at least one exact Room tier before Preview.',
       pricingProposalHistory: 'Reviewed pricing proposals', pricingControlUnavailable: 'Exact reviewed pricing control is unavailable. No proposal can be prepared.',
       acceptedProposal: 'Accepted', rejectedProposal: 'Rejected', consumed: 'Consumed', expires: 'Expires',
+      pendingPartnerRequests: 'Requests awaiting your confirmation', acceptPartnerRequest: 'Confirm stay', declinePartnerRequest: 'Decline request', declinePartnerReason: 'Reason for declining this request (3–500 characters)', partnerRequestDeclined: 'Request declined. No payment or room allocation was created.', partnerDeclineUncertain: 'The result could not be verified. Reload the inbox before another decision.', partnerRequestAccepted: 'Stay confirmed after a fresh availability check.', partnerRequestInboxUnavailable: 'Partner request inbox is unavailable. Refresh before proceeding.', partnerAcceptanceUncertain: 'Confirmation could have succeeded. The inbox was refreshed. Check the reservation status; never click Confirm again without verifying.', partnerAcceptanceReview: 'Confirm this stay after reviewing dates, guests and the final amount? Availability will be checked again.',
       totalBookings: 'Visible bookings', upcomingBookings: 'Upcoming', currentRecentBookings: 'Current / recent',
       noBookings: 'No matching bookings are currently available.', noPayments: 'No authorized payment summaries are currently available.',
       bookingDates: 'Stay', bookingStatus: 'Booking status', guestCount: 'Guests', roomAllocation: 'Room allocation',
@@ -168,6 +174,11 @@
       calendarProviderNote: 'Wszystkie opcje dostawcy używają adresu eksportu ICS. Dostawca jest zapisywany niezależnie od kodu źródła.',
       wizardTitle: "Połącz kalendarz — prosty kreator",
       wizardIntro: "Najpierw wyślij zgłoszenie do administratora. Po zatwierdzeniu dodasz prywatny link eksportu. To nie włącza automatycznie synchronizacji ani rezerwacji.",
+      wizardIntroDirect: "Dodaj kalendarz bezpośrednio do przypisanego hotelu, bez indywidualnej zgody administratora. Następnie ustaw prywatny URL, włącz źródło i wykonaj synchronizację. Rezerwacje pozostają wyłączone.",
+      wizardAirbnbDirect: "Airbnb: Kalendarz → Twoja oferta → Dostępność → Połącz kalendarze → Połącz z inną stroną → skopiuj link eksportu. Ustaw go po zapisaniu źródła.",
+      wizardNextDirect: "Po zapisaniu: Ustaw URL → Włącz → Uruchom ręczną synchronizację. Połączenie potwierdza dopiero udany import i blokady terminów.",
+      wizardSubmitDirect: "3. Sprawdź i zapisz źródło",
+      directSaved: "Zmiana kalendarza została zapisana. Połączenie będzie potwierdzone dopiero po udanym imporcie dostępności.",
       wizardProvider: "1. Wybierz platformę",
       wizardRoom: "2. Przypisz apartament",
       wizardPlaceholder: "Wybierz właściwy apartament",
@@ -204,6 +215,7 @@
       commissionReadOnly: 'Prowizja jest wyliczana przez serwer i tylko do odczytu.', noPricingChanges: 'Przed podglądem zmień co najmniej jeden dokładny próg pokoju.',
       pricingProposalHistory: 'Propozycje cen do weryfikacji', pricingControlUnavailable: 'Dokładna kontrola cen do weryfikacji jest niedostępna. Nie można przygotować propozycji.',
       acceptedProposal: 'Zaakceptowana', rejectedProposal: 'Odrzucona', consumed: 'Rozpatrzona', expires: 'Wygasa',
+      pendingPartnerRequests: 'Zapytania czekające na Twoje potwierdzenie', acceptPartnerRequest: 'Potwierdź pobyt', declinePartnerRequest: 'Odrzuć zapytanie', declinePartnerReason: 'Powód odrzucenia zapytania (3–500 znaków)', partnerRequestDeclined: 'Zapytanie odrzucono. Nie utworzono płatności ani przydziału apartamentu.', partnerDeclineUncertain: 'Nie udało się potwierdzić wyniku. Odśwież listę przed kolejną decyzją.', partnerRequestAccepted: 'Pobyt potwierdzono po ponownej kontroli dostępności.', partnerRequestInboxUnavailable: 'Lista zapytań Partnera jest niedostępna. Odśwież przed kolejną operacją.', partnerAcceptanceUncertain: 'Potwierdzenie mogło się udać. Odświeżono listę. Sprawdź status rezerwacji — nie potwierdzaj ponownie bez weryfikacji.', partnerAcceptanceReview: 'Potwierdzić ten pobyt po sprawdzeniu dat, gości i końcowej ceny? Dostępność zostanie ponownie sprawdzona.',
       totalBookings: 'Widoczne rezerwacje', upcomingBookings: 'Nadchodzące', currentRecentBookings: 'Bieżące / ostatnie',
       noBookings: 'Obecnie nie ma pasujących rezerwacji.', noPayments: 'Obecnie nie ma dostępnych podsumowań płatności w tym zakresie uprawnień.',
       bookingDates: 'Pobyt', bookingStatus: 'Status rezerwacji', guestCount: 'Goście', roomAllocation: 'Przydział pokoi',
@@ -275,6 +287,11 @@
       calendarProviderNote: 'כל אפשרויות הספק משתמשות בכתובת יצוא ICS. הספק נשמר בנפרד מקוד המקור.',
       wizardTitle: "חיבור יומן — אשף פשוט",
       wizardIntro: "ראשית שולחים בקשה לאישור מנהל. לאחר האישור מוסיפים קישור יצוא פרטי. הפעולה אינה מפעילה אוטומטית סנכרון או הזמנות.",
+      wizardIntroDirect: "מוסיפים מקור יומן ישירות למלון המשויך, ללא אישור מנהל נפרד. לאחר מכן מגדירים קישור פרטי, מפעילים ומסנכרנים. ההזמנות נשארות כבויות.",
+      wizardAirbnbDirect: "Airbnb: יומן → הנכס → זמינות → חיבור יומנים → חיבור לאתר אחר → העתקת קישור הייצוא. הגדירו את הקישור בכרטיס המקור לאחר השמירה.",
+      wizardNextDirect: "לאחר השמירה: הגדרת קישור → הפעלה → סנכרון ידני. החיבור מאושר רק אחרי ייבוא מוצלח ועדכון חסימות תאריכים.",
+      wizardSubmitDirect: "3. בדיקה ושמירת מקור היומן",
+      directSaved: "השינוי ביומן נשמר. החיבור יאושר רק לאחר ייבוא זמינות מוצלח.",
       wizardProvider: "1. בחרו פלטפורמה",
       wizardRoom: "2. התאימו את הדירה",
       wizardPlaceholder: "בחרו את הדירה הנכונה",
@@ -311,6 +328,7 @@
       commissionReadOnly: 'העמלה מחושבת בשרת ומוצגת לקריאה בלבד.', noPricingChanges: 'יש לשנות לפחות מדרגת חדר מדויקת אחת לפני התצוגה המקדימה.',
       pricingProposalHistory: 'הצעות תמחור לבדיקה', pricingControlUnavailable: 'בקרת התמחור המדויקת אינה זמינה. לא ניתן להכין הצעה.',
       acceptedProposal: 'אושרה', rejectedProposal: 'נדחתה', consumed: 'טופלה', expires: 'תפוגה',
+      pendingPartnerRequests: 'בקשות שממתינות לאישור שלך', acceptPartnerRequest: 'אישור השהייה', declinePartnerRequest: 'דחיית הבקשה', declinePartnerReason: 'סיבת הדחייה (3–500 תווים)', partnerRequestDeclined: 'הבקשה נדחתה. לא נוצר תשלום או הקצאת חדר.', partnerDeclineUncertain: 'לא ניתן לאמת את התוצאה. יש לרענן את הרשימה לפני החלטה נוספת.', partnerRequestAccepted: 'השהייה אושרה לאחר בדיקת זמינות חוזרת.', partnerRequestInboxUnavailable: 'תיבת הבקשות אינה זמינה. יש לרענן לפני פעולה נוספת.', partnerAcceptanceUncertain: 'ייתכן שהאישור הצליח. הרשימה רועננה. יש לבדוק את מצב ההזמנה ולא לאשר שוב ללא אימות.', partnerAcceptanceReview: 'לאשר את השהייה לאחר בדיקת התאריכים, האורחים והמחיר? הזמינות תיבדק מחדש.',
       totalBookings: 'הזמנות מוצגות', upcomingBookings: 'קרובות', currentRecentBookings: 'נוכחיות / אחרונות',
       noBookings: 'אין כרגע הזמנות תואמות.', noPayments: 'אין כרגע סיכומי תשלום מורשים להצגה.',
       bookingDates: 'שהייה', bookingStatus: 'סטטוס הזמנה', guestCount: 'אורחים', roomAllocation: 'הקצאת חדרים',
@@ -431,8 +449,8 @@
     opener: null, roomEditor: null, commercialPreview: null, commercialRequest: null,
     pricingProposal: null, pricingControl: null, pricingControlError: null,
     mediaDraft: { property: [], rooms: {} }, photoDraft: { property: null, rooms: {} },
-    externalCalendar: null, externalCalendarError: null,
-    presentation: null, presentationError: null, helpController: null, lastRefresh: null,
+    windowFrom: null, requestOnlyCapability: null, bookingHistory: null, externalCalendar: null, externalCalendarError: null, externalCalendarDirect: false,
+    presentation: null, presentationError: null, pendingPartnerRequests: [], partnerRequestInboxReady: false, partnerRequestInboxError: null, helpController: null, lastRefresh: null,
   };
 
   function text(key) { return PORTAL_COPY[state.language]?.[key] || COPY[state.language]?.[key] || COPY.en[key] || key; }
@@ -446,6 +464,25 @@
   }
   function todayIso() { return new Date().toISOString().slice(0, 10); }
   function addDays(iso, days) { const date = new Date(`${iso}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); }
+  const OPERATIONS_COPY = Object.freeze({
+    en: {windowLabel:'Loaded dates', windowPrevious:'Previous 31 days', windowToday:'From today', windowNext:'Next 31 days', bookingScope:'These bookings and totals cover only the loaded availability window; they are not the complete booking history.', pastReadOnly:'Past inventory is read-only.', windowInvalid:'The date range is unavailable.'},
+    pl: {windowLabel:'Wczytane terminy', windowPrevious:'Poprzednie 31 dni', windowToday:'Od dziś', windowNext:'Następne 31 dni', bookingScope:'Rezerwacje i podsumowania dotyczą tylko wczytanego zakresu dostępności. To nie jest pełna historia rezerwacji.', pastReadOnly:'Minione terminy są tylko do odczytu.', windowInvalid:'Wybrany zakres dat jest niedostępny.'},
+    he: {windowLabel:'תאריכים שנטענו', windowPrevious:'31 הימים הקודמים', windowToday:'מהיום', windowNext:'31 הימים הבאים', bookingScope:'ההזמנות והסיכומים מתייחסים רק לטווח הזמינות שנטען. זו אינה היסטוריית ההזמנות המלאה.', pastReadOnly:'מלאי בתאריכים שעברו הוא לקריאה בלבד.', windowInvalid:'טווח התאריכים אינו זמין.'},
+  });
+  function operationText(key) { return OPERATIONS_COPY[state.language]?.[key] || OPERATIONS_COPY.en[key]; }
+  function loadedWindowMarkup(bookings = false) {
+    const range = state.workspace?.availability;
+    if (!range) return '';
+    return `<section class="partner-hotel-workspace__card" data-phw-date-window><p><strong>${html(operationText('windowLabel'))}:</strong> <bdi data-phw-loaded-dates>${html(range.from)} – ${html(range.to)}</bdi></p>${bookings ? `<p class="partner-hotel-workspace__panel-copy" data-phw-bookings-scope>${html(operationText('bookingScope'))}</p>` : ''}<div class="partner-hotel-workspace__actions"><button class="btn-sm" type="button" data-phw-window="previous">${html(operationText('windowPrevious'))}</button><button class="btn-sm" type="button" data-phw-window="today">${html(operationText('windowToday'))}</button><button class="btn-sm" type="button" data-phw-window="next">${html(operationText('windowNext'))}</button></div></section>`;
+  }
+  function requestedWindowFrom(action, range) {
+    const value = action === 'today' ? todayIso() : action === 'previous' ? addDays(range.from, -31) : action === 'next' ? addDays(range.from, 31) : null;
+    if (!value) throw new Error('Invalid date navigation');
+    Core.requireIsoDate(value, 'from');
+    Core.requireIsoDate(addDays(value, 30), 'to');
+    return value;
+  }
+
   function localized(value, fallback = '') { return Core.localized(value, state.language, fallback); }
   function formatMoney(value, currency) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return text('notCalculated');
@@ -482,29 +519,66 @@
   function refreshTime() {
     return state.lastRefresh ? new Intl.DateTimeFormat(state.language, { hour: '2-digit', minute: '2-digit' }).format(state.lastRefresh) : text('notProvided');
   }
+  const RELEASE_STATUS_COPY = Object.freeze({
+    en: {requestOnly:'Request-only booking (A)', requestOn:'Accepting requests', requestOff:'Requests disabled', requestUnknown:'Not verified', syncImported:'Enabled sources: last imports succeeded', syncPending:'Awaiting successful import', syncWarning:'Check calendar synchronization', syncConfigured:'Configured — not enabled', syncOff:'Calendar synchronization disabled', pilotNote:'Request-only availability is separate from global instant booking. A successful calendar import is not a guarantee of availability or automatic confirmation.'},
+    pl: {requestOnly:'Rezerwacje na zapytanie (A)', requestOn:'Przyjmowanie zapytań', requestOff:'Zapytania wyłączone', requestUnknown:'Niezweryfikowane', syncImported:'Włączone źródła: ostatnie importy udane', syncPending:'Oczekiwanie na udany import', syncWarning:'Sprawdź synchronizację kalendarza', syncConfigured:'Skonfigurowano — niewłączone', syncOff:'Synchronizacja kalendarza wyłączona', pilotNote:'Rezerwacje na zapytanie są niezależne od globalnych rezerwacji natychmiastowych. Udany import kalendarza nie gwarantuje dostępności ani automatycznego potwierdzenia.'},
+    he: {requestOnly:'הזמנות לפי בקשה (A)', requestOn:'קבלת בקשות', requestOff:'בקשות כבויות', requestUnknown:'לא אומת', syncImported:'מקורות פעילים: הייבוא האחרון הצליח', syncPending:'ממתין לייבוא מוצלח', syncWarning:'יש לבדוק את סנכרון היומן', syncConfigured:'הוגדר — לא הופעל', syncOff:'סנכרון היומן כבוי', pilotNote:'הזמנה לפי בקשה נפרדת מהזמנה מיידית כללית. ייבוא יומן מוצלח אינו מבטיח זמינות או אישור אוטומטי.'},
+  });
+  function releaseStatusText(key) { return RELEASE_STATUS_COPY[state.language]?.[key] || RELEASE_STATUS_COPY.en[key] || text(key); }
+  // BEGIN LOCAL_OPERATIONAL_IMPORT_STATUS
+  function calendarOperationalStatus(control, globallyEnabled) {
+    if (!control || !Array.isArray(control.sources)) return {key:'statusUnavailable', tone:'muted'};
+    if (globallyEnabled !== true || control.hotel_external_sync_enabled !== true) return {key:'syncOff', tone:'muted'};
+    const enabled = control.sources.filter(source => source.is_enabled === true);
+    if (!enabled.length) {
+      const configured = control.sources.some(source => source.review_status === 'reviewed' && source.secret_configured === true);
+      return {key:configured ? 'syncConfigured' : 'notConfigured', tone:'muted'};
+    }
+    if (control.provider_capability?.stage !== 'provider_types_active' || control.provider_capability?.worker_scheduler_ready !== true) return {key:'syncWarning', tone:'warning'};
+    const imported = source => {
+      const health = source.health;
+      const lastSuccess = Date.parse(health?.last_success_at || '');
+      const lastFailure = health?.last_failure_at == null ? null : Date.parse(health.last_failure_at);
+      return source.review_status === 'reviewed' && source.secret_configured === true && health?.status === 'healthy'
+        && Number.isFinite(lastSuccess) && health.consecutive_failures === 0
+        && (lastFailure === null || (Number.isFinite(lastFailure) && lastFailure <= lastSuccess));
+    };
+    if (enabled.every(imported)) return {key:'syncImported', tone:'success'};
+    const warning = enabled.some(source => source.review_status !== 'reviewed' || source.secret_configured !== true
+      || !source.health || !['never_synced','healthy'].includes(source.health.status)
+      || source.health.consecutive_failures !== 0 || (source.health.status === 'healthy' && !imported(source)));
+    return {key:warning ? 'syncWarning' : 'syncPending', tone:'warning'};
+  }
+  // END LOCAL_OPERATIONAL_IMPORT_STATUS
   function statusGroups() {
-    const flag = state.workspace.capability_lifecycle?.public_booking_enabled ?? state.workspace.feature_flags.hotel_rooms_v2_enabled;
-    return [...workspaceStatuses(), [text('publicBooking'), text(flag === true ? 'active' : flag === false ? 'disabled' : 'unavailable'), flag === true ? 'success' : 'muted']];
+    return [...workspaceStatuses(), publicStatusRow()];
   }
   function workspaceStatuses() {
     const pricing = state.workspace.pricing;
     const rates = pricing?.room_rates || [];
     const pricesActive = rates.length > 0 && rates.every((rate) => rate.is_active === true && rate.review_status === 'reviewed');
-    const sources = state.externalCalendar?.sources;
-    const externalActive = state.workspace.feature_flags.hotel_external_sync_enabled === true
-      && sources?.some((row) => row.is_enabled === true);
-    const externalReady = state.externalCalendar?.provider_capability?.stage === 'provider_types_active'
-      && sources?.some((row) => row.review_status === 'reviewed' && row.secret_configured === true);
+    const calendar = calendarOperationalStatus(state.externalCalendar, state.workspace.feature_flags.hotel_external_sync_enabled);
     return [
       [text('workspace'), text(state.workspace.sections.overview.available ? 'active' : 'statusUnavailable'), state.workspace.sections.overview.available ? 'success' : 'muted'],
       [text('pricing'), text(!pricing ? 'statusUnavailable' : pricesActive ? 'active' : 'inactive'), pricesActive ? 'success' : 'muted'],
       [text('approval'), text(capability('edit_property_content') || capability('edit_property_photos') || state.pricingControl ? 'required' : 'readOnly'), 'warning'],
-      [text('externalCalendars'), text(!state.externalCalendar ? 'statusUnavailable' : externalActive ? 'active' : externalReady ? 'ready' : 'notConfigured'), externalActive || externalReady ? 'success' : 'muted'],
+      [text('externalCalendars'), releaseStatusText(calendar.key), calendar.tone],
     ];
   }
-  function publicStatus() {
+  function publicStatusRow() {
+    if (state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+      const can = state.requestOnlyCapability;
+      return [releaseStatusText('requestOnly'), releaseStatusText(can === true ? 'requestOn' : can === false ? 'requestOff' : 'requestUnknown'), can === true ? 'success' : 'muted'];
+    }
     const flag = state.workspace.capability_lifecycle?.public_booking_enabled ?? state.workspace.feature_flags.hotel_rooms_v2_enabled;
-    return `${html(text('publicBooking'))} ${statusBadge(text(flag === true ? 'active' : flag === false ? 'disabled' : 'unavailable'), flag === true ? 'success' : 'muted')}`;
+    return [text('publicBooking'), text(flag === true ? 'active' : flag === false ? 'disabled' : 'unavailable'), flag === true ? 'success' : 'muted'];
+  }
+  function publicStatus() {
+    const [label, value, tone] = publicStatusRow();
+    return `${html(label)} ${statusBadge(value, tone)}`;
+  }
+  function publicLifecycleNote() {
+    return state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET ? releaseStatusText('pilotNote') : text('publicOff');
   }
   function navButton(key, label, mobile = false) {
     return `<button type="button" data-phw-section="${key}" ${state.section === key ? 'aria-current="page"' : ''} class="${state.section === key ? 'is-active' : ''}">${icon(label)}<span>${html(text(mobile && label === 'pricing' ? 'ratesShort' : label))}</span></button>`;
@@ -807,6 +881,15 @@
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="rates_pricing"><h2>${html(text('pricing'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('reviewedPricingIntro'))}</p>${proposal}${unavailable}${form}</section>`;
   }
 
+  // Release gate: keep the current Admin-proposal UI until the 114496
+  // backend, authenticated DB tests, and worker health are accepted.
+  // This flag is intentionally not enabled in production by this change.
+  function directExternalCalendarEnabled() {
+    return state.externalCalendarDirect === true
+      && state.workspace?.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+      && capability('manage_availability');
+  }
+
   function externalCalendarProviderLabel(sourceType) {
     return text(sourceType === 'booking_com' ? 'bookingCom' : sourceType === 'airbnb' ? 'airbnb' : 'genericIcal');
   }
@@ -837,7 +920,7 @@
     return `<details class="partner-hotel-workspace__card phw-calendar-wizard">
       <summary>${html(text('wizardTitle'))}</summary>
       <form class="partner-hotel-workspace__form phw-calendar-wizard__form" data-phw-external-create data-phw-calendar-wizard>
-        <p class="partner-hotel-workspace__panel-copy">${html(text('wizardIntro'))}</p>
+        <p class="partner-hotel-workspace__panel-copy">${html(text(directExternalCalendarEnabled() ? 'wizardIntroDirect' : 'wizardIntro'))}</p>
         <fieldset class="phw-calendar-wizard__providers">
           <legend>${html(text('wizardProvider'))}</legend>
           <div class="phw-calendar-wizard__options">
@@ -848,7 +931,7 @@
         </fieldset>
         <p data-phw-wizard-hint class="partner-hotel-workspace__panel-copy">${html(text('wizardChooseHint'))}</p>
         ${guide('booking_com','wizardBooking','https://www.youtube.com/watch?v=Smj-WfWpi4o','wizardLinkBooking')}
-        ${guide('airbnb','wizardAirbnb','https://www.airbnb.com/help/article/99','wizardLinkAirbnb')}
+        ${guide('airbnb',directExternalCalendarEnabled() ? 'wizardAirbnbDirect' : 'wizardAirbnb','https://www.airbnb.com/help/article/99','wizardLinkAirbnb')}
         ${guide('ical','wizardIcal',null,null)}
         <label class="partner-hotel-workspace__field">${html(text('wizardRoom'))}
           <select name="room_type_id" required><option value="" disabled selected>${html(text('wizardPlaceholder'))}</option>${roomOptions}</select>
@@ -865,8 +948,8 @@
           <p class="partner-hotel-workspace__panel-copy">${html(text('wizardUnitsNote'))}</p>
           <label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" minlength="3" maxlength="500" value="${html(text('wizardReason'))}" required></label>
         </details>
-        <p class="phw-calendar-wizard__next">${html(text('wizardNext'))}</p>
-        <button type="submit" class="btn-sm primary" ${roomOptions ? '' : 'disabled'}>${html(text('wizardSubmit'))}</button>
+        <p class="phw-calendar-wizard__next">${html(text(directExternalCalendarEnabled() ? 'wizardNextDirect' : 'wizardNext'))}</p>
+        <button type="submit" class="btn-sm primary" ${roomOptions ? '' : 'disabled'}>${html(text(directExternalCalendarEnabled() ? 'wizardSubmitDirect' : 'wizardSubmit'))}</button>
       </form>
     </details>`;
   }
@@ -928,7 +1011,7 @@
     const eligibleRooms = state.workspace.rooms.filter((room) => room.status === 'active');
     const minimumDate = availability.from > todayIso() ? availability.from : todayIso();
     const calendar = availabilityCalendar(availability, eligibleRooms);
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="calendar_availability"><h2>${html(text('availability'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('availabilityHint'))}</p>${calendar}<details class="partner-hotel-workspace__card phw-availability-editor"><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}">${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>${renderExternalCalendars()}</section>`;
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="calendar_availability"><h2>${html(text('availability'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('availabilityHint'))}</p>${loadedWindowMarkup()}${calendar}${availability.to < todayIso() ? `<p>${html(operationText('pastReadOnly'))}</p>` : ''}<details class="partner-hotel-workspace__card phw-availability-editor" ${availability.to < todayIso() ? 'hidden' : ''}><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}">${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>${renderExternalCalendars()}</section>`;
   }
 
   function presentationMoney(value, currency) {
@@ -975,17 +1058,112 @@
     </article>`;
   }
 
+  function requestOnlyInboxEnabled() {
+    return state.partnerRequestInboxReady === true
+      && state.workspace?.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+      && state.workspace?.assignment?.capabilities?.process_bookings === true;
+  }
+
+  function renderPartnerRequestInbox() {
+    if (state.workspace?.hotel_id!==Core.PUBLISHED_ARCHITECTURE_TARGET
+      || state.workspace?.assignment?.capabilities?.process_bookings!==true) return '';
+    if (state.partnerRequestInboxError) {
+      return `<section class="partner-hotel-workspace__card" data-phw-request-inbox><h3>${html(text('pendingPartnerRequests'))}</h3><p class="partner-hotel-workspace__panel-copy">${html(text('partnerRequestInboxUnavailable'))}</p></section>`;
+    }
+    const rows=state.pendingPartnerRequests || [];
+    if (!requestOnlyInboxEnabled()) return '';
+    const allocatedRooms = (item) => {
+      const entries=Array.isArray(item.room_allocation)?item.room_allocation:[];
+      return entries.length ? `<ul class="partner-hotel-workspace__allocation">${entries.map(entry=>{
+        const room=state.workspace.rooms.find(row=>row.id===entry.room_type_id);
+        return `<li>${html(room?localized(room.name_i18n,room.code):text('room'))}
+          · ${html(text('guestCount'))}: ${html(Number.isInteger(entry.allocated_guests)?entry.allocated_guests:text('notProvided'))}</li>`;
+      }).join('')}</ul>` : `<p>${html(text('unavailableValue'))}</p>`;
+    };
+    return `<section class="partner-hotel-workspace__card" data-phw-request-inbox><h3>${html(text('pendingPartnerRequests'))}</h3>
+      ${rows.length ? `<div class="partner-hotel-workspace__grid">${rows.map(item=>
+        `<article class="partner-hotel-workspace__card" data-phw-request-order="${html(item.order_id)}">
+          <strong>${html(item.arrival_date)} – ${html(item.departure_date)}</strong>
+          <p><bdi>#${html(item.order_id)}</bdi> · ${html(presentationStatus('pending'))}</p>
+          <p>${html(item.customer_name)} · ${html(item.customer_email)}</p>
+          ${allocatedRooms(item)}
+          <p>${html(text('customerPays'))}: ${html(presentationMoney(Number(item.total_price),item.currency || 'EUR'))}</p>
+          <button class="btn-sm primary" type="button" data-phw-request-accept="${html(item.order_id)}">${html(text('acceptPartnerRequest'))}</button>
+          <button class="btn-sm" type="button" data-phw-request-decline="${html(item.order_id)}">${html(text('declinePartnerRequest'))}</button>
+        </article>`).join('')}</div>` : `<p>${html(text('noBookings'))}</p>`}
+    </section>`;
+  }
+
+  const HISTORY_COPY = Object.freeze({
+    en:{title:'Assigned booking history',scope:'Read-only history of bookings assigned to this partner for this Hotel, including bookings without a Room allocation. Not a complete platform-wide history. Up to 1,000 records per date range.',from:'From',to:'To',load:'Load history',loading:'Loading assigned bookings…',invalid:'Select valid dates within a 1,096-day range.',error:'Booking history is unavailable. No old results are displayed. Try loading it again.',initial:'Select a date range and load history.',empty:'No assigned bookings were returned for this range.',limit:'The result reached the 1,000-record limit. Narrow the date range to inspect more bookings.',all:'All statuses',unknown:'Unknown',search:'Search by booking ID, dates or room',count:'Shown / returned',id:'Booking ID'},
+    pl:{title:'Historia przypisanych rezerwacji',scope:'Historia tylko do odczytu rezerwacji przypisanych temu partnerowi w tym obiekcie, również bez przydziału pokoju. Nie jest pełną historią platformy. Maksymalnie 1000 rekordów na zakres dat.',from:'Od',to:'Do',load:'Wczytaj historię',loading:'Wczytywanie przypisanych rezerwacji…',invalid:'Wybierz prawidłowe daty w zakresie maksymalnie 1096 dni.',error:'Historia rezerwacji jest niedostępna. Poprzednie wyniki nie są wyświetlane. Spróbuj wczytać ponownie.',initial:'Wybierz zakres dat i wczytaj historię.',empty:'Nie zwrócono przypisanych rezerwacji w tym zakresie.',limit:'Osiągnięto limit 1000 rekordów. Zawęź zakres dat, aby sprawdzić kolejne rezerwacje.',all:'Wszystkie statusy',unknown:'Nieznany',search:'Szukaj po ID rezerwacji, datach lub pokoju',count:'Widoczne / zwrócone',id:'ID rezerwacji'},
+    he:{title:'היסטוריית הזמנות משויכות',scope:'היסטוריה לקריאה בלבד של הזמנות המשויכות לשותף במלון זה, גם ללא הקצאת חדר. זו אינה ההיסטוריה של כלל הפלטפורמה. עד 1,000 רשומות לטווח תאריכים.',from:'מתאריך',to:'עד תאריך',load:'טעינת היסטוריה',loading:'טוען הזמנות משויכות…',invalid:'יש לבחור תאריכים תקינים בטווח של עד 1,096 ימים.',error:'היסטוריית ההזמנות אינה זמינה. תוצאות ישנות אינן מוצגות. יש לטעון שוב.',initial:'יש לבחור טווח תאריכים ולטעון היסטוריה.',empty:'לא הוחזרו הזמנות משויכות בטווח זה.',limit:'הגעת למגבלת 1,000 רשומות. יש לצמצם את טווח התאריכים.',all:'כל המצבים',unknown:'לא ידוע',search:'חיפוש לפי מזהה הזמנה, תאריך או חדר',count:'מוצגות / הוחזרו',id:'מזהה הזמנה'},
+  });
+  function historyText(key) { return HISTORY_COPY[state.language]?.[key] || HISTORY_COPY.en[key]; }
+  function historyAllowed() { return state.workspace?.sections?.bookings?.available === true && capability('process_bookings'); }
+  function historyStatusLabel(status) { return status === 'unknown' ? historyText('unknown') : presentationStatus(status); }
+  function bookingHistoryMarkup() {
+    if (!historyAllowed()) return '';
+    const history=state.bookingHistory;
+    const from=history?.from || addDays(todayIso(),-365), to=history?.to || addDays(todayIso(),365);
+    const busy=history?.phase==='loading', ready=history?.phase==='ready';
+    const rows=ready?history.rows:[];
+    const filter=history?.filter||'all', search=history?.search||'';
+    const options=['all','pending','confirmed','completed','cancelled','unknown'];
+    const results=ready?`<p data-phw-history-count aria-live="polite">${html(historyText('count'))}: ${rows.length} / ${rows.length}</p>${history.limitReached?`<p role="status" data-phw-history-limit>${html(historyText('limit'))}</p>`:''}${rows.length?`<div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('bookingStatus'))}<select data-phw-history-filter>${options.map(value=>`<option value="${value}" ${value===filter?'selected':''}>${html(value==='all'?historyText('all'):historyStatusLabel(value))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(historyText('search'))}<input type="search" data-phw-history-search value="${html(search)}" autocomplete="off"></label></div><div class="partner-hotel-workspace__table-wrap"><table class="partner-hotel-workspace__table"><thead><tr>${[historyText('id'),text('bookingDates'),text('room'),text('guestCount'),text('bookingStatus'),text('customerPays')].map(label=>`<th scope="col">${html(label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>{const room=localized(row.room_name_i18n,text('notProvided'));const status=historyStatusLabel(row.status);return `<tr data-phw-history-row data-history-status="${html(row.status)}" data-history-search="${html([row.booking_id,row.arrival_date,row.departure_date,room,status].join(' '))}"><th scope="row"><bdi>${html(row.booking_id)}</bdi></th><td><bdi>${html(row.arrival_date)} – ${html(row.departure_date)}</bdi></td><td>${html(room)}</td><td>${html(row.guest_count??text('notProvided'))}</td><td>${statusBadge(status,row.status==='confirmed'?'success':'muted')}</td><td>${html(presentationMoney(row.total_price,row.currency))}</td></tr>`;}).join('')}</tbody></table></div><p data-phw-history-no-matches hidden>${html(text('noResults'))}</p>`:`<p data-phw-history-empty>${html(historyText('empty'))}</p>`}`:'';
+    return `<details class="partner-hotel-workspace__card" data-phw-booking-history ${history?'open':''}><summary>${html(historyText('title'))}</summary><p class="partner-hotel-workspace__panel-copy">${html(historyText('scope'))}</p><form class="partner-hotel-workspace__form" data-phw-history-form><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(historyText('from'))}<input type="date" name="from" value="${html(from)}" required ${busy?'disabled':''}></label><label class="partner-hotel-workspace__field">${html(historyText('to'))}<input type="date" name="to" value="${html(to)}" required ${busy?'disabled':''}></label></div><button class="btn-sm primary" type="submit" ${busy?'disabled':''}>${html(historyText('load'))}</button></form><p data-phw-history-feedback role="status" aria-live="polite">${html(historyText(busy?'loading':history?.phase==='invalid'?'invalid':history?.phase==='error'?'error':ready?'':'initial')||'')}</p>${results}</details>`;
+  }
+  function filterBookingHistory() {
+    const panel=state.root?.querySelector('[data-phw-booking-history]');
+    if (!panel || state.bookingHistory?.phase!=='ready') return;
+    const query=(panel.querySelector('[data-phw-history-search]')?.value||'').trim().toLocaleLowerCase(state.language);
+    const filter=panel.querySelector('[data-phw-history-filter]')?.value||'all';
+    state.bookingHistory.search=panel.querySelector('[data-phw-history-search]')?.value||'';
+    state.bookingHistory.filter=filter;
+    const rows=[...panel.querySelectorAll('[data-phw-history-row]')];
+    let visible=0;
+    for (const row of rows) {
+      row.hidden=!(filter==='all'||row.dataset.historyStatus===filter)||!row.dataset.historySearch.toLocaleLowerCase(state.language).includes(query);
+      if (!row.hidden) visible++;
+    }
+    const count=panel.querySelector('[data-phw-history-count]');
+    if (count) count.textContent=`${historyText('count')}: ${visible} / ${rows.length}`;
+    const empty=panel.querySelector('[data-phw-history-no-matches]');
+    if (empty) empty.hidden=visible!==0;
+  }
+  async function loadBookingHistory(form) {
+    if (state.loading || !historyAllowed() || state.bookingHistory?.phase==='loading') return;
+    const values=new FormData(form), from=String(values.get('from')||''),to=String(values.get('to')||'');
+    const generation=state.generation,workspace=state.workspace,partnerId=state.partnerId;
+    const request={from,to,phase:'loading',rows:[]};
+    state.bookingHistory=request;
+    const current=()=>state.generation===generation && state.workspace===workspace && state.partnerId===partnerId && state.bookingHistory===request && historyAllowed();
+    const refresh=()=>{if(state.section==='bookings')render();};
+    try {
+      Core.requireIsoDate(from,'from');Core.requireIsoDate(to,'to');
+      const days=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000;
+      if(!Number.isInteger(days)||days<0||days>1096)throw new Error('Invalid range');
+    } catch (_) {request.phase='invalid';refresh();return;}
+    refresh();
+    try {
+      const result=await Repository.getBookingHistory(partnerId,workspace.hotel_id,from,to);
+      if(!current())return;
+      Object.assign(request,result,{phase:'ready',filter:'all',search:''});
+    } catch (_) {if(!current())return;request.phase='error';request.rows=[];}
+    refresh();
+  }
+
   function renderBookings() {
     const presentation = state.presentation;
     const hasTotals = presentation?.bookings?.some((booking) => typeof booking.customer_total === 'number');
     const counts = [['total_bookings', 'totalBookings'], ['upcoming_bookings', 'upcomingBookings'], ['current_recent_bookings', 'currentRecentBookings']].filter(([key]) => Number.isInteger(presentation?.summary?.[key]) && presentation.summary[key] >= 0);
     if (!presentation?.capabilities.bookings_visible) {
       const canOpen = state.workspace?.sections?.bookings?.available === true;
-      return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(state.presentationError || text('bookingPresentationUnavailable'))}</p>${canOpen ? `<button class="btn-sm primary" type="button" data-phw-existing-flow="bookings">${html(text('openBookingManagement'))}</button>` : ''}</section>`;
+      return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(state.presentationError || text('bookingPresentationUnavailable'))}</p>${loadedWindowMarkup(true)}${renderPartnerRequestInbox()}${bookingHistoryMarkup()}${canOpen ? `<button class="btn-sm primary" type="button" data-phw-existing-flow="bookings">${html(text('openBookingManagement'))}</button>` : ''}</section>`;
     }
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2>
-      <p class="partner-hotel-workspace__panel-copy">${html(text('bookingsHint'))}</p>${counts.length ? `<div class="partner-hotel-workspace__summary">${counts.map(([key, label]) => `<span><strong>${presentationCount(presentation.summary[key])}</strong>${html(text(label))}</span>`).join('')}</div>` : ''}
-      ${presentation.bookings.length ? `<label class="partner-hotel-workspace__field">${html(text('searchBookings'))}<input type="search" data-phw-booking-search autocomplete="off"></label><div class="partner-hotel-workspace__table-wrap phw-booking-table"><table class="partner-hotel-workspace__table"><thead><tr>${['bookings', 'bookingDates', 'roomAllocation', 'guestCount', 'bookingStatus', ...(hasTotals ? ['customerPays'] : [])].map((key) => `<th scope="col">${html(text(key))}</th>`).join('')}</tr></thead><tbody>${presentation.bookings.map((booking) => `<tr data-phw-booking-search-row="${html([booking.reference, booking.booking_id, booking.status, ...(booking.allocation || []).map((row) => localized(row.room_name_i18n))].filter(Boolean).join(' '))}"><th scope="row">${html(booking.reference || `#${booking.booking_id.slice(0, 8)}`)}</th><td>${html(booking.arrival_date)}<br>${html(booking.departure_date)}</td><td>${bookingAllocationMarkup(booking)}</td><td>${html(booking.guest_count ?? text('notProvided'))}</td><td>${statusBadge(presentationStatus(booking.status), booking.status === 'confirmed' ? 'success' : 'muted')}</td>${hasTotals ? `<td>${presentationMoney(booking.customer_total, booking.currency)}</td>` : ''}</tr>`).join('')}</tbody></table></div><div class="partner-hotel-workspace__grid phw-booking-mobile">${presentation.bookings.map((booking) => `<div data-phw-booking-search-row="${html([booking.reference, booking.booking_id, booking.status, ...(booking.allocation || []).map((row) => localized(row.room_name_i18n))].filter(Boolean).join(' '))}">${bookingCardMarkup(booking)}</div>`).join('')}</div><p data-phw-no-booking-results hidden>${html(text('noResults'))}</p>` : `<div class="phw-module-empty"><span class="phw-empty-icon">${icon('bookings')}</span><h3>${html(text('noBookings'))}</h3><p>${html(text('bookingsHint'))}</p></div>`}
+      <p class="partner-hotel-workspace__panel-copy">${html(text('bookingsHint'))}</p>${loadedWindowMarkup(true)}${renderPartnerRequestInbox()}${bookingHistoryMarkup()}${counts.length ? `<div class="partner-hotel-workspace__summary">${counts.map(([key, label]) => `<span><strong>${presentationCount(presentation.summary[key])}</strong>${html(text(label))}</span>`).join('')}</div>` : ''}
+      ${presentation.bookings.length ? `<label class="partner-hotel-workspace__field">${html(text('searchBookings'))}<input type="search" data-phw-booking-search autocomplete="off"></label><div class="partner-hotel-workspace__table-wrap phw-booking-table"><table class="partner-hotel-workspace__table"><thead><tr>${['bookings', 'bookingDates', 'roomAllocation', 'guestCount', 'bookingStatus', ...(hasTotals ? ['customerPays'] : [])].map((key) => `<th scope="col">${html(text(key))}</th>`).join('')}</tr></thead><tbody>${presentation.bookings.map((booking) => `<tr data-phw-booking-search-row="${html([booking.reference, booking.booking_id, booking.arrival_date, booking.departure_date, booking.status, ...(booking.allocation || []).map((row) => localized(row.room_name_i18n))].filter(Boolean).join(' '))}"><th scope="row">${html(booking.reference || `#${booking.booking_id.slice(0, 8)}`)}</th><td>${html(booking.arrival_date)}<br>${html(booking.departure_date)}</td><td>${bookingAllocationMarkup(booking)}</td><td>${html(booking.guest_count ?? text('notProvided'))}</td><td>${statusBadge(presentationStatus(booking.status), booking.status === 'confirmed' ? 'success' : 'muted')}</td>${hasTotals ? `<td>${presentationMoney(booking.customer_total, booking.currency)}</td>` : ''}</tr>`).join('')}</tbody></table></div><div class="partner-hotel-workspace__grid phw-booking-mobile">${presentation.bookings.map((booking) => `<div data-phw-booking-search-row="${html([booking.reference, booking.booking_id, booking.arrival_date, booking.departure_date, booking.status, ...(booking.allocation || []).map((row) => localized(row.room_name_i18n))].filter(Boolean).join(' '))}">${bookingCardMarkup(booking)}</div>`).join('')}</div><p data-phw-no-booking-results hidden>${html(text('noResults'))}</p>` : `<div class="phw-module-empty"><span class="phw-empty-icon">${icon('bookings')}</span><h3>${html(text('noBookings'))}</h3><p>${html(text('bookingsHint'))}</p></div>`}
       ${presentation.capabilities.full_booking_management ? `<button class="btn-sm primary" type="button" data-phw-existing-flow="bookings">${html(text('openBookingManagement'))}</button>` : ''}
     </section>`;
   }
@@ -1018,14 +1196,13 @@
       if (control.provider_capability?.stage !== 'provider_types_active') messages.push(text('providerUnavailable'));
       else {
         if (control.provider_proposals?.some((proposal) => proposal.status === 'pending_admin_review')) messages.push(text('adminReviewRequired'));
-        if (control.sources?.some((source) => source.is_enabled && source.health?.status === 'degraded')) messages.push(text('providerWarningLifecycle'));
-        else if (control.sources?.some((source) => source.is_enabled)) messages.push(text('providerActiveLifecycle'));
-        else if (control.sources?.some((source) => source.review_status === 'reviewed' && source.secret_configured)) messages.push(text('providerReadyLifecycle'));
+        if (control.sources?.some((source) => source.is_enabled)) messages.push(releaseStatusText(calendarOperationalStatus(control, state.workspace.feature_flags.hotel_external_sync_enabled).key));
+        else if (control.sources?.some((source) => source.review_status === 'reviewed' && source.secret_configured)) messages.push(releaseStatusText(calendarOperationalStatus(control, state.workspace.feature_flags.hotel_external_sync_enabled).key));
         else if (control.sources?.some((source) => !source.secret_configured)) messages.push(text('privateUrlRequired'));
         else if (!control.sources?.length) messages.push(text('providerSetupLifecycle'));
       }
     }
-    if (!messages.length) messages.push(text('publicOff'));
+    if (!messages.length) messages.push(publicLifecycleNote());
     return `<aside class="partner-hotel-workspace__lifecycle" data-phw-lifecycle><strong>${html(text('lifecycleTitle'))}</strong><ul>${messages.map((message) => `<li>${html(message)}</li>`).join('')}</ul></aside>`;
   }
 
@@ -1085,7 +1262,7 @@
           ${state.lastRefresh ? `<div class="phw-refresh-banner">${icon('check')}<div><strong>${html(text('refreshed'))}</strong><span>${html(text('lastRefresh'))}: <time>${html(refreshTime())}</time></span></div><button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div>` : ''}
           <div class="partner-hotel-workspace__status" data-phw-status role="status" aria-live="polite"></div>
           <div class="partner-hotel-workspace__body">${panels}</div>
-          <details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary><p>${html(text('publicOff'))}</p>${lifecycleBannerMarkup()}</details>
+          <details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary><p>${html(publicLifecycleNote())}</p>${lifecycleBannerMarkup()}</details>
         </div>
       </div>
       <nav class="phw-mobile-nav" aria-label="${html(text('workspace'))}">${primary.map(([key, label]) => navButton(key, label, true)).join('')}<button type="button" data-phw-more aria-haspopup="dialog">${icon('more')}<span>${html(text('more'))}</span></button></nav>
@@ -1094,6 +1271,7 @@
     state.root.querySelectorAll('[data-phw-panel] > h2').forEach((heading) => { heading.tabIndex = -1; });
     syncPricingTargets();
     decorateHelp();
+    filterBookingHistory();
   }
 
   function openUtilityDrawer(kind, opener) {
@@ -1129,6 +1307,8 @@
   function externalCalendarDraft(intent) { return Core.buildExternalCalendarDraft(state.externalCalendar, intent); }
 
   async function review(domain, draft, opener) {
+    const generation = state.generation;
+    const directCalendar = domain === 'external_calendar' && directExternalCalendarEnabled();
     setStatus(text('loading'));
     try {
       const preview = domain === 'content' ? await Repository.previewContentPlan(draft)
@@ -1136,8 +1316,9 @@
           : domain === 'seven_arches_pricing' ? await Repository.previewSevenArchesPricingProposal(draft)
           : domain === 'availability' ? await Repository.previewAvailabilityPlan(draft)
             : await Repository.previewExternalCalendarPlan(draft, state.externalCalendar);
+      if (generation !== state.generation) return;
       if (!preview.changed) { setStatus(text('noChange'), 'success'); return; }
-      state.pending = { domain, preview, opener };
+      state.pending = { domain, preview, opener, directCalendar };
       openReview();
     } catch (error) { setStatus(error.userMessage || error.message, error.isStale ? 'warning' : 'error'); }
   }
@@ -1168,7 +1349,7 @@
     state.dialog.dir = state.language === 'he' ? 'rtl' : 'ltr';
     const affectedRooms = impact.affected_room_type_ids || [];
     const affectedRates = impact.affected_room_rate_ids || [];
-    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(text(domain === 'external_calendar' ? 'submitProposal' : 'save'))}</button></footer></div>`;
+    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
     state.dialog.showModal();
     focusables(state.dialog)[0]?.focus();
   }
@@ -1177,8 +1358,13 @@
   async function saveReview(button) {
     if (!state.pending) return;
     button.disabled = true;
-    const { domain, preview } = state.pending;
+    const pending = state.pending;
+    const { domain, preview, directCalendar } = pending;
+    const generation = state.generation;
     try {
+      if (domain === 'external_calendar' && directCalendar !== directExternalCalendarEnabled()) {
+        throw new Error(text('retry'));
+      }
       const correlation = Core.newUuid(); const idempotency = Core.newUuid();
       const result = domain === 'content'
         ? await Repository.applyContentPlan(preview.reviewed_plan, correlation, idempotency)
@@ -1188,7 +1374,10 @@
             ? await Repository.submitSevenArchesPricingProposal(preview.reviewed_plan, correlation, idempotency)
           : domain === 'availability'
             ? await Repository.applyAvailabilityPlan(preview.reviewed_plan, correlation, idempotency)
-            : await Repository.submitExternalCalendarProposal(preview.reviewed_plan, correlation, idempotency, state.pending.secretUrl || null);
+            : directCalendar
+              ? await Repository.applyExternalCalendarDirect114496(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null)
+              : await Repository.submitExternalCalendarProposal(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null);
+      if (generation !== state.generation || state.pending !== pending) return;
       if (result.workspace) state.workspace = result.workspace;
       if (domain === 'external_calendar') state.externalCalendar = result.control;
       if (domain === 'content') { state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} }; }
@@ -1205,8 +1394,9 @@
         }
       }
       closeReview(); render(); setStatus(text(domain === 'seven_arches_pricing'
-        ? 'proposalSubmitted' : domain === 'external_calendar' ? 'providerProposalSubmitted' : 'saved'), 'success');
+        ? 'proposalSubmitted' : domain === 'external_calendar' ? (directCalendar ? 'directSaved' : 'providerProposalSubmitted') : 'saved'), 'success');
     } catch (error) {
+      if (generation !== state.generation || state.pending !== pending) return;
       closeReview();
       setStatus(error.userMessage || error.message, error.isStale || error.saveSucceeded ? 'warning' : 'error');
     }
@@ -1274,18 +1464,28 @@
   }
 
   async function load() {
-    const generation = ++state.generation; state.loading = true;
+    const generation = ++state.generation; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
+    const partnerId = state.partnerId, hotelId = state.assignment.hotel_id;
+    state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
+    const current = () => generation === state.generation && state.partnerId === partnerId && state.assignment?.hotel_id === hotelId;
     state.root.innerHTML = `<div class="phw-empty" role="status" aria-busy="true"><h2>${html(text('loading'))}</h2><div class="phw-skeleton"></div><div class="phw-skeleton"></div></div>`;
     try {
-      const from = todayIso(); const to = addDays(from, 30);
-      const workspace = await Repository.getWorkspace(state.partnerId, state.assignment.hotel_id, from, to);
+      const from = state.windowFrom || todayIso(); const to = addDays(from, 30);
+      const workspace = await Repository.getWorkspace(partnerId, hotelId, from, to);
       if (generation !== state.generation) return;
       state.workspace = workspace;
-      state.externalCalendar = null; state.externalCalendarError = null; state.pricingControl = null; state.pricingControlError = null;
+      state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.pricingControl = null; state.pricingControlError = null;
       state.presentation = null; state.presentationError = null;
+      state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
+      if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+        let canSubmit = null;
+        try { canSubmit = await Repository.getRequestOnlyCapability114497(workspace.hotel_id); } catch (_) { /* Optional read; unknown is not enabled. */ }
+        if (!current()) return;
+        state.requestOnlyCapability = canSubmit;
+      }
       try {
-        state.presentation = await Repository.getBookingsPaymentsPresentation(
-          state.partnerId,
+        const presentation = await Repository.getBookingsPaymentsPresentation(
+          partnerId,
           workspace.hotel_id,
           {
             limit: 100,
@@ -1297,20 +1497,54 @@
             currency: workspace.pricing?.currency || workspace.availability?.property?.currency || null,
           },
         );
+        if (!current()) return;
+        state.presentation = presentation;
       } catch (error) {
+        if (!current()) return;
         state.presentationError = error.userMessage || error.message;
+      }
+      if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+        && workspace.assignment.capabilities.process_bookings === true) {
+        try {
+          const requests=await Repository.listPendingRequests114497(
+            partnerId,workspace.hotel_id
+          );
+          // Never render a previous Partner/Hotel's in-flight private customer rows.
+          if (generation!==state.generation || state.workspace!==workspace) return;
+          state.pendingPartnerRequests=requests;
+          // The scoped server RPC is the source of truth: no separate JS rollout flag.
+          state.partnerRequestInboxReady = true;
+        } catch (_error) {
+          if (generation!==state.generation || state.workspace!==workspace) return;
+          state.pendingPartnerRequests=[];
+          state.partnerRequestInboxError='INBOX_UNAVAILABLE';
+        }
       }
       if (Core.isSevenArchesReviewedPricingWorkspace(workspace)) {
         try {
-          state.pricingControl = await Repository.getSevenArchesPricingControl(state.partnerId, workspace.hotel_id);
+          const pricingControl = await Repository.getSevenArchesPricingControl(partnerId, workspace.hotel_id);
+          if (!current()) return;
+          state.pricingControl = pricingControl;
         } catch (error) {
+          if (!current()) return;
           state.pricingControlError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
         }
       }
       if (workspace.assignment.capabilities.manage_availability === true) {
         try {
-          state.externalCalendar = await Repository.getExternalCalendarControl(state.partnerId, workspace.hotel_id);
+          const control = await Repository.getExternalCalendarControl(partnerId, workspace.hotel_id);
+          if (generation !== state.generation) return;
+          state.externalCalendar = control;
+          if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+            // Missing/denied/invalid capability leaves the explicit legacy proposal path intact.
+            let enabled = false;
+            try { enabled = await Repository.getExternalCalendarDirectCapability114496(partnerId, workspace.hotel_id); }
+            catch (_) { enabled = false; }
+            if (generation !== state.generation) return;
+            state.externalCalendarDirect = enabled === true;
+          }
         } catch (error) {
+          if (!current()) return;
           state.externalCalendarError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
         }
       }
@@ -1325,15 +1559,16 @@
 
   async function open(options = {}) {
     if (!Core || !Repository || !state.root) return;
+    state.windowFrom = null; state.requestOnlyCapability = null; Repository.resetWorkspaceSession?.();
     state.partnerId = Core.requireCanonicalUuid(options.partnerId, 'partner_id');
     Core.requireCanonicalUuid(options.assignment?.assignment_id, 'assignment_id'); Core.requireCanonicalUuid(options.assignment?.hotel_id, 'hotel_id');
     state.assignment = options.assignment; state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    state.language = initialLanguage(); state.section = 'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    state.language = initialLanguage(); state.section = 'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     document.body.classList.add('phw-open'); if (state.portal) state.portal.hidden = true; state.root.hidden = false; await load(); state.root.focus?.();
   }
   function close(options = {}) {
     document.body.classList.remove('phw-open');
-    state.generation += 1; Repository?.clearReviewedPlans?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    state.generation += 1; state.bookingHistory = null; state.windowFrom = null; state.requestOnlyCapability = null; Repository?.resetWorkspaceSession?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     if (state.root) { state.root.hidden = true; state.root.innerHTML = ''; }
     if (options.restorePortal !== false && state.portal) state.portal.hidden = false;
     state.opener?.focus?.(); state.opener = null;
@@ -1348,6 +1583,7 @@
       calendar.querySelectorAll('[data-phw-calendar-grid]').forEach((grid) => { grid.hidden = grid.dataset.roomId !== room || grid.dataset.month !== month; });
     });
     state.root.addEventListener('input', (event) => {
+      if (event.target.matches('[data-phw-history-search]')) { filterBookingHistory(); return; }
       if (!event.target.matches('[data-phw-booking-search]')) return;
       const query = event.target.value.trim().toLocaleLowerCase(state.language);
       let visible = 0;
@@ -1362,6 +1598,88 @@
       const button = event.target.closest('button'); if (!button) return;
       if (button.matches('[data-phw-close]')) { close({ restorePortal: true }); return; }
       if (button.matches('[data-phw-refresh]')) { if (state.loading) return; Repository.clearReviewedPlans(); void load(); return; }
+      if (button.matches('[data-phw-window]')) {
+        if (state.loading || !state.workspace?.availability) return;
+        let from;
+        try { from = requestedWindowFrom(button.dataset.phwWindow, state.workspace.availability); }
+        catch (_) { setStatus(operationText('windowInvalid'), 'warning'); return; }
+        if (from === state.workspace.availability.from) return;
+        state.windowFrom = from;
+        closeReview(); Repository.clearReviewedPlans(); void load(); return;
+      }
+      if (button.matches('[data-phw-request-decline]')) {
+        if (!requestOnlyInboxEnabled() || button.disabled || state.loading) return;
+        const orderId=button.dataset.phwRequestDecline;
+        const request=state.pendingPartnerRequests.find(item=>item.order_id===orderId);
+        if (!request || typeof root.prompt!=='function') return;
+        const reason=root.prompt(text('declinePartnerReason'));
+        if (reason===null) return;
+        const clean=reason.trim();
+        if(clean.length<3||clean.length>500){setStatus(text('declinePartnerReason'),'warning');return;}
+        const generation=state.generation;
+        const partnerId=state.partnerId;
+        const hotelId=state.workspace.hotel_id;
+        button.closest('[data-phw-request-order]')?.querySelectorAll('button').forEach(el=>{el.disabled=true;});
+        void (async()=>{
+          let succeeded=false;
+          try {
+            await Repository.declineRequest114497(partnerId,hotelId,orderId,clean);
+            succeeded=true;
+          } catch(_) { /* Reconcile by read, never automatically retry. */ }
+          if(generation!==state.generation)return;
+          state.section='bookings';
+          const loading=load();
+          const refreshGeneration=state.generation;
+          try{await loading;}catch(_){}
+          if(refreshGeneration!==state.generation)return;
+          setStatus(text(succeeded?'partnerRequestDeclined':'partnerDeclineUncertain'),succeeded?'success':'warning');
+        })();
+        return;
+      }
+      if (button.matches('[data-phw-request-accept]')) {
+        if (!requestOnlyInboxEnabled() || button.disabled || state.loading) return;
+        const orderId=button.dataset.phwRequestAccept;
+        const request=state.pendingPartnerRequests.find(item=>item.order_id===orderId);
+        if (!request) return;
+        // Review the exact dates, customer and server price before irreversible allocation.
+        const summary=[
+          text('partnerAcceptanceReview'),
+          request.customer_name,
+          request.arrival_date+' – '+request.departure_date,
+          presentationMoney(Number(request.total_price),request.currency||'EUR')
+        ].join('\n');
+        if (typeof root.confirm!=='function' || !root.confirm(summary)) return;
+        button.closest('[data-phw-request-order]')?.querySelectorAll('button').forEach(el=>{el.disabled=true;});
+        const generation=state.generation;
+        void (async ()=>{
+          let attempted=false;
+          try {
+            attempted=true;
+            await Repository.acceptRequest114497(
+              state.partnerId,state.workspace.hotel_id,orderId
+            );
+            if(generation!==state.generation)return;
+            state.section='bookings';
+            const loading=load();
+            const refreshGeneration=state.generation;
+            await loading;
+            if(refreshGeneration===state.generation)setStatus(text('partnerRequestAccepted'),'success');
+          } catch (_error) {
+            // An ambiguous server response may already have confirmed inventory.
+            // Refresh the authorized inbox only; never replay Confirm automatically.
+            if(generation!==state.generation)return;
+            state.section='bookings';
+            if (attempted) {
+              const refreshing = load();
+              const refreshGeneration = state.generation;
+              try { await refreshing; } catch (_) {}
+              if (refreshGeneration !== state.generation) return;
+            }
+            setStatus(text(attempted?'partnerAcceptanceUncertain':'partnerRequestInboxUnavailable'),'warning');
+          }
+        })();
+        return;
+      }
       if (button.matches('[data-phw-more]')) { openUtilityDrawer('more', button); return; }
       if (button.matches('[data-phw-menu]')) { openUtilityDrawer('menu', button); return; }
       if (button.matches('[data-phw-diagnostics]')) { openUtilityDrawer('diagnostics', button); return; }
@@ -1424,11 +1742,13 @@
         card.querySelectorAll('[data-phw-guest-cell]').forEach((cell) => { cell.dataset.guestHidden = String(cell.dataset.phwGuestCell !== event.target.value); });
         return;
       }
+      if (event.target.matches('[data-phw-history-filter]')) { filterBookingHistory(); return; }
       if (event.target.matches('[data-phw-language]')) { capturePhotoDrafts(); state.language = event.target.value; render(); return; }
       if (event.target.closest('[data-phw-pricing]') && event.target.name === 'entity') syncPricingTargets();
     });
     state.root.addEventListener('submit', async (event) => {
       event.preventDefault(); const form = event.target; const data = new FormData(form); const opener = form.querySelector('button[type="submit"],button:not([type])');
+      if (form.matches('[data-phw-history-form]')) { await loadBookingHistory(form); return; }
       if (form.matches('[data-phw-property-content]')) {
         const payload = { title_i18n: formI18n(data, 'title'), description_i18n: formI18n(data, 'description'), city: nullableText(data.get('city')), address_line: nullableText(data.get('address_line')), district: nullableText(data.get('district')), postal_code: nullableText(data.get('postal_code')), country: nullableText(data.get('country')), latitude: nullableNumber(data.get('latitude')), longitude: nullableNumber(data.get('longitude')), google_maps_url: nullableText(data.get('google_maps_url')), amenities: list(data.get('amenities')), check_in_from: nullableText(data.get('check_in_from')), check_out_until: nullableText(data.get('check_out_until')) };
         await review('content', contentDraft({ entity: 'property_content', action: 'update', id: state.workspace.hotel_id, payload, reason: String(data.get('reason') || '').trim() }), opener); return;
@@ -1481,6 +1801,7 @@
         try { state.commercialPreview = await Repository.previewCommercialStay(request); state.commercialRequest = request; render(); setStatus(state.commercialPreview.ok ? text('readOnly') : text('blocked'), state.commercialPreview.ok ? 'success' : 'warning'); } catch (error) { setStatus(error.userMessage || error.message, 'error'); } return;
       }
       if (form.matches('[data-phw-availability]')) {
+        if (!state.workspace?.availability || state.workspace.availability.to < todayIso() || String(data.get('stay_date')) < todayIso()) { setStatus(operationText('pastReadOnly'), 'warning'); return; }
         const payload = { room_type_id: String(data.get('room_type_id')), stay_date: String(data.get('stay_date')) };
         const sellableMode = String(data.get('sellable_mode')); if (sellableMode !== 'no_change') { payload.sellable_units_mode = sellableMode; payload.sellable_units = sellableMode === 'clear' ? null : Number(data.get('sellable_units')); }
         const closedMode = String(data.get('closed_mode')); if (closedMode !== 'no_change') { payload.closed_mode = closedMode === 'clear' ? 'clear' : 'set'; payload.closed = closedMode === 'clear' ? null : closedMode === 'set_closed'; }

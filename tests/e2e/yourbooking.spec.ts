@@ -16,7 +16,7 @@ async function routeBookingAccess(
   status = 200,
   onRequest?: (request: any) => void,
 ) {
-  await page.route(FUNCTION_ROUTE, async (route) => {
+  await page.route(FUNCTION_ROUTE, async (route: import('@playwright/test').Route) => {
     onRequest?.(route.request());
     await route.fulfill({
       status,

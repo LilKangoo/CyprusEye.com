@@ -1,4 +1,7 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+
+type SeedTableStub = { seedTable?: (table: string, rows: unknown[]) => void };
 
 const HIDDEN_HE_ROUTES = [
   '/index.html?ce_he_preview=1&lang=he',
@@ -44,16 +47,16 @@ const STAGE33_TRIP_FIXTURE_ROWS = [
   },
 ];
 
-async function seedStage33TripFixtures(page) {
+async function seedStage33TripFixtures(page: Page) {
   await page.addInitScript((rows) => {
-    const seedTrips = (stub) => {
+    const seedTrips = (stub: SeedTableStub | undefined) => {
       if (stub && typeof stub.seedTable === 'function') {
         stub.seedTable('trips', rows);
       }
     };
     const existing = (window as any).__supabaseStub || {};
     const previousOnReady = existing.onReady;
-    existing.onReady = (stub) => {
+    existing.onReady = (stub: SeedTableStub) => {
       if (typeof previousOnReady === 'function') {
         previousOnReady(stub);
       }
@@ -64,7 +67,7 @@ async function seedStage33TripFixtures(page) {
   }, STAGE33_TRIP_FIXTURE_ROWS);
 }
 
-async function seedBlogRecordGatingFixtures(page) {
+async function seedBlogRecordGatingFixtures(page: Page) {
   await page.addInitScript(() => {
     const notReadyPost = {
       id: 'blog-record-gated-not-ready',
@@ -178,7 +181,7 @@ async function seedBlogRecordGatingFixtures(page) {
       },
     ];
 
-    const seedBlog = (stub) => {
+    const seedBlog = (stub: SeedTableStub | undefined) => {
       if (stub && typeof stub.seedTable === 'function') {
         stub.seedTable('blog_posts', [notReadyPost, readyPost]);
         stub.seedTable('blog_post_translations', translations);
@@ -186,7 +189,7 @@ async function seedBlogRecordGatingFixtures(page) {
     };
     const existing = (window as any).__supabaseStub || {};
     const previousOnReady = existing.onReady;
-    existing.onReady = (stub) => {
+    existing.onReady = (stub: SeedTableStub) => {
       if (typeof previousOnReady === 'function') {
         previousOnReady(stub);
       }
@@ -197,7 +200,7 @@ async function seedBlogRecordGatingFixtures(page) {
   });
 }
 
-async function expectNoHorizontalOverflow(page) {
+async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
     return root.scrollWidth - root.clientWidth;
@@ -205,19 +208,19 @@ async function expectNoHorizontalOverflow(page) {
   expect(overflow).toBeLessThanOrEqual(4);
 }
 
-async function waitForHtmlLanguage(page, language: string) {
+async function waitForHtmlLanguage(page: Page, language: string) {
   await page.waitForFunction((expected) => document.documentElement.lang === expected, language, {
     timeout: 5000,
   });
 }
 
-async function expectHeSwitcherVisible(page) {
+async function expectHeSwitcherVisible(page: Page) {
   await page.waitForFunction(() => (
     document.querySelectorAll('[data-testid="language-option-he"], [data-testid="language-pill-he"], [data-language-pill="he"], [data-language="he"]').length > 0
   ), null, { timeout: 5000 });
 }
 
-async function expectVisibleTextToExclude(page, forbiddenSnippets: string[]) {
+async function expectVisibleTextToExclude(page: Page, forbiddenSnippets: string[]) {
   const text = await page.locator('body').evaluate((body) => (body.textContent || '').replace(/\s+/g, ' ').trim());
   for (const snippet of forbiddenSnippets) {
     expect(text).not.toContain(snippet);
@@ -225,7 +228,7 @@ async function expectVisibleTextToExclude(page, forbiddenSnippets: string[]) {
   expect(text).not.toMatch(/\bundefined\b|\bnull\b/i);
 }
 
-async function allowInternalHiddenPreview(page) {
+async function allowInternalHiddenPreview(page: Page) {
   await page.addInitScript(() => {
     (window as any).CE_LANGUAGE_ROLLOUT_CONFIG = {
       he: {

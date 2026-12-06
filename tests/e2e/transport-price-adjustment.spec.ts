@@ -237,7 +237,7 @@ async function openAdminTransportBooking(page: any) {
 }
 
 async function submitAdminPrice(page: any, amount: number, reason = 'manual total correction') {
-  page.once('dialog', async (dialog) => {
+  page.once('dialog', async (dialog: import('@playwright/test').Dialog) => {
     await dialog.accept();
   });
   await page.fill('#transportPriceAdjustmentNewTotal', String(amount));

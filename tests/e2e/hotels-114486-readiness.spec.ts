@@ -68,7 +68,7 @@ test('Admin 114486 readiness UI: authoritative read, explicit verify, fail close
           return {data:readiness(w.__readinessMode),error:null};
         }
 
-        if(name==='hotel_v2_admin_get_capability_lifecycle')
+        if(name==='hotel_v2_admin_get_capability_lifecycle_114490')
           return {data:lifecycle,error:null};
 
         throw Error('Unapproved RPC '+name);
@@ -144,7 +144,7 @@ test('Admin 114486 readiness UI: authoritative read, explicit verify, fail close
     'hotel_v2_admin_get_stripe_platform_readiness_114486',
     'hotels-stripe-connect',
     'hotel_v2_admin_get_stripe_platform_readiness_114486',
-    'hotel_v2_admin_get_capability_lifecycle',
+    'hotel_v2_admin_get_capability_lifecycle_114490',
     'hotel_v2_admin_get_stripe_platform_readiness_114486'
   ]);
 

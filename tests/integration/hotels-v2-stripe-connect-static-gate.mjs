@@ -55,8 +55,12 @@ test('Connect-only apex normalization preserves strict redirect validation and n
 });
 test('SW runtime handlers bypass all OAuth routes and activation removes only old Partner caches',async()=>{
  const handlers=new Map();
- const currentCache='ce-partners-pwa-20260922_2';
- const oldCaches=['ce-partners-pwa-20260907_1','ce-partners-pwa-20260831_1'];
+ // Keep the behavioral test aligned with the actual version, not a stale release literal.
+ const version=/^const CACHE_VERSION = '([a-zA-Z0-9_]+)';$/m.exec(read('partners/sw.js'));
+ assert.ok(version,'Partner SW must declare its exact cache version');
+ const currentCache='ce-partners-pwa-'+version[1];
+ const oldCaches=['ce-partners-pwa-20260907_1','ce-partners-pwa-20260831_1','ce-partners-pwa-20260922_2','ce-partners-pwa-20260922_114492'].filter(key=>key!==currentCache);
+ assert.ok(oldCaches.length>=3);
  const preservedCaches=[currentCache,'ce-admin-pwa-20260907_1','unrelated-cache','ce-partners-pwa'];
  const existingCaches=new Set([...oldCaches,...preservedCaches]);
  const deleted=[];const cacheCalls=[];const fetches=[];

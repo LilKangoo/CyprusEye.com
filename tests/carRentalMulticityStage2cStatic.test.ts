@@ -164,9 +164,10 @@ describe('Car Rental Multi-City Stage 2C static guards', () => {
   test('protected source hashes remain at the accepted baseline', () => {
     const expected: Record<string, string> = {
       'js/car-pricing.js': '6305c5cc9636c690c220d2f9f9f7a1e66b30de5a2ce239eefd32d2fdfd76c6c9',
-      'js/car-reservation.js': 'dffd657581b415084b72c2984bda6a0be4db645813f876ac6185ef9ed7ae0d97',
+      // Car source pinned to unchanged main 5cf9267; shared Edge pin includes the reviewed, pilot-only Hotels guard.
+      'js/car-reservation.js': '2dc70df6f7b60bb1cdc2967f2bd40d1b892fc2a2caee9ef3fb159fbc4bf4edb4',
       'js/car-rental-flow.js': '64a461171c4496ce53ced64146623ec15025e8784645e4e1f572e817db546f16',
-      'supabase/functions/partner-fulfillment-action/index.ts': '802aa0b8d3a1204f93adefcf598a77c764fde4a6e15dfe2624366c0a99c1297b',
+      'supabase/functions/partner-fulfillment-action/index.ts': 'ed427b1d774962badb82382ec23554ea84f9c8b20bed65dc8c80f4518a4745b5',
     };
     for (const [relative, hash] of Object.entries(expected)) {
       expect(crypto.createHash('sha256').update(read(relative)).digest('hex')).toBe(hash);

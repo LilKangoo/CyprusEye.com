@@ -48,9 +48,9 @@ async function setup(page: Page, options: {empty?: boolean; invalidAssignment?: 
     w.__calls = [];
     w.getSupabase = () => ({rpc: async (name: string, args: any) => {
       w.__calls.push({name, args});
-      if (name === 'hotel_v2_admin_get_content_control_114487') return {data: content, error: null};
+      if (name === 'hotel_v2_admin_get_content_control_114490') return {data: content, error: null};
       if (name === 'hotel_v2_admin_get_partner_hotel_permissions') return {data: options.permissionNull ? null : snapshot, error: null};
-      if (name === 'hotel_v2_admin_get_capability_lifecycle') return {data: lifecycle, error: null};
+      if (name === 'hotel_v2_admin_get_capability_lifecycle_114490') return {data: lifecycle, error: null};
       if (name === 'hotel_v2_admin_get_partner_stripe_onboarding_authorization') return {data: {
         contract_version: 'hotels_v2_partner_stripe_authorization_control_v1', partner_id: partner, version: 0,
         enabled: false, platform_enabled: !options.platformMismatch, account_exists: false, account_status: 'NOT_CONNECTED'}, error: null};
@@ -86,8 +86,8 @@ for (const permissionNull of [false, true]) test(`114487 verified assignment sur
   await expect(page.locator('[data-stripe-authorization-state]')).toContainText('NOT_CONNECTED');
   const calls = await page.evaluate(() => (window as any).__calls);
   expect(calls.map((c: any) => c.name)).toEqual([
-    'hotel_v2_admin_get_content_control_114487', 'hotel_v2_admin_get_partner_hotel_permissions', 'hotel_v2_admin_get_capability_lifecycle',
-    'hotel_v2_admin_get_partner_stripe_onboarding_authorization', 'hotel_v2_admin_get_capability_lifecycle']);
+    'hotel_v2_admin_get_content_control_114490', 'hotel_v2_admin_get_partner_hotel_permissions', 'hotel_v2_admin_get_capability_lifecycle_114490',
+    'hotel_v2_admin_get_partner_stripe_onboarding_authorization', 'hotel_v2_admin_get_capability_lifecycle_114490']);
   expect(calls[3].args.p_partner_id).toBe(partner);
   expect(calls.filter((c: any) => /_(apply|set|preview|submit)_/.test(c.name))).toEqual([]);
 });

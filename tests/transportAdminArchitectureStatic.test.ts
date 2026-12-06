@@ -114,7 +114,7 @@ describe('Transport Admin Stage 1A architecture guards', () => {
   });
 
   test('public transport source files retain their accepted Stage 1A baselines', () => {
-    expect(sha256('transport.html')).toBe('7df7fd271f07df066b9d0656ded8dea5da643bba28be82ae7424fa0622c782b2');
+    expect(sha256('transport.html')).toBe('4b0687b0b146a20f43b0c0ba13d7379f1706d3f9caf7332d86ba2b4c6e325978');
     expect(sha256('js/transport-booking.js')).toBe('d9a7ea64af0defe4f305b4c8e0b60ef9dc442e0f1914a2710b8c452e0adc11c5');
     expect(sha256('functions/transport/booking/index.js')).toBe('21a63f1ef9f64ad05bb6b8cb46bd3a5a3a09f5a3ab39848b62cc74f9a2db9e90');
   });

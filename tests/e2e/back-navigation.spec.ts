@@ -1,9 +1,10 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { disableTutorial } from './utils/disable-tutorial';
 
 const BACK_LINK_SELECTOR = '[data-back-home-link], a[href*="index.html"]:has-text("Wróć")';
 
-async function navigateWithHistory(page, targetPath) {
+async function navigateWithHistory(page: Page, targetPath: string) {
   await page.evaluate((nextPath) => {
     window.location.href = nextPath;
   }, targetPath);

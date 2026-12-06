@@ -153,7 +153,7 @@ async function openHarness(page: any) {
   await page.addScriptTag({ path: path.resolve('admin/car-rental-multicity-core.js') });
   await page.addScriptTag({ path: path.resolve('admin/car-rental-multicity-repository.js') });
   await page.addScriptTag({ path: path.resolve('admin/car-rental-multicity-ui.js') });
-  await page.evaluate(async ({ url, anonToken, adminToken }) => {
+  await page.evaluate(async ({ url, anonToken, adminToken }: { url: string; anonToken: string; adminToken: string }) => {
     const root = window as any;
     const client = root.supabase.createClient(url, anonToken, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

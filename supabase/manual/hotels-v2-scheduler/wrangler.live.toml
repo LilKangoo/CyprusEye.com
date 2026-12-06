@@ -1,0 +1,13 @@
+# Do not deploy until the dedicated Supabase endpoint, scheduler secret,
+# production SQL, exact hosted webhook and pilot release preflight are accepted.
+name = "cypruseye-hotels-v2-scheduler"
+main = "scheduler.mjs"
+compatibility_date = "2026-12-05"
+workers_dev = false
+preview_urls = false
+
+[vars]
+HOTELS_SCHEDULER_ENABLED = "YES"
+
+[triggers]
+crons = ["* * * * *"]
