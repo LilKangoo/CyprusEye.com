@@ -1,0 +1,36 @@
+name: Hotels V2 final panel browser verification
+on:
+  push:
+    branches: ['ci/hotels-v2-panel-verification-20261206']
+permissions:
+  contents: read
+jobs:
+  panel:
+    name: ${{ matrix.scope }} / isolated browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: Admin
+            files: 'tests/e2e/hotels-114486-readiness.spec.ts tests/e2e/hotels-114487-post-stripe-content.spec.ts tests/e2e/hotels-v2-stripe-authorization-ui.spec.ts'
+          - scope: Partner
+            files: 'tests/e2e/hotels-v2-114492-workspace.spec.ts'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact candidate with only diagnostic workflow added
+        run: |
+          test "$(git rev-parse HEAD^)" = 'dc325627fd4365aee78e10df7474f073d0b12843'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/hotels-v2-panel-verification.yml'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+          cache: npm
+      - run: npm ci --ignore-scripts --include=dev
+      - run: npx playwright install --with-deps chromium
+      - name: Run existing strict assertions against exact candidate with no production network access
+        run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --project=chromium --workers=2 --retries=0 ${{ matrix.files }}
