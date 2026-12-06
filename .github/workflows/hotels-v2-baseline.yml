@@ -1,0 +1,33 @@
+name: Hotels V2 exact-main regression baseline
+on:
+  push:
+    branches: ['ci/hotels-v2-baseline-20261206']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    name: Exact main baseline ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify unchanged main runtime and diagnostic-only commit
+        run: |
+          test "$(git rev-parse HEAD^)" = '5cf926728bba35eb2a24334d9301dd23b831d33d'
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 4
+          test -z "$(git diff --name-only HEAD^ HEAD | grep -vE '^\.github/(workflows/hotels-v2-baseline\.yml|hotels-v2-baseline/)' || true)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+          cache: npm
+      - run: npm ci --ignore-scripts --include=dev
+      - run: npx playwright install --with-deps chromium
+      - name: Execute only previously failed matching tests without production network access
+        run: bash .github/hotels-v2-baseline/offline.sh node .github/hotels-v2-baseline/run.mjs '${{ matrix.shard }}/4'

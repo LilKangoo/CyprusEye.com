@@ -1,0 +1,830 @@
+{
+  "candidate": "496b56abf8338ef007b515a13ee9bf4d72fc00c7",
+  "baseline": "5cf926728bba35eb2a24334d9301dd23b831d33d",
+  "candidate_run": 47675325955,
+  "candidate_job": 146164184628,
+  "failures": [
+    {
+      "file": "tests/e2e/admin-hotels-v2-admin-c-pricing.spec.ts",
+      "line": 1154,
+      "column": 1,
+      "title": "ADMIN-C keeps the accepted 7 Kamares pricing graph read-only while preview remains available"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 1302,
+      "column": 1,
+      "title": "H2A Property Workspace keeps one legacy property inert while Rooms, Units and Rates use reviewed exact-ID RPCs"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 1612,
+      "column": 1,
+      "title": "H2B.1 reviews child policy and prepares exactly two idempotent 7 Arches shadow apartments"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 1850,
+      "column": 1,
+      "title": "H2B.2 reviewed save preserves existing ACTIVE v4/v5 apartments and separately reviewed age 15"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 2078,
+      "column": 1,
+      "title": "H2B.1 stale apartment review refreshes versions, preserves 5+5 photos, and waits for a second explicit Save"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 2209,
+      "column": 1,
+      "title": "H2B.1 a second concurrent edit after refreshed Review returns another controlled 409 with no auto retry"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 2267,
+      "column": 1,
+      "title": "H2B.1 harmless amenities rebase preserves 5+5 photos and saves when fresh values already equal target"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 2345,
+      "column": 1,
+      "title": "H2B.1 genuine third-value amenities conflict needs an explicit choice and separate reviewed Save"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 2451,
+      "column": 1,
+      "title": "H2B Calendar edits exact dates atomically, exposes occupancy tiers, and switches to a mobile product list"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 2714,
+      "column": 1,
+      "title": "H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy behavior stays inert"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 3011,
+      "column": 1,
+      "title": "H3.1P reviews exact legacy pricing parity, rebases one stale save, and stays public-inert"
+    },
+    {
+      "file": "tests/e2e/admin-hotels-v2-h2a-workspace.spec.ts",
+      "line": 3202,
+      "column": 1,
+      "title": "ADMIN-A post-H3.1P apartment galleries support repeat edits, no-op saves, and explicit same-field conflict review"
+    },
+    {
+      "file": "tests/e2e/admin-special-offers-crud.spec.ts",
+      "line": 770,
+      "column": 3,
+      "title": "Admin Special Offers CRUD draft/private › shows safe public preview URLs and allows controlled active/public activation with confirmed dates"
+    },
+    {
+      "file": "tests/e2e/blog-admin-smoke.spec.ts",
+      "line": 466,
+      "column": 4,
+      "title": "Blog smoke › admin blog modal remains usable on mobile viewport"
+    },
+    {
+      "file": "tests/e2e/car-booking-modal.spec.ts",
+      "line": 524,
+      "column": 3,
+      "title": "car booking modal regression › car.html hides calculator total and shows final price summary in booking form"
+    },
+    {
+      "file": "tests/e2e/car-booking-modal.spec.ts",
+      "line": 594,
+      "column": 3,
+      "title": "car booking modal regression › car.html fleet resolver follows Paphos and young-driver routing rules"
+    },
+    {
+      "file": "tests/e2e/car-booking-modal.spec.ts",
+      "line": 617,
+      "column": 3,
+      "title": "car booking modal regression › booking modal uses exact-offer young-driver configuration independently of location"
+    },
+    {
+      "file": "tests/e2e/car-booking-modal.spec.ts",
+      "line": 791,
+      "column": 3,
+      "title": "car booking modal regression › index.html car finder uses the same fleet rules"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 375,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › threshold vehicle uses explicit deposit claims and compact coupon/referral tools responsively"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 433,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › exact Snipper uses one 7-day quote on car.html and homepage and remains a pending request"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 646,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › without a JS global, DB flag OFF preserves exact legacy results on car.html and homepage"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 702,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › without a JS global, DB flag ON renders exact hybrid context on car.html"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 743,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › mapped per-offer Paphos fee override zero drives the same exact quote on car.html and homepage"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 794,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › mapped legacy booking preserves exact route codes, pricing locations and zero fee overrides"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 829,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › mapped legacy booking preserves positive exact directional fee overrides in its payload"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 863,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › without a JS global, DB flag ON renders the same exact hybrid result on homepage"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 893,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › flag OFF preserves the complete current legacy result exactly"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 913,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › car.html renders sorted Paphos mixed profiles and opens exact mapped Larnaca context"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 955,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › homepage uses the same hybrid ordering, quote and exact modal offer"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-hybrid.spec.ts",
+      "line": 994,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2E public hybrid rendering › mapped read failure renders only legacy-mode offers and exposes no technical error to the customer"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-shadow.spec.ts",
+      "line": 132,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2D public shadow › global flag false never exposes mapped fixtures through the legacy result"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-shadow.spec.ts",
+      "line": 157,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2D public shadow › car.html builds mapped comparison without rendering mapped fixtures through shadow output"
+    },
+    {
+      "file": "tests/e2e/car-rental-multicity-shadow.spec.ts",
+      "line": 190,
+      "column": 3,
+      "title": "Car Rental Multi-City Stage 2D public shadow › homepage uses the same shadow result without exposing mapped fixtures as legacy cards"
+    },
+    {
+      "file": "tests/e2e/he-hidden-rollout.spec.ts",
+      "line": 356,
+      "column": 3,
+      "title": "hidden Hebrew rollout guard › applies Home HE aggregation without enabling all partial pages"
+    },
+    {
+      "file": "tests/e2e/he-hidden-rollout.spec.ts",
+      "line": 994,
+      "column": 3,
+      "title": "hidden Hebrew rollout guard › keeps HE canonical and OpenGraph URL on HE-ready trip detail"
+    },
+    {
+      "file": "tests/e2e/hotels-114486-readiness.spec.ts",
+      "line": 4,
+      "column": 1,
+      "title": "Admin 114486 readiness UI: authoritative read, explicit verify, fail closed"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 76,
+      "column": 45,
+      "title": "114487 verified assignment survives legacy permissions Stripe-ON rejection"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 76,
+      "column": 45,
+      "title": "114487 verified assignment survives legacy permissions null"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 95,
+      "column": 67,
+      "title": "114487 no unverified assignment fallback {\"empty\":true}"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 95,
+      "column": 67,
+      "title": "114487 no unverified assignment fallback {\"invalidAssignment\":true}"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 103,
+      "column": 1,
+      "title": "114487 missing audit evidence does not disguise a permissions error as an intentional lock"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 110,
+      "column": 1,
+      "title": "114487 separate Stripe authorization refuses platform/lifecycle disagreement"
+    },
+    {
+      "file": "tests/e2e/hotels-114487-post-stripe-content.spec.ts",
+      "line": 118,
+      "column": 1,
+      "title": "114487 separate explicit synthetic Stripe decision sends one Set and never retries a lost response"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-114492-workspace.spec.ts",
+      "line": 36,
+      "column": 34,
+      "title": "114492 published workspace reads on 1440px without mutation or legacy fallback"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-114492-workspace.spec.ts",
+      "line": 36,
+      "column": 34,
+      "title": "114492 published workspace reads on 390px without mutation or legacy fallback"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-114492-workspace.spec.ts",
+      "line": 64,
+      "column": 1,
+      "title": "missing successor shows actionable unavailable state without historical or raw fallback"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 595,
+      "column": 5,
+      "title": "Audited global Hotels capability controls › explicit confirmation, fresh state and no pricing mutation: success"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 595,
+      "column": 5,
+      "title": "Audited global Hotels capability controls › explicit confirmation, fresh state and no pricing mutation: lost response"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 595,
+      "column": 5,
+      "title": "Audited global Hotels capability controls › explicit confirmation, fresh state and no pricing mutation: stale version"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 1108,
+      "column": 5,
+      "title": "7 Arches reviewed pricing UI integration › Partner 114415 optional pricing failure PGRST202 stays read-only without raw errors or retries"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 1108,
+      "column": 5,
+      "title": "7 Arches reviewed pricing UI integration › Partner 114415 optional pricing failure 42501 stays read-only without raw errors or retries"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 1108,
+      "column": 5,
+      "title": "7 Arches reviewed pricing UI integration › Partner 114415 optional pricing failure HTTP500 stays read-only without raw errors or retries"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 1108,
+      "column": 5,
+      "title": "7 Arches reviewed pricing UI integration › Partner 114415 optional pricing failure TRANSPORT stays read-only without raw errors or retries"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-seven-arches-reviewed-pricing-ui.spec.ts",
+      "line": 1264,
+      "column": 3,
+      "title": "7 Arches reviewed pricing UI integration › public Hotel form selects an exact Room, switches to bundle capacity, and coalesces booking submit"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-stripe-authorization-ui.spec.ts",
+      "line": 5,
+      "column": 1,
+      "title": "Admin exact audited grant UI: read, explicit confirm, fresh Get, one Set"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-workspace-contextual-help.spec.ts",
+      "line": 179,
+      "column": 1,
+      "title": "Partner renders exactly one section help trigger per main section and one shared accessible help surface"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-workspace-contextual-help.spec.ts",
+      "line": 235,
+      "column": 1,
+      "title": "mobile Hebrew help is RTL, scrollable, closable and restores focus"
+    },
+    {
+      "file": "tests/e2e/hotels-v2-workspace-contextual-help.spec.ts",
+      "line": 271,
+      "column": 1,
+      "title": "Bookings and Payments render only server values, exact multi-Room allocation and secure existing-flow CTAs"
+    },
+    {
+      "file": "tests/e2e/partner-referral-smoke.spec.ts",
+      "line": 221,
+      "column": 3,
+      "title": "Partner referral attribution smoke › partner sees order-level referral attribution separate from tree metrics"
+    },
+    {
+      "file": "tests/e2e/partner-special-offers-links.spec.ts",
+      "line": 199,
+      "column": 3,
+      "title": "Partner Special Offers referral links › shows active Special Offers cards with PL EN HE clean referral links"
+    },
+    {
+      "file": "tests/e2e/poi-google-maps-button.spec.ts",
+      "line": 183,
+      "column": 3,
+      "title": "POI Google Maps button › index current place panel uses only explicit POI Google Maps URL"
+    },
+    {
+      "file": "tests/e2e/poi-google-maps-button.spec.ts",
+      "line": 205,
+      "column": 3,
+      "title": "POI Google Maps button › index POI modal shows the button only for an explicit map URL"
+    },
+    {
+      "file": "tests/e2e/poi-google-maps-button.spec.ts",
+      "line": 221,
+      "column": 3,
+      "title": "POI Google Maps button › community POI modal supports PL and EN labels without coordinate fallback"
+    },
+    {
+      "file": "tests/e2e/poi-google-maps-button.spec.ts",
+      "line": 240,
+      "column": 3,
+      "title": "POI Google Maps button › community POI modal supports HE label and RTL in internal preview"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 76,
+      "column": 3,
+      "title": "Shop Categories CRUD › should display categories table with correct columns"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 89,
+      "column": 3,
+      "title": "Shop Categories CRUD › should open new category modal with correct fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 109,
+      "column": 3,
+      "title": "Shop Categories CRUD › should validate required fields on category form"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 121,
+      "column": 3,
+      "title": "Shop Categories CRUD › should create category with all fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 149,
+      "column": 3,
+      "title": "Shop Categories CRUD › should filter categories by status"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 164,
+      "column": 3,
+      "title": "Shop Categories CRUD › should filter categories by parent level"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 179,
+      "column": 3,
+      "title": "Shop Categories CRUD › should search categories by name"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 193,
+      "column": 3,
+      "title": "Shop Categories CRUD › should edit existing category"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 207,
+      "column": 3,
+      "title": "Shop Categories CRUD › should delete category with confirmation"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 239,
+      "column": 3,
+      "title": "Shop Vendors CRUD › should display vendors table with correct columns"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 253,
+      "column": 3,
+      "title": "Shop Vendors CRUD › should open new vendor modal with all fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 275,
+      "column": 3,
+      "title": "Shop Vendors CRUD › should create vendor with full contact info"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 304,
+      "column": 3,
+      "title": "Shop Vendors CRUD › should filter vendors by status"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 317,
+      "column": 3,
+      "title": "Shop Vendors CRUD › should search vendors by name"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 342,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should display discounts table with correct columns"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 356,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should open new discount modal with all fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 378,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should have correct discount type options"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 388,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should create percentage discount"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 404,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should create fixed amount discount"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 417,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should create free shipping discount"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 430,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should filter discounts by type"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 443,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should filter discounts by status"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 456,
+      "column": 3,
+      "title": "Shop Discounts CRUD › should show expired status for past discounts"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 479,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should display shipping zones section"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 484,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should display shipping classes section"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 489,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should display tax classes section"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 494,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should display customer groups section"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 499,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should display product attributes section"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 504,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should open add shipping zone modal"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 512,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should create shipping zone with methods"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 525,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should open shipping method modal from zone"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 538,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should create shipping class"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 551,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should create tax class"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 563,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should create customer group"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 577,
+      "column": 3,
+      "title": "Shop Shipping CRUD › should create product attribute"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 602,
+      "column": 3,
+      "title": "Shop Settings › should display all settings sections"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 610,
+      "column": 3,
+      "title": "Shop Settings › should have general settings fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 617,
+      "column": 3,
+      "title": "Shop Settings › should have XP settings fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 623,
+      "column": 3,
+      "title": "Shop Settings › should have review settings fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 629,
+      "column": 3,
+      "title": "Shop Settings › should have notification settings fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 636,
+      "column": 3,
+      "title": "Shop Settings › should have inventory settings fields"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 643,
+      "column": 3,
+      "title": "Shop Settings › should save settings successfully"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 659,
+      "column": 3,
+      "title": "Shop Admin Integration › should load category dropdown in product form"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 672,
+      "column": 3,
+      "title": "Shop Admin Integration › should load vendor dropdown in product form"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 685,
+      "column": 3,
+      "title": "Shop Admin Integration › should load shipping class dropdown in product form"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 698,
+      "column": 3,
+      "title": "Shop Admin Integration › should load tax class dropdown in product form"
+    },
+    {
+      "file": "tests/e2e/shop-admin-crud.spec.ts",
+      "line": 711,
+      "column": 3,
+      "title": "Shop Admin Integration › should load parent dropdown in category form"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 272,
+      "column": 3,
+      "title": "Special Offer public activity claims › renders own entry, own score and current campaign official posts for confirmed users"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 289,
+      "column": 3,
+      "title": "Special Offer public activity claims › shows friendly bonus empty state when no official posts exist"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 304,
+      "column": 3,
+      "title": "Special Offer public activity claims › submits share evidence through RPC once and refreshes activity status"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 330,
+      "column": 3,
+      "title": "Special Offer public activity claims › blocks invalid URLs and does not perform direct activity writes"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 348,
+      "column": 3,
+      "title": "Special Offer public activity claims › shows blocked states for rejected entries"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 356,
+      "column": 3,
+      "title": "Special Offer public activity claims › shows no-entry state for users without a campaign entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 363,
+      "column": 3,
+      "title": "Special Offer public activity claims › does not allow rejected activity resubmission"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 371,
+      "column": 3,
+      "title": "Special Offer public activity claims › shows confirm-email state for unconfirmed users"
+    },
+    {
+      "file": "tests/e2e/special-offer-activity-claims.spec.ts",
+      "line": 379,
+      "column": 3,
+      "title": "Special Offer public activity claims › keeps HE RTL and renders unsafe official URLs as text"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 765,
+      "column": 3,
+      "title": "Special Offer public read-only landing › renders form option fields for confirmed signed-in users and safe empty form states"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 785,
+      "column": 5,
+      "title": "Special Offer public read-only landing › hides the main form when the confirmed user already has a submitted entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 785,
+      "column": 5,
+      "title": "Special Offer public read-only landing › hides the main form when the confirmed user already has a pending_review entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 785,
+      "column": 5,
+      "title": "Special Offer public read-only landing › hides the main form when the confirmed user already has a approved entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 785,
+      "column": 5,
+      "title": "Special Offer public read-only landing › hides the main form when the confirmed user already has a rejected entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 785,
+      "column": 5,
+      "title": "Special Offer public read-only landing › hides the main form when the confirmed user already has a disqualified entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 785,
+      "column": 5,
+      "title": "Special Offer public read-only landing › hides the main form when the confirmed user already has a withdrawn entry"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 803,
+      "column": 3,
+      "title": "Special Offer public read-only landing › lets a confirmed participant view and save the only correction once"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 841,
+      "column": 3,
+      "title": "Special Offer public read-only landing › keeps existing corrected entries permanently read-only in the public UI"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 868,
+      "column": 3,
+      "title": "Special Offer public read-only landing › keeps active form locked for signed-in users without confirmed email"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 916,
+      "column": 3,
+      "title": "Special Offer public read-only landing › unlocks active form after login and keeps data across language changes"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 968,
+      "column": 3,
+      "title": "Special Offer public read-only landing › validates required, email, URL, phone, min age, consent and options before RPC"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 1009,
+      "column": 3,
+      "title": "Special Offer public read-only landing › submits through RPC once with safe payload, idempotency key and success state"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 1061,
+      "column": 3,
+      "title": "Special Offer public read-only landing › refreshes My Activity after successful submit without campaign payload TypeError"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 1093,
+      "column": 3,
+      "title": "Special Offer public read-only landing › keeps the same submission id for retryable RPC errors and maps duplicate/max errors safely"
+    },
+    {
+      "file": "tests/e2e/special-offer-landing.spec.ts",
+      "line": 1127,
+      "column": 3,
+      "title": "Special Offer public read-only landing › handles production entry_id ambiguity RPC failure without TypeError or form data loss"
+    },
+    {
+      "file": "tests/e2e/supabase-integration.spec.ts",
+      "line": 103,
+      "column": 3,
+      "title": "Account Page - Funkcjonalność › Account page: Wszystkie sekcje są widoczne"
+    }
+  ]
+}
