@@ -1,0 +1,73 @@
+{
+  "status": "PRODUCTION_SCHEMA_INSTALLED_GATES_OFF_AT_INSTALL",
+  "reviewed_commit": "496b56abf8338ef007b515a13ee9bf4d72fc00c7",
+  "review_archive_sha256": "4855df8025b81a903de15a09ac40f6ec7c065cdb842fa65f24647206570c9090",
+  "versioned_review_archive_sha256": "41a109173306a3b48f0b88230d775d44b9b2177a26abd216b8405becf7312c5f",
+  "official_executor_source": "a88601ba873052ea8642645d3f1cd52ac139e558",
+  "transaction": "Each execution derivative was executed with an explicit read-committed transaction and official Supabase MigrationFile.ExecBatch, including the version row. Do not replay installed migrations, remove guards or invoke broad db push. The two existing source migration files retain their certified original bytes. The five new versioned files are reconstructed exactly from the recorded statement arrays using the Supabase CLI migration-fetch serialization (semicolon/newline). They require a transaction-owning migration executor.",
+  "migrations": [
+    {
+      "version": "20260811449600",
+      "name": "hotels_v2_partner_ical_direct_self_service",
+      "statements": 23,
+      "history_sha256": "8fd4dc5c31df06c4b3ba9438d2b76568370b94f836f5fc6195ca37ddfe63d4a4",
+      "repository_path": "supabase/migrations/20260811449600_hotels_v2_partner_ical_direct_self_service.sql",
+      "repository_source_sha256": "d1a2bf5041576d37c8426c4dc7642729c97a06ac6ebb6b8e3418769040909fc8",
+      "repository_source_preserved": true
+    },
+    {
+      "version": "20260811449700",
+      "name": "hotels_v2_public_request_only_partner_accept",
+      "statements": 62,
+      "history_sha256": "580aaa48ce6c23d1ff8ecdf71bc22ab5955a0d2e0e85d8a0990207c03841bcc6",
+      "repository_path": "supabase/migrations/20260811449700_hotels_v2_public_request_only_partner_accept.sql",
+      "repository_source_sha256": "e8b2048e71da276332411a8a986199972b4da20af26e776d9948592947011c01",
+      "repository_source_preserved": true
+    },
+    {
+      "version": "20261206174358",
+      "name": "hotels_v2_paid_release_v1",
+      "statements": 29,
+      "history_sha256": "3957bcc0e498448c179edf19ca4f9c6ce3fd50f15d2b430bd07e09a11bebd882",
+      "repository_path": "supabase/migrations/20261206174358_hotels_v2_paid_release_v1.sql",
+      "repository_source_sha256": "3957bcc0e498448c179edf19ca4f9c6ce3fd50f15d2b430bd07e09a11bebd882",
+      "repository_source_preserved": false
+    },
+    {
+      "version": "20261206174359",
+      "name": "hotels_v2_paid_queue_live_v2",
+      "statements": 20,
+      "history_sha256": "60ea1f4f4865a769a5c864241e5de6a2c020fb8b69d64552cefded87a0c9a4e7",
+      "repository_path": "supabase/migrations/20261206174359_hotels_v2_paid_queue_live_v2.sql",
+      "repository_source_sha256": "60ea1f4f4865a769a5c864241e5de6a2c020fb8b69d64552cefded87a0c9a4e7",
+      "repository_source_preserved": false
+    },
+    {
+      "version": "20261206174400",
+      "name": "hotels_v2_confirmed_cancellation_v1",
+      "statements": 27,
+      "history_sha256": "711f2a49364bd639d9ab9739c440a1a3c04cf0d738e0ea13a53d855235f5c067",
+      "repository_path": "supabase/migrations/20261206174400_hotels_v2_confirmed_cancellation_v1.sql",
+      "repository_source_sha256": "711f2a49364bd639d9ab9739c440a1a3c04cf0d738e0ea13a53d855235f5c067",
+      "repository_source_preserved": false
+    },
+    {
+      "version": "20261206174402",
+      "name": "hotels_v2_stay_notice_v1",
+      "statements": 20,
+      "history_sha256": "bfe3022cc578bf8efcc78277a1b0996cd6d6e15fead9413f39956346527c7d14",
+      "repository_path": "supabase/migrations/20261206174402_hotels_v2_stay_notice_v1.sql",
+      "repository_source_sha256": "bfe3022cc578bf8efcc78277a1b0996cd6d6e15fead9413f39956346527c7d14",
+      "repository_source_preserved": false
+    },
+    {
+      "version": "20261206174403",
+      "name": "hotels_v2_native_calendar_successor_status_reconciliation",
+      "statements": 43,
+      "history_sha256": "d3a3bd4f7641e393dc90cbb7b325de4f7bf3ced343b12300f222812a9013be3f",
+      "repository_path": "supabase/migrations/20261206174403_hotels_v2_native_calendar_successor_status_reconciliation.sql",
+      "repository_source_sha256": "d3a3bd4f7641e393dc90cbb7b325de4f7bf3ced343b12300f222812a9013be3f",
+      "repository_source_preserved": false
+    }
+  ]
+}
