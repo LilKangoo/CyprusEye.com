@@ -17,6 +17,7 @@ type AdminEvent =
   | "customer_received"
   | "hotel_request_decision"
   | "hotel_change_review_stage41"
+  | "hotel_change_decision_stage41"
   | "hotel_stay_status_v1"
   | "customer_deposit_requested"
   | "customer_deposit_paid"
@@ -3522,43 +3523,52 @@ serve(async (req) => {
 
   let event = body.event || (body.type && body.type.toUpperCase() === "INSERT" ? "created" : "created");
 
-  if (event === "hotel_change_review_stage41") {
+  if (event === "hotel_change_review_stage41" || event === "hotel_change_decision_stage41") {
+    const isDecision = event === "hotel_change_decision_stage41";
     const reply = (ok: boolean, code: string, status = 200) =>
       new Response(JSON.stringify({ok, code}), {status, headers:{...corsHeaders,"Content-Type":"application/json"}});
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const pilot = "9b6d99a0-923a-4fbc-be54-c066e856e6ca";
     if (!secretRequired || hasQuerySecret || req.headers.get("x-admin-notify-secret")?.trim() !== secretRequired
-      || body.category !== "hotels" || tableLower !== "hotel_change_review_stage41" || typeof recordId !== "string" || !uuid.test(recordId)) {
+      || body.category !== "hotels" || tableLower !== event || typeof recordId !== "string" || !uuid.test(recordId)) {
       return reply(false,"hotel_change_review_denied",403);
     }
-    const claimed = await supabase.rpc("hotel_v2_service_claim_review_notice_stage41",{p_notice_id:recordId});
+    const claimed = await supabase.rpc(isDecision ? "hotel_v2_service_claim_decision_notice_stage41" : "hotel_v2_service_claim_review_notice_stage41",{p_notice_id:recordId});
     if (claimed.error) return reply(false,"notice_claim_failed",503);
     const claim = claimed.data;
     if (["sent","obsolete","unconfigured"].includes(claim?.state)) return reply(true,claim.state);
     if (claim?.state !== "claimed" || claim.id !== recordId || !uuid.test(claim.attempt_id || "")
       || claim.hotel_id !== pilot || !["email","push"].includes(claim.channel)
       || !["property","room_photos"].includes(claim.kind)) return reply(false,"review_required",409);
-    const subject = "[HOTELS] Zmiana partnera do akceptacji — 7 Kamares";
-    const message = claim.kind === "room_photos"
-      ? "Partner przesłał propozycję zmiany galerii pokoju. Porównaj zdjęcia i zaakceptuj lub odrzuć zmianę."
-      : "Partner przesłał propozycję zmiany obiektu. Otwórz panel Hotels, aby ją sprawdzić.";
-    if (!uuid.test(claim.proposal_id || "")) return reply(false,"review_required",409);
+    if (!uuid.test(claim.proposal_id || "") || (isDecision && (!uuid.test(claim.partner_id || "") || !["accepted","rejected"].includes(claim.decision)))) return reply(false,"review_required",409);
+    const accepted = isDecision && claim.decision === "accepted";
+    const subject = isDecision
+      ? (accepted ? "[HOTELS] Your change has been approved — 7 Kamares" : "[HOTELS] Your change has been rejected — 7 Kamares")
+      : "[HOTELS] Zmiana partnera do akceptacji — 7 Kamares";
+    const message = isDecision
+      ? (accepted ? "Your submitted change has been approved and is now saved." : "Your submitted change was rejected. Open your Hotels workspace to review and submit a correction.")
+      : (claim.kind === "room_photos"
+        ? "Partner przesłał propozycję zmiany galerii pokoju. Porównaj zdjęcia i zaakceptuj lub odrzuć zmianę."
+        : "Partner przesłał propozycję zmiany obiektu. Otwórz panel Hotels, aby ją sprawdzić.");
     const kind = claim.kind === "room_photos" ? "room" : "property";
-    const url = "https://cypruseye.com/admin/dashboard.html?hotel_review=" + pilot
+    const url = isDecision ? "https://cypruseye.com/partners/"
+      : "https://cypruseye.com/admin/dashboard.html?hotel_review=" + pilot
       + "&hotel_proposal=" + claim.proposal_id + "&hotel_review_kind=" + kind + "#hotels";
     let status: "sent" | "unconfigured" | "review_required" = "review_required";
     try {
       if (claim.channel === "push") {
-        const pushed = await sendAdminWebPushNotifications({supabase,title:subject,body:message,url});
+        const pushed = isDecision
+          ? await sendPartnerWebPushNotifications({supabase,partnerId:claim.partner_id,title:subject,body:message,url})
+          : await sendAdminWebPushNotifications({supabase,title:subject,body:message,url});
         if (pushed.ok && pushed.sent > 0 && pushed.failed === 0) status = "sent";
         else if ((pushed.ok && pushed.sent === 0 && pushed.failed === 0)
           || ["missing_vapid_keys","invalid_vapid_keys"].includes(pushed.skipped_reason || "")) status = "unconfigured";
       } else {
-        const recipients = resolveRecipients("hotels", await getAdminNotificationEmails(supabase));
+        const recipients = isDecision ? await getPartnerNotificationEmails(supabase,claim.partner_id) : resolveRecipients("hotels", await getAdminNotificationEmails(supabase));
         if (!recipients.length) status = "unconfigured";
         else {
           const text = message + "\n\n" + url;
-          const html = '<p>' + message + '</p><p><a href="' + url + '">Otwórz propozycje w Hotels</a></p>';
+          const html = '<p>' + message + '</p><p><a href="' + url + '">' + (isDecision ? 'Open Partner panel' : 'Otwórz propozycję w Hotels') + '</a></p>';
           const transport = buildMailTransport();
           if (!transport) {
             const relayed = await tryRelayEmail({to:recipients,subject,text,html,secret:secretRequired});
@@ -3571,7 +3581,7 @@ serve(async (req) => {
         }
       }
     } catch (_) { /* An uncertain delivery must not be blindly repeated. */ }
-    const finished = await supabase.rpc("hotel_v2_service_finish_review_notice_stage41",{
+    const finished = await supabase.rpc(isDecision ? "hotel_v2_service_finish_decision_notice_stage41" : "hotel_v2_service_finish_review_notice_stage41",{
       p_notice_id:recordId,p_attempt_id:claim.attempt_id,p_status:status
     });
     if (finished.error || finished.data !== true) return reply(false,"review_required",409);
