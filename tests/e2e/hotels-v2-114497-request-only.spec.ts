@@ -21,6 +21,8 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
     w.getSupabase=()=>({rpc:async(name:string,args:Record<string,string>)=>{
       w.__calls.push(name);
       if(name==='hotel_v2_partner_get_workspace_114493') return {data:structuredClone(dto)};
+      if(name==='hotel_v2_public_request_capability_114497') return {data:{
+        contract_version:'hotels_v2_public_request_only_capability_114497_v1',hotel_id:dto.hotel_id,can_submit:true}};
       if(name==='hotel_v2_partner_pending_requests_114497' && args.p_partner_id===dto.partner.id){
         if(scenario==='denied') return {error:{code:'42501',message:'denied'}};
         return {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',partner_id:dto.partner.id,
@@ -49,7 +51,7 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
   await page.locator('[data-phw-section="bookings"]').first().click();
   const inbox=page.locator('[data-phw-request-inbox]');
   if(scenario==='denied'){
-    await expect(inbox).toContainText('unavailable');
+    await expect(inbox).toContainText('Partner request inbox is unavailable.');
     await expect(page.locator('[data-phw-request-accept]')).toHaveCount(0);
   }else{
     await expect(inbox).toContainText(ORDER); await expect(inbox).toContainText('guest@example.invalid');
@@ -338,20 +340,24 @@ for (const lang of ['en','pl','he'] as const) test('Partner loaded date windows 
 });
 
 
-// The pilot-specific public status is separate from the global instant-booking flag.
-for (const gate of ['enabled','disabled','unavailable','foreign'] as const) test('Partner request-only status '+gate,async({page})=>{
+// Test the production entry point with the real repository and synthetic RPC responses.
+for (const gate of ['enabled','disabled','unknown','invalid','unavailable','failed','foreign','unassigned'] as const) test('Partner request-only status and inbox '+gate,async({page})=>{
   const dto=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
-  dto.assignment.capabilities.process_bookings=true;
+  dto.assignment.capabilities.process_bookings=gate!=='unassigned';
+  dto.sections.bookings.visible=dto.sections.bookings.available=dto.assignment.capabilities.process_bookings;
   await page.clock.setFixedTime(new Date(dto.availability.from+'T12:00:00Z'));
   await page.setContent('<!doctype html><html lang="en"><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></html>');
   await page.evaluate(({dto,gate})=>{
-    const w=window as any;w.__statusCalls=[];w.getCurrentLanguage=()=> 'en';
+    const w=window as any;w.__statusCalls=[];w.__requestGate=gate;w.getCurrentLanguage=()=> 'en';
     w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
-      w.__statusCalls.push(name);
+      w.__statusCalls.push({name,args});
       if(name==='hotel_v2_partner_get_workspace_114493')return {data:structuredClone(dto)};
       if(name==='hotel_v2_public_request_capability_114497'){
-        if(gate==='unavailable')return {error:{code:'PGRST202',message:'not installed'}};
-        return {data:{contract_version:'hotels_v2_public_request_only_capability_114497_v1',hotel_id:gate==='foreign'?'11111111-1111-4111-8111-111111111111':dto.hotel_id,can_submit:gate!=='disabled'}};
+        const response=w.__requestGate;
+        if(response==='unavailable')return {error:{code:'PGRST202',message:'not installed'}};
+        if(response==='failed')throw new Error('network timeout');
+        if(response==='unknown')return {data:null};
+        return {data:{contract_version:'hotels_v2_public_request_only_capability_114497_v1',hotel_id:response==='foreign'?'11111111-1111-4111-8111-111111111111':dto.hotel_id,can_submit:response==='invalid'?'true':response!=='disabled'}};
       }
       if(name==='hotel_v2_partner_pending_requests_114497')return {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,requests:[]}};
       return {error:{code:'PGRST202',message:'optional read unavailable'}};
@@ -360,14 +366,114 @@ for (const gate of ['enabled','disabled','unavailable','foreign'] as const) test
   for(const path of ['admin/hotels-v2-workspace-core.js','js/hotels-v2-partner-workspace-core.js','js/hotels-v2-partner-workspace-repository.js','js/hotels-v2-workspace-help.js','js/hotels-v2-partner-workspace.js']) await page.addScriptTag({path});
   await page.evaluate(async d=>{await (window as any).HotelsV2PartnerWorkspace.open({partnerId:d.partner.id,assignment:{assignment_id:d.assignment.id,hotel_id:d.hotel_id}});},dto);
   const status=page.locator('[data-phw-public-status] .phw-status-cell').last();
+  const inbox=page.locator('[data-phw-request-inbox]');
+  const enabled=gate==='enabled'||gate==='unassigned';
+  const statusText=enabled?'Accepting requests':gate==='disabled'?'Requests disabled':'Not verified';
   await expect(status).toContainText('Request-only booking (A)');
-  await expect(status).toContainText(gate==='enabled'?'Accepting requests':gate==='disabled'?'Requests disabled':'Not verified');
-  await expect(status).toHaveAttribute('data-tone',gate==='enabled'?'success':'muted');
-  const calls:string[]=await page.evaluate(()=>(window as any).__statusCalls);
-  expect(calls.filter(n=>n==='hotel_v2_public_request_capability_114497')).toHaveLength(1);
-  expect(calls.filter(n=>/apply|accept_request|decline_request|submit|create_quote|begin_booking/.test(n))).toEqual([]);
+  await expect(status).toContainText(statusText);
+  await expect(status).toHaveAttribute('data-tone',enabled?'success':'muted');
+  if(gate==='unassigned')await expect(inbox).toHaveCount(0);
+  else {
+    await page.locator('[data-phw-section="bookings"]').first().click();
+    await expect(inbox).toContainText(enabled?'No matching bookings':statusText);
+  }
+
+  const calls=()=>page.evaluate(()=>(window as any).__statusCalls as {name:string,args:unknown}[]);
+  const capabilityRpc='hotel_v2_public_request_capability_114497';
+  const inboxRpc='hotel_v2_partner_pending_requests_114497';
+  expect((await calls()).filter(c=>c.name===capabilityRpc||c.name===inboxRpc)).toEqual([
+    {name:capabilityRpc,args:{}},
+    ...(gate==='enabled'?[{name:inboxRpc,args:{p_partner_id:dto.partner.id}}]:[]),
+  ]);
+
+  const next=enabled?'disabled':'enabled';
+  await page.evaluate(value=>{(window as any).__requestGate=value;},next);
+  await page.locator('[data-phw-refresh]').first().click();
+  if(gate==='unassigned')await expect(inbox).toHaveCount(0);
+  else {
+    await expect(inbox).toContainText(next==='enabled'?'No matching bookings':'Requests disabled');
+    await page.locator('[data-phw-section="overview"]').first().click();
+  }
+  await expect(status).toContainText(next==='enabled'?'Accepting requests':'Requests disabled');
+  await expect(status).toHaveAttribute('data-tone',next==='enabled'?'success':'muted');
+  const refreshed=await calls();
+  expect(refreshed.filter(c=>c.name===capabilityRpc)).toHaveLength(2);
+  expect(refreshed.filter(c=>c.name===inboxRpc)).toEqual(gate==='unassigned'?[]:[{name:inboxRpc,args:{p_partner_id:dto.partner.id}}]);
+  expect(refreshed.filter(c=>/apply|accept_request|decline_request|submit|create_quote|begin_booking/.test(c.name))).toEqual([]);
 });
 
+
+for (const delayedRead of ['capability','inbox'] as const) test('Partner workspace switch discards a stale '+delayedRead,async({page})=>{
+  const raw=readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8');
+  const first=JSON.parse(raw);
+  const second=JSON.parse(raw.replaceAll(first.hotel_id,ROOM_A).replaceAll(first.assignment.id,ROOM_B));
+  second.contract_version='hotels_v2_h3_2b_partner_workspace_v1';
+  second.legacy_authoritative=true;
+  second.property.architecture_version='legacy';
+  delete second.architecture_successor;
+  delete second.capability_lifecycle;
+  delete second.stripe_connection;
+  second.feature_flags.hotel_rooms_v2_enabled=false;
+  second.feature_flags.hotel_stripe_connect_enabled=false;
+  second.assignment.capabilities.manage_prices=false;
+  second.assignment.capabilities.manage_availability=false;
+  second.sections.rates_pricing.visible=second.sections.rates_pricing.available=false;
+  second.sections.calendar_availability.visible=second.sections.calendar_availability.available=false;
+  second.pricing=null;
+  second.availability=null;
+  await page.clock.setFixedTime(new Date(first.availability.from+'T12:00:00Z'));
+  await page.setContent('<!doctype html><html lang="en"><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></html>');
+  await page.evaluate(({first,second,delayedRead,order})=>{
+    const w=window as any;
+    w.__inboxPartners=[];
+    let pilotLoads=0;
+    const delayed=new Promise<void>(resolve=>{w.__releaseOldRead=resolve;});
+    w.getSupabase=()=>({rpc:async(name:string,args:Record<string,string>)=>{
+      if(name==='hotel_v2_partner_get_workspace_114493'&&args.p_hotel_id===first.hotel_id){
+        pilotLoads++;
+        return {data:structuredClone(first)};
+      }
+      if(name==='hotel_v2_partner_get_workspace'&&args.p_hotel_id===second.hotel_id)return {data:structuredClone(second)};
+      if(name==='hotel_v2_public_request_capability_114497'){
+        const enabled=pilotLoads===1;
+        if(enabled&&delayedRead==='capability'){
+          w.__oldReadStarted=true;
+          await delayed;
+        }
+        return {data:{contract_version:'hotels_v2_public_request_only_capability_114497_v1',hotel_id:first.hotel_id,can_submit:enabled}};
+      }
+      if(name==='hotel_v2_partner_pending_requests_114497'){
+        w.__inboxPartners.push(args.p_partner_id);
+        if(args.p_partner_id===first.partner.id&&delayedRead==='inbox'){
+          w.__oldReadStarted=true;
+          await delayed;
+        }
+        return {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',partner_id:args.p_partner_id,hotel_id:first.hotel_id,
+          requests:[{order_id:order,booking_id:order,arrival_date:'2027-04-10',departure_date:'2027-04-12',status:'request_pending',
+            total_price:200,currency:'EUR',customer_name:'Old Guest',customer_email:'old@example.invalid',
+            room_allocation:[{room_type_id:first.rooms[0].id,allocated_guests:2}]}]}};
+      }
+      return {error:{code:'PGRST202',message:'optional read unavailable'}};
+    }});
+    w.__openWorkspace=(dto:any)=>w.HotelsV2PartnerWorkspace.open({partnerId:dto.partner.id,
+      assignment:{assignment_id:dto.assignment.id,hotel_id:dto.hotel_id}});
+  },{first,second,delayedRead,order:ORDER});
+  for(const path of ['admin/hotels-v2-workspace-core.js','js/hotels-v2-partner-workspace-core.js','js/hotels-v2-partner-workspace-repository.js','js/hotels-v2-workspace-help.js','js/hotels-v2-partner-workspace.js']) await page.addScriptTag({path});
+  await page.evaluate(dto=>{const w=window as any;w.__oldLoad=w.__openWorkspace(dto);},first);
+  await expect.poll(()=>page.evaluate(()=>(window as any).__oldReadStarted)).toBe(true);
+  await page.evaluate(async dto=>{await (window as any).__openWorkspace(dto);},second);
+  await page.locator('[data-phw-section="bookings"]').first().click();
+  await page.evaluate(async()=>{const w=window as any;w.__releaseOldRead();await w.__oldLoad;});
+  const inbox=page.locator('[data-phw-request-inbox]');
+  await expect(page.locator('[data-phw-panel="bookings"]')).toBeVisible();
+  await expect(inbox).toHaveCount(0);
+  await page.evaluate(async dto=>{await (window as any).__openWorkspace(dto);},first);
+  await page.locator('[data-phw-section="bookings"]').first().click();
+  await expect(inbox).toBeVisible();
+  await expect(inbox).toContainText('Requests disabled');
+  await expect(inbox.locator('[data-phw-request-order], [data-phw-request-accept], [data-phw-request-decline]')).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).__inboxPartners)).toEqual(delayedRead==='inbox'?[first.partner.id]:[]);
+});
 
 // Read-only existing SQL bridge, independent of availability allocation; synthetic RPCs only.
 for(const mode of ['ok','denied','foreign'] as const) test('Assigned booking history '+mode,async({page})=>{
@@ -381,6 +487,8 @@ for(const mode of ['ok','denied','foreign'] as const) test('Assigned booking his
     w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
       w.__historyCalls.push({name,args});
       if(name==='hotel_v2_partner_get_workspace_114493')return {data:structuredClone(dto)};
+      if(name==='hotel_v2_public_request_capability_114497')return {data:{
+        contract_version:'hotels_v2_public_request_only_capability_114497_v1',hotel_id:dto.hotel_id,can_submit:false}};
       if(name==='partner_get_hotel_booking_operational_context'){
         if(mode==='denied')return {error:{code:'42501',message:'denied'}};
         if(mode==='foreign')return {data:[{...row,hotel_id:'11111111-1111-4111-8111-111111111111'}]};
@@ -395,6 +503,7 @@ for(const mode of ['ok','denied','foreign'] as const) test('Assigned booking his
   await page.locator('[data-phw-section="bookings"]').first().click();
   const history=page.locator('[data-phw-booking-history]');
   await expect(history).toHaveCount(1);
+  await expect(page.locator('[data-phw-existing-flow="bookings"]')).toBeVisible();
   expect(await page.evaluate(()=> (window as any).__historyCalls.filter((x:any)=>x.name==='partner_get_hotel_booking_operational_context').length)).toBe(0);
   await history.locator('summary').click();
   await history.locator('[name="from"]').fill('2026-01-01');await history.locator('[name="to"]').fill('2026-12-31');
@@ -417,5 +526,10 @@ for(const mode of ['ok','denied','foreign'] as const) test('Assigned booking his
   const reads=calls.filter((x:any)=>x.name==='partner_get_hotel_booking_operational_context');
   expect(reads).toHaveLength(1);
   expect(reads[0].args).toEqual({p_partner_id:dto.partner.id,p_booking_ids:null,p_hotel_ids:[dto.hotel_id],p_start_date:'2026-01-01',p_end_date:'2026-12-31',p_limit:1000});
+  expect(calls.filter((x:any)=>x.name==='hotel_v2_partner_pending_requests_114497')).toEqual([]);
+  await page.locator('[data-phw-section="payments"]').first().click();
+  const payments=page.locator('[data-phw-panel="payments"]');
+  await expect(payments.locator('.phw-payment-policy')).toBeVisible();
+  await expect(payments.locator('[data-booking-id], [data-phw-stripe-connection]')).toHaveCount(0);
   expect(calls.filter((x:any)=>/apply|accept_request|decline_request|submit|create_quote|begin_booking/.test(x.name))).toEqual([]);
 });

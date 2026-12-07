@@ -1,9 +1,9 @@
 /// <reference lib="deno.ns" />
-import Stripe from 'https://esm.sh/stripe@13.6.0?target=deno';
+import Stripe from 'npm:stripe@13.6.0';
 import { connectConfig, createConnectService } from '../../supabase/functions/hotels-stripe-connect/service.mjs';
 
 Deno.test('real Stripe SDK verifies signed Connect webhook before storage; no API access', async () => {
-  const stripe = new Stripe('sk_test_SYNTHETIC_NOT_A_CREDENTIAL', { apiVersion:'2023-10-16', maxNetworkRetries:0,
+  const stripe = new Stripe('sk_test_SYNTHETIC_NOT_A_CREDENTIAL', { apiVersion:'2023-08-16', maxNetworkRetries:0,
     httpClient:Stripe.createFetchHttpClient() });
   const secret='whsec_SYNTHETIC_LOCAL_SIGNATURE_TEST_ONLY';
   const raw=JSON.stringify({id:'evt_Synthetic',account:'acct_Synthetic',livemode:false,type:'account.application.deauthorized'});

@@ -29,7 +29,7 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       '/admin/hotels-v2-workspace-core.js?v=20260922_2',
       '/admin/hotels-v2-workspace-repository.js?v=20260922_1',
       '/admin/hotels-v2-workspace.js?v=20260922_1',
-      '/admin/admin.js?v=20260821_1',
+      '/admin/admin.js?v=20261206_shop_filters',
     ]) expect(dashboard).toContain(asset);
   });
 

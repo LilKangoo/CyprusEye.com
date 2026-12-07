@@ -115,6 +115,14 @@ test.describe('Account Page - Funkcjonalność', () => {
             xpEvents: [],
           });
           stub.setSession({ id: seeded.id, email: seeded.email, user_metadata: { name: 'QA User' } });
+          // The account page is entered after sign-in has saved the browser session.
+          localStorage.setItem('ce_auth_session_v1', JSON.stringify({
+            version: 1,
+            savedAt: Date.now(),
+            session: stub.state.currentSession,
+            profile: stub.state.profiles[seeded.id],
+            displayName: 'QA User',
+          }));
         },
       };
     });
@@ -125,6 +133,8 @@ test.describe('Account Page - Funkcjonalność', () => {
     // Sprawdź czy główne sekcje istnieją
     await expect(page.locator('h2:has-text("Twój profil")')).toBeVisible();
     await expect(page.locator('text=Ostatnie zdarzenia XP')).toBeVisible();
+    await expect(page.locator('[data-account-email]')).toHaveText('qa@example.com');
+    await expect(page.locator('[data-account-xp]')).toHaveText('120');
   });
   
   test('Account page: Profile.js i xp.js są załadowane', async ({ page }) => {

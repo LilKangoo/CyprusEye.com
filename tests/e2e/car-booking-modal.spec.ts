@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { provideOfflinePublicAssets } from './utils/offline-public-assets';
+import { setRentalSwitch } from './utils/rental-switch';
 
 const CAR_OFFERS = [
   {
@@ -270,7 +272,7 @@ async function configureFinderCities(page: Page, pickupCity: string, returnCity:
   await page.locator('#returnDate').fill('2026-07-14');
   await page.locator('#returnTime').fill('10:00');
   await page.locator('#rentalPassengers').fill('2');
-  await page.locator('#youngDriver').setChecked(youngDriver);
+  await setRentalSwitch(page, 'youngDriver', youngDriver);
 
   await page.locator('#pickupLocation').selectOption(pickupCity);
   await page.locator('#returnLocation').selectOption(returnCity);
@@ -287,7 +289,7 @@ async function configureHomeFinderCities(page: Page, pickupCity: string, returnC
   await page.locator('#carsFinderReturnDate').fill('2026-07-14');
   await page.locator('#carsFinderReturnTime').fill('10:00');
   await page.locator('#carsFinderPassengers').fill('2');
-  await page.locator('#carsFinderYoungDriver').setChecked(youngDriver);
+  await setRentalSwitch(page, 'carsFinderYoungDriver', youngDriver);
   await page.locator('#carsFinderPickupLocation').selectOption(pickupCity);
   await page.locator('#carsFinderReturnLocation').selectOption(returnCity);
   const expectedOffer = youngDriver ? 'larnaca' : (pickupCity === 'paphos' && returnCity === 'paphos' ? 'paphos' : 'larnaca');
@@ -419,6 +421,11 @@ async function selectPhoneCountry(page: Page, query: string, optionText: RegExp 
 }
 
 test.describe('car booking modal regression', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+    await provideOfflinePublicAssets(page);
+  });
+
   test('car finder dropdown uses city-only values without prices or place types', async ({ page }) => {
     await openCarPage(page, 'pl');
 
@@ -548,14 +555,14 @@ test.describe('car booking modal regression', () => {
 
     const total = page.locator('#estimatedPrice .auto-price-summary__row--total dd');
     const initialTotal = await total.textContent();
-    await page.locator('#res_insurance').setChecked(true);
+    await setRentalSwitch(page, 'res_insurance', true);
     await expect(summary).toContainText('Pełne ubezpieczenie AC');
     await expect.poll(async () => total.textContent()).not.toBe(initialTotal);
 
     const totalWithInsurance = await total.textContent();
     const youngDriver = page.locator('#res_young_driver');
     if (await youngDriver.count()) {
-      await youngDriver.setChecked(true);
+      await setRentalSwitch(page, 'res_young_driver', true);
       await expect(summary).toContainText('Młody kierowca');
       await expect.poll(async () => total.textContent()).not.toBe(totalWithInsurance);
     }
@@ -625,7 +632,7 @@ test.describe('car booking modal regression', () => {
     await expect(page.locator('label[for="res_young_driver"]')).toContainText('+12€/day');
     const paphosTotal = page.locator('#estimatedPrice .auto-price-summary__row--total dd');
     const totalBeforeYoungDriver = await paphosTotal.textContent();
-    await enabledControl.setChecked(true);
+    await setRentalSwitch(page, 'res_young_driver', true);
     await expect.poll(async () => paphosTotal.textContent()).not.toBe(totalBeforeYoungDriver);
 
     await openCarPage(page, 'en');

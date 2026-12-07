@@ -9,15 +9,23 @@ const htmlPages = [
   readFileSync('partners.html', 'utf8'),
   readFileSync('partners/index.html', 'utf8'),
 ];
-const begin = source.indexOf('  function generatedCalendarCode(');
-const end = source.indexOf('  function renderExternalCalendars()', begin);
-assert.ok(begin >= 0 && end > begin, 'pure wizard functions exist');
-const api = vm.runInNewContext(
-  '(function() {' + source.slice(begin, end) +
-  '; return { generatedCalendarCode, renderCalendarWizard }; })()',
-  { text: (k) => k, html: (s) => String(s) },
-);
 const pilotRoom = '9b6d99a0-923a-4fbc-be54-c066e856e6ca';
+const begin = source.indexOf('  function directExternalCalendarEnabled()');
+const end = source.indexOf('  function renderExternalCalendars()', begin);
+assert.ok(begin >= 0 && end > begin, 'wizard functions and release gate exist');
+function wizardApi({ direct = false, hotelId = pilotRoom, manageAvailability = true } = {}) {
+  return vm.runInNewContext(
+    '(function() {' + source.slice(begin, end) +
+    '; return { generatedCalendarCode, renderCalendarWizard }; })()',
+    {
+      text: (key) => key, html: (value) => String(value),
+      state: { externalCalendarDirect: direct, workspace: { hotel_id: hotelId } },
+      Core: { PUBLISHED_ARCHITECTURE_TARGET: pilotRoom },
+      capability: (key) => key === 'manage_availability' && manageAvailability,
+    },
+  );
+}
+const api = wizardApi();
 
 test('three provider choices and one explicit, required room selection', () => {
   const page = api.renderCalendarWizard('<option value="' + pilotRoom + '">Apartment</option>');
@@ -36,7 +44,15 @@ test('private URL is never requested during source creation', () => {
   assert.doesNotMatch(page, /name="ical_url"|type="url"|localStorage|sessionStorage/);
   assert.match(page, /wizardIntro/);
   assert.match(page, /wizardNext/);
-  assert.ok(page.includes('disabled'), 'empty room list must disable Review');
+  assert.match(page, /<button type="submit"[^>]*\bdisabled\b/, 'empty room list must disable Review');
+  const direct = wizardApi({ direct: true }).renderCalendarWizard('');
+  assert.match(direct, /wizardIntroDirect/);
+  assert.match(direct, /wizardSubmitDirect/);
+  assert.doesNotMatch(direct, /name="ical_url"|type="url"|localStorage|sessionStorage/);
+  for (const scope of [{ hotelId: 'other' }, { manageAvailability: false }]) {
+    const unavailable = wizardApi({ direct: true, ...scope }).renderCalendarWizard('');
+    assert.doesNotMatch(unavailable, /wizardIntroDirect|wizardSubmitDirect/);
+  }
 });
 
 test('provider help links use safe URLs and no OAuth/API claims', () => {
@@ -91,9 +107,9 @@ test('PL EN HE copy and safe scoped responsive/RTL styling', () => {
 
 test('both Partner entrypoints load the same cache-busted wizard JS and CSS', () => {
   for (const page of htmlPages) {
-    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20261123_calendar_pattern_fix/);
+    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20261206_request_inbox_capability"/);
     assert.match(page, /hotels-v2-workspace\.css\?v=20261123_calendar_wizard/);
-    assert.match(page, /hotels-v2-partner-workspace-repository\.js\?v=20261123_a3_114493/);
+    assert.match(page, /hotels-v2-partner-workspace-repository\.js\?v=20261205_request_decline_status"/);
   }
 });
 

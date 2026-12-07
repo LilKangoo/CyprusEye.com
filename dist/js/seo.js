@@ -279,8 +279,9 @@
   }
 
   function updateSeo(language) {
-    const seoLanguage = normalizeSeoLanguage(language);
     const pageKey = document.body?.dataset?.seoPage || 'home';
+    if (pageKey === 'trip' && document.body?.hasAttribute('data-trip-record-seo')) return;
+    const seoLanguage = normalizeSeoLanguage(language);
     const translations = getTranslations(seoLanguage);
     const baseKey = `seo.${pageKey}`;
 

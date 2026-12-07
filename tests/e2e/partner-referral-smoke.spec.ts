@@ -229,6 +229,9 @@ test.describe('Partner referral attribution smoke', () => {
 
     await page.click('#partnerNavReferrals');
     await page.waitForSelector('#partnerReferralsView:not([hidden])');
+    const referralOrders = page.getByRole('group', { name: 'Referral activity' }).getByRole('button', { name: 'Referral orders' });
+    await referralOrders.click();
+    await expect(referralOrders).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#partnerReferralOrdersCard')).toBeVisible();
 
     await expect(page.locator('#partnerReferralOrdersTotal')).toHaveText('4');

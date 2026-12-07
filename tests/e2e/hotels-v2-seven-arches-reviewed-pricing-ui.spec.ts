@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { enableSupabaseStub, waitForSupabaseStub } from './utils/supabase';
@@ -609,7 +610,7 @@ test.describe('Audited global Hotels capability controls', () => {
         root.getSupabase = () => ({ rpc: async (name: string, payload: any) => {
           if (!name.includes('capability_lifecycle')) return previousClient().rpc(name, payload);
           store.lifecycleCalls.push({ name, payload: clone(payload || {}) });
-          if (name === 'hotel_v2_admin_get_capability_lifecycle') {
+          if (name === 'hotel_v2_admin_get_capability_lifecycle_114490') {
             if (outcome === 'stale version' && store.lifecycleCalls.length > 1) store.lifecycle.version = 1;
             return { data: clone(store.lifecycle), error: null, status: 200 };
           }
@@ -620,7 +621,7 @@ test.describe('Audited global Hotels capability controls', () => {
           return { data: { replayed: false, decision_version: 1, current: clone(store.lifecycle) }, error: null, status: 200 };
         } });
         for (const name of ['getCapabilityLifecycle', 'setCapabilityLifecycle']) root.HotelsV2WorkspaceRepository[name] = store.realRepository[name];
-        await root.HotelsV2Workspace.openWorkspace(hotel, { tab: 'pricing' });
+        await root.HotelsV2Workspace.openWorkspace(hotel, { tab: 'overview' });
       }, { hotel: HOTEL, outcome });
       const panel = page.locator('[data-capability-lifecycle]');
       await panel.locator('summary').click();
@@ -1105,49 +1106,47 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
   });
 
   for (const failure of ['PGRST202', '42501', 'HTTP500', 'TRANSPORT']) {
-    test(`Partner 114415 optional pricing failure ${failure} stays read-only without raw errors or retries`, async ({ page }) => {
-      await installPartnerHarness(page);
-      await page.evaluate(() => {
+    test(`Partner 114493 optional pricing failure ${failure} stays read-only without raw errors or retries`, async ({ page }) => {
+      const workspace = JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json', 'utf8'));
+      const pricingRpc = 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114493';
+      await page.clock.setFixedTime(new Date(`${workspace.availability.from}T12:00:00Z`));
+      await page.setContent('<!doctype html><html lang="en"><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></html>');
+      await page.evaluate(({ workspace, code, pricingRpc }) => {
         const root = window as any;
-        root.__savedPartnerRepository = root.HotelsV2PartnerWorkspaceRepository;
-        // This UI fixture is deliberately partial; full workspace DTO validation has its own strict suites.
-        root.HotelsV2PartnerWorkspaceCore = { ...root.HotelsV2PartnerWorkspaceCore, validateWorkspace: (value: any) => value };
-      });
-      await page.addScriptTag({ path: path.join(process.cwd(), 'js/hotels-v2-partner-workspace-repository.js') });
-      await page.evaluate(async ({ code }) => {
-        const root = window as any;
-        const realGet = root.HotelsV2PartnerWorkspaceRepository.getSevenArchesPricingControl;
-        const realWorkspaceGet = root.HotelsV2PartnerWorkspaceRepository.getWorkspace;
-        const saved = root.__savedPartnerRepository;
-        const workspace = await saved.getWorkspace();
         root.__optionalRpcCalls = [];
-        root.getSupabase = () => ({ rpc: async (name: string) => {
-          if (name === 'hotel_v2_partner_get_workspace') return { data: workspace, error: null };
-          root.__optionalRpcCalls.push(name);
-          if (code === 'TRANSPORT') throw new Error('fetch failed private-response-marker');
-          return { data: null, status: code === 'PGRST202' ? 404 : code === '42501' ? 403 : 500,
-            error: { code, message: 'Could not find the function public.hotel_v2_partner_get_seven_arches_reviewed_pricing_114488 in the schema cache private-response-marker' } };
+        root.getSupabase = () => ({ rpc: async (name: string, args: Record<string, unknown>) => {
+          root.__optionalRpcCalls.push({ name, args });
+          if (name === 'hotel_v2_partner_get_workspace_114493') return { data: structuredClone(workspace), error: null };
+          if (name === pricingRpc) {
+            if (code === 'TRANSPORT') throw new Error('fetch failed private-response-marker');
+            return { data: null, status: code === 'PGRST202' ? 404 : code === '42501' ? 403 : 500,
+              error: { code, message: 'pricing control failed private-response-marker' } };
+          }
+          return { error: { code: 'PGRST202', message: 'optional read unavailable' } };
         } });
-        await realWorkspaceGet(workspace.partner.id, workspace.hotel_id, '2026-09-01', '2026-09-30');
-        // Exercise the real repository RPC/error path while the workspace itself stays a local fixture.
-        saved.getSevenArchesPricingControl = realGet;
-        root.HotelsV2PartnerWorkspaceRepository = saved;
-      }, { code: failure });
-      await page.locator('[data-phw-refresh]:visible').first().click();
+      }, { workspace, code: failure, pricingRpc });
+      for (const file of ['admin/hotels-v2-workspace-core.js', 'js/hotels-v2-partner-workspace-core.js',
+        'js/hotels-v2-partner-workspace-repository.js', 'js/hotels-v2-workspace-help.js', 'js/hotels-v2-partner-workspace.js']) {
+        await page.addScriptTag({ path: path.join(process.cwd(), file) });
+      }
+      await page.evaluate(async (dto) => {
+        await (window as any).HotelsV2PartnerWorkspace.open({ partnerId: dto.partner.id,
+          assignment: { assignment_id: dto.assignment.id, hotel_id: dto.hotel_id } });
+      }, workspace);
       await page.locator('[data-phw-section="rates_pricing"]:visible').first().click();
       const panel = page.locator('[data-phw-panel="rates_pricing"]');
       await expect(panel).toContainText('Exact reviewed pricing control is unavailable. No proposal can be prepared.');
       await expect(panel.locator('input:enabled, [data-phw-seven-arches-pricing]')).toHaveCount(0);
       await expect(panel.locator('input:disabled')).toHaveCount(54);
-      expect(await panel.innerText()).not.toMatch(/PGRST202|404|schema cache|private-response-marker/);
       await expect(page.locator('#partnerHotelWorkspaceView')).not.toContainText('private-response-marker');
+      expect(await panel.innerText()).not.toMatch(/PGRST202|404|schema cache/);
       await page.locator('[data-phw-section="overview"]:visible').first().click();
       await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
-      await page.waitForTimeout(300);
-      expect(await page.evaluate(() => (window as any).__optionalRpcCalls)).toEqual(['hotel_v2_partner_get_seven_arches_reviewed_pricing_114488']);
-      const store = await page.evaluate(() => (window as any).__reviewedPartner);
-      expect(store.calls.filter((entry: any) => ['preview', 'submit'].includes(entry.name))).toHaveLength(0);
-      expect(store.genericCalls).toBe(0);
+      const calls = await page.evaluate(() => (window as any).__optionalRpcCalls as { name: string; args: unknown }[]);
+      expect(calls.filter(call => call.name === pricingRpc)).toEqual([
+        { name: pricingRpc, args: { p_partner_id: workspace.partner.id, p_hotel_id: workspace.hotel_id } },
+      ]);
+      expect(calls.filter(call => /preview|apply|submit/.test(call.name))).toEqual([]);
     });
   }
 
@@ -1279,110 +1278,111 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
         rate_plans: [{ id: GROUND_RATE, name: { en: 'Ground reviewed rate' }, is_default: true }],
       }],
     };
-    await page.addInitScript((seed) => {
-      window.localStorage.removeItem('ce_cache_home_hotels_v1');
+    await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
+    await page.addInitScript(({ hotel, upperRoom, groundRoom, booking, hash }) => {
       (window as any).__supabaseStub = {
         ...(window as any).__supabaseStub,
-        onReady: (stub: any) => {
-          stub.clearPersistence?.();
-          stub.reset?.();
-          stub.seedTable('hotels', [seed.hotel]);
+        onReady(stub: any) {
+          stub.seedTable('hotels', [hotel]);
           stub.seedTable('hotel_amenities', []);
           stub.seedTable('hotel_bookings', []);
-          let bookingCalls = 0;
-          const allocation = (request: any, roomKey: 'upper' | 'ground') => {
-            const upper = roomKey === 'upper';
-            const nights = Math.round((Date.parse(`${request.departure_date}T00:00:00Z`) - Date.parse(`${request.arrival_date}T00:00:00Z`)) / 86400000);
-            const pricingGuests = request.guest_count === 1 ? 2 : request.guest_count <= 4
-              ? request.guest_count : request.guest_count === 5 ? 2 : request.guest_count === 6 ? 3 : 4;
-            return {
-              room_key: roomKey,
-              room_type_id: upper ? seed.upperRoom : seed.groundRoom,
-              room_rate_id: upper ? seed.upperRate : seed.groundRate,
-              pricing_schedule_id: upper ? seed.upperSchedule : seed.groundSchedule,
-              schedule_tier_id: upper ? 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' : 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-              pricing_guest_count: pricingGuests, minimum_nights: Math.min(nights, 10), tier_version: 1,
-              nightly_price: 100, nights, stay_total: 100 * nights, currency: 'EUR',
+          stub.setRpcHandler('hotel_v2_public_paid_capability_v1', () => ({ data: {
+            contract_version: 'hotels_v2_paid_capability_v1', hotel_id: hotel.id, enabled: false,
+          }, error: null }));
+          stub.setRpcHandler('hotel_v2_public_request_context_114497', () => ({ data: {
+            contract_version: 'hotels_v2_public_request_context_114497_v1', hotel_id: hotel.id, can_submit: true,
+            minimum_stay_nights: 2, maximum_stay_nights: 365, currency: 'EUR', children_policy: 'minimum_age',
+            minimum_child_age: 15, extras: [],
+            rooms: [
+              { id: upperRoom, name_i18n: { en: 'Upper Floor Apartment' }, max_occupancy: 4 },
+              { id: groundRoom, name_i18n: { en: 'Ground Floor Apartment' }, max_occupancy: 4 },
+            ],
+            allocation_rules: [
+              { min_guest_count: 1, max_guest_count: 4, allocation_mode: 'customer_choice' },
+              { min_guest_count: 5, max_guest_count: 8, allocation_mode: 'required_bundle' },
+            ],
+          }, error: null }));
+          function quote(request: any) {
+            const guests = request.adults + request.child_ages.length;
+            const selectedRooms = request.room_type_id ? [request.room_type_id] : [upperRoom, groundRoom];
+            const nights = (Date.parse(request.departure_date) - Date.parse(request.arrival_date)) / 86400000;
+            return { contract_version: 'hotels_public_booking_114494_v1', hotel_id: hotel.id, mode: 'A', available: true,
+              adults: request.adults, child_ages: request.child_ages, arrival_date: request.arrival_date,
+              departure_date: request.departure_date, currency: 'EUR', gross: selectedRooms.length * nights * 100, due_now: 0,
+              allocation: selectedRooms.map((id, index) => ({ room_type_id: id, units: 1,
+                allocated_guests: index === 0 ? Math.min(guests, 4) : guests - 4 })),
             };
-          };
-          stub.setRpcHandler('hotel_v2_public_quote_seven_arches', async ({ p_request: request }: any) => {
-            const nights = Math.round((Date.parse(`${request.departure_date}T00:00:00Z`) - Date.parse(`${request.arrival_date}T00:00:00Z`)) / 86400000);
-            const rooms = request.guest_count <= 4
-              ? [allocation(request, request.room_type_id === seed.upperRoom ? 'upper' : 'ground')]
-              : [allocation(request, 'upper'), allocation(request, 'ground')];
-            const roomTotal = rooms.length * nights * 100;
-            return { data: {
-              contract_version: 'hotels_v2_seven_arches_public_quote_v1', hotel_id: seed.hotel.id,
-              room_required: request.guest_count <= 4, room_type_id: request.room_type_id,
-              room_rate_id: request.room_rate_id, arrival_date: request.arrival_date,
-              departure_date: request.departure_date, nights, guest_count: request.guest_count,
-              currency: 'EUR', allocation: rooms, selected_extras: [], extras_total: 0,
-              room_total: roomTotal, customer_total: roomTotal, authority_token: seed.hash,
-              quote_fingerprint: seed.hash, quoted_at: '2099-09-01T10:00:00.000000Z',
-              expires_at: '2099-09-01T10:15:00.000000Z',
-            }, error: null };
-          });
-          stub.setRpcHandler('hotel_v2_public_create_seven_arches_booking', async ({ p_request: request }: any) => {
-            bookingCalls += 1;
-            await new Promise((resolve) => setTimeout(resolve, 80));
-            return { data: {
-              contract_version: 'hotels_v2_seven_arches_public_booking_result_v1',
-              booking_id: seed.booking, status: 'pending', currency: 'EUR',
-              room_total: request.quote.room_total, extras_total: request.quote.extras_total,
-              coupon_discount: 0, customer_total: request.quote.customer_total,
-              quote_fingerprint: request.quote.quote_fingerprint,
-              created_at: '2099-09-01T10:01:00.000000Z', replayed: bookingCalls > 1,
-            }, error: null };
-          });
+          }
+          stub.setRpcHandler('hotel_v2_public_get_request_options_114497', ({ p_request }: any) => ({
+            data: { ...quote(p_request), request_only: true, can_submit: true }, error: null,
+          }));
+          stub.setRpcHandler('hotel_v2_public_create_request_quote_114497', ({ p_request }: any) => ({
+            data: { quote_id: booking, lookup_token: hash, quote: quote(p_request) }, error: null,
+          }));
+          stub.setRpcHandler('hotel_v2_public_begin_request_114497', () => ({
+            data: { order_id: booking, status: 'request_pending', mode: 'A', payment_required: false }, error: null,
+          }));
         },
       };
-    }, {
-      hotel, upperRoom: UPPER_ROOM, upperRate: UPPER_RATE, upperSchedule: UPPER_SCHEDULE,
-      groundRoom: GROUND_ROOM, groundRate: GROUND_RATE, groundSchedule: GROUND_SCHEDULE,
-      booking: BOOKING, hash: HASH,
-    });
+    }, { hotel, upperRoom: UPPER_ROOM, groundRoom: GROUND_ROOM, booking: BOOKING, hash: HASH });
     await enableSupabaseStub(page);
     await page.goto('/hotel.html?slug=seven-arches-hotel&lang=en');
     await waitForSupabaseStub(page);
     await expect(page.locator('#viewHotel')).toBeVisible({ timeout: 15_000 });
 
-    await page.locator('#arrival').fill('2099-09-10');
-    await page.locator('#departure').fill('2099-09-13');
-    const roomSelect = page.locator('[name="hotel_room_type_id"]');
-    await expect(roomSelect).toBeVisible();
-    await roomSelect.selectOption(UPPER_ROOM);
-    await expect(page.locator('#priceLive')).toContainText('300.00', { timeout: 10_000 });
+    const request = page.locator('[data-request-form]');
+    await expect(request).toBeVisible();
+    await expect(page.locator('#bookForm')).toBeHidden();
+    await request.locator('[name="arrival_date"]').fill('2027-04-10');
+    await request.locator('[name="departure_date"]').fill('2027-04-13');
+    const room = request.locator('[name="room_type_id"]');
+    const adults = request.locator('[name="adults"]');
+    const children = request.locator('[name="children"]');
+    const feedback = request.locator('[data-request-feedback]');
+    await room.selectOption(UPPER_ROOM);
+    await request.locator('[data-request-preview]').click();
+    await expect(feedback).toContainText('300.00');
 
-    await page.locator('#adults').fill('5');
-    await expect(roomSelect).toBeDisabled();
-    await expect(page.locator('[data-seven-arches-room-mode]')).toContainText('Upper + Ground');
-    await expect(page.locator('#priceLive')).toContainText('600.00', { timeout: 10_000 });
-    await page.locator('#adults').fill('8');
-    await expect(page.locator('#children')).toHaveAttribute('max', '0');
-    await page.waitForFunction(() => (window as any).__supabaseStub.getRpcCalls()
-      .some((call: any) => call.name === 'hotel_v2_public_quote_seven_arches' && call.params.p_request.guest_count === 8));
+    await adults.fill('5');
+    await expect(room).toBeHidden();
+    await expect(feedback).toContainText(/both apartments/i);
+    await request.locator('[data-request-preview]').click();
+    await expect(feedback).toContainText('600.00');
+    await adults.fill('8');
+    await children.fill('1');
+    await request.locator('[data-request-child-age]').fill('15');
+    await request.locator('[data-request-preview]').click();
+    await expect(request.locator('[data-request-submit]')).toBeDisabled();
+    await children.fill('0');
+    await request.locator('[data-request-preview]').click();
+    await expect(feedback).toContainText('600.00');
 
-    await page.locator('#adults').fill('2');
-    await expect(roomSelect).toBeEnabled();
-    await roomSelect.selectOption(UPPER_ROOM);
-    await page.locator('#hotelBookingName').fill('Ada Lovelace');
-    await page.locator('#hotelBookingEmail').fill('ada@example.com');
-    await expect(page.locator('#priceLive')).toContainText('300.00', { timeout: 10_000 });
-    await page.locator('#bookForm').evaluate((form) => {
+    await adults.fill('2');
+    await expect(room).toBeVisible();
+    await room.selectOption(UPPER_ROOM);
+    await request.locator('[name="name"]').fill('Ada Lovelace');
+    await request.locator('[name="email"]').fill('ada@example.invalid');
+    await request.locator('[data-request-preview]').click();
+    await expect(feedback).toContainText('300.00');
+    await request.evaluate((form) => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    await expect(page.locator('#bookMsg')).toContainText('Booking received', { timeout: 15_000 });
-
+    await expect(feedback).toContainText(BOOKING);
     const evidence = await page.evaluate(() => ({
       calls: (window as any).__supabaseStub.getRpcCalls(),
       bookings: (window as any).__supabaseStub.getTableRows('hotel_bookings'),
     }));
-    const bookingCalls = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_create_seven_arches_booking');
+    const options = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_get_request_options_114497');
+    expect(options.map((call: any) => [call.params.p_request.adults, call.params.p_request.room_type_id]))
+      .toEqual([[2, UPPER_ROOM], [5, null], [8, null], [2, UPPER_ROOM]]);
+    const issued = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_create_request_quote_114497');
+    expect(issued).toHaveLength(1);
+    expect(issued[0].params.p_request).toMatchObject({ room_type_id: UPPER_ROOM, adults: 2 });
+    const bookingCalls = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_begin_request_114497');
     expect(bookingCalls).toHaveLength(1);
-    expect(bookingCalls[0].params.p_request.quote).toMatchObject({
-      room_type_id: UPPER_ROOM, room_rate_id: UPPER_RATE, customer_total: 300,
-    });
+    expect(bookingCalls[0].params.p_quote_id).toBe(BOOKING);
+    expect(evidence.calls.some((call: any) => call.name === 'hotel_v2_public_create_seven_arches_booking')).toBe(false);
     expect(evidence.bookings).toHaveLength(0);
   });
 });

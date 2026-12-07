@@ -478,8 +478,8 @@ test.describe('Blog smoke', () => {
 	    await page.setViewportSize({ width: 390, height: 844 });
 
 	    const modalContent = page.locator('#blogFormModal .blog-modal-content');
+	    await expect.poll(async () => (await modalContent.boundingBox())?.width ?? 0).toBeGreaterThan(340);
 	    const modalBox = await modalContent.boundingBox();
-	    expect(modalBox?.width || 0).toBeGreaterThan(340);
 	    expect(modalBox?.width || 0).toBeLessThanOrEqual(390);
 	    await expect(page.locator('#blogFormCategorySearch')).toBeVisible();
 

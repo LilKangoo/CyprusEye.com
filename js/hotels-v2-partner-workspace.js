@@ -1059,7 +1059,8 @@
   }
 
   function requestOnlyInboxEnabled() {
-    return state.partnerRequestInboxReady === true
+    return state.requestOnlyCapability === true
+      && state.partnerRequestInboxReady === true
       && state.workspace?.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
       && state.workspace?.assignment?.capabilities?.process_bookings === true;
   }
@@ -1067,8 +1068,11 @@
   function renderPartnerRequestInbox() {
     if (state.workspace?.hotel_id!==Core.PUBLISHED_ARCHITECTURE_TARGET
       || state.workspace?.assignment?.capabilities?.process_bookings!==true) return '';
-    if (state.partnerRequestInboxError) {
-      return `<section class="partner-hotel-workspace__card" data-phw-request-inbox><h3>${html(text('pendingPartnerRequests'))}</h3><p class="partner-hotel-workspace__panel-copy">${html(text('partnerRequestInboxUnavailable'))}</p></section>`;
+    if (state.requestOnlyCapability !== true || state.partnerRequestInboxError) {
+      const message = state.requestOnlyCapability === true
+        ? text('partnerRequestInboxUnavailable')
+        : releaseStatusText(state.requestOnlyCapability === false ? 'requestOff' : 'requestUnknown');
+      return `<section class="partner-hotel-workspace__card" data-phw-request-inbox><h3>${html(text('pendingPartnerRequests'))}</h3><p class="partner-hotel-workspace__panel-copy">${html(message)}</p></section>`;
     }
     const rows=state.pendingPartnerRequests || [];
     if (!requestOnlyInboxEnabled()) return '';
@@ -1481,7 +1485,7 @@
         let canSubmit = null;
         try { canSubmit = await Repository.getRequestOnlyCapability114497(workspace.hotel_id); } catch (_) { /* Optional read; unknown is not enabled. */ }
         if (!current()) return;
-        state.requestOnlyCapability = canSubmit;
+        state.requestOnlyCapability = typeof canSubmit === 'boolean' ? canSubmit : null;
       }
       try {
         const presentation = await Repository.getBookingsPaymentsPresentation(
@@ -1503,7 +1507,8 @@
         if (!current()) return;
         state.presentationError = error.userMessage || error.message;
       }
-      if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+      if (state.requestOnlyCapability === true
+        && workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
         && workspace.assignment.capabilities.process_bookings === true) {
         try {
           const requests=await Repository.listPendingRequests114497(
@@ -1512,7 +1517,6 @@
           // Never render a previous Partner/Hotel's in-flight private customer rows.
           if (generation!==state.generation || state.workspace!==workspace) return;
           state.pendingPartnerRequests=requests;
-          // The scoped server RPC is the source of truth: no separate JS rollout flag.
           state.partnerRequestInboxReady = true;
         } catch (_error) {
           if (generation!==state.generation || state.workspace!==workspace) return;

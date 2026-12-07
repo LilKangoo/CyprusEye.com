@@ -398,7 +398,7 @@ test.describe('hidden Hebrew rollout guard', () => {
     expect(helperResult.community).toBe('/community.html?lang=en');
     expect(helperResult.tasks).toBe('/tasks.html?lang=en');
 
-    const mobileLinks = await page.locator('.mobile-nav-link').evaluateAll((links) => (
+    const mobileLinks = await page.locator('#ce-site-menu nav a[href]').evaluateAll((links) => (
       links.map((link) => {
         const url = new URL((link as HTMLAnchorElement).href, window.location.origin);
         return { pathname: url.pathname, lang: url.searchParams.get('lang') || '' };
@@ -995,23 +995,16 @@ test.describe('hidden Hebrew rollout guard', () => {
     await seedStage33TripFixtures(page);
     await page.goto('/trip.html?slug=trasa-skaa-afrodyty&lang=he', { waitUntil: 'domcontentloaded' });
     await waitForHtmlLanguage(page, 'he');
-    await page.waitForTimeout(1000);
-
-    const seo = await page.evaluate(() => {
-      const expected = new URL('/trip.html', window.location.origin);
-      expected.searchParams.set('slug', 'trasa-skaa-afrodyty');
-      expected.searchParams.set('lang', 'he');
-      return {
-        expected: expected.toString(),
-        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href'),
-        ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content'),
-        heAlternate: document.querySelector('link[rel="alternate"][hreflang="he"]')?.getAttribute('href'),
-      };
+    await expect(page.locator('#tTitle')).toHaveText('מסלול סלע אפרודיטה');
+    await page.waitForFunction(() => typeof (window as any).ensureTripsQuickAction === 'function');
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('wakacjecypr:languagechange', { detail: { language: 'he' } }));
     });
 
-    expect(seo.canonical).toBe(seo.expected);
-    expect(seo.ogUrl).toBe(seo.expected);
-    expect(seo.heAlternate).toBe(seo.expected);
+    const expected = new URL('/trip.html?slug=trasa-skaa-afrodyty&lang=he', page.url()).toString();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', expected);
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', expected);
+    await expect(page.locator('link[rel="alternate"][hreflang="he"]')).toHaveAttribute('href', expected);
   });
 
   test('allows HE only for configured beta users without enabling SEO surfaces', async ({ page }) => {

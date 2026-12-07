@@ -213,12 +213,15 @@ test.describe('Partner Special Offers referral links', () => {
     await expect(page.locator('[data-partner-link-card="special_offers:lefkara-giveaway-2026"]')).toBeVisible();
     await expect(page.locator('#partnerLinksGrid .partner-links-card')).toHaveCount(1);
 
-    const cardLinks = await page.locator('[data-partner-link-card="special_offers:lefkara-giveaway-2026"] [data-partner-link-copy-url]')
-      .evaluateAll((buttons: Element[]) => buttons.map((button) => button.getAttribute('data-partner-link-copy-url') || ''));
-    expect(cardLinks).toHaveLength(3);
-    assertPartnerUrl(cardLinks[0], 'pl');
-    assertPartnerUrl(cardLinks[1], 'en');
-    assertPartnerUrl(cardLinks[2], 'he');
+    const card = page.locator('[data-partner-link-card="special_offers:lefkara-giveaway-2026"]');
+    for (const scope of ['category', 'offer']) {
+      const links = card.locator(`.partner-link-scope--${scope} [data-partner-link-copy-url]`);
+      await expect(links).toHaveCount(3);
+      const urls = await links.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-partner-link-copy-url') || ''));
+      for (const [index, language] of ['pl', 'en', 'he'].entries()) {
+        assertPartnerUrl(urls[index], language);
+      }
+    }
 
     await page.locator('[data-partner-link-card="special_offers:lefkara-giveaway-2026"]').click();
     const modal = page.locator('#partnerLinksPreviewModal');

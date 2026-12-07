@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { provideOfflinePublicAssets } from './utils/offline-public-assets';
+import { setRentalSwitch } from './utils/rental-switch';
 
 const PROFILE_LARNACA = 'hybrid-profile-larnaca';
 const PROFILE_PAPHOS = 'hybrid-profile-paphos';
@@ -372,6 +374,11 @@ async function requestSafetySnapshot(page: Page) {
 }
 
 test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+    await provideOfflinePublicAssets(page);
+  });
+
   test('threshold vehicle uses explicit deposit claims and compact coupon/referral tools responsively', async ({ page }) => {
     await seedThresholdHybrid(page);
     await page.goto('/car.html?lang=en', { waitUntil: 'domcontentloaded' });
@@ -410,8 +417,13 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     await expect(referral.locator('summary')).toHaveText('I have a referral code');
 
     await page.locator('#carHomeModal .modal-close').click();
+    await expect(referral).toHaveCount(0);
+    // The clear button clears the form field. Start the next interaction without the saved referral.
+    await page.evaluate(() => (window as any).CE_REFERRAL_BOOTSTRAP.clearReferralCode());
     await page.locator(`[data-select-car-offer-id="${THRESHOLD_OFFER}"]`).click();
     const reopenedReferral = page.locator('[data-car-optional-panel="referral"]');
+    await expect(reopenedReferral).not.toHaveAttribute('open', '');
+    await expect(page.locator('#res_referral_code')).toHaveValue('');
     await reopenedReferral.locator('summary').click();
     await page.locator('#res_referral_code').fill('REOPENED');
     await page.locator('#res_referral_code').blur();
@@ -774,7 +786,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     await expect(page.locator('#res_return_location')).toHaveValue('paphos');
     await expect(page.locator('.ce-car-home-hero-price')).toContainText('100.00');
     await expect(page.locator('#res_insurance')).toHaveAttribute('data-ce-reservation-bound', '1');
-    await page.locator('#res_insurance').check();
+    await setRentalSwitch(page, 'res_insurance', true);
     await expect.poll(async () => page.evaluate(() => (window as any).CE_CAR_PRICE_QUOTE)).toEqual(expect.objectContaining({
       base_total: 168,
       breakdown: expect.objectContaining({ pickupFee: 0, returnFee: 0, insuranceCost: 68 }),

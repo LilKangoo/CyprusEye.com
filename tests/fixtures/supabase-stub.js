@@ -316,6 +316,14 @@ function getAdminUserDetails(params = {}) {
   };
 }
 
+function createStubSession(user) {
+  return {
+    access_token: 'playwright-offline-session',
+    token_type: 'bearer',
+    user,
+  };
+}
+
 function getCurrentUser() {
   return state.currentSession?.user ?? null;
 }
@@ -949,15 +957,13 @@ export function createClient() {
         if (!user) {
           return { data: null, error: { message: 'Invalid verification code' } };
         }
-        state.currentSession = {
-          user: {
-            id: user.id,
-            email: user.email,
-            confirmed_at: user.confirmed_at || new Date().toISOString(),
-            email_confirmed_at: user.confirmed_at || new Date().toISOString(),
-            user_metadata: { ...(user.metadata || {}) },
-          },
-        };
+        state.currentSession = createStubSession({
+          id: user.id,
+          email: user.email,
+          confirmed_at: user.confirmed_at || new Date().toISOString(),
+          email_confirmed_at: user.confirmed_at || new Date().toISOString(),
+          user_metadata: { ...(user.metadata || {}) },
+        });
         broadcast('SIGNED_IN');
         persistState();
         return { data: { session: state.currentSession }, error: null };
@@ -967,15 +973,13 @@ export function createClient() {
         if (!user || (password && user.password && user.password !== password)) {
           return { data: null, error: { message: 'Invalid login credentials' } };
         }
-        state.currentSession = {
-          user: {
-            id: user.id,
-            email: user.email,
-            confirmed_at: user.confirmed_at || null,
-            email_confirmed_at: user.confirmed_at || null,
-            user_metadata: { ...(user.metadata || {}) },
-          },
-        };
+        state.currentSession = createStubSession({
+          id: user.id,
+          email: user.email,
+          confirmed_at: user.confirmed_at || null,
+          email_confirmed_at: user.confirmed_at || null,
+          user_metadata: { ...(user.metadata || {}) },
+        });
         ensureProfile(user.id, { email: user.email });
         broadcast('SIGNED_IN');
         persistState();
@@ -1266,15 +1270,13 @@ stubApi.setSession = function setSession(user) {
   const existing = user.email ? resolveUserByEmail(user.email) : null;
   const metadata =
     (user && typeof user.user_metadata === 'object' && user.user_metadata) || existing?.metadata || {};
-  state.currentSession = {
-    user: {
-      id: user.id,
-      email: user.email,
-      confirmed_at: user.confirmed_at ?? existing?.confirmed_at ?? null,
-      email_confirmed_at: user.email_confirmed_at ?? user.confirmed_at ?? existing?.confirmed_at ?? null,
-      user_metadata: { ...metadata },
-    },
-  };
+  state.currentSession = createStubSession({
+    id: user.id,
+    email: user.email,
+    confirmed_at: user.confirmed_at ?? existing?.confirmed_at ?? null,
+    email_confirmed_at: user.email_confirmed_at ?? user.confirmed_at ?? existing?.confirmed_at ?? null,
+    user_metadata: { ...metadata },
+  });
   persistState();
 };
 stubApi.seedTable = function seedTable(table, rows) {

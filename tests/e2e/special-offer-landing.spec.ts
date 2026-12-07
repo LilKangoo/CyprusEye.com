@@ -10,6 +10,7 @@ const PUBLIC_OPTIONS_FORM_OFFER_ID = '7f50b732-9c87-402a-b0b1-afbd7a34e401';
 const PUBLIC_SUBMIT_FORM_OFFER_ID = '8d89c4c9-c0de-4d6e-9a18-0ad8d376e3a4';
 
 async function prepareSpecialOfferLandingStub(page: Page, options: { adminSession?: boolean; participantSession?: boolean; unconfirmedSession?: boolean; rpcError?: string; rpcReference?: string; existingEntryStatus?: string; existingCorrectionCount?: number; insertEntryOnSubmit?: boolean } = {}) {
+  await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
   await page.addInitScript(({ adminId, draftOfferId, publicOfferId, publicEmptyFormOfferId, publicOptionsFormOfferId, publicSubmitFormOfferId, adminSession, participantSession, unconfirmedSession, rpcError, rpcReference, existingEntryStatus, existingCorrectionCount, insertEntryOnSubmit }) => {
     (window as any).__supabaseStub = {
       ...(window as any).__supabaseStub,

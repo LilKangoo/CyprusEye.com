@@ -57,7 +57,7 @@
   <script src="/admin/hotels-v2-workspace-core.js?v=20260922_2"></script>
   <script src="/admin/hotels-v2-workspace-repository.js?v=20260922_1"></script>
   <script src="/admin/hotels-v2-workspace.js?v=20260922_1"></script>
-  <script type="module" src="/admin/admin.js?v=20260821_1"></script>
+  <script type="module" src="/admin/admin.js?v=20261206_shop_filters"></script>
   <script src="/admin/admin-pwa.js?v=20260221_4" defer></script>
 </head>
 <body data-admin-panel="true">
@@ -5875,13 +5875,13 @@
             </div>
             <div class="admin-card-body">
               <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-                <input type="text" id="shopCategorySearch" placeholder="Szukaj kategorii..." class="form-control" style="flex: 1;" oninput="renderShopCategories()">
-                <select id="shopCategoryStatusFilter" class="form-control" style="width: 150px;" onchange="renderShopCategories()">
+                <input type="text" id="shopCategorySearch" placeholder="Szukaj kategorii..." class="form-control" style="flex: 1;">
+                <select id="shopCategoryStatusFilter" class="form-control" style="width: 150px;">
                   <option value="all">Wszystkie</option>
                   <option value="active">Aktywne</option>
                   <option value="inactive">Nieaktywne</option>
                 </select>
-                <select id="shopCategoryParentFilter" class="form-control" style="width: 180px;" onchange="renderShopCategories()">
+                <select id="shopCategoryParentFilter" class="form-control" style="width: 180px;">
                   <option value="all">Wszystkie poziomy</option>
                   <option value="root">Tylko główne</option>
                   <option value="child">Tylko podkategorie</option>
@@ -5922,8 +5922,8 @@
             </div>
             <div class="admin-card-body">
               <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-                <input type="text" id="shopVendorSearch" placeholder="Szukaj dostawcy..." class="form-control" style="flex: 1;" oninput="renderShopVendors()">
-                <select id="shopVendorStatusFilter" class="form-control" style="width: 150px;" onchange="renderShopVendors()">
+                <input type="text" id="shopVendorSearch" placeholder="Szukaj dostawcy..." class="form-control" style="flex: 1;">
+                <select id="shopVendorStatusFilter" class="form-control" style="width: 150px;">
                   <option value="all">Wszystkie</option>
                   <option value="active">Aktywni</option>
                   <option value="inactive">Nieaktywni</option>
@@ -5965,14 +5965,14 @@
             </div>
             <div class="admin-card-body">
               <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-                <input type="text" id="shopDiscountSearch" placeholder="Szukaj kodu..." class="form-control" style="flex: 1;" oninput="renderShopDiscounts()">
-                <select id="shopDiscountTypeFilter" class="form-control" style="width: 150px;" onchange="renderShopDiscounts()">
+                <input type="text" id="shopDiscountSearch" placeholder="Szukaj kodu..." class="form-control" style="flex: 1;">
+                <select id="shopDiscountTypeFilter" class="form-control" style="width: 150px;">
                   <option value="all">Wszystkie typy</option>
                   <option value="percentage">Procentowe</option>
                   <option value="fixed">Kwotowe</option>
                   <option value="free_shipping">Darmowa wysyłka</option>
                 </select>
-                <select id="shopDiscountStatusFilter" class="form-control" style="width: 150px;" onchange="renderShopDiscounts()">
+                <select id="shopDiscountStatusFilter" class="form-control" style="width: 150px;">
                   <option value="all">Wszystkie</option>
                   <option value="active">Aktywne</option>
                   <option value="expired">Wygasłe</option>

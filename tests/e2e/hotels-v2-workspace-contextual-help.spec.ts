@@ -22,7 +22,7 @@ const SECTION_TOPICS: Record<string, string> = {
 
 async function installPartnerHarness(
   page: Page,
-  options: { language?: 'en' | 'pl' | 'he'; viewport?: { width: number; height: number } } = {},
+  options: { language?: 'en' | 'pl' | 'he'; viewport?: { width: number; height: number }; emptyBookings?: boolean } = {},
 ): Promise<void> {
   const language = options.language || 'en';
   await page.setViewportSize(options.viewport || { width: 1280, height: 900 });
@@ -33,10 +33,10 @@ async function installPartnerHarness(
   </body></html>`);
   await page.addStyleTag({ path: path.join(process.cwd(), 'admin/admin.css') });
   await page.addStyleTag({ path: path.join(process.cwd(), 'partners/hotels-v2-workspace.css') });
-  await page.evaluate(({ hotelId, bookingId, upperRoomId, groundRoomId, token }) => {
+  await page.addScriptTag({ path: path.join(process.cwd(), 'admin/hotels-v2-workspace-core.js') });
+  await page.addScriptTag({ path: path.join(process.cwd(), 'js/hotels-v2-partner-workspace-core.js') });
+  await page.evaluate(({ hotelId, bookingId, upperRoomId, groundRoomId, token, emptyBookings }) => {
     const root = window as any;
-    const localized = (value: Record<string, string> | null | undefined, language: string, fallback = '') =>
-      value?.[language] || value?.en || value?.pl || value?.he || fallback;
     const capabilities = {
       edit_property_content: true,
       edit_property_photos: false,
@@ -75,7 +75,12 @@ async function installPartnerHarness(
         photos: [],
       },
       property_draft: { exists: false, content: {}, photos: {} },
-      rooms: [],
+      rooms: [{
+        id: upperRoomId, hotel_id: hotelId, code: 'upper', name_i18n: { en: 'Upper Room' },
+        description_i18n: { en: 'Room visible to the assigned partner' },
+        status: 'active', gallery: [], amenities: [], bed_configuration: [], max_occupancy: 4,
+        base_inventory_count: 1, inventory_mode: 'pooled',
+      }],
       pricing: {
         snapshot_token: token,
         currency: 'EUR',
@@ -89,7 +94,11 @@ async function installPartnerHarness(
         commission_policy: null,
         mutation_blocked_reasons: [],
       },
-      availability: { from: '2026-08-31', to: '2026-09-30', snapshot_token: token },
+      feature_flags: {
+        hotel_rooms_v2_enabled: true, hotel_external_sync_enabled: false,
+        hotel_instant_booking_enabled: false, hotel_stripe_connect_enabled: false,
+      },
+      availability: { from: '2026-08-31', to: '2026-09-30', snapshot_token: token, rooms: [], cells: [] },
       sections: {
         overview: visibleSection,
         property_content: visibleSection,
@@ -112,8 +121,8 @@ async function installPartnerHarness(
         full_booking_management: true,
         full_payment_management: false,
       },
-      summary: { total_bookings: 1, upcoming_bookings: 1, current_recent_bookings: 0 },
-      bookings: [{
+      summary: { total_bookings: emptyBookings ? 0 : 1, upcoming_bookings: emptyBookings ? 0 : 1, current_recent_bookings: 0 },
+      bookings: emptyBookings ? [] : [{
         booking_id: bookingId,
         reference: 'CE-7A-2042',
         arrival_date: '2026-09-12',
@@ -139,19 +148,6 @@ async function installPartnerHarness(
     root.__workspaceCalls = [];
     root.__bookingManagementEvents = 0;
     root.addEventListener('ce:partner-hotel-bookings', () => { root.__bookingManagementEvents += 1; });
-    root.HotelsV2PartnerWorkspaceCore = {
-      CAPABILITIES: [],
-      CONTRACTS: {},
-      requireCanonicalUuid(value: string, label: string) {
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || '')) throw new Error(`Invalid ${label}`);
-        return value;
-      },
-      localized,
-      compactI18n(value: Record<string, string>) { return value; },
-      isSevenArchesReviewedPricingWorkspace() { return false; },
-      sevenArchesReviewedPricingTargets() { return null; },
-      hasSevenArchesReviewedPricingIdentity() { return false; },
-    };
     root.HotelsV2PartnerWorkspaceRepository = {
       async getWorkspace() { root.__workspaceCalls.push('getWorkspace'); return workspace; },
       async getBookingsPaymentsPresentation() {
@@ -161,7 +157,7 @@ async function installPartnerHarness(
       clearReviewedPlans() { root.__workspaceCalls.push('clearReviewedPlans'); },
     };
     root.HotelsV2PartnerMedia = null;
-  }, { hotelId: HOTEL_ID, bookingId: BOOKING_ID, upperRoomId: UPPER_ROOM_ID, groundRoomId: GROUND_ROOM_ID, token: TOKEN });
+  }, { hotelId: HOTEL_ID, bookingId: BOOKING_ID, upperRoomId: UPPER_ROOM_ID, groundRoomId: GROUND_ROOM_ID, token: TOKEN, emptyBookings: options.emptyBookings === true });
   await page.addScriptTag({ path: path.join(process.cwd(), 'js/hotels-v2-workspace-help.js') });
   await page.addScriptTag({ path: path.join(process.cwd(), 'js/hotels-v2-partner-workspace.js') });
   await page.locator('#workspaceOpener').focus();
@@ -177,7 +173,7 @@ function visibleHelpDialog(page: Page) {
 }
 
 test('Partner renders exactly one section help trigger per main section and one shared accessible help surface', async ({ page }) => {
-  await installPartnerHarness(page);
+  await installPartnerHarness(page, { emptyBookings: true });
 
   for (const [section, topic] of Object.entries(SECTION_TOPICS)) {
     const triggers = page.locator(`[data-phw-panel="${section}"] [data-hv2-section-help]`);
@@ -188,8 +184,11 @@ test('Partner renders exactly one section help trigger per main section and one 
     await expect(triggers).toHaveAttribute('aria-controls', /.+/);
     await expect(triggers).toHaveAttribute('aria-label', /.+/);
   }
-  for (const topic of ['controls.property', 'controls.rooms', 'controls.pricing', 'controls.calendar', 'controls.bookings', 'controls.payments']) {
-    await expect(page.locator(`[data-hv2-help-topic="${topic}"]:not([data-hv2-section-help])`)).toHaveCount(1);
+  for (const topic of ['property', 'rooms', 'bookings', 'payments']) {
+    await expect(page.locator(`[data-hv2-help-topic="controls.${topic}"]:not([data-hv2-section-help])`)).toHaveCount(1);
+  }
+  for (const topic of ['pricing', 'calendar']) {
+    await expect(page.locator(`[data-hv2-help-topic="controls.${topic}"]`)).toHaveCount(0);
   }
 
   const overview = page.locator('[data-hv2-help-topic="section.overview"]');
@@ -215,7 +214,7 @@ test('Partner renders exactly one section help trigger per main section and one 
   await expect(visibleHelpDialog(page)).toBeHidden();
   await expect(overview).toBeFocused();
 
-  await page.locator('[data-phw-section="rooms"]').click();
+  await page.locator('.phw-sidebar [data-phw-section="rooms"]').click();
   const rooms = page.locator('[data-hv2-help-topic="section.rooms"]');
   const roomControls = page.locator('[data-hv2-help-topic="controls.rooms"]');
   await rooms.click();
@@ -227,6 +226,7 @@ test('Partner renders exactly one section help trigger per main section and one 
   await page.keyboard.press('Escape');
   await expect(roomControls).toBeFocused();
 
+  await page.locator('.phw-workspace-notes > summary').click();
   await expect(page.locator('[data-phw-lifecycle]')).toBeVisible();
   await expect(page.locator('[data-phw-lifecycle]')).not.toHaveText('');
   await expect(page.locator('[data-phw-status]')).toHaveText('');
@@ -235,7 +235,8 @@ test('Partner renders exactly one section help trigger per main section and one 
 test('mobile Hebrew help is RTL, scrollable, closable and restores focus', async ({ page }) => {
   await installPartnerHarness(page, { language: 'he', viewport: { width: 390, height: 520 } });
   await expect(page.locator('#partnerHotelWorkspaceView')).toHaveAttribute('dir', 'rtl');
-  await page.locator('[data-phw-section="bookings"]').click();
+  await page.locator('[data-phw-more]').click();
+  await page.locator('[data-phw-drawer][open] [data-phw-section="bookings"]').click();
   const trigger = page.locator('[data-hv2-help-topic="section.bookings"]');
   await trigger.focus();
   await page.keyboard.press('Space');
@@ -251,18 +252,19 @@ test('mobile Hebrew help is RTL, scrollable, closable and restores focus', async
     return {
       width: node.getBoundingClientRect().width,
       viewport: window.innerWidth,
+      height: window.innerHeight,
       bodyOverflowY: bodyStyle?.overflowY,
-      maxHeight: style.maxHeight,
+      maxHeight: Number.parseFloat(style.maxHeight),
       borderRadius: style.borderRadius,
-      scrollHeight: node.scrollHeight,
-      clientHeight: node.clientHeight,
+      scrollHeight: body?.scrollHeight ?? 0,
+      clientHeight: body?.clientHeight ?? 0,
     };
   });
-  expect(mobileGeometry.width).toBeGreaterThanOrEqual(mobileGeometry.viewport - 2);
-  expect(mobileGeometry.width).toBeLessThanOrEqual(mobileGeometry.viewport);
+  expect(mobileGeometry.width).toBe(mobileGeometry.viewport - 24);
   expect(mobileGeometry.bodyOverflowY).toBe('auto');
-  expect(mobileGeometry.maxHeight).not.toBe('none');
-  expect(mobileGeometry.borderRadius).toContain('18px');
+  expect(mobileGeometry.maxHeight).toBe(mobileGeometry.height - 32);
+  expect(mobileGeometry.borderRadius).toBe('18px');
+  expect(mobileGeometry.scrollHeight).toBeGreaterThan(mobileGeometry.clientHeight);
   await dialog.locator('[data-hv2-help-close]').click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -270,7 +272,7 @@ test('mobile Hebrew help is RTL, scrollable, closable and restores focus', async
 
 test('Bookings and Payments render only server values, exact multi-Room allocation and secure existing-flow CTAs', async ({ page }) => {
   await installPartnerHarness(page);
-  await page.locator('[data-phw-section="bookings"]').click();
+  await page.locator('.phw-sidebar [data-phw-section="bookings"]').click();
   const bookings = page.locator('[data-phw-panel="bookings"]');
   await expect(bookings).toBeVisible();
   await expect(bookings).toContainText('CE-7A-2042');
@@ -279,7 +281,9 @@ test('Bookings and Payments render only server values, exact multi-Room allocati
   await expect(bookings).toContainText('6');
   await expect(bookings).toContainText(/€720\.00|EUR\s*720/);
   await expect(bookings.locator('[data-booking-id]')).toHaveCount(1);
-  await expect(bookings.locator('input')).toHaveCount(0);
+  await expect(bookings.locator('input')).toHaveCount(3);
+  await expect(bookings.locator('[data-phw-booking-search]')).toHaveAttribute('type', 'search');
+  await expect(bookings.locator('[data-phw-history-form] input[type="date"]')).toHaveCount(2);
   await expect(page.locator('body')).not.toContainText('Foreign Hotel');
 
   const bookingCta = bookings.locator('[data-phw-existing-flow="bookings"]');
@@ -293,7 +297,7 @@ test('Bookings and Payments render only server values, exact multi-Room allocati
     partnerId,
     assignment: { assignment_id: assignmentId, hotel_id: hotelId, slug: 'reviewed-hotel', name_i18n: { en: 'Reviewed Hotel' } },
   }), { partnerId: PARTNER_ID, assignmentId: ASSIGNMENT_ID, hotelId: HOTEL_ID });
-  await page.locator('[data-phw-section="payments"]').click();
+  await page.locator('.phw-sidebar [data-phw-section="payments"]').click();
   const payments = page.locator('[data-phw-panel="payments"]');
   await expect(payments).toBeVisible();
   for (const exact of ['200', '520', '60', '660']) await expect(payments).toContainText(exact);
