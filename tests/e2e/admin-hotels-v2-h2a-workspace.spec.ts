@@ -3195,13 +3195,20 @@ test('H3.1P reviews exact legacy pricing parity, rebases one stale save, and sta
   await page.locator('#hotelWorkspaceActivePanel [data-edit-h3-configuration]').click();
   const reviewedSetup = page.locator('#hotelH3ConfigurationForm');
   await expect(reviewedSetup).toContainText('Pricing occupancy is reviewed and locked.');
-  const reviewedFiveGuestPricing = reviewedSetup.locator(
-    '[data-rule-code="guests-5-bundle"] [data-h3-room-pricing-guests]',
-  );
-  await expect(reviewedFiveGuestPricing).toHaveCount(2);
-  await expect(reviewedFiveGuestPricing.nth(0)).toHaveValue('2');
-  await expect(reviewedFiveGuestPricing.nth(1)).toHaveValue('2');
-  await expect(reviewedFiveGuestPricing.nth(0)).toHaveAttribute('readonly', '');
+  // ADMIN-C owns allocation writes; Booking setup now renders an inert
+  // summary rather than the historical read-only input controls.
+  const allocationSummary = reviewedSetup.locator('[data-h3-allocation-rules]');
+  await expect(allocationSummary).toHaveAttribute('inert', '');
+  await expect(allocationSummary).toHaveAttribute('aria-disabled', 'true');
+  const reviewedFiveGuestPricing = allocationSummary.locator('[data-h3-allocation-summary]').filter({
+    has: page.getByText('guests-5-bundle', { exact: true }),
+  });
+  await expect(reviewedFiveGuestPricing).toHaveCount(1);
+  const items = reviewedFiveGuestPricing.locator('li');
+  await expect(items).toHaveCount(2);
+  await expect(items.filter({ hasText: 'Upper Floor Apartment' })).toContainText('physical 3 · priced 2');
+  await expect(items.filter({ hasText: 'Ground Floor Apartment' })).toContainText('physical 2 · priced 2');
+  await expect(allocationSummary.locator('input, select, textarea, button, [contenteditable="true"]')).toHaveCount(0);
 });
 
 test('ADMIN-A post-H3.1P apartment galleries support repeat edits, no-op saves, and explicit same-field conflict review', async ({ page }) => {
