@@ -20,6 +20,23 @@ async function setup(page: Page, absent = false, stage40 = false) {
         return { data: structuredClone(dto), error: null };
       }
 
+      if (stage40 && name === 'hotel_v2_partner_get_room_photo_review_stage41') {
+        return {data:{room_id:args.p_room_id,pending:w.__roomProposal41 || null,latest_status:w.__roomProposal41 ? 'pending_admin_review' : null,uploads:['/images/recovered-logo.webp','/images/discard-me.webp']},error:null};
+      }
+      if (stage40 && name === 'hotel_v2_partner_preview_room_photos_stage41') {
+        const d=args.p_draft, room=dto.rooms.find((r:any)=>r.id===d.intent.id);
+        const original=Object.fromEntries(['id','hotel_id','code','name_i18n','description_i18n','gallery','capacity_adults','capacity_children','max_occupancy','bed_configuration','bathrooms','size_sqm','amenities','inventory_mode','base_inventory_count','status','sort_order','floor_label_i18n','version','updated_at'].map(k=>[k,room[k]]));
+        const op={entity:'room_photos',action:'update',id:room.id,expected_version:room.version,expected_original:original,payload:d.intent.payload,reason:d.intent.reason};
+        const plan={contract_version:'hotels_v2_h3_2b_content_plan_v1',review_id:'88888888-8888-4888-8888-888888888888',partner_id:dto.partner.id,hotel_id:dto.hotel_id,assignment_id:dto.assignment.id,permission_version:dto.assignment.permission_version,access_snapshot_token:dto.assignment.access_snapshot_token,domain_snapshot_token:dto.content_snapshot_token,reviewed_at:'2026-09-22T12:00:00Z',expires_at:'2026-09-22T12:30:00Z',plan_fingerprint:'c'.repeat(64),operations:[op]};
+        w.__roomPlan41=plan;
+        return {data:{contract_version:'hotels_v2_h3_2b_content_preview_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,changed:true,blocking_reasons:[],impacts:[{entity:'room_photos',action:'update',id:room.id,changed:true,fields:['gallery'],before:{gallery:room.gallery},after:op.payload,affected_room_type_ids:[room.id],affected_room_rate_ids:[],from:null,to:null}],reviewed_plan:plan},error:null};
+      }
+      if (stage40 && name === 'hotel_v2_partner_apply_room_photos_stage41') {
+        const plan=args.p_reviewed_plan,op=plan.operations[0];
+        if(JSON.stringify(plan)!==JSON.stringify(w.__roomPlan41)) throw new Error('Review differs from exact preview');
+        w.__roomProposal41={id:plan.review_id,gallery:op.payload.gallery,reason:op.reason,created_at:'2026-09-22T12:01:00Z'};
+        return {data:{contract_version:'hotels_v2_h3_2b_content_apply_result_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,correlation_id:args.p_correlation_id,idempotency_key:args.p_idempotency_key,replayed:false,changed:true,activity:[{id:'99999999-9999-4999-8999-999999999999',hotel_id:dto.hotel_id,entity_type:'room_type',entity_id:op.id,action:'update',actor_type:'partner',source:'hotels_v2_h3_2b_partner_workspace',correlation_id:args.p_correlation_id,created_at:'2026-09-22T12:01:00Z'}],workspace:null},error:null};
+      }
       if (stage40 && name === 'hotel_v2_partner_preview_content_plan_stage40') {
         const draft = args.p_draft, p = dto.property, fields = Object.keys(draft.intent.payload).sort();
         const id = '77777777-7777-4777-8777-777777777777';
@@ -29,7 +46,7 @@ async function setup(page: Page, absent = false, stage40 = false) {
         w.__plan40=plan;
         return {data:{contract_version:'hotels_v2_h3_2b_content_preview_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,changed:true,blocking_reasons:[],impacts:[{entity:draft.intent.entity,action:'update',id,changed:true,fields,before,after,affected_room_type_ids:[],affected_room_rate_ids:[],from:null,to:null}],reviewed_plan:plan},error:null};
       }
-      if (stage40 && name === 'hotel_v2_partner_apply_content_plan_stage40') {
+      if (stage40 && name === 'hotel_v2_partner_apply_property_notice_stage41') {
         const plan=args.p_reviewed_plan, op=plan.operations[0];
         if(JSON.stringify(plan)!==JSON.stringify(w.__plan40)) throw new Error('Review differs from exact preview');
         const keys=['title_i18n','description_i18n','city','address_line','district','postal_code','country','latitude','longitude','google_maps_url','amenities','check_in_from','check_out_until'];
@@ -103,6 +120,34 @@ for (const width of [1440,390]) test(`Stage40 converted Property Review and Save
   await expect(page.locator('#partnerHotelWorkspaceView')).toContainText('Pending Admin review');
   const state=await page.evaluate(()=>{const w=window as any;return {calls:w.__calls492,city:w.__dto492.property.city,proposal:w.__dto492.property_draft.content.city};});
   expect(state.city).toBe('Lefkara');expect(state.proposal).toBe('Stage40 browser proposal');
-  expect(state.calls.filter((n:string)=>/partner_(?:preview|apply)_content_plan/.test(n))).toEqual(['hotel_v2_partner_preview_content_plan_stage40','hotel_v2_partner_apply_content_plan_stage40']);
+  expect(state.calls.filter((n:string)=>/partner_(?:preview_content_plan|apply_property_notice)/.test(n))).toEqual(['hotel_v2_partner_preview_content_plan_stage40','hotel_v2_partner_apply_property_notice_stage41']);
   expect(errors).toEqual([]);
+});
+
+test('Stage41 room gallery recovers upload, removes wrong selection and submits privately', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});await setup(page,false,true);
+  await page.locator('.phw-sidebar [data-phw-section="rooms"]:visible').first().click();
+  const room=dto.rooms[1];
+  await page.locator(`[data-phw-room-edit="photos"][data-room-id="${room.id}"]`).click();
+  const form=page.locator('[data-phw-room-form="photos"]');
+  await expect(form).toBeVisible();
+  const logo=form.locator('input[name="gallery"][value="/images/recovered-logo.webp"]');
+  const wrong=form.locator('input[name="gallery"][value="/images/discard-me.webp"]');
+  await logo.check();await wrong.check();
+  // Playwright's has locator is relative to each card, not to the outer form.
+  const wrongCard=form.locator('[data-phw-photo-card]').filter({has:page.locator('input[name="gallery"][value="/images/discard-me.webp"]')});
+  await expect(wrongCard).toHaveCount(1);
+  await wrongCard.locator('[data-phw-remove-photo]').click();
+  await expect(wrong).toHaveCount(0);
+  await form.locator('input[name="reason"]').fill('Add recovered logo');
+  await form.getByRole('button',{name:'Review',exact:true}).click();
+  const dialog=page.locator('#partnerHotelWorkspaceReview');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Send to Admin for approval'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#partnerHotelWorkspaceView')).toContainText('Pending Admin review');
+  const state=await page.evaluate((id:string)=>{const w=window as any;return {calls:w.__calls492,live:w.__dto492.rooms.find((r:any)=>r.id===id).gallery,proposal:w.__roomProposal41.gallery};},room.id);
+  expect(state.live).toEqual(room.gallery);
+  expect(state.proposal).toEqual([...room.gallery,'/images/recovered-logo.webp']);
+  expect(state.calls.filter((n:string)=>/partner_(?:preview|apply)_/.test(n))).toEqual(['hotel_v2_partner_preview_room_photos_stage41','hotel_v2_partner_apply_room_photos_stage41']);
 });

@@ -1,4 +1,4 @@
-const PARTNERS_SW_URL = '/partners/sw.js?v=20260825_1';
+const PARTNERS_SW_URL = '/partners/sw.js?v=20261207_stage41_gallery';
 
 let deferredPrompt = null;
 let notifyInstallUi = null;

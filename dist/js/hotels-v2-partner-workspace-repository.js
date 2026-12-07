@@ -14,6 +14,10 @@
     previewContentStage40: 'hotel_v2_partner_preview_content_plan_stage40',
     applyContent: 'hotel_v2_partner_apply_content_plan',
     applyContentStage40: 'hotel_v2_partner_apply_content_plan_stage40',
+    previewRoomPhotosStage41: 'hotel_v2_partner_preview_room_photos_stage41',
+    applyRoomPhotosStage41: 'hotel_v2_partner_apply_room_photos_stage41',
+    applyPropertyNoticeStage41: 'hotel_v2_partner_apply_property_notice_stage41',
+    getRoomPhotoReviewStage41: 'hotel_v2_partner_get_room_photo_review_stage41',
     previewPricing: 'hotel_v2_partner_preview_pricing_plan',
     applyPricing: 'hotel_v2_partner_apply_pricing_plan',
     previewSevenArchesPricingProposal: 'hotel_v2_partner_preview_seven_arches_pricing_proposal',
@@ -255,7 +259,8 @@
     const current = currentWorkspaces.get(`${cleanDraft.partner_id}:${cleanDraft.hotel_id}`);
     if (!current) throw new Error('Load the exact Partner Hotel workspace before Review.');
     const exactProperty = domain === 'content' && cleanDraft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['property_content', 'property_photos'].includes(cleanDraft.intent?.entity);
-    const value = await call(exactProperty ? RPC.previewContentStage40 : names[domain], { p_draft: cleanDraft }, domain);
+    const roomPhotos = domain === 'content' && cleanDraft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && cleanDraft.intent?.entity === 'room_photos';
+    const value = await call(roomPhotos ? RPC.previewRoomPhotosStage41 : exactProperty ? RPC.previewContentStage40 : names[domain], { p_draft: cleanDraft }, domain);
     const result = Core.validatePlanPreview(domain, value, cleanDraft, current);
     const plan = result.reviewed_plan;
     if (result.changed) {
@@ -288,7 +293,8 @@
     let value;
     try {
       const exactProperty = domain === 'content' && plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['property_content', 'property_photos'].includes(plan.operations?.[0]?.entity);
-      value = await call(exactProperty ? RPC.applyContentStage40 : names[domain], {
+      const roomPhotos = domain === 'content' && plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && plan.operations?.[0]?.entity === 'room_photos';
+      value = await call(roomPhotos ? RPC.applyRoomPhotosStage41 : exactProperty ? RPC.applyPropertyNoticeStage41 : names[domain], {
         p_reviewed_plan: plan,
         p_correlation_id: correlation,
         p_idempotency_key: idempotency,
@@ -660,9 +666,23 @@
     reviewedSevenArchesPricingPlans.clear();
   }
 
+  async function getRoomPhotoReview(partnerId, hotelId, roomId) {
+    const partner = exactUuid(partnerId, 'partner_id');
+    const hotel = exactUuid(hotelId, 'hotel_id');
+    const room = exactUuid(roomId, 'room_id');
+    if (hotel !== Core.PUBLISHED_ARCHITECTURE_TARGET) throw new Error('Room gallery review is not available for this property.');
+    const value = await call(RPC.getRoomPhotoReviewStage41, { p_partner_id: partner, p_hotel_id: hotel, p_room_id: room }, 'content');
+    const strings = items => Array.isArray(items) && items.length <= 250 && items.every(v => typeof v === 'string' && v.length <= 4096);
+    if (!value || value.room_id !== room || !strings(value.uploads)
+      || (value.pending !== null && (!value.pending || !exactUuid(value.pending.id, 'proposal_id') || !strings(value.pending.gallery) || typeof value.pending.reason !== 'string'))
+      || ![null, 'pending_admin_review', 'accepted', 'rejected'].includes(value.latest_status)) throw new Error('Invalid room gallery review response.');
+    return value;
+  }
+
   return Object.freeze({
     RPC,
     getWorkspace,
+    getRoomPhotoReview,
     getBookingsPaymentsPresentation,
     getBookingHistory,
     getRequestOnlyCapability114497,
