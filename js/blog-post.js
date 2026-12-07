@@ -1242,19 +1242,26 @@ function setErrorState(message, tone = 'error') {
   }
 }
 
+let ctaRenderGeneration = 0;
+
 async function renderCtas(post) {
   const section = $('#blogCtaSection');
   const grid = $('#blogCtaGrid');
   if (!section || !grid) return;
 
-  const preloaded = safeArray(post?.resolvedCtaServices).filter((card) => String(card?.language || '').trim() === state.language);
+  const generation = ++ctaRenderGeneration;
+  const language = state.language;
+  // Do not expose links from the previous language while resolving the new cards.
+  section.hidden = true;
+  const preloaded = safeArray(post?.resolvedCtaServices).filter((card) => String(card?.language || '').trim() === language);
   let cards = preloaded;
   if (cards.length < safeArray(post?.ctaServices).length) {
-    const resolved = await resolveBlogCtaServices(supabase, post.ctaServices, state.language);
+    const resolved = await resolveBlogCtaServices(supabase, post.ctaServices, language);
     if (resolved.length >= cards.length) {
       cards = resolved;
     }
   }
+  if (generation !== ctaRenderGeneration || state.language !== language || state.post !== post) return;
   if (!cards.length) {
     section.hidden = true;
     grid.innerHTML = '';

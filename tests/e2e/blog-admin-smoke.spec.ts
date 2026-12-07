@@ -350,6 +350,7 @@ test.describe('Blog smoke', () => {
     await expect(page.locator('#blogCtaGrid .blog-cta-card')).toHaveCount(3);
     const poiCtaLink = page.locator('#blogCtaGrid .blog-cta-card a[href*="/community.html?poi=poi-1"]').first();
     await expect(poiCtaLink).toHaveCount(1);
+    await expect(poiCtaLink).toHaveAttribute('href', '/community.html?poi=poi-1&lang=en');
     await expect(page.locator('#blogRelatedSection')).toBeVisible();
     await expect(page.locator('#blogRelatedGrid .blog-card')).toHaveCount(3);
 
@@ -360,6 +361,8 @@ test.describe('Blog smoke', () => {
     await expect(page.locator('#blogPostTitle')).toContainText('Przewodnik Cypr 1');
     await expect(page).toHaveURL(/lang=pl/);
     await expect(page.locator('#blogBackLink')).toHaveAttribute('href', '/blog?lang=pl');
+    await expect(poiCtaLink).toHaveAttribute('href', '/community.html?poi=poi-1&lang=pl');
+    await expect(poiCtaLink).toBeVisible();
 
     await poiCtaLink.click();
     await expect(page).toHaveURL(/\/community\.html\?poi=poi-1&lang=pl/);

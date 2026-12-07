@@ -16448,8 +16448,8 @@ body.car-multicity-modal-open {
   .hotel-workspace-header__status { justify-content:flex-start; }
   .hotel-bed-row { grid-template-columns:1fr 90px; }
   .hotel-bed-other { grid-column:1/-1; }
-  .hotel-workspace-modal { padding:0; }
-  .hotel-workspace-modal__dialog,.hotel-workspace-modal--wide .hotel-workspace-modal__dialog { width:100vw; height:100dvh; max-height:100dvh; border-radius:0; }
+  .hotel-workspace-modal { padding:0; grid-template-columns:minmax(0,1fr); }
+  .hotel-workspace-modal__dialog,.hotel-workspace-modal--wide .hotel-workspace-modal__dialog { width:100%; min-width:0; max-width:100%; height:100dvh; max-height:100dvh; border-radius:0; }
   .hotel-workspace-modal__body { padding:14px; }
   .hotel-workspace-modal__dialog > footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .hotel-workspace-modal__dialog > footer button { width:100%; min-width:0; }
