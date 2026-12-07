@@ -9,7 +9,7 @@ function dashboard(options: { rooms?: any[]; property?: any[]; failRooms?: boole
   const events: Record<string, () => any> = {};
   const nodes: Record<string, any> = {};
   const node = (): any => ({
-    children: [], style: {}, hidden: true, textContent: '',
+    children: [] as any[], style: {}, hidden: true, textContent: '',
     classList: { contains: () => true },
     addEventListener(name: string, cb: () => any) { events[name] = cb; },
     append(...children: any[]) { this.children.push(...children); },
