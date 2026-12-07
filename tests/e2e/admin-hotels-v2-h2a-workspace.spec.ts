@@ -10,18 +10,7 @@ const UNIT_ID = '20000000-0000-4000-8000-000000000002';
 const RATE_PLAN_ID = '20000000-0000-4000-8000-000000000003';
 const ROOM_RATE_ID = '20000000-0000-4000-8000-000000000004';
 const DUPLICATE_ROOM_ID = '20000000-0000-4000-8000-000000000005';
-const SHADOW_PREVIEW_ID = '20000000-0000-4000-8000-000000000006';
-const CALENDAR_OVERRIDE_1_ID = '20000000-0000-4000-8000-000000000007';
-const CALENDAR_OVERRIDE_2_ID = '20000000-0000-4000-8000-000000000008';
-const OCCUPANCY_TIER_ID = '20000000-0000-4000-8000-000000000009';
-const RATE_RULE_ID = '20000000-0000-4000-8000-000000000010';
 const CORRELATION_ID = '30000000-0000-4000-8000-000000000001';
-const CALENDAR_CORRELATION_ID = '30000000-0000-4000-8000-000000000002';
-const TIER_CORRELATION_ID = '30000000-0000-4000-8000-000000000003';
-const OPEN_CORRELATION_ID = '30000000-0000-4000-8000-000000000004';
-const RATE_RULE_CORRELATION_ID = '30000000-0000-4000-8000-000000000005';
-const STALE_CALENDAR_CORRELATION_ID = '30000000-0000-4000-8000-000000000006';
-const DEPARTURE_CORRELATION_ID = '30000000-0000-4000-8000-000000000007';
 const SEVEN_ARCHES_UPPER_ID = 'b4ef504f-cdeb-4e3c-a54d-932146ef4e94';
 const SEVEN_ARCHES_GROUND_ID = '825c01b7-9f82-492a-9c81-9b1d5cd7acd3';
 const SEVEN_ARCHES_RATE_PLAN_ID = '22e47a63-a630-4fb6-8f43-816f2d3fdc17';
@@ -1370,7 +1359,7 @@ test('Admin Hotel workspace exposes exact contextual help, lifecycle, Bookings a
   await expect(page.locator('#hotelWorkspaceActivePanel input[name="commission"], #hotelWorkspaceActivePanel input[name="partner_net"]')).toHaveCount(0);
 });
 
-test('H2A Property Workspace keeps one legacy property inert while Rooms, Units and Rates use reviewed exact-ID RPCs', async ({ page }) => {
+test('H2A Property Workspace keeps one legacy property inert while Rooms and Units use reviewed exact-ID RPCs and delegate pricing', async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(seedHotelsV2H2aWorkspace(), {
     adminId: ADMIN_ID,
@@ -1455,7 +1444,7 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms, Units 
   await page.locator('[data-add-room]').click();
   const roomForm = page.locator('#hotelRoomEditorForm');
   await expect(roomForm).toBeVisible();
-  await expect(roomForm.locator('input[readonly]')).toHaveValue(ROOM_ID);
+  await expect(roomForm.locator('.hotel-review-diagnostics code')).toHaveText(ROOM_ID);
   await roomForm.locator('[name="code"]').fill('deluxe-double');
   await roomForm.locator('[name="name_pl"]').fill('Pokój Deluxe');
   await roomForm.locator('[name="name_en"]').fill('Deluxe Double');
@@ -1465,7 +1454,8 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms, Units 
   await roomForm.locator('[name="capacity_children"]').fill('1');
   await roomForm.locator('[name="inventory_mode"]').selectOption('pooled');
   await roomForm.locator('[name="base_inventory_count"]').fill('4');
-  await roomForm.locator('[name="status"]').selectOption('active');
+  await expect(roomForm.locator('[name="status"]')).toHaveValue('draft');
+  await expect(roomForm.locator('[name="status"]')).toHaveAttribute('readonly', '');
   await roomForm.locator('[data-add-bed]').click();
   await roomForm.locator('[data-bed-type]').selectOption('king');
   await roomForm.locator('[data-bed-quantity]').fill('1');
@@ -1479,6 +1469,7 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms, Units 
   await roomCard.locator(`[data-edit-room="${ROOM_ID}"]`).click();
   await page.locator('#hotelRoomEditorForm [name="name_en"]').fill('Deluxe Double Updated');
   await page.locator('#hotelRoomEditorForm [name="inventory_mode"]').selectOption('unitized');
+  await page.locator('#hotelRoomEditorForm [name="status"]').selectOption('active');
   await expect(page.locator('#hotelRoomEditorForm [data-inventory-note]')).toContainText('never creates or deletes units');
   await page.locator('button[form="hotelRoomEditorForm"]').click();
   await saveReviewedChanges(page, ROOM_ID);
@@ -1519,42 +1510,14 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms, Units 
   await roomCard.locator('summary').click();
   await expect(roomCard).toContainText('disabled');
 
-  // Create and edit one reusable property Rate Plan.
-  await queueUuid(page, RATE_PLAN_ID);
-  await page.locator('[data-add-rate-plan]').click();
-  let planForm = page.locator('#hotelRatePlanEditorForm');
-  await planForm.locator('[name="code"]').fill('flexible');
-  await planForm.locator('[name="name_en"]').fill('Standard Flexible');
-  await planForm.locator('[name="name_he"]').fill('גמיש');
-  await planForm.locator('[name="is_active"]').check();
-  await page.locator('button[form="hotelRatePlanEditorForm"]').click();
-  await saveReviewedChanges(page, RATE_PLAN_ID);
-  let ratePlanCard = page.locator('.hotel-rate-plan-card').filter({ hasText: 'Standard Flexible' });
-  await expect(ratePlanCard).toHaveCount(1);
-
-  await ratePlanCard.locator(`[data-edit-rate-plan="${RATE_PLAN_ID}"]`).click();
-  planForm = page.locator('#hotelRatePlanEditorForm');
-  await planForm.locator('[name="name_en"]').fill('Flexible Breakfast');
-  await planForm.locator('[name="meal_plan_code"]').fill('breakfast');
-  await page.locator('button[form="hotelRatePlanEditorForm"]').click();
-  await saveReviewedChanges(page, RATE_PLAN_ID);
-  ratePlanCard = page.locator('.hotel-rate-plan-card').filter({ hasText: 'Flexible Breakfast' });
-  await expect(ratePlanCard).toHaveCount(1);
-
-  // Connect the same Room Type to the reusable Rate Plan as one product.
-  roomCard = page.locator(`.hotel-room-card[data-room-id="${ROOM_ID}"]`);
-  await queueUuid(page, ROOM_RATE_ID);
+  // The old Room/Rate forms were superseded by ADMIN-C. In this legacy
+  // fixture the new pricing control is absent: the route must fail closed.
   await roomCard.locator(`[data-connect-room-rate="${ROOM_ID}"]`).click();
-  const rateForm = page.locator('#hotelRoomRateEditorForm');
-  await expect(rateForm.locator('[name="room_type_id"]')).toHaveValue(ROOM_ID);
-  await expect(rateForm.locator('[name="rate_plan_id"]')).toHaveValue(RATE_PLAN_ID);
-  await rateForm.locator('[name="base_nightly_rate"]').fill('120');
-  await rateForm.locator('[name="is_active"]').check();
-  await page.locator('button[form="hotelRoomRateEditorForm"]').click();
-  await saveReviewedChanges(page, ROOM_RATE_ID);
+  await expect(page.locator('#hotelWorkspaceActivePanel')).toContainText('Pricing control unavailable');
+  await expect(page.locator('#hotelRatePlanEditorForm')).toHaveCount(0);
+  await expect(page.locator('#hotelRoomRateEditorForm')).toHaveCount(0);
+  await openRoomsTab(page);
   roomCard = page.locator(`.hotel-room-card[data-room-id="${ROOM_ID}"]`);
-  await expect(roomCard).toContainText('Flexible Breakfast');
-  await expect(roomCard).toContainText('€120.00');
 
   // Duplicate only the Room Type, then disable that exact draft copy.
   await queueUuid(page, DUPLICATE_ROOM_ID);
@@ -1663,14 +1626,9 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms, Units 
   });
   expect(audit.roomIds).toEqual(audit.expectedRoomIds);
   expect(audit.units).toEqual([{ id: UNIT_ID, room_type_id: ROOM_ID, status: 'disabled' }]);
-  expect(audit.ratePlans).toEqual([{ id: RATE_PLAN_ID, hotel_id: HOTEL_ID }]);
-  expect(audit.roomRates).toEqual([{
-    id: ROOM_RATE_ID,
-    hotel_id: HOTEL_ID,
-    room_type_id: ROOM_ID,
-    rate_plan_id: RATE_PLAN_ID,
-  }]);
-  expect(audit.applyReceipts.length).toBeGreaterThanOrEqual(10);
+  expect(audit.ratePlans).toEqual([]);
+  expect(audit.roomRates).toEqual([]);
+  expect(audit.applyReceipts.length).toBeGreaterThanOrEqual(7);
   expect(audit.applyReceipts.every((receipt: any) => receipt.plan.hotel_id === HOTEL_ID)).toBe(true);
   expect(audit.applyReceipts.flatMap((receipt: any) => receipt.plan.operations || [receipt.plan.operation]).filter(Boolean)
     .every((operation: any) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(operation.id))).toBe(true);
@@ -2086,7 +2044,7 @@ for (const fixture of [
   });
 }
 
-test('H2B Calendar edits exact dates atomically, exposes occupancy tiers, and switches to a mobile product list', async ({ page }) => {
+test('H2B Calendar fails closed without current availability control and retries only the exact range', async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(seedHotelsV2H2aWorkspace(), {
     adminId: ADMIN_ID,
@@ -2108,245 +2066,36 @@ test('H2B Calendar edits exact dates atomically, exposes occupancy tiers, and sw
     store.room_rates.push({ id: roomRateId, hotel_id: hotelId, room_type_id: roomId, rate_plan_id: ratePlanId, base_nightly_rate: 120, currency: 'EUR', is_active: true, sort_order: 10, version: 1 });
   }, { roomId: ROOM_ID, ratePlanId: RATE_PLAN_ID, roomRateId: ROOM_RATE_ID, hotelId: HOTEL_ID });
 
+  // The fixture has historical calendar handlers but not the ADMIN-D
+  // authority. The current UI must not read or write via the old handlers.
+  await page.evaluate(() => {
+    (window as any).__supabaseStub.setRpcHandler('hotel_v2_admin_get_availability_control_114490', () => ({
+      data: null, error: { code: 'PGRST202', message: 'availability successor unavailable' },
+    }));
+  });
   await page.locator('button.admin-nav-item[data-view="hotels"]').click();
   await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
   await page.locator('[data-hotel-workspace-tab="calendar"]').click();
-  await expect(page.locator('.hotel-calendar-grid')).toBeVisible();
-  await expect(page.locator('.hotel-calendar-grid')).toContainText('Deluxe Double');
-  await expect(page.locator('.hotel-calendar-grid')).toContainText('Standard Flexible');
-  await expect(page.locator('.hotel-calendar-grid')).toContainText('€120.00');
-
-  await page.locator(`input[data-calendar-product-check][value="${ROOM_RATE_ID}"]`).first().check();
-  // A single click is a deliberate one-day selection; clear it before the
-  // next two-click range selection.
-  await page.locator(`.hotel-calendar-grid [data-calendar-cell][data-product-id="${ROOM_RATE_ID}"][data-date="2026-08-09"]`).click();
-  await expect(page.locator('.hotel-calendar-selection')).toContainText('2026-08-09');
-  await expect(page.locator('.hotel-calendar-selection')).not.toContainText('2026-08-09 →');
-  await page.locator('[data-calendar-clear-selection]').click();
-  await page.locator(`.hotel-calendar-grid [data-calendar-cell][data-product-id="${ROOM_RATE_ID}"][data-date="2026-08-10"]`).click();
-  await page.locator(`.hotel-calendar-grid [data-calendar-cell][data-product-id="${ROOM_RATE_ID}"][data-date="2026-08-11"]`).click();
-  await expect(page.locator('.hotel-calendar-selection')).toContainText('2026-08-10 → 2026-08-11');
-  await page.locator('[data-calendar-edit-range]').click();
-
-  const rangeForm = page.locator('#hotelCalendarRangeForm');
-  await rangeForm.locator('[name="nightly_rate_mode"]').selectOption('set');
-  await rangeForm.locator('[name="nightly_rate"]').fill('150');
-  await rangeForm.locator('[name="sellable_units_mode"]').selectOption('set');
-  await rangeForm.locator('[name="sellable_units"]').fill('2');
-  await rangeForm.locator('[name="minimum_stay_mode"]').selectOption('set');
-  await rangeForm.locator('[name="minimum_stay"]').fill('2');
-  await rangeForm.locator('[name="closed_mode"]').selectOption('true');
-  await rangeForm.locator('[name="reason"]').fill('August demand review');
-  await rangeForm.locator('[name="expires_at"]').fill('2026-09-01T00:00');
-  await queueUuid(page, CALENDAR_OVERRIDE_1_ID);
-  await queueUuid(page, CALENDAR_OVERRIDE_2_ID);
-  await page.locator('button[form="hotelCalendarRangeForm"]').click();
-
-  const review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('One exact-property Calendar transaction');
-  await expect(review).toContainText('August demand review');
-  await expect(review).toContainText('Inherited / base value');
-  await expect(review).toContainText('nightly_rate_mode');
-  await queueUuid(page, CALENDAR_CORRELATION_ID);
-  await review.locator('[data-calendar-review-confirm]').click();
-  await expect(review).toBeHidden();
-  const august10Cell = page.locator(`.hotel-calendar-grid [data-calendar-cell][data-date="2026-08-10"]`).first();
-  await expect(august10Cell).toContainText('Closed');
-  await expect(august10Cell).toContainText('2 rooms');
-  await expect(august10Cell).toContainText('Min 2');
-
-  const rangeAudit = await page.evaluate(() => {
-    const store = (window as any).__h2aE2eStore;
-    return {
-      overrides: store.calendar_overrides.map((row: any) => ({ stay_date: row.stay_date, nightly_rate: row.nightly_rate, reason: row.reason, source: row.source, expires_at: row.expires_at })),
-      inventory: store.daily_inventory.map((row: any) => ({ stay_date: row.stay_date, sellable_units: row.sellable_units, sellable_units_mode: row.sellable_units_mode, closed: row.closed, closed_mode: row.closed_mode })),
-      operations: store.calendar_apply_receipts[0].plan.operations,
-      planBounds: {
-        from: store.calendar_apply_receipts[0].plan.from,
-        to: store.calendar_apply_receipts[0].plan.to,
-        snapshot_token: store.calendar_apply_receipts[0].plan.snapshot_token,
-      },
-      legacyRules: store.property.pricing_tiers.rules.length,
-      architecture: store.property.architecture_version,
-      published: store.property.is_published,
-      flags: store.flags,
-    };
-  });
-  expect(rangeAudit.overrides).toHaveLength(2);
-  expect(rangeAudit.overrides.map((row: any) => row.stay_date)).toEqual(['2026-08-10', '2026-08-11']);
-  expect(rangeAudit.overrides.every((row: any) => row.nightly_rate === 150 && row.reason === 'August demand review' && row.source === 'manual')).toBe(true);
-  expect(rangeAudit.inventory).toEqual([
-    { stay_date: '2026-08-10', sellable_units: 2, sellable_units_mode: 'set', closed: true, closed_mode: 'set' },
-    { stay_date: '2026-08-11', sellable_units: 2, sellable_units_mode: 'set', closed: true, closed_mode: 'set' },
-  ]);
-  expect(rangeAudit.operations.filter((operation: any) => operation.entity === 'calendar_override')
-    .every((operation: any) => operation.type === 'create' && operation.expected_version === 0
-      && operation.payload.nightly_rate_mode === 'set' && operation.payload.minimum_stay_mode === 'set')).toBe(true);
-  expect(rangeAudit.operations.filter((operation: any) => operation.entity === 'daily_inventory')
-    .every((operation: any) => operation.type === 'upsert' && operation.expected_version === 0
-      && operation.payload.sellable_units_mode === 'set' && operation.payload.closed_mode === 'set')).toBe(true);
-  expect(rangeAudit.planBounds).toMatchObject({ from: '2026-08-01', to: '2026-08-31' });
-  expect(rangeAudit.planBounds.snapshot_token).toContain('"start_date":"2026-08-01"');
-  expect(rangeAudit).toMatchObject({ legacyRules: 63, architecture: 'legacy', published: true });
-  expect(Object.values(rangeAudit.flags).every((value) => value === false)).toBe(true);
-
-  // Reopen one exact day while preserving its reviewed inventory and minimum
-  // stay. This covers the independent Set open operation.
-  await page.locator('[data-calendar-clear-selection]').click();
-  await august10Cell.click();
-  await expect(page.locator('.hotel-calendar-selection')).toContainText('2026-08-10');
-  await page.locator('[data-calendar-edit-range]').click();
-  const openForm = page.locator('#hotelCalendarRangeForm');
-  await openForm.locator('[name="closed_mode"]').selectOption('false');
-  await openForm.locator('[name="reason"]').fill('Reopen exact day after review');
-  await page.locator('button[form="hotelCalendarRangeForm"]').click();
-  const openReview = page.locator('.hotel-workspace-modal--review');
-  await expect(openReview).toContainText('Reopen exact day after review');
-  await queueUuid(page, OPEN_CORRELATION_ID);
-  await openReview.locator('[data-calendar-review-confirm]').click();
-  await expect(openReview).toBeHidden();
-  await expect(august10Cell).toContainText('€150.00');
-  await expect(august10Cell).toContainText('2 rooms');
-  await expect(august10Cell).toContainText('Min 2');
-  await expect(august10Cell).not.toContainText('Closed');
-
-  // A checkout-day CTD restriction belongs to 11 August but must visibly
-  // block the authoritative one-night cell starting on 10 August.
-  await page.locator('[data-calendar-clear-selection]').click();
-  await page.locator(`.hotel-calendar-grid [data-calendar-cell][data-product-id="${ROOM_RATE_ID}"][data-date="2026-08-11"]`).click();
-  await page.locator('[data-calendar-edit-range]').click();
-  const departureForm = page.locator('#hotelCalendarRangeForm');
-  await departureForm.locator('[name="closed_to_departure_mode"]').selectOption('true');
-  await departureForm.locator('[name="reason"]').fill('Close departures on exact checkout date');
-  await page.locator('button[form="hotelCalendarRangeForm"]').click();
-  const departureReview = page.locator('.hotel-workspace-modal--review');
-  await queueUuid(page, DEPARTURE_CORRELATION_ID);
-  await departureReview.locator('[data-calendar-review-confirm]').click();
-  await expect(departureReview).toBeHidden();
-  await expect(august10Cell).toContainText('€150.00');
-  await expect(august10Cell).toContainText('Not requestable');
-  await expect(august10Cell).toContainText('Checkout 2026-08-11: closed to departure');
-  await expect(august10Cell).not.toContainText('Not resolved');
-
-  // One seasonal rule limited to explicit weekdays is created for the exact
-  // selected Room × Rate Plan product.
-  await page.locator('[data-add-calendar-rule]').click();
-  const ruleForm = page.locator('#hotelCalendarRuleForm');
-  await ruleForm.locator('[name="valid_from"]').fill('2026-08-15');
-  await ruleForm.locator('[name="valid_to"]').fill('2026-08-31');
-  await ruleForm.locator('[name="nightly_rate"]').fill('175');
-  await ruleForm.locator('[name="minimum_stay"]').fill('3');
-  await ruleForm.locator('[name="priority"]').fill('20');
-  for (const checkbox of await ruleForm.locator('[name="weekday"]').all()) await checkbox.uncheck();
-  await ruleForm.locator('[name="weekday"][value="1"]').check();
-  await ruleForm.locator('[name="weekday"][value="5"]').check();
-  await queueUuid(page, RATE_RULE_ID);
-  await page.locator('button[form="hotelCalendarRuleForm"]').click();
-  const ruleReview = page.locator('.hotel-workspace-modal--review');
-  await expect(ruleReview).toContainText('Review seasonal / weekday rule');
-  await queueUuid(page, RATE_RULE_CORRELATION_ID);
-  await ruleReview.locator('[data-calendar-review-confirm]').click();
-  await expect(ruleReview).toBeHidden();
-  await expect(page.locator('.hotel-calendar-rules')).toContainText('€175.00');
-  const storedRule = await page.evaluate(() => (window as any).__h2aE2eStore.rate_rules[0]);
-  expect(storedRule).toMatchObject({ id: RATE_RULE_ID, room_rate_id: ROOM_RATE_ID, valid_from: '2026-08-15', valid_to: '2026-08-31', weekdays: [1, 5], nightly_rate: 175, minimum_stay: 3, priority: 20 });
-
-  await page.locator('[data-add-occupancy-tier]').click();
-  const tierForm = page.locator('#hotelOccupancyTierForm');
-  await tierForm.locator('[name="guest_count"]').fill('2');
-  await tierForm.locator('[name="threshold_nights"]').fill('3');
-  await tierForm.locator('[name="nightly_rate"]').fill('105');
-  await queueUuid(page, OCCUPANCY_TIER_ID);
-  await page.locator('button[form="hotelOccupancyTierForm"]').click();
-  const tierReview = page.locator('.hotel-workspace-modal--review');
-  await expect(tierReview).toContainText('occupancy / stay tier');
-  await queueUuid(page, TIER_CORRELATION_ID);
-  await tierReview.locator('[data-calendar-review-confirm]').click();
-  await expect(tierReview).toBeHidden();
-  await expect(page.locator('.hotel-calendar-rules')).toContainText('2 guests · 3+ nights');
-
-  await page.locator('[data-preview-authoritative-rate]').click();
-  await page.locator('#hotelRatePreviewForm [name="check_in"]').fill('2026-08-10');
-  await page.locator('#hotelRatePreviewForm [name="check_out"]').fill('2026-08-13');
-  await page.locator('button[form="hotelRatePreviewForm"]').click();
-  await expect(page.locator('[data-rate-preview-result]')).toContainText('€360.00');
-  await page.locator('.hotel-workspace-modal [data-hotel-modal-close]').last().click();
-
-  // Every successful exact operation is returned in the Calendar snapshot and
-  // becomes visible in the shared property Activity panel.
-  await page.locator('[data-hotel-workspace-tab="activity"]').click();
-  const activityPanel = page.locator('#hotelWorkspaceActivePanel');
-  await expect(activityPanel).toContainText('calendar override create');
-  await expect(activityPanel).toContainText('calendar override update');
-  await expect(activityPanel).toContainText('daily inventory upsert');
-  await expect(activityPanel).toContainText('rate rule create');
-  await expect(activityPanel).toContainText('occupancy tier create');
-
-  // A changed snapshot rejects the complete reviewed multi-entity plan before
-  // either its rate or inventory operation can mutate persisted state.
-  await page.locator('[data-hotel-workspace-tab="calendar"]').click();
-  await expect(page.locator('.hotel-calendar-grid')).toBeVisible();
-  await page.locator('[data-calendar-edit-range]').click();
-  const staleForm = page.locator('#hotelCalendarRangeForm');
-  await staleForm.locator('[name="nightly_rate_mode"]').selectOption('set');
-  await staleForm.locator('[name="nightly_rate"]').fill('999');
-  await staleForm.locator('[name="sellable_units_mode"]').selectOption('set');
-  await staleForm.locator('[name="sellable_units"]').fill('1');
-  await staleForm.locator('[name="reason"]').fill('Must fail stale and atomically');
-  await page.locator('button[form="hotelCalendarRangeForm"]').click();
-  const staleCalendarReview = page.locator('.hotel-workspace-modal--review');
-  await expect(staleCalendarReview).toContainText('Must fail stale and atomically');
-  const beforeStale = await page.evaluate(() => {
-    const store = (window as any).__h2aE2eStore;
-    return {
-      overrides: JSON.stringify(store.calendar_overrides),
-      inventory: JSON.stringify(store.daily_inventory),
-      receiptCount: store.calendar_apply_receipts.length,
-      activityCount: store.activity.length,
-    };
-  });
-  await page.evaluate(() => { (window as any).__h2aE2eStore.room_rates[0].version += 1; });
-  await queueUuid(page, STALE_CALENDAR_CORRELATION_ID);
-  await staleCalendarReview.locator('[data-calendar-review-confirm]').click();
-  await expect(page.getByText('Save stopped: Calendar data changed after Review. Reload the exact range and review again.')).toBeVisible();
-  await expect(staleCalendarReview).toBeVisible();
-  const afterStale = await page.evaluate((scheduleId) => {
-    const store = (window as any).__h2aE2eStore;
-    return {
-      overrides: JSON.stringify(store.calendar_overrides),
-      inventory: JSON.stringify(store.daily_inventory),
-      receiptCount: store.calendar_apply_receipts.length,
-      activityCount: store.activity.length,
-    };
-  });
-  expect(afterStale).toEqual(beforeStale);
-  await staleCalendarReview.getByRole('button', { name: 'Back', exact: true }).click();
-
-  // The configurable two-month window remains bounded by the SQL 62-day
-  // contract and navigation reloads one matching authoritative snapshot.
-  await page.locator('[data-calendar-view]').selectOption('two_months');
-  await expect(page.locator('[data-calendar-view]')).toHaveValue('two_months');
-  await expect(page.locator('.hotel-calendar-toolbar')).toContainText('August 2026 – September 2026');
-  await expect(page.locator(`.hotel-calendar-grid [data-calendar-cell][data-date="2026-09-30"]`)).toHaveCount(1);
-  const twoMonthQuery = await page.evaluate(() => {
-    const calls = (window as any).__supabaseStub.getRpcCalls().filter((call: any) => call.name === 'hotel_v2_admin_get_calendar');
-    return calls.at(-1)?.params;
-  });
-  expect(twoMonthQuery).toMatchObject({ p_hotel_id: HOTEL_ID, p_start_date: '2026-08-01', p_end_date: '2026-09-30' });
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
-  await expect(page.locator('.hotel-calendar-grid-shell')).toBeHidden();
-  await expect(page.locator('.hotel-calendar-mobile')).toBeVisible();
-  await expect(page.locator('[data-calendar-mobile-product]')).toHaveValue(ROOM_RATE_ID);
-  await expect(page.locator(`.hotel-calendar-mobile [data-calendar-cell][data-date="2026-09-30"]`)).toBeVisible();
-  const mobileLayout = await page.evaluate(() => ({
-    direction: document.documentElement.dir,
-    documentWidth: document.documentElement.scrollWidth,
-    viewportWidth: window.innerWidth,
-  }));
-  expect(mobileLayout.direction).toBe('rtl');
-  expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
+  const panel = page.locator('#hotelWorkspaceActivePanel');
+  const retry = panel.locator('[data-calendar-retry]');
+  await expect(retry).toBeVisible();
+  await expect(panel).toContainText('The calendar failed closed');
+  await expect(panel.locator('.hotel-calendar-grid')).toHaveCount(0);
+  await expect(panel.locator('[data-calendar-edit-range]')).toHaveCount(0);
+  const calls = () => page.evaluate(() => (window as any).__supabaseStub.getRpcCalls()
+    .filter((entry: any) => /hotel_v2_admin_(get_calendar|apply_calendar_plan|get_availability_control_114490|apply_availability_control_plan_114490|preview_availability_plan_114490)/.test(entry.name)));
+  const before = await calls();
+  expect(before.length).toBeGreaterThan(0);
+  expect(before.every((entry: any) => entry.name === 'hotel_v2_admin_get_availability_control_114490')).toBe(true);
+  const last = before[before.length - 1];
+  expect(last.params.p_hotel_id).toBe(HOTEL_ID);
+  await retry.click();
+  await expect(retry).toBeVisible();
+  const after = await calls();
+  expect(after.length).toBe(before.length + 1);
+  expect(after[after.length - 1].params).toEqual(last.params);
+  expect(after.every((entry: any) => entry.name === 'hotel_v2_admin_get_availability_control_114490')).toBe(true);
+  expect(await page.evaluate(() => (window as any).__h2aE2eStore.calendar_apply_receipts)).toEqual([]);
 });
 
 test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy behavior stays inert', async ({ page }) => {
