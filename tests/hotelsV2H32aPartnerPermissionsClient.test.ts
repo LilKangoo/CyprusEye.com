@@ -277,7 +277,7 @@ describe('Hotels V2 H3.2A exact-assignment Partner permissions client', () => {
     expect(dashboard).toContain('/admin/admin.css?v=20261207_blog_mobile_gutter');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-core.js?v=20260922_2');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20261207_stage41_gallery');
-    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20261207_stage41_gallery');
+    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20261207_stage41_reviewnav');
     expect(fs.readFileSync(path.join(process.cwd(), 'dist/admin/dashboard.html'), 'utf8')).toBe(dashboard);
     expect(html).toContain('/js/hotels-v2-partner-workspace-core.js?v=20260922_114492');
     expect(html).toContain('/js/partners.js?v=20261003r12');
