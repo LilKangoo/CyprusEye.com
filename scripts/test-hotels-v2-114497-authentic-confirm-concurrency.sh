@@ -241,6 +241,55 @@ DECISION="$(docker exec -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1 \
 echo "AUTHENTIC_CONFIRM_VS_DECLINE_ONE_WINNER=PASS"
 echo "DECISION_PAYMENT_JOBS_ZERO=PASS"
 
+# Stage42: do not certify a pause while a request transaction is still in flight.
+# This runs ONLY in the synthetic, network-isolated container created above.
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d postgres < "$ROOT/supabase/migrations/20261207233433_hotels_v2_stage42_request_gate_serialization.sql"
+gate_psql() {
+  docker exec -i -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -U postgres -d postgres "$@"
+}
+gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=true WHERE singleton;" >/dev/null
+gate_psql >"$TMP/gate-holder.log" 2>&1 <<'SQL' & gate_pid=$!
+BEGIN;
+SET LOCAL application_name='stage42_gate_holder';
+SET LOCAL statement_timeout='20s';
+SELECT hotels_public_booking_114497_private.require_request_only();
+SELECT pg_sleep(8);
+COMMIT;
+SQL
+gate_locked=false
+for attempt in $(seq 1 40); do
+  if [ "$(gate_psql -c "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name='stage42_gate_holder' AND state='active' AND wait_event='PgSleep')")" = t ]; then
+    gate_locked=true;break
+  fi
+  sleep 0.1
+done
+[ "$gate_locked" = true ] || { echo "STOP: Stage42 guard holder not established";exit 1; }
+if gate_psql >"$TMP/gate-pause.log" 2>&1 <<'SQL'
+BEGIN;
+SET LOCAL lock_timeout='500ms';
+UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=false WHERE singleton;
+COMMIT;
+SQL
+then
+  echo "STOP: request gate disabled while an admitted transaction held the guard";exit 1
+fi
+grep -Eq 'ERROR: +55P03:' "$TMP/gate-pause.log" || { echo "STOP: unexpected gate pause error";exit 1; }
+wait "$gate_pid" || { echo "STOP: admitted guard transaction failed";exit 1; }
+gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=false WHERE singleton;" >/dev/null
+if gate_psql -c "SELECT hotels_public_booking_114497_private.require_request_only()" >"$TMP/gate-denied.log" 2>&1; then
+  echo "STOP: disabled request gate admitted another transaction";exit 1
+fi
+grep -Eq 'ERROR: +42501: hotels_114497_requests_not_enabled[[:space:]]*$' "$TMP/gate-denied.log" || { echo "STOP: unexpected disabled gate error";exit 1; }
+echo "REQUEST_GATE_PAUSE_SERIALIZATION=PASS"
+gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=true WHERE singleton;" >/dev/null
+gate_psql <<'SQL'
+BEGIN READ ONLY;
+SELECT hotels_public_booking_114497_private.require_request_only();
+ROLLBACK;
+SQL
+gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=false WHERE singleton;" >/dev/null
+echo "REQUEST_GATE_READ_ONLY_COMPATIBILITY=PASS"
+
 echo "SIMULATED_CALENDAR_PRICE_AND_CONSTRAINTS=YES"
 echo "FULL_REAL_114494_INTEGRATION=NOT_TESTED"
 echo "PRODUCTION_CHANGES=NONE"
