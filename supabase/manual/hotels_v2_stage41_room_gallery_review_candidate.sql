@@ -2,6 +2,7 @@
 -- Manual review candidate: apply atomically only with the matching frontend and notification worker.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
+SET LOCAL TimeZone='UTC';
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='90s';
 DO $gate$
@@ -18,10 +19,10 @@ REVOKE ALL ON SCHEMA hotels_stage41_media_private FROM PUBLIC,anon,authenticated
 
 CREATE TABLE hotels_stage41_media_private.room_photo_proposals (
  id uuid PRIMARY KEY,
- hotel_id uuid NOT NULL REFERENCES public.hotels(id),
- room_id uuid NOT NULL REFERENCES public.hotel_room_types(id),
- assignment_id uuid NOT NULL REFERENCES public.partner_resources(id),
- partner_id uuid NOT NULL REFERENCES public.partners(id),
+ hotel_id uuid NOT NULL,
+ room_id uuid NOT NULL,
+ assignment_id uuid NOT NULL,
+ partner_id uuid NOT NULL,
  actor_id uuid NOT NULL,
  permission_version bigint NOT NULL,
  expected_room_version bigint NOT NULL,
@@ -75,20 +76,21 @@ BEGIN
  END LOOP;
 END
 $fn$;
-CREATE FUNCTION hotels_stage41_media_private.property_notice_trigger()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+CREATE FUNCTION public.hotel_v2_partner_apply_property_notice_stage41(p_reviewed_plan jsonb,p_correlation_id uuid,p_idempotency_key uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+DECLARE result jsonb; d public.hotel_partner_property_drafts%rowtype;
 BEGIN
- IF NEW.status='pending_admin_review' THEN
-  IF TG_OP='UPDATE' THEN
-   IF OLD.version=NEW.version AND OLD.status=NEW.status THEN RETURN NEW; END IF;
-  END IF;
-  PERFORM hotels_stage41_media_private.enqueue_notice('property',NEW.id,NEW.version,NEW.hotel_id,NULL);
+ result:=public.hotel_v2_partner_apply_content_plan_stage40(p_reviewed_plan,p_correlation_id,p_idempotency_key);
+ IF (result->>'changed')::boolean IS TRUE AND (result->>'replayed')::boolean IS FALSE THEN
+  SELECT * INTO STRICT d FROM public.hotel_partner_property_drafts
+  WHERE assignment_id=(p_reviewed_plan->>'assignment_id')::uuid AND partner_id=(p_reviewed_plan->>'partner_id')::uuid
+   AND hotel_id=(p_reviewed_plan->>'hotel_id')::uuid AND status='pending_admin_review';
+  PERFORM hotels_stage41_media_private.enqueue_notice('property',d.id,d.version,d.hotel_id,NULL);
  END IF;
- RETURN NEW;
+ RETURN result;
 END
 $fn$;
-CREATE TRIGGER stage41_property_review_notice AFTER INSERT OR UPDATE ON public.hotel_partner_property_drafts
-FOR EACH ROW EXECUTE FUNCTION hotels_stage41_media_private.property_notice_trigger();
+
 
 CREATE FUNCTION hotels_stage41_media_private.room_lock_ready(p_partner uuid,p_hotel uuid,p_entity text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
@@ -228,7 +230,7 @@ BEGIN
  THEN RAISE EXCEPTION USING errcode='PT409',message='stage41_room_photo_proposal_stale'; END IF;
  IF p.status<>'pending_admin_review' THEN
   IF p.decision_correlation_id=p_correlation_id AND p.decision_actor=auth.uid()
-    AND p.decision_reason=btrim(p_reason) AND p.status=CASE p_decision WHEN 'accept' THEN 'accepted' ELSE 'rejected' END
+    AND p.decision_reason=btrim(p_reason) AND p.status=(CASE p_decision WHEN 'accept' THEN 'accepted' ELSE 'rejected' END)
   THEN RETURN jsonb_build_object('id',p.id,'status',p.status,'replayed',true); END IF;
   RAISE EXCEPTION USING errcode='PT409',message='stage41_room_photo_proposal_terminal';
  END IF;
@@ -295,6 +297,7 @@ DO $acl$
 DECLARE sig text;
 BEGIN
  FOREACH sig IN ARRAY ARRAY[
+ 'public.hotel_v2_partner_apply_property_notice_stage41(jsonb,uuid,uuid)',
  'public.hotel_v2_partner_preview_room_photos_stage41(jsonb)',
  'public.hotel_v2_partner_apply_room_photos_stage41(jsonb,uuid,uuid)',
  'public.hotel_v2_partner_get_room_photo_review_stage41(uuid,uuid,uuid)',
