@@ -695,6 +695,7 @@
     return `<div class="partner-hotel-workspace__grid">${(urls || []).map(url => `<img src="${html(url)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">`).join('')}</div>`;
   }
   async function openRoomPhotoEditor(roomId) {
+    if (roomPhotoRemovalInFlight) return;
     capturePhotoDrafts();
     state.roomEditor = { id: roomId, mode: 'photos' };
     state.roomPhotoReview = null; state.roomPhotoReviewError = null;
@@ -728,8 +729,24 @@
       controls.forEach(b => b.disabled = true);
       try {
         await Repository.removeRoomPhoto(state.partnerId, state.workspace.hotel_id, roomId, url);
-        if (generation !== state.generation || state.roomEditor?.id !== roomId || !form.isConnected) return;
-        state.roomPhotoReview.removed = Array.from(new Set([...(state.roomPhotoReview.removed || []), url]));
+        if (generation !== state.generation) return;
+        // A section/language render can replace the original form during the RPC.
+        // Reconcile the room's draft and current editor, not just the detached card.
+        capturePhotoDrafts();
+        state.mediaDraft.rooms[roomId] = (state.mediaDraft.rooms[roomId] || []).filter(v => v !== url);
+        if (state.photoDraft.rooms[roomId]) state.photoDraft.rooms[roomId] = state.photoDraft.rooms[roomId].filter(v => v !== url);
+        if (state.roomPhotoReview?.room_id === roomId) {
+          state.roomPhotoReview.removed = Array.from(new Set([...(state.roomPhotoReview.removed || []), url]));
+          state.roomPhotoReview.uploads = state.roomPhotoReview.uploads.filter(v => v !== url);
+        }
+        state.root?.querySelectorAll('[data-phw-room-form="photos"]').forEach(current => {
+          if (current.dataset.roomId !== roomId) return;
+          current.querySelectorAll('[data-phw-photo-card]').forEach(currentCard => {
+            if (currentCard.querySelector('input[name="gallery"]')?.value === url) currentCard.remove();
+          });
+        });
+        capturePhotoDrafts();
+        return;
       } catch (error) {
         if (generation === state.generation) setStatus(error.userMessage || error.message, 'error');
         return;
