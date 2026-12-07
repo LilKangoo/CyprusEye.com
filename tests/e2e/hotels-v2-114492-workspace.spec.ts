@@ -134,7 +134,10 @@ test('Stage41 room gallery recovers upload, removes wrong selection and submits 
   const logo=form.locator('input[name="gallery"][value="/images/recovered-logo.webp"]');
   const wrong=form.locator('input[name="gallery"][value="/images/discard-me.webp"]');
   await logo.check();await wrong.check();
-  await form.locator('[data-phw-photo-card]').filter({has:wrong}).locator('[data-phw-remove-photo]').click();
+  // Playwright's has locator is relative to each card, not to the outer form.
+  const wrongCard=form.locator('[data-phw-photo-card]').filter({has:page.locator('input[name="gallery"][value="/images/discard-me.webp"]')});
+  await expect(wrongCard).toHaveCount(1);
+  await wrongCard.locator('[data-phw-remove-photo]').click();
   await expect(wrong).toHaveCount(0);
   await form.locator('input[name="reason"]').fill('Add recovered logo');
   await form.getByRole('button',{name:'Review',exact:true}).click();
