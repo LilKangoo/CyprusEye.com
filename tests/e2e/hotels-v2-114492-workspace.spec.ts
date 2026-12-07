@@ -27,7 +27,7 @@ async function setup(page: Page, absent = false, stage40 = false) {
         if (w.__delayRemoval41) await new Promise<void>(resolve => { w.__finishRemoval41 = resolve; });
         w.__removed41 ||= {};
         w.__removed41[args.p_room_id] = Array.from(new Set([...(w.__removed41[args.p_room_id] || []), args.p_url]));
-        return {data:{room_id:args.p_room_id,url:args.p_url,removed:true},error:null};
+        return {data:{room_id:args.p_room_id,url:args.p_url,removed:true,disposition:'exclude_only'},error:null};
       }
       if (stage40 && name === 'hotel_v2_partner_preview_room_photos_stage41') {
         const d=args.p_draft, room=dto.rooms.find((r:any)=>r.id===d.intent.id);
