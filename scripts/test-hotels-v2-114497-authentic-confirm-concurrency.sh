@@ -279,11 +279,7 @@ gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET 
 if gate_psql -c "SELECT hotels_public_booking_114497_private.require_request_only()" >"$TMP/gate-denied.log" 2>&1; then
   echo "STOP: disabled request gate admitted another transaction";exit 1
 fi
-grep -Eq 'ERROR: +42501: hotels_114497_requests_not_enabled[[:space:]]*
-echo "FULL_REAL_114494_INTEGRATION=NOT_TESTED"
-echo "PRODUCTION_CHANGES=NONE"
-echo "===== AUTHENTIC CORE TEST COMPLETE ====="
- "$TMP/gate-denied.log" || { echo "STOP: unexpected disabled gate error";exit 1; }
+grep -Eq 'ERROR: +42501: hotels_114497_requests_not_enabled[[:space:]]*$' "$TMP/gate-denied.log" || { echo "STOP: unexpected disabled gate error";exit 1; }
 echo "REQUEST_GATE_PAUSE_SERIALIZATION=PASS"
 gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=true WHERE singleton;" >/dev/null
 gate_psql <<'SQL'
