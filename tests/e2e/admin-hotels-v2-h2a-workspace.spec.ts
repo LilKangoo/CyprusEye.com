@@ -2811,9 +2811,9 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
       if (plan.hotel_id !== hotelId || plan.expected_property_updated_at !== store.h3_configuration.property.updated_at) {
         return { data: null, error: { code: 'PT409', message: 'hotels_v2_h3_1_stale_property' } };
       }
+      // The current H3 UI must not send pricing or allocation writes.
       if ((plan.operations || []).some((operation: any) => (
-        operation.entity === 'allocation_rule'
-        && (operation.payload?.items || []).some((item: any) => item.pricing_guest_count != null)
+        !['payment_policy', 'commission_policy', 'calendar_source'].includes(operation.entity)
       ))) {
         return { data: null, error: { code: '22023', message: 'hotels_v2_h3_1p_dedicated_pricing_review_required' } };
       }
@@ -2887,11 +2887,11 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
   const editor = page.locator('#hotelH3ConfigurationForm');
   await expect(editor).toBeVisible();
   await expect(editor).toContainText('Reviewed 7 Kamares template');
-  await expect(editor.locator('[name="minimum_stay_nights"]')).toHaveValue('2');
-  await expect(editor).toContainText('Customer chooses one room');
-  await expect(editor).toContainText('Required bundle · exact rooms');
-  await expect(editor).toContainText('Taxes included');
-  await expect(editor).toContainText('Cleaning included');
+  // Stay bounds and pricing belong to Overview and ADMIN-C, not H3.
+  await expect(editor.locator('[name="minimum_stay_nights"]')).toHaveValue('');
+  await expect(editor.locator('[name="minimum_stay_nights"]')).toBeDisabled();
+  await expect(editor.getByRole('button', { name: 'Open Rates & Pricing', exact: true })).toHaveCount(2);
+  await expect(editor).toContainText('Manage property stay bounds in Overview');
   await expect(editor).toContainText('Preserved custom inclusions: private_transfer');
   await expect(editor).toContainText('Required for H3 readiness: check-in 14:00 · check-out 11:00');
   await expect(editor).toContainText('template does not invent account details');
@@ -2899,12 +2899,11 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
   await expect(editor).toContainText('inactive 63-tier property_booking_party schedule remains a legacy parity preview only');
   await expect(editor).toContainText('Only the dedicated 70-case legacy pricing Review may write it.');
   await expect(editor).toContainText('Pricing occupancy is pending and locked.');
-  await expect(editor.locator('[data-h3-pricing-locked="1"]')).toHaveCount(10);
-  await expect(editor.locator('[data-h3-pricing-locked="1"]').first()).toHaveAttribute('readonly', '');
-  const pendingFiveGuestPricing = editor.locator('[data-rule-code="guests-5-bundle"] [data-h3-room-pricing-guests]');
-  await expect(pendingFiveGuestPricing).toHaveCount(2);
-  await expect(pendingFiveGuestPricing.nth(0)).toHaveValue('');
-  await expect(pendingFiveGuestPricing.nth(1)).toHaveValue('');
+  const allocation = editor.locator('[data-h3-allocation-rules]');
+  await expect(allocation).toHaveAttribute('inert', '');
+  await expect(allocation).toHaveAttribute('aria-disabled', 'true');
+  await expect(allocation.locator('[data-h3-allocation-summary]')).toHaveCount(0);
+  await expect(allocation.locator('input, select, textarea, button')).toHaveCount(0);
   await expect(editor.locator('[data-h3-open-overview]')).toHaveText('Review times in Overview');
   await expect(editor).toContainText('Public: no change');
   await page.locator('button[form="hotelH3ConfigurationForm"]').click();
@@ -2925,13 +2924,13 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
 
   await review.locator('[data-hotel-review-confirm]').click();
   await expect(review).toBeHidden();
-  await expect(bookingPanel).toContainText('2 night minimum');
-  await expect(bookingPanel).toContainText('5 active rules');
+  await expect(bookingPanel).toContainText('— night minimum');
+  await expect(bookingPanel).toContainText('0 active rules');
   await expect(bookingPanel).toContainText('50%');
   await expect(bookingPanel).toContainText('€10.00 / allocated room / night');
   await expect(bookingPanel).toContainText('Manual Calendar');
   await expect(bookingPanel).toContainText('BLOCKED');
-  await expect(bookingPanel).toContainText('Complete the dedicated legacy pricing Review before H3 shadow pricing can be ready.');
+  await expect(bookingPanel).toContainText('Configure reviewed guest-to-room allocation rules.');
   await expect(bookingPanel).toContainText('Review and save 7 Kamares check-in 14:00 in Overview.');
   await expect(bookingPanel).toContainText('Review and save 7 Kamares check-out 11:00 in Overview.');
   await expect(bookingPanel).toContainText('Add reviewed partner bank-transfer instructions before H3 shadow booking can be operational.');
@@ -2952,22 +2951,15 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
       ratePlansActive: store.rate_plans.filter((row: any) => row.is_active).length,
     };
   });
-  expect(saved.configuration.property.minimum_stay_nights).toBe(2);
+  expect(saved.configuration.property.minimum_stay_nights).toBeNull();
   expect(saved.configuration.pricing_schedules.map((schedule: any) => [
     schedule.application_scope, schedule.minimum_billable_occupancy,
   ])).toEqual([
-    ['room_occupancy', 2],
-    ['property_booking_party', 2],
+    ['room_occupancy', 1],
+    ['property_booking_party', 1],
   ]);
-  expect(saved.configuration.rate_plans[0].price_inclusions).toEqual([
-    'cleaning', 'private_transfer', 'taxes',
-  ]);
-  expect(saved.configuration.allocation_rules.map((rule: any) => [rule.min_guest_count, rule.max_guest_count])).toEqual([
-    [1, 4], [5, 5], [6, 6], [7, 7], [8, 8],
-  ]);
-  expect(saved.configuration.allocation_rules.slice(1).map((rule: any) => (
-    rule.items.map((item: any) => item.pricing_guest_count)
-  ))).toEqual([[null, null], [null, null], [null, null], [null, null]]);
+  expect(saved.configuration.rate_plans[0].price_inclusions).toEqual(['private_transfer']);
+  expect(saved.configuration.allocation_rules).toEqual([]);
   expect(saved.configuration.payment_policies[0].terms).toEqual([
     expect.objectContaining({ due_event: 'after_partner_acceptance', amount_mode: 'percent_total', amount_value: 50, payment_methods: ['bank_transfer'] }),
     expect.objectContaining({ due_event: 'on_arrival', amount_mode: 'remaining_balance', payment_methods: ['card', 'cash'] }),
@@ -2981,11 +2973,8 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
   ]));
   expect(saved.configuration.calendar_sources.filter((source: any) => source.source_type !== 'manual')
     .every((source: any) => source.is_enabled === false)).toBe(true);
-  expect(saved.receipt.plan.operations.find((operation: any) => operation.entity === 'property_configuration'))
-    .toMatchObject({ id: HOTEL_ID, expected_version: 0, payload: { minimum_stay_nights: 2 } });
-  expect(saved.receipt.plan.operations.filter((operation: any) => operation.entity === 'allocation_rule')
-    .flatMap((operation: any) => operation.payload.items)
-    .every((item: any) => item.pricing_guest_count == null)).toBe(true);
+  expect([...new Set(saved.receipt.plan.operations.map((operation: any) => operation.entity))].sort())
+    .toEqual(['calendar_source', 'commission_policy', 'payment_policy']);
   expect(JSON.stringify(saved.receipt.plan)).not.toMatch(/architecture_version|is_published|hotel_rooms_v2_enabled/);
   expect(saved).toMatchObject({
     legacyRuleCount: 63, architecture: 'legacy', published: true,
@@ -2996,7 +2985,7 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
   // A controlled stale response must leave the first reviewed configuration
   // untouched and prepare a fresh Review without an automatic second submit.
   await bookingPanel.locator('[data-edit-h3-configuration]').click();
-  await page.locator('#hotelH3ConfigurationForm [name="minimum_stay_nights"]').fill('3');
+  await page.locator('#hotelH3ConfigurationForm [name="commission_amount"]').fill('11');
   await page.locator('button[form="hotelH3ConfigurationForm"]').click();
   const staleReview = page.locator('.hotel-workspace-modal--review');
   await expect(staleReview).toBeVisible();
@@ -3007,10 +2996,11 @@ test('H3.1 saves reviewed 7 Kamares booking setup atomically while public legacy
   const staleAudit = await page.evaluate(() => ({
     receiptCount: (window as any).__h2aE2eStore.h3_apply_receipts.length,
     minimumStay: (window as any).__h2aE2eStore.h3_configuration.property.minimum_stay_nights,
+    commissionAmount: (window as any).__h2aE2eStore.h3_configuration.commission_policies[0].amount,
     applyCalls: (window as any).__supabaseStub.getRpcCalls()
       .filter((call: any) => call.name === 'hotel_v2_admin_apply_h3_1_configuration').length,
   }));
-  expect(staleAudit).toEqual({ receiptCount: 1, minimumStay: 2, applyCalls: 2 });
+  expect(staleAudit).toEqual({ receiptCount: 1, minimumStay: null, commissionAmount: 10, applyCalls: 2 });
 });
 
 test('H3.1P reviews exact legacy pricing parity, rebases one stale save, and stays public-inert', async ({ page }) => {
