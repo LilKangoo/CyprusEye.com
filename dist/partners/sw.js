@@ -1,4 +1,4 @@
-const CACHE_VERSION = '20261207_stage41_reviewnav';
+const CACHE_VERSION = '20261207_stage41_removal_decision';
 const CACHE_PREFIX = 'ce-partners-pwa-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
