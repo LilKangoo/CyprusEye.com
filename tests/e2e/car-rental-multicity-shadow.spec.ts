@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { provideOfflinePublicAssets } from './utils/offline-public-assets';
 
 const PROFILE_LARNACA = 'shadow-profile-larnaca';
 const PROFILE_PAPHOS = 'shadow-profile-paphos';
@@ -129,6 +130,11 @@ async function stubWriteSnapshot(page: Page) {
 }
 
 test.describe('Car Rental Multi-City Stage 2D public shadow', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+    await provideOfflinePublicAssets(page);
+  });
+
   test('global flag false never exposes mapped fixtures through the legacy result', async ({ page }) => {
     const errors = collectOwnSourceErrors(page);
     await seedShadow(page, false);

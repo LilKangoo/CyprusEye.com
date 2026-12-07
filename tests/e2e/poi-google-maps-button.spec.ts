@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
+import { provideOfflinePublicAssets } from './utils/offline-public-assets';
 
 const MAP_URL = 'https://maps.google.com/?cid=123456789';
 
@@ -180,11 +181,16 @@ async function expectSingleLineLabel(locator: Locator) {
 }
 
 test.describe('POI Google Maps button', () => {
+  test.beforeEach(async ({ page }) => {
+    await provideOfflinePublicAssets(page);
+  });
+
   test('index current place panel uses only explicit POI Google Maps URL', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openIndex(page, 'pl');
 
     await selectCurrentPlace(page, 'poi-with-map');
+    await page.getByRole('button', { name: /^Rozwiń/ }).click();
     const currentButton = page.locator('#currentPlaceGoogleMapsBtn');
     await expect(currentButton).toBeVisible();
     await expect(currentButton).toHaveAttribute('href', MAP_URL);
@@ -209,7 +215,8 @@ test.describe('POI Google Maps button', () => {
     const modalButton = page.locator('#modalGoogleMapsBtn');
     await expect(modalButton).toBeVisible();
     await expect(modalButton).toHaveAttribute('href', MAP_URL);
-    await expect(modalButton).toContainText('Open in Google Maps');
+    await expect(modalButton.locator('[data-google-maps-label]')).toHaveText('Google Maps');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expectSingleLineLabel(page.locator('#modalCheckInBtn span:not(.checkin-icon)'));
     await expectSingleLineLabel(page.locator('#modalGoogleMapsBtn [data-google-maps-label]'));
 
@@ -219,17 +226,15 @@ test.describe('POI Google Maps button', () => {
   });
 
   test('community POI modal supports PL and EN labels without coordinate fallback', async ({ page }) => {
-    for (const [lang, label] of [
-      ['pl', 'Otwórz w Google Maps'],
-      ['en', 'Open in Google Maps'],
-    ] as const) {
+    for (const lang of ['pl', 'en'] as const) {
       await openCommunity(page, lang);
       await openPoiModal(page, 'poi-with-map');
 
       const modalButton = page.locator('#modalGoogleMapsBtn');
       await expect(modalButton).toBeVisible();
       await expect(modalButton).toHaveAttribute('href', MAP_URL);
-      await expect(modalButton).toContainText(label);
+      await expect(modalButton.locator('[data-google-maps-label]')).toHaveText('Google Maps');
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
 
       await openPoiModal(page, 'poi-without-map');
       await expect(modalButton).toBeHidden();
@@ -243,7 +248,8 @@ test.describe('POI Google Maps button', () => {
     const heButton = page.locator('#modalGoogleMapsBtn');
     await expect(heButton).toBeVisible();
     await expect(heButton).toHaveAttribute('href', MAP_URL);
-    await expect(heButton).toContainText('פתח ב-Google Maps');
+    await expect(heButton.locator('[data-google-maps-label]')).toHaveText('Google Maps');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
     await openPoiModal(page, 'poi-without-map');
