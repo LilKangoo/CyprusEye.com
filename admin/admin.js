@@ -32982,7 +32982,7 @@ async function refreshCarsActiveTabData(options = {}) {
     silent = true,
     showSuccessToast = false,
     forcePartnersRefresh = false,
-    deferWhenFleetMenuOpen = false,
+    deferWhenFleetMenuOpen = silent,
   } = options;
   const activeTab = getActiveCarsTab();
 
@@ -36191,7 +36191,7 @@ function renderFleetData() {
 }
 
 async function loadFleetData(options = {}) {
-  const { silent = false, showSuccessToast = false, deferWhenFleetMenuOpen = false } = options;
+  const { silent = false, showSuccessToast = false, deferWhenFleetMenuOpen = silent } = options;
   try {
     const client = ensureSupabase();
     if (!client) {
@@ -36227,12 +36227,17 @@ async function loadFleetData(options = {}) {
 
     if (deferWhenFleetMenuOpen && fleetActionMenuController?.isOpen?.()) return;
 
-    fleetState.cars = cars || [];
-    fleetState.adminOrderRows = adminOrderResult.data || [];
-    fleetState.adminOrderByOfferId = indexAdminOrderRows(fleetState.adminOrderRows);
+    // Prepare the next snapshot locally. A menu may open while the second
+    // request is pending; do not replace its trigger or its underlying state.
+    const nextCars = cars || [];
+    const nextAdminOrderRows = adminOrderResult.data || [];
     const fleetPresentation = await getCarRentalMulticityRepository().getFleetPresentationContext(
-      fleetState.cars.map((car) => car?.id),
+      nextCars.map((car) => car?.id),
     );
+    if (deferWhenFleetMenuOpen && fleetActionMenuController?.isOpen?.()) return;
+    fleetState.cars = nextCars;
+    fleetState.adminOrderRows = nextAdminOrderRows;
+    fleetState.adminOrderByOfferId = indexAdminOrderRows(nextAdminOrderRows);
     fleetState.presentation = fleetPresentation;
     fleetState.items = sortFleetItemsByAdminOrder(
       buildFleetPresentationItems(fleetState.cars, fleetPresentation),
@@ -36251,6 +36256,7 @@ async function loadFleetData(options = {}) {
   } catch (e) {
     console.error('Error loading fleet:', e);
     markCarsLiveSyncError();
+    if (deferWhenFleetMenuOpen && fleetActionMenuController?.isOpen?.()) return;
     if (!silent) {
       showToast('Failed to load fleet: ' + (e.message || 'Unknown error'), 'error');
     }
