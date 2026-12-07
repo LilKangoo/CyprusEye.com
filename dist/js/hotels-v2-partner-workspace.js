@@ -1461,7 +1461,7 @@
       closeReview();
       if (roomPhotoSubmission) { render(); await openRoomPhotoEditor(preview.reviewed_plan.operations[0].id); }
       else render();
-      setStatus(text(roomPhotoSubmission || domain === 'seven_arches_pricing'
+      setStatus(text(roomPhotoSubmission ? 'pendingReview' : domain === 'seven_arches_pricing'
         ? 'proposalSubmitted' : domain === 'external_calendar' ? (directCalendar ? 'directSaved' : 'providerProposalSubmitted') : 'saved'), 'success');
     } catch (error) {
       if (generation !== state.generation || state.pending !== pending) return;
