@@ -29,7 +29,7 @@ async function setup(page: Page, absent = false, stage40 = false) {
         w.__plan40=plan;
         return {data:{contract_version:'hotels_v2_h3_2b_content_preview_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,changed:true,blocking_reasons:[],impacts:[{entity:draft.intent.entity,action:'update',id,changed:true,fields,before,after,affected_room_type_ids:[],affected_room_rate_ids:[],from:null,to:null}],reviewed_plan:plan},error:null};
       }
-      if (stage40 && name === 'hotel_v2_partner_apply_content_plan_stage40') {
+      if (stage40 && name === 'hotel_v2_partner_apply_property_notice_stage41') {
         const plan=args.p_reviewed_plan, op=plan.operations[0];
         if(JSON.stringify(plan)!==JSON.stringify(w.__plan40)) throw new Error('Review differs from exact preview');
         const keys=['title_i18n','description_i18n','city','address_line','district','postal_code','country','latitude','longitude','google_maps_url','amenities','check_in_from','check_out_until'];
@@ -103,6 +103,6 @@ for (const width of [1440,390]) test(`Stage40 converted Property Review and Save
   await expect(page.locator('#partnerHotelWorkspaceView')).toContainText('Pending Admin review');
   const state=await page.evaluate(()=>{const w=window as any;return {calls:w.__calls492,city:w.__dto492.property.city,proposal:w.__dto492.property_draft.content.city};});
   expect(state.city).toBe('Lefkara');expect(state.proposal).toBe('Stage40 browser proposal');
-  expect(state.calls.filter((n:string)=>/partner_(?:preview|apply)_content_plan/.test(n))).toEqual(['hotel_v2_partner_preview_content_plan_stage40','hotel_v2_partner_apply_content_plan_stage40']);
+  expect(state.calls.filter((n:string)=>/partner_(?:preview_content_plan|apply_property_notice)/.test(n))).toEqual(['hotel_v2_partner_preview_content_plan_stage40','hotel_v2_partner_apply_property_notice_stage41']);
   expect(errors).toEqual([]);
 });
