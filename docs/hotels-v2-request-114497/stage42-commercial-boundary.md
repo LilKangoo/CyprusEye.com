@@ -1,0 +1,7 @@
+# Stage42 — pending-contact privacy and commercial lifecycle boundary
+
+The owner-approved later Mode A flow is acceptance of availability, payment link/verified payment, then final confirmation and contact reveal. The reviewed 7 Kamares policy version 3 currently specifies 50% of total to the Partner after acceptance, remaining balance to Partner on arrival. The existing commission contract remains authoritative. No new amounts or recipients are authorized by this patch.
+
+Current native A acceptance still calls confirm_core and returns confirmed/payment_required=false. Legacy fulfillment has a separate awaiting_payment/deposit path, but its guard admits only certain actions after native confirmation. Do not equate that legacy flow with certified native payment. Current pending inbox explicitly exposed name/email. This patch removes those from the database read, keeps legacy JSON keys null, projects only operational fields on the client and replaces contact display with a privacy note. Other partner/notification/contact paths require separate review before asserting complete privacy.
+
+No payment state, commercial policy, booking gate or non-Hotels code is changed. All booking gates must remain OFF pending verified financial authority, payment provider integration, inventory hold/expiry, signed user/browser/provider tests. Candidate SQL not yet applied. Existing 114497 confirmation tests remain tests of the current native core, not the approved commercial end-to-end flow.

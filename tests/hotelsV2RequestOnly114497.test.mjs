@@ -16,7 +16,7 @@ test('a valid scoped pending row may be accepted once; a failed refresh revokes 
   workspace.assignment.capabilities.process_bookings=true;
   const id='33333333-3333-4333-8333-333333333333', partner=workspace.partner.id;
   const row={order_id:id,booking_id:id,status:'request_pending',arrival_date:'2028-02-29',
-    departure_date:'2028-03-03',room_allocation:[{room_type_id:workspace.rooms[0].id,allocated_guests:2}],total_price:100,currency:'EUR'};
+    departure_date:'2028-03-03',room_allocation:[{room_type_id:workspace.rooms[0].id,allocated_guests:2}],total_price:100,currency:'EUR',customer_name:'Synthetic Guest',customer_email:'synthetic@example.invalid',customer_phone:'123456789',lookup_token:'must-not-retain'};
   let deny=false, accepts=0;
   const rpc=async name=>{
     if(name.endsWith('get_workspace_114493')) return {data:workspace};
@@ -29,7 +29,10 @@ test('a valid scoped pending row may be accepted once; a failed refresh revokes 
   for(const src of [readFileSync('admin/hotels-v2-workspace-core.js','utf8'),readFileSync('js/hotels-v2-partner-workspace-core.js','utf8'),repository]) vm.runInNewContext(src,ctx);
   const repo=ctx.HotelsV2PartnerWorkspaceRepository;
   await repo.getWorkspace(partner,HOTEL,workspace.availability.from,workspace.availability.to);
-  assert.equal((await repo.listPendingRequests114497(partner,HOTEL))[0].order_id,id);
+  const safe=(await repo.listPendingRequests114497(partner,HOTEL))[0];
+  assert.equal(safe.order_id,id);
+  assert.deepEqual(Object.keys(safe).sort(),['arrival_date','booking_id','currency','departure_date','order_id','room_allocation','status','total_price']);
+  assert.doesNotMatch(JSON.stringify(safe),/synthetic@example.invalid|Synthetic Guest|123456789|must-not-retain/);
   assert.equal((await repo.acceptRequest114497(partner,HOTEL,id)).order_id,id);
   await assert.rejects(repo.acceptRequest114497(partner,HOTEL,id));
   await repo.listPendingRequests114497(partner,HOTEL);
