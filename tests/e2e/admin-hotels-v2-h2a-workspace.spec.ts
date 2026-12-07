@@ -3022,7 +3022,7 @@ test('H3.1P reviews exact legacy pricing parity, rebases one stale save, and sta
 
   await page.locator('button.admin-nav-item[data-view="hotels"]').click();
   await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
-  await openRoomsTab(page);
+  await page.locator('[data-hotel-workspace-tab="booking_setup"]').click();
   const panel = page.locator('#hotelWorkspaceActivePanel');
 
   // Missing RPC/schema is fail-closed: the action cannot synthesize a browser
@@ -3043,7 +3043,7 @@ test('H3.1P reviews exact legacy pricing parity, rebases one stale save, and sta
 
   await page.evaluate(() => { (window as any).__installPricingPromotionHandlers(); });
   await page.evaluate(async (hotelId) => {
-    await (window as any).HotelsV2Workspace.openWorkspace(hotelId, { tab: 'rooms' });
+    await (window as any).HotelsV2Workspace.openWorkspace(hotelId, { tab: 'booking_setup' });
   }, HOTEL_ID);
   const prePromotionState = await page.evaluate(() => {
     const configuration = (window as any).__h2aE2eStore.h3_configuration;

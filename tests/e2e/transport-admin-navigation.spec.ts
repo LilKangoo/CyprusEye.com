@@ -192,17 +192,21 @@ async function openTransportAdmin(page: any) {
   await enableSupabaseStub(page);
   await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
   await waitForSupabaseStub(page);
+  // Finish the dashboard's asynchronous startup reads before entering Transport.
+  // Keep the full RPC snapshot assertions: unrelated startup must not race them.
+  await expect(page.locator('#allOrdersTableBody tr').filter({ hasText: 'Stage 1B Guest' })).toContainText('Transport');
+  await waitForTransportAdminBackgroundReads(page);
   await page.locator('button.admin-nav-item[data-view="transport"]').evaluate((button: HTMLButtonElement) => button.click());
   await expect(page.locator('#viewTransport')).toBeVisible();
   await expect(page.locator('#transportAdminV2RoutesList')).toContainText('Larnaca Airport');
-  await waitForTransportAdminBackgroundReads(page);
 }
 
 async function waitForTransportAdminBackgroundReads(page: any) {
-  await expect.poll(() => page.evaluate(() => (
-    (window as any).__supabaseStub.getRpcCalls()
-      .some((call: any) => call.name === 'admin_list_partner_plus_applications')
-  ))).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const names = (window as any).__supabaseStub.getRpcCalls().map((call: any) => call.name);
+    return names.includes('admin_list_partner_plus_applications')
+      && names.includes('admin_get_activity_log');
+  })).toBe(true);
 }
 
 async function activateTab(page: any, tabId: string, panelId: string) {
