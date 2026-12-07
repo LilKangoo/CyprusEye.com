@@ -1,0 +1,118 @@
+name: Stage 39 Lighthouse Diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostics/hotels-v2-stage39-lighthouse
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        revision:
+          - baseline
+          - candidate
+        form-factor:
+          - mobile
+          - desktop
+
+    steps:
+      - name: Checkout exact comparison revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision == 'baseline' && '8799c84adbccdcf4ca7836adb0695b2d4bf7e58c' || '4ab609eac395cf8cfad81ee198db7c4b46d70e37' }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install pinned dependencies
+        run: npm ci --ignore-scripts --include=dev
+
+      - name: Run existing Lighthouse gate
+        env:
+          FORM_FACTOR: ${{ matrix.form-factor }}
+        run: |
+          echo "REVISION=$(git rev-parse HEAD)"
+          echo "FORM_FACTOR=$FORM_FACTOR"
+
+          set +e
+
+          if [ "$FORM_FACTOR" = "desktop" ]; then
+            bash .github/runtime-typecheck/offline.sh \
+              ./node_modules/.bin/lhci autorun \
+              --collect.settings.emulatedFormFactor=desktop \
+              --collect.settings.screenEmulation.disabled=true
+          else
+            bash .github/runtime-typecheck/offline.sh \
+              ./node_modules/.bin/lhci autorun
+          fi
+
+          RESULT=$?
+
+          set -e
+
+          echo "LIGHTHOUSE_EXIT_CODE=$RESULT"
+
+          python3 <<'PY'
+          import json
+          from pathlib import Path
+
+          count = 0
+
+          for path in Path(".lighthouseci").glob("*.json"):
+              try:
+                  report = json.loads(path.read_text())
+              except Exception:
+                  continue
+
+              if not isinstance(report, dict):
+                  continue
+
+              if "categories" not in report:
+                  continue
+
+              count += 1
+
+              print(json.dumps({
+                  "url": report.get("finalUrl"),
+                  "scores": {
+                      key: value.get("score")
+                      for key, value in report["categories"].items()
+                  },
+                  "metrics": {
+                      key: report.get("audits", {})
+                          .get(key, {}).get("numericValue")
+                      for key in [
+                          "first-contentful-paint",
+                          "largest-contentful-paint",
+                          "total-blocking-time",
+                          "cumulative-layout-shift",
+                          "speed-index"
+                      ]
+                  }
+              }))
+
+          print("LIGHTHOUSE_REPORT_COUNT=" + str(count))
+          PY
+
+          exit "$RESULT"
+
+      - name: Preserve Lighthouse diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ matrix.revision }}-${{ matrix.form-factor }}
+          path: .lighthouseci/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
