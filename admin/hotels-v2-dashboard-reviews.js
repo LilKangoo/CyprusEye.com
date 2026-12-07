@@ -16,9 +16,9 @@
     if (params.get('hotel_review') !== hotelId || root.location.hash !== '#hotels') return false;
     const view = byId('viewHotels');
     if (!view) return false;
-    if (view.classList.contains('active')) return true;
-    root.document.querySelector('.admin-nav-item[data-view="hotels"]')?.click();
-    return view.classList.contains('active');
+    if (!view.classList.contains('active')) root.document.querySelector('.admin-nav-item[data-view="hotels"]')?.click();
+    if (byId('hotelsTabHotels')?.hidden) root.document.querySelector('.hotels-tab-button[data-tab="hotels"]')?.click();
+    return view.classList.contains('active') && !byId('hotelsTabHotels')?.hidden;
   }
   let running = false, initialized = false;
   const byId = id => root.document.getElementById(id);
