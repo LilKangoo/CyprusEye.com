@@ -57,6 +57,7 @@
   <script src="/admin/hotels-v2-workspace-core.js?v=20260922_2"></script>
   <script src="/admin/hotels-v2-workspace-repository.js?v=20261207_stage41_gallery"></script>
   <script src="/admin/hotels-v2-workspace.js?v=20261207_stage41_gallery"></script>
+  <script src="/admin/hotels-v2-dashboard-reviews.js?v=20261207_stage41_roundtrip" defer></script>
   <script type="module" src="/admin/admin.js?v=20261206_shop_filters"></script>
   <script src="/admin/admin-pwa.js?v=20260221_4" defer></script>
 </head>
@@ -350,6 +351,15 @@
           <h2>Dashboard</h2>
           <p class="admin-view-subtitle">System overview and statistics</p>
         </header>
+
+        <section class="admin-section" id="hotelDashboardReviews" hidden aria-labelledby="hotelDashboardReviewsTitle">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <h3 id="hotelDashboardReviewsTitle">Hotels — changes awaiting approval</h3>
+            <button type="button" class="btn-secondary" id="hotelDashboardReviewsRefresh">Refresh</button>
+          </div>
+          <p id="hotelDashboardReviewsStatus" role="status" aria-live="polite">Checking hotel proposals…</p>
+          <div id="hotelDashboardReviewsList"></div>
+        </section>
 
         <!-- Stats Cards -->
         <div class="admin-stats-grid">

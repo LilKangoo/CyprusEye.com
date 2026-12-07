@@ -1360,7 +1360,11 @@
   function availabilityDraft(intent) { return { contract_version: Core.CONTRACTS.availabilityDraft, partner_id: state.partnerId, hotel_id: state.workspace.hotel_id, access_snapshot_token: state.workspace.assignment.access_snapshot_token, from: state.workspace.availability.from, to: state.workspace.availability.to, availability_snapshot_token: state.workspace.availability.snapshot_token, intent }; }
   function externalCalendarDraft(intent) { return Core.buildExternalCalendarDraft(state.externalCalendar, intent); }
 
+  let roomPhotoReviewInFlight = false;
   async function review(domain, draft, opener) {
+    const isPilotRoomPhoto = domain === 'content' && draft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && draft.intent?.entity === 'room_photos';
+    if (isPilotRoomPhoto && (roomPhotoReviewInFlight || state.pending)) return;
+    if (isPilotRoomPhoto) { roomPhotoReviewInFlight = true; if (opener) opener.disabled = true; }
     const generation = state.generation;
     const directCalendar = domain === 'external_calendar' && directExternalCalendarEnabled();
     setStatus(text('loading'));
@@ -1374,7 +1378,8 @@
       if (!preview.changed) { setStatus(text('noChange'), 'success'); return; }
       state.pending = { domain, preview, opener, directCalendar };
       openReview();
-    } catch (error) { setStatus(error.userMessage || error.message, error.isStale ? 'warning' : 'error'); }
+    } catch (error) { if (!isPilotRoomPhoto || generation === state.generation) setStatus(error.userMessage || error.message, error.isStale ? 'warning' : 'error'); }
+    finally { if (isPilotRoomPhoto) { roomPhotoReviewInFlight = false; if (opener) opener.disabled = false; } }
   }
 
   function commercialColumns(value, exactStay = false) {
