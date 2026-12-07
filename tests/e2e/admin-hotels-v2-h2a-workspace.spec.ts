@@ -1104,6 +1104,12 @@ async function prepareSevenKamaresPricingPromotionFixture(page: Page): Promise<v
       },
       safety: { legacy_unchanged: true, public_change: false }, blockers: [],
     });
+    // H3 booking setup is available independently of the optional pricing promotion RPC.
+    (window as any).__supabaseStub.setRpcHandler('hotel_v2_admin_get_h3_1_configuration', (params: any) => (
+      params.p_hotel_id === hotelId
+        ? { data: clone(store.h3_configuration), error: null }
+        : { data: null, error: { code: 'P0002', message: 'property_not_found' } }
+    ));
     (window as any).__installPricingPromotionHandlers = () => {
       const stub = (window as any).__supabaseStub;
       stub.setRpcHandler('hotel_v2_admin_get_legacy_pricing_promotion_preview_114483', (params: any) => (
@@ -1111,7 +1117,6 @@ async function prepareSevenKamaresPricingPromotionFixture(page: Page): Promise<v
           ? { data: buildPreview(), error: null }
           : { data: null, error: { code: 'P0002', message: 'property_not_found' } }
       ));
-      stub.setRpcHandler('hotel_v2_admin_get_h3_1_configuration', () => ({ data: clone(store.h3_configuration), error: null }));
       stub.setRpcHandler('hotel_v2_admin_apply_legacy_pricing_promotion', (params: any) => {
         const plan = clone(params.p_plan || {});
         const schedule = store.pricing_schedules.find((row: any) => row.id === scheduleId);

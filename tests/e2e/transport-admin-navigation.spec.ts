@@ -204,7 +204,8 @@ async function openTransportAdmin(page: any) {
 async function waitForTransportAdminBackgroundReads(page: any) {
   await expect.poll(() => page.evaluate(() => {
     const names = (window as any).__supabaseStub.getRpcCalls().map((call: any) => call.name);
-    return names.includes('admin_list_partner_plus_applications')
+    // Both showAdminPanel and the All Orders DOMContentLoaded timer load orders.
+    return names.filter((name: string) => name === 'admin_list_partner_plus_applications').length >= 2
       && names.includes('admin_get_activity_log');
   })).toBe(true);
 }
