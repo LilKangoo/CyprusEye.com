@@ -2018,40 +2018,19 @@ test('H2B.2 reviews property age 15 and clears both exact Room Type overrides at
   expect(Object.values(audit.flags).every((value) => value === false)).toBe(true);
 });
 
-test('H2B.1 stale apartment review refreshes versions, preserves 5+5 photos, and waits for a second explicit Save', async ({ page }) => {
-  test.setTimeout(90_000);
+test('H2B.1 stale pristine Review stops when another Admin creates a partial apartment graph', async ({ page }) => {
   await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
   await enableSupabaseStub(page);
   await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
   await waitForSupabaseStub(page);
-
-  await page.evaluate(({ hotelId, upperId, groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    store.property.children_policy = 'minimum_age';
-    store.property.minimum_child_age = 15;
-    store.room_types = [{
-      id: upperId, hotel_id: hotelId, legacy_source_key: 'upper_floor_apartment',
-      code: 'upper-floor-apartment',
-      name_i18n: { pl: 'Apartament na piętrze', en: 'Upper Floor Apartment', he: 'דירה בקומה העליונה' },
-      description_i18n: {}, gallery: [], capacity_adults: null, capacity_children: null, max_occupancy: 4,
-      children_policy_override: null, minimum_child_age_override: null, bed_configuration: [], bathrooms: null,
-      size_sqm: null, amenities: ['air_conditioning', 'balcony', 'terrace'], inventory_mode: 'pooled',
-      base_inventory_count: 1, status: 'active', sort_order: 100, version: 4,
-      created_at: '2026-08-11T09:00:00.000Z', updated_at: '2026-08-11T09:00:00.000Z',
-    }, {
-      id: groundId, hotel_id: hotelId, legacy_source_key: 'ground_floor_apartment',
-      code: 'ground-floor-apartment',
-      name_i18n: { pl: 'Apartament na parterze', en: 'Ground Floor Apartment', he: 'דירה בקומת הקרקע' },
-      description_i18n: {}, gallery: [], capacity_adults: null, capacity_children: null, max_occupancy: 4,
-      children_policy_override: null, minimum_child_age_override: null, bed_configuration: [], bathrooms: null,
-      size_sqm: null, amenities: ['air_conditioning', 'terrace'], inventory_mode: 'pooled',
-      base_inventory_count: 1, status: 'active', sort_order: 200, version: 5,
-      created_at: '2026-08-11T09:00:00.000Z', updated_at: '2026-08-11T09:00:00.000Z',
-    }];
-  }, { hotelId: HOTEL_ID, upperId: SEVEN_ARCHES_UPPER_ID, groundId: SEVEN_ARCHES_GROUND_ID });
-
+  await page.evaluate(() => {
+    const p = (window as any).__h2aE2eStore.property;
+    p.children_policy = 'minimum_age';
+    p.minimum_child_age = 15;
+  });
   await page.locator('button.admin-nav-item[data-view="hotels"]').click();
   await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
+  await openRoomsTab(page);
   await page.locator('[data-prepare-seven-arches-apartments]').click();
   const preparation = page.locator('#hotelSevenArchesPreparationForm');
   for (let index = 0; index < 5; index += 1) {
@@ -2059,337 +2038,53 @@ test('H2B.1 stale apartment review refreshes versions, preserves 5+5 photos, and
     await preparation.locator('[name="seven_arches_room_1_photo"]').nth(index + 4).check();
   }
   await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-  let review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('selected_photo_count');
-
-  await page.evaluate(({ upperId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const upper = store.room_types.find((room: any) => room.id === upperId);
-    upper.version += 1;
-    upper.updated_at = '2026-08-11T09:05:00.000Z';
-  }, { upperId: SEVEN_ARCHES_UPPER_ID });
-
-  await review.locator('[data-hotel-review-confirm]').click();
-  review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('Review fresh 7 Arches two-apartment values');
-  await expect(review).toContainText('Nothing was retried automatically');
-  await expect(review).toContainText('"selected_photo_count": 5');
-
-  const afterConflict = await page.evaluate(() => ({
-    shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').length,
-    plans: (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms')
-      .map((entry: any) => entry.params.p_plan),
-    galleries: (window as any).__h2aE2eStore.room_types.map((room: any) => room.gallery.length),
-    policyAge: (window as any).__h2aE2eStore.property.minimum_child_age,
-  }));
-  expect(afterConflict.shadowCalls).toBe(1);
-  expect(afterConflict.galleries).toEqual([0, 0]);
-  expect(afterConflict.policyAge).toBe(15);
-  const [firstPlan] = afterConflict.plans;
-  expect(firstPlan.expected_versions).toMatchObject({ upper_room: 4, ground_room: 5 });
-  expect(firstPlan.rooms.map((room: any) => room.expected_version)).toEqual([4, 5]);
-  expect(firstPlan.rooms.map((room: any) => room.expected_original.amenities)).toEqual([
-    ['air_conditioning', 'balcony', 'terrace'],
-    ['air_conditioning', 'terrace'],
-  ]);
-
-  await review.locator('[data-hotel-review-confirm]').click();
-  await expect(page.locator('.hotel-workspace-modal--review')).toHaveCount(0);
-  const afterExplicitSave = await page.evaluate(({ upperId, groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const room = (id: string) => store.room_types.find((candidate: any) => candidate.id === id);
-    const plans = (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms')
-      .map((entry: any) => entry.params.p_plan);
-    return {
-      shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-        .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').length,
-      plans,
-      roomCount: store.room_types.length,
-      versions: [room(upperId).version, room(groundId).version],
-      galleries: [room(upperId).gallery.length, room(groundId).gallery.length],
-      statuses: [room(upperId).status, room(groundId).status],
-      propertyPhotos: store.property.photos.length,
-      policy: [store.property.children_policy, store.property.minimum_child_age],
-      architecture: store.property.architecture_version,
-      flags: store.flags,
-    };
-  }, { upperId: SEVEN_ARCHES_UPPER_ID, groundId: SEVEN_ARCHES_GROUND_ID });
-  expect(afterExplicitSave).toMatchObject({
-    shadowCalls: 2,
-    roomCount: 2,
-    versions: [6, 6],
-    galleries: [5, 5],
-    statuses: ['active', 'active'],
-    propertyPhotos: 9,
-    policy: ['minimum_age', 15],
-    architecture: 'legacy',
-    flags: {
-      hotel_rooms_v2_enabled: false,
-      hotel_external_sync_enabled: false,
-      hotel_instant_booking_enabled: false,
-      hotel_stripe_connect_enabled: false,
-    },
-  });
-  const [stalePlan, refreshedPlan] = afterExplicitSave.plans;
-  expect(refreshedPlan.expected_property_updated_at).toBe(stalePlan.expected_property_updated_at);
-  expect(refreshedPlan.expected_property_policy).toEqual(stalePlan.expected_property_policy);
-  expect(refreshedPlan.expected_legacy_pricing_fingerprint).toBe(stalePlan.expected_legacy_pricing_fingerprint);
-  expect(refreshedPlan.expected_versions).toEqual({
-    ...stalePlan.expected_versions,
-    upper_room: stalePlan.expected_versions.upper_room + 1,
-  });
-  expect(refreshedPlan.rooms.map((room: any) => room.expected_version)).toEqual([5, 5]);
-  expect(refreshedPlan.rooms.map((room: any) => room.expected_original)).toEqual([
-    expect.objectContaining({ amenities: ['air_conditioning', 'balcony', 'terrace'], gallery: [] }),
-    expect.objectContaining({ amenities: ['air_conditioning', 'terrace'], gallery: [] }),
-  ]);
-  expect(refreshedPlan.rooms.map((room: any) => room.gallery.length)).toEqual([5, 5]);
-});
-
-test('H2B.1 a second concurrent edit after refreshed Review returns another controlled 409 with no auto retry', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
-  await enableSupabaseStub(page);
-  await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
-  await waitForSupabaseStub(page);
+  const review = page.locator('.hotel-workspace-modal--review');
+  await expect(review).toContainText('Review 7 Arches two-apartment shadow package');
   await setExistingSevenArchesShadowRooms(page, {
     upperAmenities: ['air_conditioning', 'balcony', 'terrace'],
     groundAmenities: ['air_conditioning', 'terrace'],
   });
-
-  await page.locator('button.admin-nav-item[data-view="hotels"]').click();
-  await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
-  await page.locator('[data-prepare-seven-arches-apartments]').click();
-  const preparation = page.locator('#hotelSevenArchesPreparationForm');
-  for (let index = 0; index < 5; index += 1) {
-    await preparation.locator('[name="seven_arches_room_0_photo"]').nth(index).check();
-    await preparation.locator('[name="seven_arches_room_1_photo"]').nth(index + 4).check();
-  }
-  await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-  let review = page.locator('.hotel-workspace-modal--review');
-
-  await page.evaluate(({ upperId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const upper = store.room_types.find((room: any) => room.id === upperId);
-    upper.version += 1;
-    upper.updated_at = '2026-08-11T09:05:00.000Z';
-  }, { upperId: SEVEN_ARCHES_UPPER_ID });
+  const concurrent = await shadowGraphSnapshot(page);
   await review.locator('[data-hotel-review-confirm]').click();
-  review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('Review fresh 7 Arches two-apartment values');
-
-  await page.evaluate(({ groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const ground = store.room_types.find((room: any) => room.id === groundId);
-    ground.version += 1;
-    ground.updated_at = '2026-08-11T09:06:00.000Z';
-  }, { groundId: SEVEN_ARCHES_GROUND_ID });
+  await expect(review.locator('[data-shadow-save-error]')).toContainText('preparation_state_not_exact');
+  expect(await shadowWriteCalls(page)).toEqual([]);
+  expect(await shadowGraphSnapshot(page)).toEqual(concurrent);
+  // A second explicit attempt after another concurrent edit is equally inert.
+  await page.evaluate(() => { (window as any).__h2aE2eStore.room_types[0].version += 1; });
+  const newer = await shadowGraphSnapshot(page);
   await review.locator('[data-hotel-review-confirm]').click();
-
-  review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('Review fresh 7 Arches two-apartment values');
-  const audit = await page.evaluate(() => ({
-    calls: (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms')
-      .map((entry: any) => entry.params.p_plan),
-    galleries: (window as any).__h2aE2eStore.room_types.map((room: any) => room.gallery.length),
-    policyAge: (window as any).__h2aE2eStore.property.minimum_child_age,
-  }));
-  expect(audit.calls).toHaveLength(2);
-  expect(audit.calls[0].expected_versions).toMatchObject({ upper_room: 4, ground_room: 5 });
-  expect(audit.calls[1].expected_versions).toMatchObject({ upper_room: 5, ground_room: 5 });
-  expect(audit.calls[1].rooms.map((room: any) => room.gallery.length)).toEqual([5, 5]);
-  expect(audit.galleries).toEqual([0, 0]);
-  expect(audit.policyAge).toBe(15);
-  await expect(review).toContainText('"selected_photo_count": 5');
+  await expect(review.locator('[data-hotel-review-confirm]')).toBeEnabled();
+  expect(await shadowWriteCalls(page)).toEqual([]);
+  expect(await shadowGraphSnapshot(page)).toEqual(newer);
+  await review.locator('[data-hotel-modal-close]').last().click();
+  await page.evaluate(async (hotelId) => {
+    await (window as any).HotelsV2Workspace.openWorkspace(hotelId, { tab: 'rooms' });
+  }, HOTEL_ID);
+  await assertShadowBlocked(page);
 });
 
-test('H2B.1 harmless amenities rebase preserves 5+5 photos and saves when fresh values already equal target', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
-  await enableSupabaseStub(page);
-  await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
-  await waitForSupabaseStub(page);
-
-  // The modal opens from an older snapshot which does not yet contain the
-  // complete confirmed amenity set.
-  await setExistingSevenArchesShadowRooms(page, {
-    upperAmenities: ['air_conditioning', 'terrace'],
-    groundAmenities: ['air_conditioning'],
+for (const fixture of [
+  { label: 'exact confirmed amenities', upper: ['air_conditioning', 'balcony', 'terrace'], ground: ['air_conditioning', 'terrace'] },
+  { label: 'incomplete amenities', upper: ['air_conditioning', 'terrace'], ground: ['air_conditioning'] },
+  { label: 'concurrent third-value amenities', upper: ['air_conditioning', 'private_pool', 'terrace'], ground: ['air_conditioning', 'terrace'] },
+]) {
+  test(`H2B.1 existing apartments with ${fixture.label} cannot reopen historical preparation`, async ({ page }) => {
+    await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
+    await enableSupabaseStub(page);
+    await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
+    await waitForSupabaseStub(page);
+    await setExistingSevenArchesShadowRooms(page, {
+      upperAmenities: fixture.upper, groundAmenities: fixture.ground,
+    });
+    await page.locator('button.admin-nav-item[data-view="hotels"]').click();
+    await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
+    await openRoomsTab(page);
+    const before = await shadowGraphSnapshot(page);
+    await assertShadowBlocked(page);
+    expect(await shadowWriteCalls(page)).toEqual([]);
+    expect(await shadowGraphSnapshot(page)).toEqual(before);
   });
-  await page.locator('button.admin-nav-item[data-view="hotels"]').click();
-  await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
-  await page.locator('[data-prepare-seven-arches-apartments]').click();
-  const preparation = page.locator('#hotelSevenArchesPreparationForm');
-  for (let index = 0; index < 5; index += 1) {
-    await preparation.locator('[name="seven_arches_room_0_photo"]').nth(index).check();
-    await preparation.locator('[name="seven_arches_room_1_photo"]').nth(index + 4).check();
-  }
-
-  // Before final Review, the Admin-safe fresh read reports exactly the values
-  // requested by this source-backed preparation. This is CURRENT == TARGET,
-  // not a conflict, even though CURRENT != ORIGINAL.
-  await page.evaluate(({ upperId, groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const upper = store.room_types.find((room: any) => room.id === upperId);
-    const ground = store.room_types.find((room: any) => room.id === groundId);
-    upper.amenities = ['terrace', 'balcony', 'air_conditioning'];
-    upper.version += 1;
-    upper.updated_at = '2026-08-11T09:05:00.000Z';
-    ground.amenities = ['terrace', 'air_conditioning'];
-    ground.version += 1;
-    ground.updated_at = '2026-08-11T09:05:00.000Z';
-  }, { upperId: SEVEN_ARCHES_UPPER_ID, groundId: SEVEN_ARCHES_GROUND_ID });
-
-  await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-  const review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toBeVisible();
-  await expect(review).toContainText('selected_photo_count');
-  await expect(review).toContainText('"selected_photo_count": 5');
-  await expect(page.getByText('Fresh review required', { exact: true })).toHaveCount(0);
-
-  await review.locator('[data-hotel-review-confirm]').click();
-  await expect(review).toHaveCount(0);
-  const audit = await page.evaluate(({ upperId, groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const room = (id: string) => store.room_types.find((candidate: any) => candidate.id === id);
-    return {
-      shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-        .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').length,
-      roomCount: store.room_types.length,
-      upper: { amenities: room(upperId).amenities, gallery: room(upperId).gallery.length },
-      ground: { amenities: room(groundId).amenities, gallery: room(groundId).gallery.length },
-      propertyPhotos: store.property.photos.length,
-      policy: [store.property.children_policy, store.property.minimum_child_age],
-      architecture: store.property.architecture_version,
-      flags: store.flags,
-    };
-  }, { upperId: SEVEN_ARCHES_UPPER_ID, groundId: SEVEN_ARCHES_GROUND_ID });
-  expect(audit).toMatchObject({
-    shadowCalls: 1,
-    roomCount: 2,
-    upper: { amenities: ['air_conditioning', 'balcony', 'terrace'], gallery: 5 },
-    ground: { amenities: ['air_conditioning', 'terrace'], gallery: 5 },
-    propertyPhotos: 9,
-    policy: ['minimum_age', 15],
-    architecture: 'legacy',
-    flags: {
-      hotel_rooms_v2_enabled: false,
-      hotel_external_sync_enabled: false,
-      hotel_instant_booking_enabled: false,
-      hotel_stripe_connect_enabled: false,
-    },
-  });
-});
-
-test('H2B.1 genuine third-value amenities conflict needs an explicit choice and separate reviewed Save', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
-  await enableSupabaseStub(page);
-  await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
-  await waitForSupabaseStub(page);
-
-  await setExistingSevenArchesShadowRooms(page, {
-    upperAmenities: ['air_conditioning', 'terrace'],
-    groundAmenities: ['air_conditioning', 'terrace'],
-  });
-  await page.locator('button.admin-nav-item[data-view="hotels"]').click();
-  await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
-  await page.locator('[data-prepare-seven-arches-apartments]').click();
-  const preparation = page.locator('#hotelSevenArchesPreparationForm');
-  for (let index = 0; index < 5; index += 1) {
-    await preparation.locator('[name="seven_arches_room_0_photo"]').nth(index).check();
-    await preparation.locator('[name="seven_arches_room_1_photo"]').nth(index + 4).check();
-  }
-
-  await page.evaluate(({ upperId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const upper = store.room_types.find((room: any) => room.id === upperId);
-    upper.amenities = ['air_conditioning', 'private_pool', 'terrace'];
-    upper.version += 1;
-    upper.updated_at = '2026-08-11T09:05:00.000Z';
-  }, { upperId: SEVEN_ARCHES_UPPER_ID });
-
-  await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-  const conflict = page.locator('[data-seven-arches-conflict-review]');
-  await expect(conflict).toBeVisible();
-  await expect(conflict).toContainText('Upper Floor Apartment');
-  await expect(conflict).toContainText('confirmed amenities');
-  await expect(conflict).toContainText('private_pool');
-  await expect(conflict.getByRole('button', { name: 'Keep current' })).toBeVisible();
-  await expect(conflict.getByRole('button', { name: 'Use reviewed value' })).toBeVisible();
-  await expect(conflict.getByRole('button', { name: 'Cancel' })).toBeVisible();
-
-  const beforeChoice = await page.evaluate(() => ({
-    shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').length,
-    galleries: (window as any).__h2aE2eStore.room_types.map((room: any) => room.gallery.length),
-    policyAge: (window as any).__h2aE2eStore.property.minimum_child_age,
-  }));
-  expect(beforeChoice).toEqual({ shadowCalls: 0, galleries: [0, 0], policyAge: 15 });
-
-  await conflict.getByRole('button', { name: 'Use reviewed value' }).click();
-  const review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toBeVisible();
-  await expect(review).toContainText('Review fresh 7 Arches two-apartment values');
-  await expect(review).toContainText('"selected_photo_count": 5');
-
-  const beforeExplicitSave = await page.evaluate(() => ({
-    shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').length,
-    upperAmenities: (window as any).__h2aE2eStore.room_types[0].amenities,
-    galleries: (window as any).__h2aE2eStore.room_types.map((room: any) => room.gallery.length),
-    policyAge: (window as any).__h2aE2eStore.property.minimum_child_age,
-  }));
-  expect(beforeExplicitSave).toEqual({
-    shadowCalls: 0,
-    upperAmenities: ['air_conditioning', 'private_pool', 'terrace'],
-    galleries: [0, 0],
-    policyAge: 15,
-  });
-
-  await review.locator('[data-hotel-review-confirm]').click();
-  await expect(review).toHaveCount(0);
-  const afterExplicitSave = await page.evaluate(({ upperId, groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const room = (id: string) => store.room_types.find((candidate: any) => candidate.id === id);
-    const lastCall = (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').at(-1);
-    return {
-      shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-        .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').length,
-      originalAmenities: lastCall?.params?.p_plan?.rooms?.[0]?.expected_original?.amenities,
-      targetAmenities: lastCall?.params?.p_plan?.rooms?.[0]?.amenities,
-      roomCount: store.room_types.length,
-      upper: { amenities: room(upperId).amenities, gallery: room(upperId).gallery.length },
-      ground: { amenities: room(groundId).amenities, gallery: room(groundId).gallery.length },
-      propertyPhotos: store.property.photos.length,
-      policy: [store.property.children_policy, store.property.minimum_child_age],
-      architecture: store.property.architecture_version,
-      flags: store.flags,
-    };
-  }, { upperId: SEVEN_ARCHES_UPPER_ID, groundId: SEVEN_ARCHES_GROUND_ID });
-  expect(afterExplicitSave).toMatchObject({
-    shadowCalls: 1,
-    originalAmenities: ['air_conditioning', 'private_pool', 'terrace'],
-    targetAmenities: ['air_conditioning', 'balcony', 'terrace'],
-    roomCount: 2,
-    upper: { amenities: ['air_conditioning', 'balcony', 'terrace'], gallery: 5 },
-    ground: { amenities: ['air_conditioning', 'terrace'], gallery: 5 },
-    propertyPhotos: 9,
-    policy: ['minimum_age', 15],
-    architecture: 'legacy',
-    flags: {
-      hotel_rooms_v2_enabled: false,
-      hotel_external_sync_enabled: false,
-      hotel_instant_booking_enabled: false,
-      hotel_stripe_connect_enabled: false,
-    },
-  });
-});
+}
 
 test('H2B Calendar edits exact dates atomically, exposes occupancy tiers, and switches to a mobile product list', async ({ page }) => {
   test.setTimeout(90_000);
@@ -3139,201 +2834,28 @@ test('H3.1P reviews exact legacy pricing parity, rebases one stale save, and sta
   await expect(allocationSummary.locator('input, select, textarea, button, [contenteditable="true"]')).toHaveCount(0);
 });
 
-test('ADMIN-A post-H3.1P apartment galleries support repeat edits, no-op saves, and explicit same-field conflict review', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.addInitScript(seedHotelsV2H2aWorkspace(), {
-    adminId: ADMIN_ID,
-    hotelId: HOTEL_ID,
-    partnerId: PARTNER_ID,
-  });
+test('ADMIN-A post-H3.1P reviewed graph cannot be edited via historical preparation', async ({ page }) => {
+  await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
   await enableSupabaseStub(page);
   await page.goto('/admin/dashboard.html', { waitUntil: 'domcontentloaded' });
   await waitForSupabaseStub(page);
   await prepareSevenKamaresPricingPromotionFixture(page);
   await setReviewedSevenKamaresShadowState(page);
-
   await page.locator('button.admin-nav-item[data-view="hotels"]').click();
   await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
   await openRoomsTab(page);
-
-  const openPreparation = async () => {
-    await page.locator('#hotelWorkspaceActivePanel [data-prepare-seven-arches-apartments]').click();
-    const form = page.locator('#hotelSevenArchesPreparationForm');
-    await expect(form).toBeVisible();
-    return form;
-  };
-  const reviewThenSave = async () => {
-    await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-    const review = page.locator('.hotel-workspace-modal--review');
-    await expect(review).toContainText('Review 7 Arches two-apartment shadow package');
-    await review.locator('[data-hotel-review-confirm]').click();
-    await expect(review).toHaveCount(0);
-  };
-  const roomState = () => page.evaluate(({ upperId, groundId, scheduleId, partyScheduleId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const room = (id: string) => store.room_types.find((entry: any) => entry.id === id);
-    const schedule = (id: string) => store.pricing_schedules.find((entry: any) => entry.id === id);
-    return {
-      upper: { version: room(upperId).version, gallery: [...room(upperId).gallery] },
-      ground: { version: room(groundId).version, gallery: [...room(groundId).gallery] },
-      roomCount: store.room_types.length,
-      propertyGallery: [...store.property.photos],
-      propertyPolicy: [store.property.children_policy, store.property.minimum_child_age],
-      architecture: store.property.architecture_version,
-      flags: { ...store.flags },
-      roomSchedule: {
-        version: schedule(scheduleId).version,
-        review_status: schedule(scheduleId).review_status,
-        is_active: schedule(scheduleId).is_active,
-      },
-      partyPreview: {
-        version: schedule(partyScheduleId).version,
-        review_status: schedule(partyScheduleId).review_status,
-        is_active: schedule(partyScheduleId).is_active,
-      },
-      ratePlanActive: store.rate_plans[0].is_active,
-      roomRatesActive: store.room_rates.map((entry: any) => entry.is_active),
-      shadowCalls: (window as any).__supabaseStub.getRpcCalls()
-        .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms')
-        .map((entry: any) => entry.params.p_plan),
-    };
-  }, {
-    upperId: SEVEN_ARCHES_UPPER_ID,
-    groundId: SEVEN_ARCHES_GROUND_ID,
-    scheduleId: SEVEN_ARCHES_SCHEDULE_ID,
-    partyScheduleId: SEVEN_ARCHES_PARTY_PREVIEW_ID,
+  const before = await shadowGraphSnapshot(page);
+  await assertShadowBlocked(page);
+  // The current Room editor remains available. Its repeated media edits,
+  // no-op and stale-save paths are exercised in the ADMIN-B browser suite.
+  await expect(page.locator('[data-edit-room="' + SEVEN_ARCHES_UPPER_ID + '"]')).toBeVisible();
+  await expect(page.locator('[data-edit-room="' + SEVEN_ARCHES_GROUND_ID + '"]')).toBeVisible();
+  expect(before.rooms.map((room: any) => room.gallery.length)).toEqual([5, 5]);
+  expect(before.schedules.find((schedule: any) => schedule.id === SEVEN_ARCHES_SCHEDULE_ID)).toMatchObject({
+    version: 6, review_status: 'reviewed', is_active: false,
   });
-
-  const sourcePhotos = await page.evaluate(() => [...(window as any).__h2aE2eStore.property.photos]);
-
-  // Remove one Upper image. The reviewed post-promotion schedule is accepted,
-  // and the unchanged Ground sibling does not receive a version bump.
-  let form = await openPreparation();
-  await expect(form.locator('[name="seven_arches_room_0_photo"]:checked')).toHaveCount(5);
-  await expect(form.locator('[name="seven_arches_room_1_photo"]:checked')).toHaveCount(5);
-  await form.locator('[name="seven_arches_room_0_photo"]').nth(0).uncheck();
-  await reviewThenSave();
-  let state = await roomState();
-  expect(state.upper).toEqual({ version: 14, gallery: sourcePhotos.slice(1, 5) });
-  expect(state.ground).toEqual({ version: 14, gallery: sourcePhotos.slice(4, 9) });
-  expect(state.shadowCalls).toHaveLength(1);
-  expect(state.shadowCalls[0].expected_versions).toMatchObject({
-    upper_room: 13,
-    ground_room: 14,
-    pricing_schedule: 6,
-  });
-
-  // Reopen and add the image back. This is a new explicit Review/Save, not an
-  // automatic retry, and it updates only the exact changed Room Type.
-  form = await openPreparation();
-  await expect(form.locator('[name="seven_arches_room_0_photo"]').nth(0)).not.toBeChecked();
-  await form.locator('[name="seven_arches_room_0_photo"]').nth(0).check();
-  await reviewThenSave();
-  state = await roomState();
-  expect(state.upper).toEqual({ version: 15, gallery: sourcePhotos.slice(0, 5) });
-  expect(state.ground).toEqual({ version: 14, gallery: sourcePhotos.slice(4, 9) });
-  expect(state.shadowCalls).toHaveLength(2);
-  expect(state.shadowCalls[1].expected_versions).toMatchObject({ upper_room: 14, ground_room: 14 });
-
-  // A later legitimate Ground edit is also independently reviewable and does
-  // not churn the already-satisfied Upper version.
-  form = await openPreparation();
-  await form.locator('[name="seven_arches_room_1_photo"]').nth(8).uncheck();
-  await form.locator('[name="seven_arches_room_1_photo"]').nth(0).check();
-  await reviewThenSave();
-  state = await roomState();
-  expect(state.upper).toEqual({ version: 15, gallery: sourcePhotos.slice(0, 5) });
-  expect(state.ground).toEqual({
-    version: 15,
-    gallery: [sourcePhotos[0], ...sourcePhotos.slice(4, 8)],
-  });
-  expect(state.shadowCalls).toHaveLength(3);
-  expect(state.shadowCalls[2].expected_versions).toMatchObject({ upper_room: 15, ground_room: 14 });
-
-  // Prepare an Upper removal, then simulate another Admin changing that exact
-  // gallery after Review. CURRENT differs from both ORIGINAL and TARGET.
-  form = await openPreparation();
-  await form.locator('[name="seven_arches_room_0_photo"]').nth(0).uncheck();
-  await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-  let review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('Review 7 Arches two-apartment shadow package');
-  await page.evaluate(({ upperId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const upper = store.room_types.find((entry: any) => entry.id === upperId);
-    upper.gallery = [
-      store.property.photos[0],
-      store.property.photos[2],
-      store.property.photos[3],
-      store.property.photos[4],
-    ];
-    upper.version += 1;
-    upper.updated_at = '2026-08-11T12:15:00.000Z';
-  }, { upperId: SEVEN_ARCHES_UPPER_ID });
-  await review.locator('[data-hotel-review-confirm]').click();
-
-  const conflict = page.locator('[data-seven-arches-conflict-review]');
-  await expect(conflict).toBeVisible();
-  await expect(conflict).toContainText('Upper Floor Apartment');
-  await expect(conflict).toContainText('Room gallery');
-  await expect(conflict).toContainText(sourcePhotos[0]);
-  await expect(conflict).toContainText(sourcePhotos[1]);
-  state = await roomState();
-  expect(state.shadowCalls).toHaveLength(4);
-  expect(state.shadowCalls[3].expected_versions).toMatchObject({ upper_room: 15, ground_room: 15 });
-  expect(state.upper).toEqual({
-    version: 16,
-    gallery: [sourcePhotos[0], sourcePhotos[2], sourcePhotos[3], sourcePhotos[4]],
-  });
-
-  // Choosing the reviewed value constructs a fresh mutation plan only. The
-  // user must inspect it and click Save again; no RPC is retried implicitly.
-  await conflict.getByRole('button', { name: 'Use reviewed value' }).click();
-  review = page.locator('.hotel-workspace-modal--review');
-  await expect(review).toContainText('Review fresh 7 Arches two-apartment values');
-  await expect(review).toContainText('Nothing was retried automatically');
-  await expect(review).toContainText('"selected_photo_count": 4');
-  state = await roomState();
-  expect(state.shadowCalls).toHaveLength(4);
-
-  await review.locator('[data-hotel-review-confirm]').click();
-  await expect(review).toHaveCount(0);
-  state = await roomState();
-  expect(state.shadowCalls).toHaveLength(5);
-  expect(state.shadowCalls[4].expected_versions).toMatchObject({ upper_room: 16, ground_room: 15 });
-  expect(state.shadowCalls[4].rooms[0].expected_original.gallery).toEqual([
-    sourcePhotos[0], sourcePhotos[2], sourcePhotos[3], sourcePhotos[4],
-  ]);
-  expect(state.shadowCalls[4].rooms[0].gallery).toEqual(sourcePhotos.slice(1, 5));
-  expect(state.upper).toEqual({ version: 17, gallery: sourcePhotos.slice(1, 5) });
-  expect(state.ground).toEqual({
-    version: 15,
-    gallery: [sourcePhotos[0], ...sourcePhotos.slice(4, 8)],
-  });
-
-  // A fully satisfied package remains HTTP 200/idempotent and produces no
-  // room version churn. The form also proves both prior edits persisted.
-  form = await openPreparation();
-  await expect(form.locator('[name="seven_arches_room_0_photo"]:checked')).toHaveCount(4);
-  await expect(form.locator('[name="seven_arches_room_0_photo"]').nth(0)).not.toBeChecked();
-  await expect(form.locator('[name="seven_arches_room_1_photo"]:checked')).toHaveCount(5);
-  await expect(form.locator('[name="seven_arches_room_1_photo"]').nth(0)).toBeChecked();
-  await expect(form.locator('[name="seven_arches_room_1_photo"]').nth(8)).not.toBeChecked();
-  await reviewThenSave();
-  const noOpState = await roomState();
-  expect(noOpState.shadowCalls).toHaveLength(6);
-  expect(noOpState.upper.version).toBe(17);
-  expect(noOpState.ground.version).toBe(15);
-  expect(noOpState).toMatchObject({
-    roomCount: 2,
-    propertyGallery: sourcePhotos,
-    propertyPolicy: ['minimum_age', 15],
-    architecture: 'legacy',
-    roomSchedule: { version: 6, review_status: 'reviewed', is_active: false },
-    partyPreview: { version: 5, review_status: 'requires_review', is_active: false },
-    ratePlanActive: false,
-    roomRatesActive: [false, false],
-  });
-  expect(Object.values(noOpState.flags).every((value) => value === false)).toBe(true);
+  expect(await shadowWriteCalls(page)).toEqual([]);
+  expect(await shadowGraphSnapshot(page)).toEqual(before);
 });
 
 test('H3.2A reviews one exact Partner assignment, rebases stale versions explicitly, and remains foundation-only', async ({ page }) => {
