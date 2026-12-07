@@ -23,7 +23,7 @@ async function setup(page: Page, absent = false, stage40 = false) {
       if (stage40 && name === 'hotel_v2_partner_get_room_photo_review_stage41') {
         return {data:{room_id:args.p_room_id,pending:w.__roomProposal41 || null,latest_status:w.__roomProposal41 ? 'pending_admin_review' : null,uploads:['/images/recovered-logo.webp','/images/discard-me.webp'],removed:w.__removed41?.[args.p_room_id] || []},error:null};
       }
-      if (stage40 && name === 'hotel_v2_partner_remove_room_photo_stage41') {
+      if (stage40 && name === 'hotel_v2_partner_remove_room_photo_storage_stage41') {
         if (w.__delayRemoval41) await new Promise<void>(resolve => { w.__finishRemoval41 = resolve; });
         w.__removed41 ||= {};
         w.__removed41[args.p_room_id] = Array.from(new Set([...(w.__removed41[args.p_room_id] || []), args.p_url]));
@@ -157,7 +157,7 @@ test('Stage41 room gallery recovers upload, removes wrong selection and submits 
   await expect(dialog).toBeHidden();
   await expect(page.locator('#partnerHotelWorkspaceView')).toContainText('Pending Admin review');
   const state=await page.evaluate((id:string)=>{const w=window as any;return {calls:w.__calls492,live:w.__dto492.rooms.find((r:any)=>r.id===id).gallery,proposal:w.__roomProposal41.gallery};},room.id);
-  expect(state.calls.filter((n:string)=>n==='hotel_v2_partner_remove_room_photo_stage41')).toHaveLength(1);
+  expect(state.calls.filter((n:string)=>n==='hotel_v2_partner_remove_room_photo_storage_stage41')).toHaveLength(1);
   expect(state.live).toEqual(room.gallery);
   expect(state.proposal).toEqual([...room.gallery,'/images/recovered-logo.webp']);
   expect(state.calls.filter((n:string)=>/partner_(?:preview|apply)_/.test(n))).toEqual(['hotel_v2_partner_preview_room_photos_stage41','hotel_v2_partner_apply_room_photos_stage41']);

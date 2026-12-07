@@ -46,7 +46,8 @@ CREATE POLICY stage41_unused_room_upload_delete ON storage.objects FOR DELETE TO
  hotels_stage41_media_private.can_delete_unused_room_upload(bucket_id,name,owner,owner_id,true)
 );
 
-CREATE OR REPLACE FUNCTION public.hotel_v2_partner_remove_room_photo_stage41(p_partner_id uuid,p_hotel_id uuid,p_room_id uuid,p_url text)
+-- Additive successor: keep the deployed legacy Remove RPC unchanged until all clients update.
+CREATE FUNCTION public.hotel_v2_partner_remove_room_photo_storage_stage41(p_partner_id uuid,p_hotel_id uuid,p_room_id uuid,p_url text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET statement_timeout='10s' SET lock_timeout='2s' AS $fn$
 DECLARE a jsonb; aid uuid; v jsonb; r jsonb; property_photos jsonb; prefix text; storage_name text;
 BEGIN
@@ -79,7 +80,7 @@ BEGIN
  VALUES(aid,p_room_id,p_url,auth.uid());
  RETURN jsonb_build_object('room_id',p_room_id,'url',p_url,'removed',true,'disposition','exclude_only');
 END $fn$;
-REVOKE ALL ON FUNCTION public.hotel_v2_partner_remove_room_photo_stage41(uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_remove_room_photo_stage41(uuid,uuid,uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.hotel_v2_partner_remove_room_photo_storage_stage41(uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_partner_remove_room_photo_storage_stage41(uuid,uuid,uuid,text) TO authenticated;
 SELECT hotels_stage40_property_private.assert_ready();
 NOTIFY pgrst,'reload schema';
