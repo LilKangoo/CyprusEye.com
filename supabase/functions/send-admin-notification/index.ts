@@ -3542,7 +3542,10 @@ serve(async (req) => {
     const message = claim.kind === "room_photos"
       ? "Partner przesłał propozycję zmiany galerii pokoju. Porównaj zdjęcia i zaakceptuj lub odrzuć zmianę."
       : "Partner przesłał propozycję zmiany obiektu. Otwórz panel Hotels, aby ją sprawdzić.";
-    const url = "https://cypruseye.com/admin/dashboard.html?hotel_review=" + pilot + "#hotels";
+    if (!uuid.test(claim.proposal_id || "")) return reply(false,"review_required",409);
+    const kind = claim.kind === "room_photos" ? "room" : "property";
+    const url = "https://cypruseye.com/admin/dashboard.html?hotel_review=" + pilot
+      + "&hotel_proposal=" + claim.proposal_id + "&hotel_review_kind=" + kind + "#hotels";
     let status: "sent" | "unconfigured" | "review_required" = "review_required";
     try {
       if (claim.channel === "push") {
