@@ -163,14 +163,14 @@ BEGIN
  'can_submit',hotels_stage42_auto_private.enabled() AND hotels_stage42_auto_private.eligible(a));
 END $f$;
 CREATE FUNCTION public.hotel_v2_public_create_auto_quote_stage42(p_request jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $f$
-DECLARE a jsonb; issued jsonb; id uuid;
+DECLARE a jsonb; issued jsonb; v_quote_id uuid;
 BEGIN
  PERFORM hotels_stage42_auto_private.require_enabled();
  issued:=hotels_public_booking_114494_private.issue_quote(p_request);
- id:=(issued->>'quote_id')::uuid;
- SELECT authority INTO STRICT a FROM hotels_public_booking_114494_private.quotes WHERE quotes.id=id;
+ v_quote_id:=(issued->>'quote_id')::uuid;
+ SELECT q.authority INTO STRICT a FROM hotels_public_booking_114494_private.quotes q WHERE q.id=v_quote_id;
  IF hotels_stage42_auto_private.eligible(a) IS DISTINCT FROM true THEN RAISE EXCEPTION USING errcode='42501',message='hotels_stage42_auto_mode_required'; END IF;
- INSERT INTO hotels_stage42_auto_private.quotes VALUES(id);
+ INSERT INTO hotels_stage42_auto_private.quotes VALUES(v_quote_id);
  RETURN issued||jsonb_build_object('quote',hotels_stage42_auto_private.public_quote(a));
 END $f$;
 CREATE FUNCTION public.hotel_v2_public_begin_auto_booking_stage42(p_quote_id uuid,p_lookup_token text,p_customer jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $f$
