@@ -18,7 +18,7 @@
     applyRoomPhotosStage41: 'hotel_v2_partner_apply_room_photos_stage41',
     applyPropertyNoticeStage41: 'hotel_v2_partner_apply_property_notice_stage41',
     getRoomPhotoReviewStage41: 'hotel_v2_partner_get_room_photo_review_stage41',
-    removeRoomPhotoStage41: 'hotel_v2_partner_remove_room_photo_stage41',
+    removeRoomPhotoStorageStage41: 'hotel_v2_partner_remove_room_photo_storage_stage41',
     previewPricing: 'hotel_v2_partner_preview_pricing_plan',
     applyPricing: 'hotel_v2_partner_apply_pricing_plan',
     previewSevenArchesPricingProposal: 'hotel_v2_partner_preview_seven_arches_pricing_proposal',
@@ -686,9 +686,22 @@
     const hotel = exactUuid(hotelId, 'hotel_id');
     const room = exactUuid(roomId, 'room_id');
     if (hotel !== Core.PUBLISHED_ARCHITECTURE_TARGET || typeof url !== 'string' || !url.length || url.length > 4096) throw new Error('Invalid room photo removal.');
-    const value = await call(RPC.removeRoomPhotoStage41, {p_partner_id:partner,p_hotel_id:hotel,p_room_id:room,p_url:url}, 'content');
-    if (!value || value.room_id !== room || value.url !== url || value.removed !== true) throw new Error('Room photo removal could not be verified. Reload the editor.');
-    return value;
+    const value = await call(RPC.removeRoomPhotoStorageStage41, {p_partner_id:partner,p_hotel_id:hotel,p_room_id:room,p_url:url}, 'content');
+    if (!value || value.room_id !== room || value.url !== url) throw new Error('Room photo removal could not be verified. Reload the editor.');
+    if (value.disposition === 'exclude_only' && value.removed === true) return value;
+    const prefix = 'https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/';
+    const storagePath = value.storage_path;
+    if (value.disposition !== 'delete_storage' || value.removed !== false || typeof storagePath !== 'string'
+      || !storagePath.startsWith('hotels/') || !storagePath.includes('/rooms/' + room + '/partner-')
+      || prefix + storagePath !== url) throw new Error('Room photo removal capability is unavailable. Reload the editor.');
+    // RLS rechecks the owner, assignment and all protected references during the actual Storage operation.
+    const bucket = getClient().storage?.from('poi-photos');
+    if (!bucket) throw new Error('Photo storage is unavailable. Nothing was removed.');
+    const { data, error } = await bucket.remove([storagePath]);
+    if (error || !Array.isArray(data) || !data.some(item => item?.name === storagePath)) {
+      throw new Error('Photo deletion could not be verified. Reload the editor before retrying.');
+    }
+    return { ...value, removed: true, disposition: 'storage_deleted' };
   }
 
   return Object.freeze({

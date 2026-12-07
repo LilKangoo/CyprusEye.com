@@ -23,10 +23,11 @@ async function setup(page: Page, absent = false, stage40 = false) {
       if (stage40 && name === 'hotel_v2_partner_get_room_photo_review_stage41') {
         return {data:{room_id:args.p_room_id,pending:w.__roomProposal41 || null,latest_status:w.__roomProposal41 ? 'pending_admin_review' : null,uploads:['/images/recovered-logo.webp','/images/discard-me.webp'],removed:w.__removed41?.[args.p_room_id] || []},error:null};
       }
-      if (stage40 && name === 'hotel_v2_partner_remove_room_photo_stage41') {
+      if (stage40 && name === 'hotel_v2_partner_remove_room_photo_storage_stage41') {
+        if (w.__delayRemoval41) await new Promise<void>(resolve => { w.__finishRemoval41 = resolve; });
         w.__removed41 ||= {};
         w.__removed41[args.p_room_id] = Array.from(new Set([...(w.__removed41[args.p_room_id] || []), args.p_url]));
-        return {data:{room_id:args.p_room_id,url:args.p_url,removed:true},error:null};
+        return {data:{room_id:args.p_room_id,url:args.p_url,removed:true,disposition:'exclude_only'},error:null};
       }
       if (stage40 && name === 'hotel_v2_partner_preview_room_photos_stage41') {
         const d=args.p_draft, room=dto.rooms.find((r:any)=>r.id===d.intent.id);
@@ -156,8 +157,32 @@ test('Stage41 room gallery recovers upload, removes wrong selection and submits 
   await expect(dialog).toBeHidden();
   await expect(page.locator('#partnerHotelWorkspaceView')).toContainText('Pending Admin review');
   const state=await page.evaluate((id:string)=>{const w=window as any;return {calls:w.__calls492,live:w.__dto492.rooms.find((r:any)=>r.id===id).gallery,proposal:w.__roomProposal41.gallery};},room.id);
-  expect(state.calls.filter((n:string)=>n==='hotel_v2_partner_remove_room_photo_stage41')).toHaveLength(1);
+  expect(state.calls.filter((n:string)=>n==='hotel_v2_partner_remove_room_photo_storage_stage41')).toHaveLength(1);
   expect(state.live).toEqual(room.gallery);
   expect(state.proposal).toEqual([...room.gallery,'/images/recovered-logo.webp']);
   expect(state.calls.filter((n:string)=>/partner_(?:preview|apply)_/.test(n))).toEqual(['hotel_v2_partner_preview_room_photos_stage41','hotel_v2_partner_apply_room_photos_stage41']);
+});
+
+test('Stage41 durable removal reconciles the replacement editor while RPC is pending', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});await setup(page,false,true);
+  await page.locator('.phw-sidebar [data-phw-section="rooms"]:visible').first().click();
+  const room=dto.rooms[1];
+  await page.locator(`[data-phw-room-edit="photos"][data-room-id="${room.id}"]`).click();
+  const form=page.locator('[data-phw-room-form="photos"]');
+  const wrong=form.locator('input[name="gallery"][value="/images/discard-me.webp"]');
+  const logo=form.locator('input[name="gallery"][value="/images/recovered-logo.webp"]');
+  await wrong.check();await logo.check();
+  await page.evaluate(()=>{(window as any).__delayRemoval41=true;});
+  await form.locator('[data-phw-photo-card]').filter({has:page.locator('input[name="gallery"][value="/images/discard-me.webp"]')}).locator('[data-phw-remove-photo]').click();
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__finishRemoval41)).toBe('function');
+  await page.locator('.phw-sidebar [data-phw-section="overview"]:visible').first().click();
+  await page.locator('.phw-sidebar [data-phw-section="rooms"]:visible').first().click();
+  await expect(wrong).toBeVisible();
+  await page.evaluate(()=>{(window as any).__finishRemoval41();});
+  await expect(wrong).toHaveCount(0);
+  await expect(logo).toBeChecked();
+  await page.locator(`[data-phw-room-edit="photos"][data-room-id="${room.id}"]`).click();
+  await expect(form).toBeVisible();
+  await expect(wrong).toHaveCount(0);
+  await expect(logo).toBeChecked();
 });

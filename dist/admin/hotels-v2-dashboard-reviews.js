@@ -18,7 +18,13 @@
     if (!view) return false;
     if (!view.classList.contains('active')) root.document.querySelector('.admin-nav-item[data-view="hotels"]')?.click();
     if (byId('hotelsTabHotels')?.hidden) root.document.querySelector('.hotels-tab-button[data-tab="hotels"]')?.click();
-    return view.classList.contains('active') && !byId('hotelsTabHotels')?.hidden;
+    const active = view.classList.contains('active') && !byId('hotelsTabHotels')?.hidden;
+    if (active && typeof root.HotelsV2Workspace?.openReviewFromLocation === 'function') {
+      // An already active Hotels view may not run the directory loader again.
+      // Explicitly open the URL; the workspace deduplicates concurrent loaders.
+      void root.HotelsV2Workspace.openReviewFromLocation().catch(error => console.error('Hotel review navigation failed', error));
+    }
+    return active;
   }
   let running = false, initialized = false;
   const byId = id => root.document.getElementById(id);

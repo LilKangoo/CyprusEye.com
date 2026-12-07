@@ -52,6 +52,7 @@
     previewPartnerPropertyProposalPlan114489: 'hotel_v2_admin_preview_partner_property_proposal_plan_114489',
     applyPartnerPropertyProposalPlan: 'hotel_v2_admin_apply_partner_property_proposal_plan',
     applyPartnerPropertyProposalPlan114489: 'hotel_v2_admin_apply_partner_property_proposal_plan_114489',
+    applyPartnerPropertyProposalPlanStage41: 'hotel_v2_admin_apply_partner_property_proposal_plan_stage41',
     sevenArchesPricingActivation: 'hotel_v2_admin_get_seven_arches_pricing_activation_114483',
     previewSevenArchesPricingActivation: 'hotel_v2_admin_preview_seven_arches_pricing_activation',
     applySevenArchesPricingActivation: 'hotel_v2_admin_apply_seven_arches_pricing_activation',
@@ -539,7 +540,7 @@
     }
     let receipt;
     try {
-      receipt = await runRpc(plan.hotel_id === PUBLISHED_CONVERSION_HOTEL ? RPC.applyPartnerPropertyProposalPlan114489 : RPC.applyPartnerPropertyProposalPlan, {
+      receipt = await runRpc(plan.hotel_id === PUBLISHED_CONVERSION_HOTEL ? RPC.applyPartnerPropertyProposalPlanStage41 : RPC.applyPartnerPropertyProposalPlan, {
         p_reviewed_plan: plan,
         p_correlation_id: correlation,
       }, 'Save reviewed Partner property proposal');

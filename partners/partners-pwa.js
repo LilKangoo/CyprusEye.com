@@ -1,4 +1,4 @@
-const PARTNERS_SW_URL = '/partners/sw.js?v=20261207_stage41_reviewnav';
+const PARTNERS_SW_URL = '/partners/sw.js?v=20261207_stage41_removal_decision';
 
 let deferredPrompt = null;
 let notifyInstallUi = null;
