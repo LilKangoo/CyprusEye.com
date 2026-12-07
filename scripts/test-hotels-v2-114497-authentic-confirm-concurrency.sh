@@ -243,7 +243,7 @@ echo "DECISION_PAYMENT_JOBS_ZERO=PASS"
 
 # Stage42: do not certify a pause while a request transaction is still in flight.
 # This runs ONLY in the synthetic, network-isolated container created above.
-run_sql "$ROOT/supabase/manual/hotels_v2_stage42_request_gate_serialization_candidate.sql"
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d postgres < "$ROOT/supabase/manual/hotels_v2_stage42_request_gate_serialization_candidate.sql"
 gate_psql() {
   docker exec -i -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -U postgres -d postgres "$@"
 }
