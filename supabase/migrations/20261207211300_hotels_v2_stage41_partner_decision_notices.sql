@@ -21,20 +21,14 @@ CREATE TABLE hotels_stage41_media_private.decision_notices (
 ALTER TABLE hotels_stage41_media_private.decision_notices ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON hotels_stage41_media_private.decision_notices FROM PUBLIC,anon,authenticated,service_role;
 
-CREATE FUNCTION hotels_stage41_media_private.enqueue_decision_notice()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
-DECLARE ch text; nid uuid; k text; v bigint;
+CREATE FUNCTION hotels_stage41_media_private.enqueue_decision_notice(p_kind text,p_proposal uuid,p_version bigint,p_hotel uuid,p_partner uuid,p_assignment uuid,p_decision text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+DECLARE ch text; nid uuid;
 BEGIN
- IF OLD.status IS DISTINCT FROM 'pending_admin_review' OR NEW.status NOT IN ('accepted','rejected')
- OR NEW.hotel_id IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid THEN RETURN NEW; END IF;
- IF TG_TABLE_SCHEMA='hotels_stage41_media_private' AND TG_TABLE_NAME='room_photo_proposals' THEN
-  k:='room_photos'; v:=1;
- ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME='hotel_partner_property_drafts' THEN
-  k:='property'; v:=(to_jsonb(NEW)->>'version')::bigint;
- ELSE RAISE EXCEPTION 'stage41_decision_trigger_scope'; END IF;
+ IF p_hotel IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid OR p_kind NOT IN ('property','room_photos') OR p_decision NOT IN ('accepted','rejected') THEN RAISE EXCEPTION 'stage41_decision_notice_scope'; END IF;
  FOREACH ch IN ARRAY ARRAY['email','push'] LOOP
   INSERT INTO hotels_stage41_media_private.decision_notices(kind,proposal_id,proposal_version,hotel_id,partner_id,assignment_id,decision,channel)
-   VALUES(k,NEW.id,v,NEW.hotel_id,NEW.partner_id,NEW.assignment_id,NEW.status,ch)
+   VALUES(p_kind,p_proposal,p_version,p_hotel,p_partner,p_assignment,p_decision,ch)
    ON CONFLICT(kind,proposal_id,proposal_version,channel) DO NOTHING RETURNING id INTO nid;
   IF nid IS NOT NULL THEN
    PERFORM public.enqueue_admin_notification('hotels','hotel_change_decision_stage41',nid::text,'hotel_change_decision_stage41',
@@ -43,11 +37,39 @@ BEGIN
   END IF;
   nid:=NULL;
  END LOOP;
+END $fn$;
+REVOKE ALL ON FUNCTION hotels_stage41_media_private.enqueue_decision_notice(text,uuid,bigint,uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+
+-- The private room proposal table is outside the frozen historical relation contract.
+CREATE FUNCTION hotels_stage41_media_private.enqueue_room_decision_notice()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+BEGIN
+ IF OLD.status='pending_admin_review' AND NEW.status IN ('accepted','rejected') THEN
+  PERFORM hotels_stage41_media_private.enqueue_decision_notice('room_photos',NEW.id,1,NEW.hotel_id,NEW.partner_id,NEW.assignment_id,NEW.status);
+ END IF;
  RETURN NEW;
 END $fn$;
-REVOKE ALL ON FUNCTION hotels_stage41_media_private.enqueue_decision_notice() FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER stage41_room_decision_notice AFTER UPDATE OF status ON hotels_stage41_media_private.room_photo_proposals FOR EACH ROW EXECUTE FUNCTION hotels_stage41_media_private.enqueue_decision_notice();
-CREATE TRIGGER stage41_property_decision_notice AFTER UPDATE OF status ON public.hotel_partner_property_drafts FOR EACH ROW EXECUTE FUNCTION hotels_stage41_media_private.enqueue_decision_notice();
+REVOKE ALL ON FUNCTION hotels_stage41_media_private.enqueue_room_decision_notice() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER stage41_room_decision_notice AFTER UPDATE OF status ON hotels_stage41_media_private.room_photo_proposals FOR EACH ROW EXECUTE FUNCTION hotels_stage41_media_private.enqueue_room_decision_notice();
+
+-- Do not add a trigger to the sealed public property drafts relation. Delegate the
+-- exact reviewed mutation to its certified predecessor and enqueue in the same transaction.
+CREATE FUNCTION public.hotel_v2_admin_apply_partner_property_proposal_plan_stage41(p_reviewed_plan jsonb,p_correlation_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET statement_timeout='25s' SET lock_timeout='2s' AS $fn$
+DECLARE v jsonb; d public.hotel_partner_property_drafts%rowtype;
+BEGIN
+ PERFORM public.hotel_v2_h2a_require_admin();
+ IF p_reviewed_plan->>'hotel_id' IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca' THEN RAISE EXCEPTION USING errcode='42501',message='stage41_property_decision_scope'; END IF;
+ v:=public.hotel_v2_admin_apply_partner_property_proposal_plan_114489(p_reviewed_plan,p_correlation_id);
+ IF v->>'replayed'='true' THEN RETURN v; END IF;
+ SELECT * INTO STRICT d FROM public.hotel_partner_property_drafts WHERE id=(v->>'proposal_id')::uuid;
+ IF d.hotel_id IS DISTINCT FROM '9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid OR d.status NOT IN ('accepted','rejected') OR d.status IS DISTINCT FROM v->>'status' THEN RAISE EXCEPTION 'stage41_property_decision_receipt_invalid'; END IF;
+ PERFORM hotels_stage41_media_private.enqueue_decision_notice('property',d.id,d.version,d.hotel_id,d.partner_id,d.assignment_id,d.status);
+ PERFORM hotels_stage40_property_private.assert_ready();
+ RETURN v;
+END $fn$;
+REVOKE ALL ON FUNCTION public.hotel_v2_admin_apply_partner_property_proposal_plan_stage41(jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_admin_apply_partner_property_proposal_plan_stage41(jsonb,uuid) TO authenticated;
 
 CREATE FUNCTION public.hotel_v2_service_claim_decision_notice_stage41(p_notice_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
