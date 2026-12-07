@@ -274,7 +274,7 @@ describe('Hotels V2 H3.2A exact-assignment Partner permissions client', () => {
     expect(html).toContain('Reviewed workspace');
     expect(partner).toContain('data-assigned-hotel-workspace');
     // Match the approved source/build release, not the pre-redesign pins.
-    expect(dashboard).toContain('/admin/admin.css?v=20261007_campaigns_delete2');
+    expect(dashboard).toContain('/admin/admin.css?v=20261207_blog_mobile_gutter');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-core.js?v=20260922_2');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20260922_1');
     expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20260922_1');
