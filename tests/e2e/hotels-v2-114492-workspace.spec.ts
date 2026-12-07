@@ -4,14 +4,14 @@ import { test, expect, type Page } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 const dto = JSON.parse(fs.readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json', 'utf8'));
 
-async function setup(page: Page, absent = false) {
+async function setup(page: Page, absent = false, stage40 = false) {
   await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'));
   await page.route('**/*', route => new URL(route.request().url()).pathname === '/114492-local'
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><body><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></body></html>' })
     : route.abort());
   await page.goto('/114492-local');
   for (const file of ['admin/admin.css', 'partners/hotels-v2-workspace.css']) await page.addStyleTag({ content: fs.readFileSync(file, 'utf8') });
-  await page.evaluate(({ dto, absent }) => {
+  await page.evaluate(({ dto, absent, stage40 }) => {
     const w = window as any; w.__calls492 = []; w.__dto492 = dto;
     w.getSupabase = () => ({ rpc: async (name: string, args: any) => {
       w.__calls492.push(name);
@@ -19,11 +19,31 @@ async function setup(page: Page, absent = false) {
         if (args.p_from !== dto.availability.from || args.p_to !== dto.availability.to) throw new Error('Synthetic fixture range mismatch');
         return { data: structuredClone(dto), error: null };
       }
+
+      if (stage40 && name === 'hotel_v2_partner_preview_content_plan_stage40') {
+        const draft = args.p_draft, p = dto.property, fields = Object.keys(draft.intent.payload).sort();
+        const id = '77777777-7777-4777-8777-777777777777';
+        const before = Object.fromEntries(fields.map(key => [key, p[key]]));
+        const after = structuredClone(draft.intent.payload);
+        const plan = { contract_version:'hotels_v2_h3_2b_content_plan_v1',review_id:'88888888-8888-4888-8888-888888888888',partner_id:dto.partner.id,hotel_id:dto.hotel_id,assignment_id:dto.assignment.id,permission_version:dto.assignment.permission_version,access_snapshot_token:dto.assignment.access_snapshot_token,domain_snapshot_token:dto.content_snapshot_token,reviewed_at:'2026-09-22T12:00:00Z',expires_at:'2026-09-22T12:30:00Z',plan_fingerprint:'c'.repeat(64),operations:[{entity:draft.intent.entity,action:'update',id,expected_version:0,expected_original:structuredClone(dto.property_draft),payload:after,reason:draft.intent.reason}] };
+        w.__plan40=plan;
+        return {data:{contract_version:'hotels_v2_h3_2b_content_preview_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,changed:true,blocking_reasons:[],impacts:[{entity:draft.intent.entity,action:'update',id,changed:true,fields,before,after,affected_room_type_ids:[],affected_room_rate_ids:[],from:null,to:null}],reviewed_plan:plan},error:null};
+      }
+      if (stage40 && name === 'hotel_v2_partner_apply_content_plan_stage40') {
+        const plan=args.p_reviewed_plan, op=plan.operations[0];
+        if(JSON.stringify(plan)!==JSON.stringify(w.__plan40)) throw new Error('Review differs from exact preview');
+        const keys=['title_i18n','description_i18n','city','address_line','district','postal_code','country','latitude','longitude','google_maps_url','amenities','check_in_from','check_out_until'];
+        const content=Object.fromEntries(keys.map(key=>[key,dto.property[key]]));
+        dto.property_draft={exists:true,id:op.id,status:'pending_admin_review',version:1,source_property_updated_at:dto.property.updated_at,content:{...content,...op.payload},photos:{},updated_at:'2026-09-22T12:01:00Z'};
+        dto.content_snapshot_token='d'.repeat(64);
+        return {data:{contract_version:'hotels_v2_h3_2b_content_apply_result_v1',partner_id:dto.partner.id,hotel_id:dto.hotel_id,correlation_id:args.p_correlation_id,idempotency_key:args.p_idempotency_key,replayed:false,changed:true,activity:[{id:'99999999-9999-4999-8999-999999999999',hotel_id:dto.hotel_id,entity_type:'property',entity_id:dto.hotel_id,action:'update',actor_type:'partner',source:'hotels_v2_h3_2b_partner_workspace',correlation_id:args.p_correlation_id,created_at:'2026-09-22T12:01:00Z'}],workspace:null},error:null};
+      }
+
       // Separate optional reads are intentionally unavailable; they must not
       // prevent the complete workspace/Payments/Availability DTO rendering.
       return { data: null, status: 404, error: { code: 'PGRST202', message: `Could not find the function public.${name} in the schema cache` } };
     } });
-  }, { dto, absent });
+  }, { dto, absent, stage40 });
   for (const file of ['admin/hotels-v2-workspace-core.js', 'js/hotels-v2-partner-workspace-core.js', 'js/hotels-v2-partner-workspace-repository.js', 'js/hotels-v2-workspace-help.js', 'js/hotels-v2-partner-workspace.js']) {
     await page.addScriptTag({ content: fs.readFileSync(file, 'utf8') });
   }
@@ -65,4 +85,24 @@ test('missing successor shows actionable unavailable state without historical or
   await setup(page, true);
   await expect(page.getByRole('alert')).toContainText('The Partner workspace RPC hotel_v2_partner_get_workspace_114493 is unavailable in the API schema cache. No fallback was attempted.');
   expect(await page.evaluate(() => (window as any).__calls492)).toEqual(['hotel_v2_partner_get_workspace_114493']);
+});
+
+
+// Stage 40: converted hotel uses the new API only, and the draft stays private.
+for (const width of [1440,390]) test(`Stage40 converted Property Review and Save ${width}px`, async ({page}) => {
+  const errors:string[]=[];page.on('pageerror',err=>errors.push(err.message));
+  await page.setViewportSize({width,height:900});await setup(page,false,true);
+  const direct=page.locator('.phw-sidebar [data-phw-section="property_content"]:visible, .phw-mobile-nav [data-phw-section="property_content"]:visible').first();
+  if(await direct.count()) await direct.click();else {await page.locator('[data-phw-more]').click();await page.locator('[data-phw-drawer] [data-phw-section="property_content"]').click();}
+  const form=page.locator('[data-phw-property-content]');await expect(form).toBeVisible();
+  await form.locator('input[name="city"]').fill('Stage40 browser proposal');
+  await form.locator('input[name="reason"]').fill('Stage40 reviewed browser proposal');
+  await form.getByRole('button',{name:'Review',exact:true}).click();
+  const dialog=page.locator('#partnerHotelWorkspaceReview');await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Save reviewed change'}).click();await expect(dialog).toBeHidden();
+  await expect(page.locator('#partnerHotelWorkspaceView')).toContainText('Pending Admin review');
+  const state=await page.evaluate(()=>{const w=window as any;return {calls:w.__calls492,city:w.__dto492.property.city,proposal:w.__dto492.property_draft.content.city};});
+  expect(state.city).toBe('Lefkara');expect(state.proposal).toBe('Stage40 browser proposal');
+  expect(state.calls.filter((n:string)=>/partner_(?:preview|apply)_content_plan/.test(n))).toEqual(['hotel_v2_partner_preview_content_plan_stage40','hotel_v2_partner_apply_content_plan_stage40']);
+  expect(errors).toEqual([]);
 });

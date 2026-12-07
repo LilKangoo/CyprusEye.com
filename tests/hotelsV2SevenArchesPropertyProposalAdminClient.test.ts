@@ -138,7 +138,7 @@ describe('7 Arches Partner property proposal Admin client', () => {
     context.getSupabase = () => ({
       rpc: async (name: string, payload: any) => {
         calls.push({ name, payload });
-        if (name === 'hotel_v2_admin_preview_partner_property_proposal_plan') return { data: preview(), error: null };
+        if (name === 'hotel_v2_admin_preview_partner_property_proposal_plan_114489') return { data: preview(), error: null };
         if (name === 'hotel_v2_admin_apply_partner_property_proposal_plan_114489') return { data: null, error: { code: 'PT409', message: 'hotels_v2_seven_arches_property_proposal_stale' } };
         return { data: null, error: new Error(`Unexpected RPC ${name}`) };
       },
@@ -151,7 +151,7 @@ describe('7 Arches Partner property proposal Admin client', () => {
     await expect(Repository.applyPartnerPropertyProposalPlan(reviewed.reviewed_plan, CORRELATION)).rejects.toMatchObject({ isStale: true, isDefinitiveFailure: true, isAmbiguousOutcome: false });
     await expect(Repository.applyPartnerPropertyProposalPlan(reviewed.reviewed_plan, CORRELATION)).rejects.toThrow('exact server-reviewed plan');
     expect(calls.map((call) => call.name)).toEqual([
-      'hotel_v2_admin_preview_partner_property_proposal_plan',
+      'hotel_v2_admin_preview_partner_property_proposal_plan_114489',
       'hotel_v2_admin_apply_partner_property_proposal_plan_114489',
     ]);
   });

@@ -11,7 +11,9 @@
     workspace: 'hotel_v2_partner_get_workspace',
     workspace114493: 'hotel_v2_partner_get_workspace_114493',
     previewContent: 'hotel_v2_partner_preview_content_plan',
+    previewContentStage40: 'hotel_v2_partner_preview_content_plan_stage40',
     applyContent: 'hotel_v2_partner_apply_content_plan',
+    applyContentStage40: 'hotel_v2_partner_apply_content_plan_stage40',
     previewPricing: 'hotel_v2_partner_preview_pricing_plan',
     applyPricing: 'hotel_v2_partner_apply_pricing_plan',
     previewSevenArchesPricingProposal: 'hotel_v2_partner_preview_seven_arches_pricing_proposal',
@@ -252,7 +254,8 @@
     const cleanDraft = Core.validateDraft(domain, draft);
     const current = currentWorkspaces.get(`${cleanDraft.partner_id}:${cleanDraft.hotel_id}`);
     if (!current) throw new Error('Load the exact Partner Hotel workspace before Review.');
-    const value = await call(names[domain], { p_draft: cleanDraft }, domain);
+    const exactProperty = domain === 'content' && cleanDraft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['property_content', 'property_photos'].includes(cleanDraft.intent?.entity);
+    const value = await call(exactProperty ? RPC.previewContentStage40 : names[domain], { p_draft: cleanDraft }, domain);
     const result = Core.validatePlanPreview(domain, value, cleanDraft, current);
     const plan = result.reviewed_plan;
     if (result.changed) {
@@ -284,7 +287,8 @@
     }
     let value;
     try {
-      value = await call(names[domain], {
+      const exactProperty = domain === 'content' && plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['property_content', 'property_photos'].includes(plan.operations?.[0]?.entity);
+      value = await call(exactProperty ? RPC.applyContentStage40 : names[domain], {
         p_reviewed_plan: plan,
         p_correlation_id: correlation,
         p_idempotency_key: idempotency,

@@ -49,6 +49,7 @@
     rejectExternalCalendarPartnerProposal: 'hotel_v2_admin_reject_external_calendar_partner_proposal',
     partnerPropertyProposals: 'hotel_v2_admin_get_partner_property_proposals',
     previewPartnerPropertyProposalPlan: 'hotel_v2_admin_preview_partner_property_proposal_plan',
+    previewPartnerPropertyProposalPlan114489: 'hotel_v2_admin_preview_partner_property_proposal_plan_114489',
     applyPartnerPropertyProposalPlan: 'hotel_v2_admin_apply_partner_property_proposal_plan',
     applyPartnerPropertyProposalPlan114489: 'hotel_v2_admin_apply_partner_property_proposal_plan_114489',
     sevenArchesPricingActivation: 'hotel_v2_admin_get_seven_arches_pricing_activation_114483',
@@ -492,7 +493,10 @@
 
   async function previewPartnerPropertyProposalPlan(requestValue, controlValue) {
     const request = Core.validatePartnerPropertyProposalReviewRequest(requestValue, controlValue);
-    const preview = Core.validatePartnerPropertyProposalPreview(await runRpc(RPC.previewPartnerPropertyProposalPlan, {
+    const preview = Core.validatePartnerPropertyProposalPreview(await runRpc(
+      request.hotel_id === PUBLISHED_CONVERSION_HOTEL
+        ? RPC.previewPartnerPropertyProposalPlan114489
+        : RPC.previewPartnerPropertyProposalPlan, {
       p_request: request,
     }, 'Review Partner property proposal'), request, controlValue);
     reviewedPartnerPropertyProposalPlans.set(preview.reviewed_plan.plan_fingerprint, {

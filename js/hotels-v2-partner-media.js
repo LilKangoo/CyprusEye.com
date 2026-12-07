@@ -6,7 +6,7 @@
   const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const MAX_BYTES = 20 * 1024 * 1024;
-  const MAX_WEBP_BYTES = 10 * 1024 * 1024;
+  const MAX_WEBP_BYTES = 5 * 1024 * 1024;
   const MAX_FILES = 30;
 
   function client() {
@@ -78,7 +78,7 @@
         const path = `hotels/${safeSlug}/${folder}/partner-${assignment}-${uuid}.webp`;
         const webp = await compress(file);
         if (!Number.isFinite(webp.size) || webp.size <= 0 || webp.size > MAX_WEBP_BYTES) {
-          const sizeError = new Error('The optimized WebP photo must be non-empty and no larger than 10 MB.');
+          const sizeError = new Error('The optimized WebP photo must be non-empty and no larger than 5 MiB.');
           sizeError.code = 'partner_media_webp_size';
           throw sizeError;
         }
