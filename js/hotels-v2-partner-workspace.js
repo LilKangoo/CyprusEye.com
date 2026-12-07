@@ -675,13 +675,59 @@
     });
   }
   function photoChoices(urls, selected, cover, inputName, offset = 0) {
-    return urls.map((url, index) => `<label class="partner-hotel-workspace__card" data-phw-photo-card>
+    return urls.map((url, index) => `<div class="partner-hotel-workspace__card" data-phw-photo-card>
       <img src="${html(url)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">
-      <span><input type="checkbox" name="${inputName}" value="${html(url)}" ${selected.includes(url) ? 'checked' : ''}/> ${html(text('photo'))} ${offset + index + 1}</span>
+      <label><input type="checkbox" name="${inputName}" value="${html(url)}" ${selected.includes(url) ? 'checked' : ''}/> ${html(text('photo'))} ${offset + index + 1}</label>
       <span>${html(text('order'))}<input type="number" min="1" max="250" value="${offset + index + 1}" data-phw-photo-order /></span>
-      ${inputName === 'photo' ? `<span><input type="radio" name="cover" value="${html(url)}" ${url === cover ? 'checked' : ''}/> ${html(text('cover'))}</span>` : ''}
-    </label>`).join('');
+      ${inputName === 'photo' ? `<label><input type="radio" name="cover" value="${html(url)}" ${url === cover ? 'checked' : ''}/> ${html(text('cover'))}</label>` : ''}
+      <button type="button" class="btn-sm" data-phw-remove-photo aria-label="${html(text('remove'))} ${offset + index + 1}">${html(text('remove'))}</button>
+    </div>`).join('');
   }
+  function galleryCopy(key) {
+    const copy = {
+      en: {instructions: 'Select all photos that should remain in the Room gallery. Previously uploaded photos can be selected again. Changes require Admin approval.', pending: 'The current public gallery remains unchanged until Admin accepts this proposal.', rejected: 'The last proposal was rejected. You can submit a corrected gallery.', submit: 'Send to Admin for approval', before: 'Current gallery', after: 'Proposed gallery'},
+      pl: {instructions: 'Zaznacz wszystkie zdjęcia, które mają pozostać w galerii pokoju. Możesz ponownie wybrać wcześniej przesłane zdjęcia. Zmiany wymagają akceptacji Admina.', pending: 'Aktualna galeria pozostaje bez zmian do decyzji Admina.', rejected: 'Ostatnia propozycja została odrzucona. Możesz przesłać poprawioną galerię.', submit: 'Wyślij do akceptacji Admina', before: 'Aktualna galeria', after: 'Proponowana galeria'},
+      he: {instructions: 'בחרו את כל התמונות שיישארו בגלריית החדר. ניתן לבחור שוב תמונות שהועלו בעבר. נדרש אישור מנהל.', pending: 'הגלריה הנוכחית לא תשתנה עד לאישור המנהל.', rejected: 'ההצעה האחרונה נדחתה. ניתן להגיש גלריה מתוקנת.', submit: 'שליחה לאישור מנהל', before: 'גלריה נוכחית', after: 'גלריה מוצעת'}
+    };
+    return (copy[state.language] || copy.en)[key];
+  }
+  function galleryPreview(urls) {
+    return `<div class="partner-hotel-workspace__grid">${(urls || []).map(url => `<img src="${html(url)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">`).join('')}</div>`;
+  }
+  async function openRoomPhotoEditor(roomId) {
+    capturePhotoDrafts();
+    state.roomEditor = { id: roomId, mode: 'photos' };
+    state.roomPhotoReview = null; state.roomPhotoReviewError = null;
+    render();
+    if (state.workspace?.hotel_id !== Core.PUBLISHED_ARCHITECTURE_TARGET) return;
+    const generation = state.generation;
+    try {
+      const review = await Repository.getRoomPhotoReview(state.partnerId, state.workspace.hotel_id, roomId);
+      if (generation !== state.generation || state.roomEditor?.id !== roomId || state.roomEditor?.mode !== 'photos') return;
+      state.roomPhotoReview = review;
+    } catch (error) {
+      if (generation !== state.generation || state.roomEditor?.id !== roomId || state.roomEditor?.mode !== 'photos') return;
+      state.roomPhotoReviewError = error.userMessage || error.message;
+    }
+    render();
+  }
+  function removePhotoFromDraft(button) {
+    const card = button.closest('[data-phw-photo-card]');
+    const form = card?.closest('form');
+    const input = card?.querySelector('input[type="checkbox"]');
+    if (!form || !input) return;
+    const url = input.value;
+    const roomId = form.dataset.roomId;
+    input.checked = false;
+    const cover = card.querySelector('input[name="cover"]'); if (cover) cover.checked = false;
+    if (roomId) {
+      state.mediaDraft.rooms[roomId] = (state.mediaDraft.rooms[roomId] || []).filter(v => v !== url);
+      if (state.roomPhotoReview?.room_id === roomId) state.roomPhotoReview.uploads = state.roomPhotoReview.uploads.filter(v => v !== url);
+    } else state.mediaDraft.property = state.mediaDraft.property.filter(v => v !== url);
+    card.remove();
+    capturePhotoDrafts();
+  }
+
   function orderedPhotos(form, inputName) {
     return Array.from(form.querySelectorAll(`input[name="${inputName}"]:checked`))
       .map((input, index) => ({ url: input.value, order: Number(input.closest('[data-phw-photo-card]')?.querySelector('[data-phw-photo-order]')?.value || index + 1), index }))
@@ -761,8 +807,8 @@
       <label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label>
       <div class="partner-hotel-workspace__actions"><button class="btn-sm primary" type="submit">${html(text('review'))}</button></div>
     </form>` : '';
-    const selectedPhotos = Array.from(new Set([...(Array.isArray(photoSource.photos) ? photoSource.photos : []), ...state.mediaDraft.property]));
-    const availablePhotos = Array.from(new Set([...selectedPhotos, ...(canonical.photos || []), canonical.cover_image_url].filter(Boolean)));
+    const selectedPhotos = Array.from(new Set(state.photoDraft.property ? state.photoDraft.property.photos : [...(Array.isArray(photoSource.photos) ? photoSource.photos : []), ...state.mediaDraft.property]));
+    const availablePhotos = Array.from(new Set([...selectedPhotos, ...state.mediaDraft.property, ...(canonical.photos || []), canonical.cover_image_url].filter(Boolean)));
     const photosForm = capability('edit_property_photos') ? `<form class="partner-hotel-workspace__form" data-phw-property-photos>
       <h3>${html(text('photos'))}</h3><label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-property>${html(text('upload'))}</button>
       <div class="partner-hotel-workspace__grid">${photoChoices(availablePhotos, selectedPhotos, photoSource.cover_image_url, 'photo') || `<p>${html(text('empty'))}</p>`}</div>
@@ -779,11 +825,15 @@
     const mode = state.roomEditor?.mode;
     if (mode === 'content' && capability('edit_room_content')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="content" data-room-id="${room.id}"><h3>${html(text('roomContent'))}</h3><div class="partner-hotel-workspace__form-grid">${i18nFields('name', room.name_i18n)}${i18nFields('description', room.description_i18n, true)}<label class="partner-hotel-workspace__field">${html(text('amenities'))}<input name="amenities" value="${html(room.amenities.join(', '))}" /></label>${i18nFields('floor', room.floor_label_i18n)}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     if (mode === 'photos' && capability('edit_room_photos')) {
+      const isPilot = state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET;
+      const roomReview = state.roomPhotoReview?.room_id === room.id ? state.roomPhotoReview : null;
+      if (isPilot && !roomReview) return `<div class="partner-hotel-workspace__card" role="status">${html(state.roomPhotoReviewError || text('loading'))}<button type="button" class="btn-sm" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></div>`;
+      if (roomReview?.pending) return `<section class="partner-hotel-workspace__card"><h3>${html(text('pendingReview'))}</h3><p>${html(galleryCopy('pending'))}</p>${galleryPreview(roomReview.pending.gallery)}<p>${html(roomReview.pending.reason)}</p><button class="btn-sm" type="button" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></section>`;
       const uploaded = state.mediaDraft.rooms[room.id] || [];
-      const selected = Array.from(new Set([...(state.photoDraft.rooms[room.id] || room.gallery), ...uploaded]));
+      const selected = Array.from(new Set(state.photoDraft.rooms[room.id] || [...room.gallery, ...uploaded]));
       const proposedPropertyPhotos = state.workspace.property_draft?.photos?.photos || [];
-      const sources = Array.from(new Set([...selected, ...proposedPropertyPhotos, ...state.mediaDraft.property, ...(state.workspace.property.photos || [])]));
-      return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3><label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
+      const sources = Array.from(new Set([...selected, ...room.gallery, ...uploaded, ...(roomReview?.uploads || []), ...proposedPropertyPhotos, ...state.mediaDraft.property, ...(state.workspace.property.photos || [])]));
+      return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3>${isPilot ? `<p>${html(galleryCopy('instructions'))}</p>${roomReview.latest_status === 'rejected' ? `<p>${html(galleryCopy('rejected'))}</p>` : ''}` : ''}<label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     }
     if (mode === 'structure' && capability('edit_room_structure')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="structure" data-room-id="${room.id}"><h3>${html(text('roomStructure'))}</h3><div class="partner-hotel-workspace__form-grid">${['capacity_adults', 'capacity_children', 'max_occupancy', 'bathrooms', 'size_sqm', 'base_inventory_count', 'sort_order'].map((key) => `<label class="partner-hotel-workspace__field">${html(structureLabel(key))}<input name="${key}" type="number" step="${['bathrooms', 'size_sqm'].includes(key) ? '0.1' : '1'}" value="${room[key] ?? ''}" />${['bathrooms', 'size_sqm'].includes(key) && room[key] == null ? `<small>${html(text('notConfirmed'))}</small>` : ''}</label>`).join('')}<label class="partner-hotel-workspace__field">${html(text('inventoryMode'))}<select name="inventory_mode"><option value="pooled" ${room.inventory_mode === 'pooled' ? 'selected' : ''}>${html(text('pooled'))}</option><option value="unitized" ${room.inventory_mode === 'unitized' ? 'selected' : ''}>${html(text('unitized'))}</option></select></label></div><fieldset><legend>${html(text('bedConfiguration'))}</legend>${room.bed_configuration.length ? '' : `<p>${html(text('notConfirmed'))}</p>`}<div data-phw-bed-rows>${room.bed_configuration.map((bed) => bedRow(bed)).join('')}</div><button class="btn-sm" type="button" data-phw-add-bed>${html(text('addBed'))}</button></fieldset><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     return '';
@@ -1350,10 +1400,13 @@
       return;
     }
     const impact = preview.impacts[0];
+    const isRoomPhotoProposal = domain === 'content' && preview.reviewed_plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && preview.reviewed_plan.operations?.[0]?.entity === 'room_photos';
+    const roomOperation = isRoomPhotoProposal ? preview.reviewed_plan.operations[0] : null;
+    const roomGalleryComparison = roomOperation ? `<p>${html(galleryCopy('pending'))}</p><h3>${html(galleryCopy('before'))}</h3>${galleryPreview(roomOperation.expected_original.gallery)}<h3>${html(galleryCopy('after'))}</h3>${galleryPreview(roomOperation.payload.gallery)}` : '';
     state.dialog.dir = state.language === 'he' ? 'rtl' : 'ltr';
     const affectedRooms = impact.affected_room_type_ids || [];
     const affectedRates = impact.affected_room_rate_ids || [];
-    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
+    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${roomGalleryComparison}${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(isRoomPhotoProposal ? galleryCopy('submit') : text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
     state.dialog.showModal();
     focusables(state.dialog)[0]?.focus();
   }
@@ -1384,7 +1437,15 @@
       if (generation !== state.generation || state.pending !== pending) return;
       if (result.workspace) state.workspace = result.workspace;
       if (domain === 'external_calendar') state.externalCalendar = result.control;
-      if (domain === 'content') { state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} }; }
+      const roomPhotoSubmission = domain === 'content' && preview.reviewed_plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && preview.reviewed_plan.operations?.[0]?.entity === 'room_photos';
+      if (domain === 'content') {
+        if (roomPhotoSubmission) {
+          const roomId = preview.reviewed_plan.operations[0].id;
+          delete state.mediaDraft.rooms[roomId]; delete state.photoDraft.rooms[roomId]; state.roomPhotoReview = null;
+        } else if (['property_content', 'property_photos'].includes(preview.reviewed_plan.operations?.[0]?.entity)) {
+          state.mediaDraft.property = []; state.photoDraft.property = null;
+        }
+      }
       if (domain === 'pricing') { state.commercialPreview = null; state.commercialRequest = null; }
       if (domain === 'seven_arches_pricing') {
         state.pricingProposal = result;
@@ -1397,7 +1458,10 @@
           state.pricingControlError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
         }
       }
-      closeReview(); render(); setStatus(text(domain === 'seven_arches_pricing'
+      closeReview();
+      if (roomPhotoSubmission) { render(); await openRoomPhotoEditor(preview.reviewed_plan.operations[0].id); }
+      else render();
+      setStatus(text(roomPhotoSubmission || domain === 'seven_arches_pricing'
         ? 'proposalSubmitted' : domain === 'external_calendar' ? (directCalendar ? 'directSaved' : 'providerProposalSubmitted') : 'saved'), 'success');
     } catch (error) {
       if (generation !== state.generation || state.pending !== pending) return;
@@ -1468,7 +1532,7 @@
   }
 
   async function load() {
-    const generation = ++state.generation; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
+    const generation = ++state.generation; state.roomPhotoReview = null; state.roomPhotoReviewError = null; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
     const partnerId = state.partnerId, hotelId = state.assignment.hotel_id;
     state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
     const current = () => generation === state.generation && state.partnerId === partnerId && state.assignment?.hotel_id === hotelId;
@@ -1714,7 +1778,11 @@
         panel.querySelectorAll('[data-phw-reviewed-room]').forEach((matrix) => { matrix.hidden = matrix.dataset.phwReviewedRoom !== button.dataset.phwPricingRoom; });
         return;
       }
-      if (button.matches('[data-phw-room-edit]')) { state.roomEditor = { id: button.dataset.roomId, mode: button.dataset.phwRoomEdit }; render(); }
+      if (button.matches('[data-phw-remove-photo]')) { removePhotoFromDraft(button); return; }
+      if (button.matches('[data-phw-room-edit]')) {
+        if (button.dataset.phwRoomEdit === 'photos') { void openRoomPhotoEditor(button.dataset.roomId); return; }
+        capturePhotoDrafts(); state.roomEditor = { id: button.dataset.roomId, mode: button.dataset.phwRoomEdit }; render();
+      }
       if (button.matches('[data-phw-add-bed]')) { button.closest('form')?.querySelector('[data-phw-bed-rows]')?.insertAdjacentHTML('beforeend', bedRow()); return; }
       if (button.matches('[data-phw-remove-bed]')) { button.closest('[data-phw-bed-row]')?.remove(); return; }
       if (button.matches('[data-phw-upload-property]')) { void uploadPhotos(button.closest('form'), null, button); return; }
@@ -1763,6 +1831,7 @@
       }
       if (form.matches('[data-phw-room-form]')) {
         const mode = form.dataset.phwRoomForm; const id = form.dataset.roomId; let payload;
+        if (mode === 'photos' && state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && (state.roomPhotoReview?.room_id !== id || state.roomPhotoReview.pending)) { setStatus(text('pendingReview'), 'warning'); return; }
         if (mode === 'content') payload = { name_i18n: formI18n(data, 'name'), description_i18n: formI18n(data, 'description'), amenities: list(data.get('amenities')), floor_label_i18n: formI18n(data, 'floor') };
         else if (mode === 'photos') payload = { gallery: orderedPhotos(form, 'gallery') };
         else {
