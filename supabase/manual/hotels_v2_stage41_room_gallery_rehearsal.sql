@@ -2,14 +2,19 @@
 
 DO $test$
 DECLARE hid constant uuid:='9b6d99a0-923a-4fbc-be54-c066e856e6ca'; pid constant uuid:='0a321bfe-da6b-43f6-8e0b-7c68546a8b18';
- actor uuid; admin_actor uuid; rid uuid; url text; original_gallery jsonb; w jsonb; draft jsonb; preview jsonb; plan jsonb; result jsonb; v_proposal_id uuid; version_before bigint; corr uuid; idem uuid; i int; control jsonb; bad boolean;
+ actor uuid; uploader uuid; admin_actor uuid; rid uuid; url text; original_gallery jsonb; w jsonb; draft jsonb; preview jsonb; plan jsonb; result jsonb; v_proposal_id uuid; version_before bigint; corr uuid; idem uuid; i int; control jsonb; bad boolean;
 BEGIN
  SELECT coalesce(o.owner,nullif(o.owner_id,'')::uuid),split_part(o.name,'/',4)::uuid,
  'https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/'||o.name
- INTO STRICT actor,rid,url FROM storage.objects o
+ INTO STRICT uploader,rid,url FROM storage.objects o
  WHERE o.bucket_id='poi-photos' AND o.name LIKE 'hotels/7-ukow/rooms/%/partner-%' AND o.created_at BETWEEN '2026-12-07 16:35:00+00' AND '2026-12-07 16:37:00+00'
  ORDER BY o.created_at DESC LIMIT 1;
- SELECT id INTO STRICT admin_actor FROM public.profiles WHERE is_admin=true AND id<>actor ORDER BY id LIMIT 1;
+ SELECT id INTO STRICT admin_actor FROM public.profiles WHERE is_admin=true ORDER BY id LIMIT 1;
+ SELECT pu.user_id INTO STRICT actor FROM public.partner_users pu WHERE pu.partner_id=pid AND pu.role='owner' AND pu.user_id<>admin_actor ORDER BY pu.id LIMIT 1;
+ PERFORM set_config('request.jwt.claim.sub',uploader::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',uploader,'role','authenticated')::text,true);
+ control:=public.hotel_v2_partner_get_room_photo_review_stage41(pid,hid,rid);
+ IF NOT (control->'uploads' ? url) THEN RAISE EXCEPTION 'test_original_upload_not_recovered'; END IF;
  SELECT gallery,version INTO STRICT original_gallery,version_before FROM public.hotel_room_types WHERE id=rid AND hotel_id=hid;
  IF original_gallery ? url THEN RAISE EXCEPTION 'test_photo_already_published'; END IF;
  FOR i IN 1..2 LOOP
@@ -18,7 +23,7 @@ BEGIN
   IF auth.uid() IS DISTINCT FROM actor THEN RAISE EXCEPTION 'test_partner_claim_missing'; END IF;
   w:=public.hotel_v2_partner_get_workspace_114493(pid,hid,current_date,current_date+30);
   control:=public.hotel_v2_partner_get_room_photo_review_stage41(pid,hid,rid);
-  IF NOT (control->'uploads' ? url) THEN RAISE EXCEPTION 'test_original_upload_not_recovered'; END IF;
+  IF control->'uploads' ? url THEN RAISE EXCEPTION 'test_other_uploader_recovery_leak'; END IF;
   draft:=jsonb_build_object('contract_version','hotels_v2_h3_2b_content_draft_v1','partner_id',pid,'hotel_id',hid,'access_snapshot_token',w#>>'{assignment,access_snapshot_token}','content_snapshot_token',w->>'content_snapshot_token',
    'intent',jsonb_build_object('entity','room_photos','action','update','id',rid,'payload',jsonb_build_object('gallery',original_gallery||jsonb_build_array(url)),'reason','Rollback-only gallery workflow rehearsal'));
   preview:=public.hotel_v2_partner_preview_room_photos_stage41(draft);
