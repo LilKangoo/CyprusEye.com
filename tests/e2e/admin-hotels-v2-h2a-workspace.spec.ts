@@ -10,7 +10,6 @@ const UNIT_ID = '20000000-0000-4000-8000-000000000002';
 const RATE_PLAN_ID = '20000000-0000-4000-8000-000000000003';
 const ROOM_RATE_ID = '20000000-0000-4000-8000-000000000004';
 const DUPLICATE_ROOM_ID = '20000000-0000-4000-8000-000000000005';
-const CORRELATION_ID = '30000000-0000-4000-8000-000000000001';
 const SEVEN_ARCHES_UPPER_ID = 'b4ef504f-cdeb-4e3c-a54d-932146ef4e94';
 const SEVEN_ARCHES_GROUND_ID = '825c01b7-9f82-492a-9c81-9b1d5cd7acd3';
 const SEVEN_ARCHES_RATE_PLAN_ID = '22e47a63-a630-4fb6-8f43-816f2d3fdc17';
@@ -482,16 +481,18 @@ function seedHotelsV2H2aWorkspace() {
           store.apply_receipts.push(clone({ plan, correlation_id: params.p_correlation_id }));
           return { data: { correlation_id: params.p_correlation_id, workspace: snapshot() }, error: null };
         });
-        stub.setRpcHandler('hotel_v2_admin_apply_room_type_plan', (params: any) => {
+        stub.setRpcHandler('hotel_v2_admin_apply_room_control_plan', (params: any) => {
           if ((window as any).__h2aFailNextApply) {
             (window as any).__h2aFailNextApply = false;
             return { data: null, error: { code: 'PT409', message: 'Room Type changed after Review' } };
           }
           const plan = params.p_plan || {};
           const operation = plan.operation || {};
-          if (plan.hotel_id !== hotelId || plan.expected_property_updated_at !== store.property.updated_at
+          if (plan.contract_version !== 'hotels_v2_admin_b_room_control_v1'
+              || plan.hotel_id !== hotelId || plan.expected_property_updated_at !== store.property.updated_at
               || !['create', 'update', 'disable', 'duplicate'].includes(operation.type)
-              || !operation.id || typeof operation.payload !== 'object') {
+              || !operation.id || typeof operation.payload !== 'object'
+              || !operation.expected_original || typeof operation.expected_original !== 'object') {
             return { data: null, error: { code: 'PT409', message: 'Room Type changed after Review' } };
           }
           const nextRooms = clone(store.room_types);
@@ -509,7 +510,10 @@ function seedHotelsV2H2aWorkspace() {
             const { source_id: _sourceId, ...payload } = clone(operation.payload);
             nextRooms.push({ ...nextRooms[sourceIndex], ...payload, id: operation.id, hotel_id: hotelId, version: 1, created_at: timestamp(), updated_at: timestamp() });
           } else {
-            if (targetIndex < 0 || nextRooms[targetIndex].version !== operation.expected_version) {
+            if (targetIndex < 0 || nextRooms[targetIndex].version !== operation.expected_version
+                || Object.entries(operation.expected_original).some(([field, value]) => (
+                  JSON.stringify(nextRooms[targetIndex][field] ?? null) !== JSON.stringify(value ?? null)
+                ))) {
               return { data: null, error: { code: 'PT409', message: 'Room Type changed after Review' } };
             }
             nextRooms[targetIndex] = operation.type === 'disable'
@@ -518,7 +522,11 @@ function seedHotelsV2H2aWorkspace() {
           }
           store.room_types = nextRooms;
           store.apply_receipts.push(clone({ plan, correlation_id: params.p_correlation_id }));
-          return { data: { correlation_id: params.p_correlation_id, workspace: snapshot() }, error: null };
+          return { data: {
+            contract_version: 'hotels_v2_admin_b_room_control_v1',
+            hotel_id: hotelId, room_type_id: operation.id,
+            correlation_id: params.p_correlation_id, workspace: snapshot(),
+          }, error: null };
         });
         stub.setRpcHandler('hotel_v2_admin_create_property_draft', () => ({
           data: null,
@@ -873,7 +881,6 @@ async function saveReviewedChanges(page: Page, expectedEntityId: string): Promis
   const reviewedExactIds = await page.evaluate(() => (window as any).HotelsV2Workspace.state.pendingReview
     .reviewedOperations.map((operation: any) => operation.id));
   expect(reviewedExactIds).toEqual([expectedEntityId]);
-  await queueUuid(page, CORRELATION_ID);
   await review.locator('[data-hotel-review-confirm]').click();
   await expect(review).toBeHidden();
 }
@@ -1526,7 +1533,7 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms and Uni
   let duplicateCard = page.locator(`.hotel-room-card[data-room-id="${DUPLICATE_ROOM_ID}"]`);
   await expect(duplicateCard).toContainText('Deluxe Double Updated copy');
   await expect(duplicateCard).toContainText('No Rate Plans connected');
-  await expect(duplicateCard).toContainText('0 physical units');
+  await expect(duplicateCard).toContainText('0 pooled units');
   await duplicateCard.locator(`[data-disable-room="${DUPLICATE_ROOM_ID}"]`).click();
   await saveReviewedChanges(page, DUPLICATE_ROOM_ID);
   duplicateCard = page.locator(`.hotel-room-card[data-room-id="${DUPLICATE_ROOM_ID}"]`);
@@ -1542,15 +1549,15 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms and Uni
   const preStaleName = await page.evaluate(() => (window as any).__h2aE2eStore.room_types
     .find((room: any) => room.id === '20000000-0000-4000-8000-000000000001').name_i18n.en);
   await page.evaluate(() => { (window as any).__h2aFailNextApply = true; });
-  await queueUuid(page, CORRELATION_ID);
   await staleReview.locator('[data-hotel-review-confirm]').click();
-  await expect(page.getByText('Save stopped: this configuration changed after Review. Refresh and review the fresh values.')).toBeVisible();
+  await expect(staleReview).toContainText('Review fresh Room Type changes');
+  await expect(staleReview).toContainText('Nothing was retried automatically.');
   await expect(staleReview).toBeVisible();
   await expect(staleReview.locator('[data-hotel-review-confirm]')).toBeEnabled();
   const postStaleName = await page.evaluate(() => (window as any).__h2aE2eStore.room_types
     .find((room: any) => room.id === '20000000-0000-4000-8000-000000000001').name_i18n.en);
   expect(postStaleName).toBe(preStaleName);
-  await staleReview.locator('.hotel-workspace-modal__close').click();
+  await staleReview.locator('[data-hotel-modal-close]').last().click();
 
   // Mobile and RTL remain usable without horizontal overflow.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1628,7 +1635,7 @@ test('H2A Property Workspace keeps one legacy property inert while Rooms and Uni
   expect(audit.units).toEqual([{ id: UNIT_ID, room_type_id: ROOM_ID, status: 'disabled' }]);
   expect(audit.ratePlans).toEqual([]);
   expect(audit.roomRates).toEqual([]);
-  expect(audit.applyReceipts.length).toBeGreaterThanOrEqual(7);
+  expect(audit.applyReceipts).toHaveLength(7);
   expect(audit.applyReceipts.every((receipt: any) => receipt.plan.hotel_id === HOTEL_ID)).toBe(true);
   expect(audit.applyReceipts.flatMap((receipt: any) => receipt.plan.operations || [receipt.plan.operation]).filter(Boolean)
     .every((operation: any) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(operation.id))).toBe(true);
@@ -1697,6 +1704,8 @@ test('H2B.1 reviews child policy and prepares exactly two pristine 7 Arches shad
   }));
   expect(afterStale).toEqual({ rooms: 0, plans: 0, rates: 0, policy: 'minimum_age', shadowCalls: 1 });
   await review.locator('[data-hotel-review-confirm]').click();
+  await expect(review).toBeHidden();
+  await page.locator('[data-hotel-workspace-tab="overview"]').click();
   await expect(page.locator('.hotel-guest-policy-card').first()).toContainText('Children allowed from age 15');
   const shadowPolicySnapshot = await page.evaluate(() => {
     const call = (window as any).__supabaseStub.getRpcCalls()
