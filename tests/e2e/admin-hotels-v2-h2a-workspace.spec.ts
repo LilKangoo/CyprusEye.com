@@ -67,8 +67,8 @@ function seedHotelsV2H2aWorkspace() {
       architecture_version: 'legacy',
       title: { en: '7 Arches', pl: '7 Łuków', he: '7 קשתות' },
       title_i18n: { en: '7 Arches', pl: '7 Łuków', he: '7 קשתות' },
-      description: { en: 'Accepted legacy property' },
-      description_i18n: { en: 'Accepted legacy property' },
+      description: { en: 'All apartments are air-conditioned; the property accepts children from 10 years old. For bookings above 4 people, 2 apartments are required.' },
+      description_i18n: { en: 'All apartments are air-conditioned; the property accepts children from 10 years old. For bookings above 4 people, 2 apartments are required.' },
       city: 'Lefkara',
       district: 'Larnaca',
       country: 'Cyprus',
@@ -85,7 +85,7 @@ function seedHotelsV2H2aWorkspace() {
       pricing_model: 'tiered_by_nights',
       max_persons: 8,
       photos: Array.from({ length: 9 }, (_, index) => `https://example.test/7-arches-property-${index + 1}.webp`),
-      amenities: [],
+      amenities: ['air_conditioning', 'terrace', 'balcony'],
       is_published: true,
       status: 'active',
       submission_status: 'approved',
@@ -564,8 +564,48 @@ function seedHotelsV2H2aWorkspace() {
           store.room_types = nextRooms;
           return { data: { correlation_id: params.p_correlation_id, workspace: snapshot() }, error: null };
         });
-        stub.setRpcHandler('hotel_v2_admin_prepare_legacy_shadow_rooms', (params: any) => {
+        // Model successor eligibility for this historical fixture: partial
+        // or already prepared graphs cannot be treated as pristine.
+        const shadowState = () => {
+          const p = store.property;
+          const policyValid = ['allowed', 'not_allowed'].includes(p.children_policy)
+            ? p.minimum_child_age == null
+            : p.children_policy === 'minimum_age' && Number.isInteger(p.minimum_child_age)
+              && p.minimum_child_age >= 0 && p.minimum_child_age <= 17;
+          const ready = p.architecture_version === 'legacy' && policyValid
+            && !store.room_types.length && !store.rate_plans.length
+            && !store.room_rates.length && !store.pricing_schedules.length
+            && p.pricing_model === 'tiered_by_nights' && p.max_persons === 8
+            && p.photos.length === 9 && p.pricing_tiers.currency === 'EUR'
+            && p.pricing_tiers.rules.length === 63
+            && ['air_conditioning', 'terrace', 'balcony'].every((code) => p.amenities.includes(code))
+            && p.description.en.includes('All apartments are air-conditioned')
+            && p.description.en.includes('accepts children from 10 years old')
+            && /For bookings above 4 people.*2 apartments/.test(p.description.en)
+            && store.flags.hotel_rooms_v2_enabled === false
+            && store.flags.hotel_instant_booking_enabled === false
+            && store.flags.hotel_stripe_connect_enabled === false;
+          return {
+            contract_version: 'hotels_shadow_preparation_state_v1', hotel_id: hotelId,
+            status: ready ? 'PRE_H2B1_READY' : 'BLOCKED',
+            reasons: ready ? [] : ['preparation_state_not_exact'],
+            room_type_ids: [SEVEN_ARCHES_UPPER_ID, SEVEN_ARCHES_GROUND_ID],
+            feature_flags: clone(store.flags), public_booking_enabled: false, mutation_allowed: ready,
+          };
+        };
+        stub.setRpcHandler('hotel_v2_admin_get_shadow_preparation_state_114483', (params: any) => (
+          params.p_hotel_id === hotelId
+            ? { data: shadowState(), error: null }
+            : { data: null, error: { code: '22023', message: 'hotels_114482_exact_hotel_required' } }
+        ));
+        stub.setRpcHandler('hotel_v2_admin_prepare_legacy_shadow_rooms', () => ({
+          data: null, error: { code: '42501', message: 'historical writer is not available from this browser fixture' },
+        }));
+        stub.setRpcHandler('hotel_v2_admin_prepare_shadow_rooms_successor', (params: any) => {
           const plan = params.p_plan || {};
+          if (shadowState().status !== 'PRE_H2B1_READY') {
+            return { data: null, error: { code: '55000', message: 'preparation_state_not_exact' } };
+          }
           if (plan.hotel_id !== hotelId || plan.source_contract !== 'seven_arches_two_apartments_v1'
               || plan.expected_property_updated_at !== store.property.updated_at
               || plan.expected_property_policy?.children_policy !== (store.property.children_policy ?? null)
@@ -852,6 +892,32 @@ async function saveReviewedChanges(page: Page, expectedEntityId: string): Promis
 async function openRoomsTab(page: Page): Promise<void> {
   await page.locator('[data-hotel-workspace-tab="rooms"]').click();
   await expect(page.locator('#hotelWorkspaceActivePanel')).toContainText('Rooms & Rates');
+}
+
+// Compare the entire persisted graph, not just the visible room count.
+async function shadowGraphSnapshot(page: Page) {
+  return page.evaluate(() => {
+    const s = (window as any).__h2aE2eStore;
+    return JSON.parse(JSON.stringify({
+      property: s.property, rooms: s.room_types, units: s.units,
+      rates: s.room_rates, plans: s.rate_plans, schedules: s.pricing_schedules,
+      tiers: s.pricing_schedule_tiers, flags: s.flags,
+    }));
+  });
+}
+async function shadowWriteCalls(page: Page) {
+  return page.evaluate(() => (window as any).__supabaseStub.getRpcCalls()
+    .filter((entry: any) => [
+      'hotel_v2_admin_prepare_legacy_shadow_rooms',
+      'hotel_v2_admin_prepare_shadow_rooms_successor',
+    ].includes(entry.name)));
+}
+async function assertShadowBlocked(page: Page) {
+  const panel = page.locator('#hotelWorkspaceActivePanel');
+  await expect(panel.locator('[data-shadow-preparation-blocked]')).toContainText('Apartment preparation blocked');
+  await expect(panel.locator('[data-prepare-seven-arches-apartments]')).toHaveCount(0);
+  await expect(page.locator('#hotelSevenArchesPreparationForm')).toHaveCount(0);
+  await expect(page.locator('[data-hotel-review-confirm]')).toHaveCount(0);
 }
 
 async function setExistingSevenArchesShadowRooms(page: Page, options: {
@@ -1852,7 +1918,7 @@ test('H2B.1 reviews child policy and prepares exactly two idempotent 7 Arches sh
   expect(mobile.documentWidth).toBeLessThanOrEqual(mobile.viewportWidth + 1);
 });
 
-test('H2B.2 reviewed save preserves existing ACTIVE v4/v5 apartments and separately reviewed age 15', async ({ page }) => {
+test('H2B.2 blocks historical preparation for existing ACTIVE v4/v5 apartments and preserves reviewed age 15', async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(seedHotelsV2H2aWorkspace(), { adminId: ADMIN_ID, hotelId: HOTEL_ID, partnerId: PARTNER_ID });
   await enableSupabaseStub(page);
@@ -1916,37 +1982,15 @@ test('H2B.2 reviewed save preserves existing ACTIVE v4/v5 apartments and separat
 
   await page.locator('button.admin-nav-item[data-view="hotels"]').click();
   await page.locator(`[data-hotel-open-workspace="${HOTEL_ID}"]`).click();
-  await page.locator('[data-prepare-seven-arches-apartments]').click();
-  const form = page.locator('#hotelSevenArchesPreparationForm');
-  await expect(form.locator('[name="seven_arches_room_0_photo"]:checked')).toHaveCount(0);
-  await expect(form.locator('[name="seven_arches_room_1_photo"]:checked')).toHaveCount(0);
-  await form.locator('[name="seven_arches_room_0_photo"]').nth(2).check();
-  await form.locator('[name="seven_arches_room_1_photo"]').nth(3).check();
-  await page.locator('button[form="hotelSevenArchesPreparationForm"]').click();
-  const review = page.locator('.hotel-workspace-modal--review');
-  await review.locator('[data-hotel-review-confirm]').click();
-
-  const audit = await page.evaluate(({ upperId, groundId }) => {
-    const store = (window as any).__h2aE2eStore;
-    const call = (window as any).__supabaseStub.getRpcCalls()
-      .filter((entry: any) => entry.name === 'hotel_v2_admin_prepare_legacy_shadow_rooms').at(-1);
-    const room = (id: string) => store.room_types.find((candidate: any) => candidate.id === id);
-    return {
-      expectedPolicy: call?.params?.p_plan?.expected_property_policy,
-      expectedRoomVersions: call?.params?.p_plan?.rooms?.map((candidate: any) => [candidate.id, candidate.expected_version]),
-      savedPolicy: { children_policy: store.property.children_policy, minimum_child_age: store.property.minimum_child_age },
-      upper: { status: room(upperId).status, version: room(upperId).version, gallery: room(upperId).gallery },
-      ground: { status: room(groundId).status, version: room(groundId).version, gallery: room(groundId).gallery },
-    };
-  }, { upperId: SEVEN_ARCHES_UPPER_ID, groundId: SEVEN_ARCHES_GROUND_ID });
-
-  expect(audit).toEqual({
-    expectedPolicy: { children_policy: 'minimum_age', minimum_child_age: 15 },
-    expectedRoomVersions: [[SEVEN_ARCHES_UPPER_ID, 4], [SEVEN_ARCHES_GROUND_ID, 5]],
-    savedPolicy: { children_policy: 'minimum_age', minimum_child_age: 15 },
-    upper: { status: 'active', version: 5, gallery: ['https://example.test/7-arches-property-3.webp'] },
-    ground: { status: 'active', version: 6, gallery: ['https://example.test/7-arches-property-4.webp'] },
-  });
+  await openRoomsTab(page);
+  const before = await shadowGraphSnapshot(page);
+  await assertShadowBlocked(page);
+  expect(before.property.minimum_child_age).toBe(15);
+  expect(before.rooms.map((room: any) => [room.id, room.status, room.version])).toEqual([
+    [SEVEN_ARCHES_UPPER_ID, 'active', 4], [SEVEN_ARCHES_GROUND_ID, 'active', 5],
+  ]);
+  expect(await shadowWriteCalls(page)).toEqual([]);
+  expect(await shadowGraphSnapshot(page)).toEqual(before);
 });
 
 test('H2B.2 reviews property age 15 and clears both exact Room Type overrides atomically', async ({ page }) => {
