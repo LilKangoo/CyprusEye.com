@@ -90,9 +90,10 @@ test('cold notification link and exact Dashboard link switch to the Hotels view'
   const start = source.indexOf('  const uuid =');
   const end = source.indexOf('  let running', start);
   expect(start).toBeGreaterThan(-1);
-  let active = false, navigations = 0;
+  let active = false, navigations = 0, reviewOpens = 0;
   const root = {
     URLSearchParams, location:{search:'?hotel_review='+hotel,hash:'#hotels'},
+    HotelsV2Workspace:{openReviewFromLocation:async()=>{reviewOpens++;return true;}},
     document:{querySelector:(selector:string)=>selector==='.admin-nav-item[data-view="hotels"]'?{click:()=>{active=true;navigations++;}}:null}
   };
   const routes = vm.runInNewContext(source.slice(start,end)+'\n({reviewUrl,activateReviewRoute});',{
@@ -103,6 +104,7 @@ test('cold notification link and exact Dashboard link switch to the Hotels view'
   expect(navigations).toBe(1);
   expect(routes.activateReviewRoute()).toBe(true);
   expect(navigations).toBe(1);
+  expect(reviewOpens).toBe(2);
   active=false;root.location.search='?hotel_review=unrelated';
   expect(routes.activateReviewRoute()).toBe(false);
   expect(navigations).toBe(1);
@@ -120,4 +122,21 @@ test('workspace focuses the exact proposal, not another pending change', () => {
   focus({querySelectorAll:()=>[first,exact],querySelector:()=>first},{reviewProposalId:targetId,reviewKind:'room'});
   expect(focused).toBe(targetId);
   expect(scrolled).toBe(targetId);
+});
+
+test('review route is opened once and URL survives a failed workspace load', async () => {
+  const ui = read('admin/hotels-v2-workspace.js');
+  const a=ui.indexOf('  let reviewRouteInFlight = null;'), b=ui.indexOf('  function updateDirectoryStats()',a);
+  const hotel='9b6d99a0-923a-4fbc-be54-c066e856e6ca', proposal='88888888-8888-4888-8888-888888888888';
+  const search='?hotel_review='+hotel+'&hotel_proposal='+proposal+'&hotel_review_kind=room';
+  let opens=0, cleaned=0, succeed=false;
+  const root={location:{search,hash:'#hotels',href:'https://example.test/admin/dashboard.html'+search+'#hotels'},history:{replaceState:()=>{cleaned++;}}};
+  const navigate=vm.runInNewContext(ui.slice(a,b)+'\nopenReviewFromLocation;',{
+    URL,URLSearchParams,root,Core:{SEVEN_ARCHES_PROPERTY_ID:hotel,normalizeUuid:(v:string)=>v},
+    byId:(id:string)=>id==='viewHotels'?{classList:{contains:()=>true}}:{hidden:false},
+    openWorkspace:async(id:string,opts:any)=>{opens++;expect(id).toBe(hotel);expect(opts.reviewProposalId).toBe(proposal);return succeed;}
+  });
+  const first=navigate();expect(navigate()).toBe(first);
+  expect(await first).toBe(false);expect(opens).toBe(1);expect(cleaned).toBe(0);
+  succeed=true;expect(await navigate()).toBe(true);expect(opens).toBe(2);expect(cleaned).toBe(1);
 });
