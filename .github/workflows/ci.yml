@@ -241,3 +241,29 @@ jobs:
           else
             bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun;
           fi
+
+      - name: Lighthouse diagnostic summary
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const dir = '.lighthouseci';
+          const metrics = ['first-contentful-paint', 'largest-contentful-paint', 'speed-index', 'total-blocking-time', 'cumulative-layout-shift', 'interactive'];
+          const reports = fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => name.endsWith('.json')) : [];
+          let count = 0;
+          for (const name of reports) {
+            let report;
+            try { report = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch { continue; }
+            if (!report?.categories?.performance || !report?.audits) continue;
+            count++;
+            const page = new URL(report.finalUrl || report.requestedUrl).pathname;
+            const scores = Object.fromEntries(Object.entries(report.categories).map(([key, value]) => [key, value.score]));
+            const measurements = Object.fromEntries(metrics.filter(id => report.audits[id]).map(id => [id, report.audits[id].displayValue]));
+            const opportunities = Object.entries(report.audits).filter(([, audit]) => audit.score !== null && audit.score < 0.9 && (audit.details?.type === 'opportunity' || audit.metricSavings)).map(([id, audit]) => ({
+              id, score: audit.score, display: audit.displayValue, savingsMs: audit.details?.overallSavingsMs, metricSavings: audit.metricSavings
+            })).sort((a, b) => (b.savingsMs || 0) - (a.savingsMs || 0)).slice(0, 15);
+            console.log('LIGHTHOUSE_DIAGNOSTICS', JSON.stringify({ page, scores, measurements, opportunities }));
+          }
+          if (!count) console.log('LIGHTHOUSE_DIAGNOSTICS: no report available');
+          JS
