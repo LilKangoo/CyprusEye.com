@@ -2085,6 +2085,13 @@
       state.properties = await Repository.listProperties();
       renderPropertyList();
       updateDirectoryStats();
+      const reviewHotel = typeof root.location?.search === 'string' && typeof URLSearchParams === 'function' ? new URLSearchParams(root.location.search).get('hotel_review') : null;
+      if (reviewHotel === Core.SEVEN_ARCHES_PROPERTY_ID && state.properties.some(p => p.id === reviewHotel)) {
+        const cleanUrl = new URL(root.location.href);
+        cleanUrl.searchParams.delete('hotel_review');
+        root.history.replaceState(null, '', cleanUrl.toString());
+        await openWorkspace(reviewHotel, { tab: 'overview' });
+      }
     } catch (error) {
       const message = error?.isFoundationMissing
         ? 'Hotels H2A Admin foundation is not deployed. Run the approved H2A SQL before deploying this UI.'
@@ -2270,6 +2277,8 @@
       state.contentControlError = null;
       state.partnerPropertyProposals = null;
       state.partnerPropertyProposalsError = null;
+      state.roomPhotoProposals = null;
+      state.roomPhotoProposalsError = null;
       state.pricingPromotionPreview = null;
       state.pricingPromotionError = null;
       state.pricingActivation = null;
@@ -2301,6 +2310,8 @@
         } catch (error) {
           state.partnerPropertyProposalsError = error;
         }
+        try { state.roomPhotoProposals = await Repository.getRoomPhotoProposals(id); }
+        catch (error) { state.roomPhotoProposalsError = error; }
       }
       if (id === Core.SEVEN_ARCHES_PROPERTY_ID) {
         try {
@@ -3020,6 +3031,35 @@
     )).map((field) => ({ field, before: Core.clone(property?.[field] ?? null), after: Core.clone(patch[field]) }));
   }
 
+  function renderRoomPhotoProposalPanel(property) {
+    if (property.id !== Core.SEVEN_ARCHES_PROPERTY_ID) return '';
+    const rows = state.roomPhotoProposals || [];
+    if (state.roomPhotoProposalsError) return '<section class="hotel-workspace-card"><h4>Room gallery reviews unavailable</h4><p>Refresh the workspace to load pending changes.</p></section>';
+    const images = gallery => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px">${gallery.map(url => `<img src="${escapeAttr(url)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">`).join('')}</div>`;
+    return `<section class="hotel-workspace-card" id="hotelRoomPhotoReviews"><span class="hotel-workspace-eyebrow">Room gallery proposals</span><h4>${rows.length} pending Admin review</h4>${rows.map(proposal => `<article class="hotel-workspace-card" data-room-photo-proposal="${escapeAttr(proposal.id)}"><h4>${escapeHtml(Core.i18nText(proposal.room_name, 'en', proposal.room_code))}</h4><p>${escapeHtml(proposal.reason)}</p><h5>Current gallery (${proposal.before_gallery.length})</h5>${images(proposal.before_gallery)}<h5>Proposed gallery (${proposal.after_gallery.length})</h5>${images(proposal.after_gallery)}${proposal.stale ? '<p class="hotel-workspace-safety-note">The room changed after submission. Reject and ask the Partner to submit again.</p>' : ''}<label class="admin-form-field"><span>Decision note (optional)</span><input data-room-photo-reason maxlength="500" placeholder="Add a note"/></label><div class="hotel-workspace-panel-actions"><button type="button" class="btn-primary" data-room-photo-decision="accept" ${proposal.stale ? 'disabled' : ''}>Accept gallery</button><button type="button" class="btn-secondary" data-room-photo-decision="reject">Reject</button></div></article>`).join('') || '<p>No room gallery proposals awaiting review.</p>'}</section>`;
+  }
+  function bindRoomPhotoProposalPanel(panel) {
+    panel.querySelectorAll('[data-room-photo-decision]').forEach(button => button.addEventListener('click', async () => {
+      const card = button.closest('[data-room-photo-proposal]');
+      const proposal = (state.roomPhotoProposals || []).find(p => p.id === card.dataset.roomPhotoProposal);
+      const action = button.dataset.roomPhotoDecision;
+      if (!proposal || (action === 'accept' && proposal.stale)) return;
+      const note = String(card.querySelector('[data-room-photo-reason]')?.value || '').trim() || (action === 'accept' ? 'Gallery reviewed and accepted' : 'Gallery reviewed and rejected');
+      if (note.length < 3) { toast('Enter at least 3 characters in the decision note.', 'error'); return; }
+      const buttons = Array.from(card.querySelectorAll('[data-room-photo-decision]'));
+      buttons.forEach(b => b.disabled = true);
+      const hotelId = state.workspace.property.id;
+      try {
+        await Repository.decideRoomPhotoProposal(proposal, action, note);
+        toast(action === 'accept' ? 'Room gallery accepted' : 'Room gallery rejected', 'success');
+        await openWorkspace(hotelId, { tab: 'overview' });
+      } catch (error) {
+        toast(error.userMessage || error.message || 'Decision could not be verified. Reload the workspace.', 'error');
+        try { await openWorkspace(hotelId, { tab: 'overview' }); } catch (_) {}
+      }
+    }));
+  }
+
   function renderPartnerPropertyProposalPanel(property) {
     if (property.id !== Core.SEVEN_ARCHES_PROPERTY_ID) return '';
     if (state.partnerPropertyProposalsError) return `<section class="hotel-workspace-card hotel-property-empty--error"><span class="hotel-workspace-eyebrow">Partner property proposals</span><h4>Pending proposals unavailable</h4><p>${escapeHtml(state.partnerPropertyProposalsError.userMessage || state.partnerPropertyProposalsError.message)}</p></section>`;
@@ -3136,6 +3176,7 @@
     panel.innerHTML = `
       ${workspacePanelHeader('Overview', 'Property identity, location and operating configuration. Rooms and prices remain independent.', '<button class="btn-primary" type="submit" form="hotelWorkspaceOverviewForm">Review changes</button>')}
       ${renderPartnerPropertyProposalPanel(property)}
+      ${renderRoomPhotoProposalPanel(property)}
       <div class="hotel-workspace-overview-grid">
         <form id="hotelWorkspaceOverviewForm" class="hotel-workspace-card hotel-workspace-form">
           <div class="hotel-workspace-help-heading"><h3>${escapeHtml(propertyTitle(property))}</h3>${workspaceHelpButton('section.property', true)}${workspaceHelpButton('controls.property')}</div>
@@ -3215,6 +3256,7 @@
     panel.querySelector('[data-prepare-seven-arches-apartments]')?.addEventListener('click', openSevenArchesPreparation);
     panel.querySelector('[data-edit-property-child-policy]')?.addEventListener('click', openPropertyChildrenPolicyEditor);
     panel.querySelector('[data-open-rate-inclusions]')?.addEventListener('click', () => { state.activeTab = 'booking_setup'; renderWorkspace(); });
+    bindRoomPhotoProposalPanel(panel);
     panel.querySelectorAll('[data-partner-proposal-action]').forEach((button) => button.addEventListener('click', () => {
       openPartnerPropertyProposalAction(button.dataset.proposalId, button.dataset.partnerProposalAction, button);
     }));

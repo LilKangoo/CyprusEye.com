@@ -483,6 +483,25 @@
       });
   }
 
+  async function getRoomPhotoProposals(hotelId) {
+    if (hotelId !== Core.SEVEN_ARCHES_PROPERTY_ID) throw new Error('Room gallery review is restricted to the converted pilot.');
+    const rows = await runRpc('hotel_v2_admin_get_room_photo_proposals_stage41', { p_hotel_id: hotelId }, 'Load room gallery proposals', { preserveArray: true });
+    const gallery = a => Array.isArray(a) && a.length <= 250 && a.every(x => typeof x === 'string' && x.length <= 4096);
+    if (!Array.isArray(rows) || !rows.every(r => r && Core.normalizeUuid(r.id) === r.id && Core.normalizeUuid(r.room_id) === r.room_id
+      && Number.isSafeInteger(r.expected_room_version) && r.expected_room_version > 0 && typeof r.stale === 'boolean'
+      && gallery(r.before_gallery) && gallery(r.after_gallery) && typeof r.reason === 'string')) throw new Error('Invalid room gallery proposal response.');
+    return rows;
+  }
+  async function decideRoomPhotoProposal(proposal, action, reason) {
+    if (!proposal || !['accept','reject'].includes(action) || Core.normalizeUuid(proposal.id) !== proposal.id) throw new Error('Invalid room gallery decision.');
+    const result = await runRpc('hotel_v2_admin_decide_room_photo_proposal_stage41', {
+      p_proposal_id: proposal.id, p_expected_room_version: proposal.expected_room_version,
+      p_decision: action, p_reason: reason, p_correlation_id: Core.newUuid(),
+    }, 'Decide room gallery proposal');
+    if (result?.id !== proposal.id || result.status !== (action === 'accept' ? 'accepted' : 'rejected') || typeof result.replayed !== 'boolean') throw new Error('Room gallery decision receipt could not be verified. Reload before retrying.');
+    return result;
+  }
+
   async function getPartnerPropertyProposals(hotelId) {
     const id = Core.normalizeUuid(hotelId);
     if (!id || id !== Core.SEVEN_ARCHES_PROPERTY_ID) throw new Error('Partner property proposals are available only for the exact reviewed 7 Arches Hotel.');
@@ -1878,6 +1897,8 @@
     previewCancellationV1,
     cancelConfirmedV1,
     getPartnerPropertyProposals,
+    getRoomPhotoProposals,
+    decideRoomPhotoProposal,
     previewPartnerPropertyProposalPlan,
     applyPartnerPropertyProposalPlan,
     getSevenArchesPricingActivation,
