@@ -104,6 +104,7 @@ describe('Hotels V2 H3.2B independent Partner workspace repository', () => {
       applyRoomPhotosStage41: 'hotel_v2_partner_apply_room_photos_stage41',
       applyPropertyNoticeStage41: 'hotel_v2_partner_apply_property_notice_stage41',
       getRoomPhotoReviewStage41: 'hotel_v2_partner_get_room_photo_review_stage41',
+      removeRoomPhotoStage41: 'hotel_v2_partner_remove_room_photo_stage41',
       previewPricing: 'hotel_v2_partner_preview_pricing_plan',
       applyPricing: 'hotel_v2_partner_apply_pricing_plan',
       previewSevenArchesPricingProposal: 'hotel_v2_partner_preview_seven_arches_pricing_proposal',
