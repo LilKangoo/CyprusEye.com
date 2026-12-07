@@ -18,6 +18,7 @@
     applyRoomPhotosStage41: 'hotel_v2_partner_apply_room_photos_stage41',
     applyPropertyNoticeStage41: 'hotel_v2_partner_apply_property_notice_stage41',
     getRoomPhotoReviewStage41: 'hotel_v2_partner_get_room_photo_review_stage41',
+    removeRoomPhotoStage41: 'hotel_v2_partner_remove_room_photo_stage41',
     previewPricing: 'hotel_v2_partner_preview_pricing_plan',
     applyPricing: 'hotel_v2_partner_apply_pricing_plan',
     previewSevenArchesPricingProposal: 'hotel_v2_partner_preview_seven_arches_pricing_proposal',
@@ -676,6 +677,17 @@
     if (!value || value.room_id !== room || !strings(value.uploads)
       || (value.pending !== null && (!value.pending || !exactUuid(value.pending.id, 'proposal_id') || !strings(value.pending.gallery) || typeof value.pending.reason !== 'string'))
       || ![null, 'pending_admin_review', 'accepted', 'rejected'].includes(value.latest_status)) throw new Error('Invalid room gallery review response.');
+    if (value.removed !== undefined && (!Array.isArray(value.removed) || value.removed.length > 1000 || value.removed.some(v => typeof v !== 'string' || v.length > 4096))) throw new Error('Invalid removed room photos.');
+    return { ...value, removed: value.removed || [] };
+  }
+
+  async function removeRoomPhoto(partnerId, hotelId, roomId, url) {
+    const partner = exactUuid(partnerId, 'partner_id');
+    const hotel = exactUuid(hotelId, 'hotel_id');
+    const room = exactUuid(roomId, 'room_id');
+    if (hotel !== Core.PUBLISHED_ARCHITECTURE_TARGET || typeof url !== 'string' || !url.length || url.length > 4096) throw new Error('Invalid room photo removal.');
+    const value = await call(RPC.removeRoomPhotoStage41, {p_partner_id:partner,p_hotel_id:hotel,p_room_id:room,p_url:url}, 'content');
+    if (!value || value.room_id !== room || value.url !== url || value.removed !== true) throw new Error('Room photo removal could not be verified. Reload the editor.');
     return value;
   }
 
@@ -683,6 +695,7 @@
     RPC,
     getWorkspace,
     getRoomPhotoReview,
+    removeRoomPhoto,
     getBookingsPaymentsPresentation,
     getBookingHistory,
     getRequestOnlyCapability114497,

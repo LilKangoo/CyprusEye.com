@@ -685,9 +685,9 @@
   }
   function galleryCopy(key) {
     const copy = {
-      en: {instructions: 'Select all photos that should remain in the Room gallery. Previously uploaded photos can be selected again. Changes require Admin approval.', pending: 'The current public gallery remains unchanged until Admin accepts this proposal.', rejected: 'The last proposal was rejected. You can submit a corrected gallery.', submit: 'Send to Admin for approval', before: 'Current gallery', after: 'Proposed gallery'},
-      pl: {instructions: 'Zaznacz wszystkie zdjęcia, które mają pozostać w galerii pokoju. Możesz ponownie wybrać wcześniej przesłane zdjęcia. Zmiany wymagają akceptacji Admina.', pending: 'Aktualna galeria pozostaje bez zmian do decyzji Admina.', rejected: 'Ostatnia propozycja została odrzucona. Możesz przesłać poprawioną galerię.', submit: 'Wyślij do akceptacji Admina', before: 'Aktualna galeria', after: 'Proponowana galeria'},
-      he: {instructions: 'בחרו את כל התמונות שיישארו בגלריית החדר. ניתן לבחור שוב תמונות שהועלו בעבר. נדרש אישור מנהל.', pending: 'הגלריה הנוכחית לא תשתנה עד לאישור המנהל.', rejected: 'ההצעה האחרונה נדחתה. ניתן להגיש גלריה מתוקנת.', submit: 'שליחה לאישור מנהל', before: 'גלריה נוכחית', after: 'גלריה מוצעת'}
+      en: {instructions: 'Select all photos that should remain in the Room gallery. Previously uploaded photos can be selected again. Remove saves the exclusion from this room editor. Changes to the public gallery require Admin approval.', pending: 'The current public gallery remains unchanged until Admin accepts this proposal.', rejected: 'The last proposal was rejected. You can submit a corrected gallery.', submit: 'Send to Admin for approval', before: 'Current gallery', after: 'Proposed gallery'},
+      pl: {instructions: 'Zaznacz wszystkie zdjęcia, które mają pozostać w galerii pokoju. Możesz ponownie wybrać wcześniej przesłane zdjęcia. Usuń zapisuje wykluczenie z edytora tego pokoju. Zmiany publicznej galerii wymagają akceptacji Admina.', pending: 'Aktualna galeria pozostaje bez zmian do decyzji Admina.', rejected: 'Ostatnia propozycja została odrzucona. Możesz przesłać poprawioną galerię.', submit: 'Wyślij do akceptacji Admina', before: 'Aktualna galeria', after: 'Proponowana galeria'},
+      he: {instructions: 'בחרו את כל התמונות שיישארו בגלריית החדר. ניתן לבחור שוב תמונות שהועלו בעבר. הסרה נשמרת בעורך החדר. שינוי בגלריה הציבורית דורש אישור מנהל.', pending: 'הגלריה הנוכחית לא תשתנה עד לאישור המנהל.', rejected: 'ההצעה האחרונה נדחתה. ניתן להגיש גלריה מתוקנת.', submit: 'שליחה לאישור מנהל', before: 'גלריה נוכחית', after: 'גלריה מוצעת'}
     };
     return (copy[state.language] || copy.en)[key];
   }
@@ -711,13 +711,33 @@
     }
     render();
   }
-  function removePhotoFromDraft(button) {
+  let roomPhotoRemovalInFlight = false;
+  async function removePhotoFromDraft(button) {
     const card = button.closest('[data-phw-photo-card]');
     const form = card?.closest('form');
     const input = card?.querySelector('input[type="checkbox"]');
     if (!form || !input) return;
     const url = input.value;
     const roomId = form.dataset.roomId;
+    const pilot = roomId && state.workspace?.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET;
+    if (pilot) {
+      if (roomPhotoRemovalInFlight || roomPhotoReviewInFlight || state.pending || state.roomPhotoReview?.room_id !== roomId || state.roomPhotoReview.pending) return;
+      roomPhotoRemovalInFlight = true;
+      const generation = state.generation;
+      const controls = Array.from(form.querySelectorAll('button')).filter(b => !b.disabled);
+      controls.forEach(b => b.disabled = true);
+      try {
+        await Repository.removeRoomPhoto(state.partnerId, state.workspace.hotel_id, roomId, url);
+        if (generation !== state.generation || state.roomEditor?.id !== roomId || !form.isConnected) return;
+        state.roomPhotoReview.removed = Array.from(new Set([...(state.roomPhotoReview.removed || []), url]));
+      } catch (error) {
+        if (generation === state.generation) setStatus(error.userMessage || error.message, 'error');
+        return;
+      } finally {
+        roomPhotoRemovalInFlight = false;
+        controls.forEach(b => b.disabled = false);
+      }
+    }
     input.checked = false;
     const cover = card.querySelector('input[name="cover"]'); if (cover) cover.checked = false;
     if (roomId) {
@@ -830,9 +850,10 @@
       if (isPilot && !roomReview) return `<div class="partner-hotel-workspace__card" role="status">${html(state.roomPhotoReviewError || text('loading'))}<button type="button" class="btn-sm" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></div>`;
       if (roomReview?.pending) return `<section class="partner-hotel-workspace__card"><h3>${html(text('pendingReview'))}</h3><p>${html(galleryCopy('pending'))}</p>${galleryPreview(roomReview.pending.gallery)}<p>${html(roomReview.pending.reason)}</p><button class="btn-sm" type="button" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></section>`;
       const uploaded = state.mediaDraft.rooms[room.id] || [];
-      const selected = Array.from(new Set(state.photoDraft.rooms[room.id] || [...room.gallery, ...uploaded]));
+      const removed = new Set(roomReview?.removed || []);
+      const selected = Array.from(new Set(state.photoDraft.rooms[room.id] || [...room.gallery, ...uploaded])).filter(url => !removed.has(url));
       const proposedPropertyPhotos = isPilot ? [] : (state.workspace.property_draft?.photos?.photos || []);
-      const sources = Array.from(new Set([...selected, ...room.gallery, ...uploaded, ...(roomReview?.uploads || []), ...proposedPropertyPhotos, ...(isPilot ? [] : state.mediaDraft.property), ...(state.workspace.property.photos || [])]));
+      const sources = Array.from(new Set([...selected, ...room.gallery, ...uploaded, ...(roomReview?.uploads || []), ...proposedPropertyPhotos, ...(isPilot ? [] : state.mediaDraft.property), ...(state.workspace.property.photos || [])])).filter(url => !removed.has(url));
       return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3>${isPilot ? `<p>${html(galleryCopy('instructions'))}</p>${roomReview.latest_status === 'rejected' ? `<p>${html(galleryCopy('rejected'))}</p>` : ''}` : ''}<label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     }
     if (mode === 'structure' && capability('edit_room_structure')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="structure" data-room-id="${room.id}"><h3>${html(text('roomStructure'))}</h3><div class="partner-hotel-workspace__form-grid">${['capacity_adults', 'capacity_children', 'max_occupancy', 'bathrooms', 'size_sqm', 'base_inventory_count', 'sort_order'].map((key) => `<label class="partner-hotel-workspace__field">${html(structureLabel(key))}<input name="${key}" type="number" step="${['bathrooms', 'size_sqm'].includes(key) ? '0.1' : '1'}" value="${room[key] ?? ''}" />${['bathrooms', 'size_sqm'].includes(key) && room[key] == null ? `<small>${html(text('notConfirmed'))}</small>` : ''}</label>`).join('')}<label class="partner-hotel-workspace__field">${html(text('inventoryMode'))}<select name="inventory_mode"><option value="pooled" ${room.inventory_mode === 'pooled' ? 'selected' : ''}>${html(text('pooled'))}</option><option value="unitized" ${room.inventory_mode === 'unitized' ? 'selected' : ''}>${html(text('unitized'))}</option></select></label></div><fieldset><legend>${html(text('bedConfiguration'))}</legend>${room.bed_configuration.length ? '' : `<p>${html(text('notConfirmed'))}</p>`}<div data-phw-bed-rows>${room.bed_configuration.map((bed) => bedRow(bed)).join('')}</div><button class="btn-sm" type="button" data-phw-add-bed>${html(text('addBed'))}</button></fieldset><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
@@ -1363,7 +1384,7 @@
   let roomPhotoReviewInFlight = false;
   async function review(domain, draft, opener) {
     const isPilotRoomPhoto = domain === 'content' && draft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && draft.intent?.entity === 'room_photos';
-    if (isPilotRoomPhoto && (roomPhotoReviewInFlight || state.pending)) return;
+    if (isPilotRoomPhoto && (roomPhotoReviewInFlight || roomPhotoRemovalInFlight || state.pending)) return;
     if (isPilotRoomPhoto) { roomPhotoReviewInFlight = true; if (opener) opener.disabled = true; }
     const generation = state.generation;
     const directCalendar = domain === 'external_calendar' && directExternalCalendarEnabled();
@@ -1783,7 +1804,7 @@
         panel.querySelectorAll('[data-phw-reviewed-room]').forEach((matrix) => { matrix.hidden = matrix.dataset.phwReviewedRoom !== button.dataset.phwPricingRoom; });
         return;
       }
-      if (button.matches('[data-phw-remove-photo]')) { removePhotoFromDraft(button); return; }
+      if (button.matches('[data-phw-remove-photo]')) { void removePhotoFromDraft(button); return; }
       if (button.matches('[data-phw-room-edit]')) {
         if (button.dataset.phwRoomEdit === 'photos') { void openRoomPhotoEditor(button.dataset.roomId); return; }
         capturePhotoDrafts(); state.roomEditor = { id: button.dataset.roomId, mode: button.dataset.phwRoomEdit }; render();

@@ -2085,12 +2085,15 @@
       state.properties = await Repository.listProperties();
       renderPropertyList();
       updateDirectoryStats();
-      const reviewHotel = typeof root.location?.search === 'string' && typeof URLSearchParams === 'function' ? new URLSearchParams(root.location.search).get('hotel_review') : null;
+      const reviewParams = typeof root.location?.search === 'string' && typeof URLSearchParams === 'function' ? new URLSearchParams(root.location.search) : null;
+      const reviewHotel = reviewParams?.get('hotel_review');
       if (reviewHotel === Core.SEVEN_ARCHES_PROPERTY_ID && state.properties.some(p => p.id === reviewHotel)) {
+        const proposalId = Core.normalizeUuid(reviewParams.get('hotel_proposal'));
+        const kind = reviewParams.get('hotel_review_kind');
         const cleanUrl = new URL(root.location.href);
-        cleanUrl.searchParams.delete('hotel_review');
+        ['hotel_review','hotel_proposal','hotel_review_kind'].forEach(key => cleanUrl.searchParams.delete(key));
         root.history.replaceState(null, '', cleanUrl.toString());
-        await openWorkspace(reviewHotel, { tab: 'overview' });
+        await openWorkspace(reviewHotel, { tab: 'overview', reviewProposalId: proposalId, reviewKind: kind, reviewNavigation: true });
       }
     } catch (error) {
       const message = error?.isFoundationMissing
@@ -2395,6 +2398,7 @@
       state.activeTab = options.tab || 'overview';
       renderWorkspace();
       workspaceElement.scrollIntoView({ block: 'start' });
+      if (options.reviewNavigation) focusHotelReview(workspaceElement, options);
     } catch (error) {
       workspaceElement.innerHTML = `
         <div class="hotel-property-empty hotel-property-empty--error">
@@ -2404,6 +2408,21 @@
       workspaceElement.querySelector('[data-hotel-workspace-back]')?.addEventListener('click', closeWorkspace);
       toast(error?.message || 'Failed to load Property Workspace.', 'error');
     }
+  }
+
+  function focusHotelReview(container, options) {
+    const id = Core.normalizeUuid(options.reviewProposalId);
+    const kind = options.reviewKind;
+    const exact = id && (kind === 'room' || kind === 'property')
+      ? Array.from(container.querySelectorAll(kind === 'room' ? '[data-room-photo-proposal]' : '[data-partner-property-proposal]')).find(el => (kind === 'room' ? el.dataset.roomPhotoProposal : el.dataset.partnerPropertyProposal) === id)
+      : null;
+    const target = exact || container.querySelector('[data-room-photo-proposal], [data-partner-property-proposal]') || container.querySelector('#hotelRoomPhotoReviews');
+    if (target) {
+      target.setAttribute('tabindex', '-1');
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    }
+    if (id && !exact) toast('This proposal is no longer pending. The current review list is shown.', 'info');
   }
 
   function closeWorkspace() {
