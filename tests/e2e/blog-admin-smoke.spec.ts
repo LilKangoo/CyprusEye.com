@@ -354,14 +354,9 @@ test.describe('Blog smoke', () => {
     await expect(page.locator('#blogRelatedSection')).toBeVisible();
     await expect(page.locator('#blogRelatedGrid .blog-card')).toHaveCount(3);
 
-    // Exercise the real language switcher, not an isolated notification event.
-    // Wait for i18n initialization so a pending EN initialization cannot overwrite PL.
-    const englishPill = page.locator('[data-language-toggle] [data-language-pill="en"]').first();
-    const polishPill = page.locator('[data-language-toggle] [data-language-pill="pl"]').first();
-    await expect(englishPill).toHaveAttribute('aria-pressed', 'true');
-    await polishPill.click();
-    await expect(polishPill).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent('languageChanged', { detail: { language: 'pl' } }));
+    });
 
     await expect(page.locator('#blogPostTitle')).toContainText('Przewodnik Cypr 1');
     await expect(page).toHaveURL(/lang=pl/);

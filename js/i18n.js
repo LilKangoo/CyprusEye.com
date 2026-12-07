@@ -705,7 +705,6 @@
   const translationCache = new Map();
   const originalContent = new WeakMap();
   const originalAttributes = new WeakMap();
-  let languageRequestGeneration = 0;
   const appI18n = window.appI18n || {
     language: DEFAULT_LANGUAGE,
     translations: {},
@@ -1425,8 +1424,7 @@
     }
   }
 
-  function applyTranslations(language, translations = {}, generation = languageRequestGeneration) {
-    if (generation !== languageRequestGeneration) return;
+  function applyTranslations(language, translations = {}) {
     appI18n.language = language;
     appI18n.translations[language] = translations;
 
@@ -1447,14 +1445,8 @@
       })
     );
 
-    // A previous language must never rewrite links after a newer selection.
-    const refreshLinks = () => {
-      if (generation === languageRequestGeneration && appI18n.language === language) {
-        updateInternalLinks(language);
-      }
-    };
-    window.setTimeout(refreshLinks, 0);
-    window.setTimeout(refreshLinks, 250);
+    window.setTimeout(() => updateInternalLinks(language), 0);
+    window.setTimeout(() => updateInternalLinks(language), 250);
   }
 
   function updateInternalLinks(language) {
@@ -1840,7 +1832,6 @@
   }
 
   function setLanguage(language, { persist = true, updateUrl = true, syncProfile = false } = {}) {
-    const generation = ++languageRequestGeneration;
     let target = normalizeRuntimeLanguage(language, { includeHidden: true });
     if (!target) {
       target = DEFAULT_LANGUAGE;
@@ -1867,11 +1858,9 @@
 
     const apply = (translations = {}) => {
       const run = () => {
-        // Translation fetches and deferred DOM callbacks may resolve out of order.
-        if (generation !== languageRequestGeneration) return;
         ensureLanguageSwitcher(target);
-        applyTranslations(target, translations, generation);
-        if (generation === languageRequestGeneration) updateSwitcherValue(target);
+        applyTranslations(target, translations);
+        updateSwitcherValue(target);
       };
 
       if (document.readyState === 'loading') {
