@@ -16,6 +16,7 @@ type AdminEvent =
   | "partner_pending_acceptance"
   | "customer_received"
   | "hotel_request_decision"
+  | "hotel_change_review_stage41"
   | "hotel_stay_status_v1"
   | "customer_deposit_requested"
   | "customer_deposit_paid"
@@ -3520,6 +3521,59 @@ serve(async (req) => {
   }
 
   let event = body.event || (body.type && body.type.toUpperCase() === "INSERT" ? "created" : "created");
+
+  if (event === "hotel_change_review_stage41") {
+    const reply = (ok: boolean, code: string, status = 200) =>
+      new Response(JSON.stringify({ok, code}), {status, headers:{...corsHeaders,"Content-Type":"application/json"}});
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const pilot = "9b6d99a0-923a-4fbc-be54-c066e856e6ca";
+    if (!secretRequired || hasQuerySecret || req.headers.get("x-admin-notify-secret")?.trim() !== secretRequired
+      || body.category !== "hotels" || tableLower !== "hotel_change_review_stage41" || typeof recordId !== "string" || !uuid.test(recordId)) {
+      return reply(false,"hotel_change_review_denied",403);
+    }
+    const claimed = await supabase.rpc("hotel_v2_service_claim_review_notice_stage41",{p_notice_id:recordId});
+    if (claimed.error) return reply(false,"notice_claim_failed",503);
+    const claim = claimed.data;
+    if (["sent","obsolete","unconfigured"].includes(claim?.state)) return reply(true,claim.state);
+    if (claim?.state !== "claimed" || claim.id !== recordId || !uuid.test(claim.attempt_id || "")
+      || claim.hotel_id !== pilot || !["email","push"].includes(claim.channel)
+      || !["property","room_photos"].includes(claim.kind)) return reply(false,"review_required",409);
+    const subject = "[HOTELS] Zmiana partnera do akceptacji — 7 Kamares";
+    const message = claim.kind === "room_photos"
+      ? "Partner przesłał propozycję zmiany galerii pokoju. Porównaj zdjęcia i zaakceptuj lub odrzuć zmianę."
+      : "Partner przesłał propozycję zmiany obiektu. Otwórz panel Hotels, aby ją sprawdzić.";
+    const url = "https://cypruseye.com/admin/dashboard.html?hotel_review=" + pilot + "#hotels";
+    let status: "sent" | "unconfigured" | "review_required" = "review_required";
+    try {
+      if (claim.channel === "push") {
+        const pushed = await sendAdminWebPushNotifications({supabase,title:subject,body:message,url});
+        if (pushed.ok && pushed.sent > 0 && pushed.failed === 0) status = "sent";
+        else if ((pushed.ok && pushed.sent === 0 && pushed.failed === 0)
+          || ["missing_vapid_keys","invalid_vapid_keys"].includes(pushed.skipped_reason || "")) status = "unconfigured";
+      } else {
+        const recipients = resolveRecipients("hotels", await getAdminNotificationEmails(supabase));
+        if (!recipients.length) status = "unconfigured";
+        else {
+          const text = message + "\n\n" + url;
+          const html = '<p>' + message + '</p><p><a href="' + url + '">Otwórz propozycje w Hotels</a></p>';
+          const transport = buildMailTransport();
+          if (!transport) {
+            const relayed = await tryRelayEmail({to:recipients,subject,text,html,secret:secretRequired});
+            if (relayed.ok) status = "sent";
+          } else {
+            const info = await transport.sendMail({from:buildFromHeader(Deno.env.get("SMTP_FROM") || "no-reply@wakacjecypr.com"),to:recipients.join(","),subject,text,html});
+            const accepted = new Set((info.accepted || []).map((v: unknown) => String(v).toLowerCase()));
+            if (recipients.every(v => accepted.has(v.toLowerCase())) && !(info.rejected || []).length) status = "sent";
+          }
+        }
+      }
+    } catch (_) { /* An uncertain delivery must not be blindly repeated. */ }
+    const finished = await supabase.rpc("hotel_v2_service_finish_review_notice_stage41",{
+      p_notice_id:recordId,p_attempt_id:claim.attempt_id,p_status:status
+    });
+    if (finished.error || finished.data !== true) return reply(false,"review_required",409);
+    return reply(status !== "review_required",status,status === "review_required" ? 409 : 200);
+  }
 
   if (event === "hotel_stay_status_v1") {
     // The queue chooses an opaque delivery id only. Never accept addresses from body.
