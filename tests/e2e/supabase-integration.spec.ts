@@ -99,9 +99,41 @@ test.describe.skip('Header Metrics - Wyświetlanie statystyk', () => {
 });
 
 test.describe('Account Page - Funkcjonalność', () => {
+  test.use({ serviceWorkers: 'block' });
   
   test('Account page: Wszystkie sekcje są widoczne', async ({ page }) => {
+    // This authenticated test uses an in-browser Supabase fixture.
+    // CI has loopback-only networking, so model connectivity explicitly
+    // without enabling access to any real external service.
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+
+      if (
+        ['127.0.0.1', 'localhost'].includes(url.hostname)
+        || url.protocol === 'data:'
+        || url.protocol === 'blob:'
+      ) {
+        return route.fallback();
+      }
+
+      if (
+        url.hostname === 'esm.sh'
+        && url.pathname.includes('@supabase/supabase-js')
+      ) {
+        return route.fallback();
+      }
+
+      return route.abort();
+    });
+
     await page.addInitScript(() => {
+      (window as any).__accountFixtureNativeOnline = navigator.onLine;
+
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => true,
+      });
+
       (window as any).__supabaseStub = {
         ...(window as any).__supabaseStub,
         onReady: (stub: any) => {
@@ -129,6 +161,19 @@ test.describe('Account Page - Funkcjonalność', () => {
     await enableSupabaseStub(page);
     await page.goto('/account/?lang=pl#stats');
     await waitForSupabaseStub(page);
+
+    const fixtureState = await page.evaluate(() => ({
+      nativeOnline: (window as any).__accountFixtureNativeOnline,
+      effectiveOnline: navigator.onLine,
+      hasStubSession: Boolean(
+        (window as any).__supabaseStub?.state?.currentSession?.user
+      ),
+    }));
+
+    console.log('[ACCOUNT_FIXTURE]', JSON.stringify(fixtureState));
+
+    expect(fixtureState.effectiveOnline).toBe(true);
+    expect(fixtureState.hasStubSession).toBe(true);
 
     // Check route and locale separately so authentication or routing errors
     // cannot masquerade as an absent translated heading.
