@@ -127,12 +127,17 @@ test.describe('Account Page - Funkcjonalność', () => {
       };
     });
     await enableSupabaseStub(page);
-    await page.goto('/account/');
+    await page.goto('/account/?lang=pl#stats');
     await waitForSupabaseStub(page);
-    
-    // Sprawdź czy główne sekcje istnieją
-    await expect(page.locator('h2:has-text("Twój profil")')).toBeVisible();
-    await expect(page.locator('text=Ostatnie zdarzenia XP')).toBeVisible();
+
+    // Check route and locale separately so authentication or routing errors
+    // cannot masquerade as an absent translated heading.
+    await expect(page).toHaveURL(/\/account\/(?:\?[^#]*)?(?:#stats)?$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+    await expect(page.locator('#profile-heading')).toBeVisible();
+    await expect(page.locator('#profile-heading')).toHaveText('Twój profil');
+    await expect(page.locator('#xp-heading')).toBeVisible();
+    await expect(page.locator('#xp-heading')).toHaveText('Ostatnie zdarzenia XP');
     await expect(page.locator('[data-account-email]')).toHaveText('qa@example.com');
     await expect(page.locator('[data-account-xp]')).toHaveText('120');
   });

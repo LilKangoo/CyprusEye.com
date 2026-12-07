@@ -920,6 +920,11 @@ test.describe('Special Offer public read-only landing', () => {
     await waitForSupabaseStub(page);
 
     await expect(page.locator('[data-special-offer-entry-form]')).toHaveCount(0);
+    // Prove the real session wrapper does not retain its first anonymous read.
+    const beforeLogin = await page.evaluate(async () => (
+      (await (window as any).supabase.auth.getSessionSafe({ force: true })).data.session
+    ));
+    expect(beforeLogin).toBeNull();
     await page.getByRole('button', { name: 'Fill in the form' }).click();
     await expect(page.locator('#auth-modal')).toHaveClass(/is-open/);
 
@@ -949,6 +954,10 @@ test.describe('Special Offer public read-only landing', () => {
       overlay?.setAttribute('aria-hidden', 'true');
       overlay?.setAttribute('data-visible', 'false');
     });
+    const afterLogin = await page.evaluate(async () => (
+      (await (window as any).supabase.auth.getSessionSafe({ force: true })).data.session?.user?.id
+    ));
+    expect(afterLogin).toBe('participant-user-1');
     const form = page.locator('[data-special-offer-entry-form]');
     await expect(form).toBeVisible();
     await expect(form.locator('[name="email"]')).toHaveValue('participant@example.com');

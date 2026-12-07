@@ -330,13 +330,15 @@ async function getSessionSafe(options = {}) {
     }
   })();
 
-  getSessionInFlight = runner.finally(() => {
-    if (getSessionInFlight === runner) {
+  // Track the promise actually stored in getSessionInFlight, not its
+  // predecessor. A settled request must never pin an anonymous or old session.
+  const tracked = runner.finally(() => {
+    if (getSessionInFlight === tracked) {
       getSessionInFlight = null;
     }
   });
-
-  return getSessionInFlight;
+  getSessionInFlight = tracked;
+  return tracked;
 }
 
 async function setSessionSafe(sessionPayload, options = {}) {

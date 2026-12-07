@@ -823,8 +823,14 @@ test.describe('Admin Special Offers CRUD draft/private', () => {
     }, OFFER_ID);
     expect(saved.offer.status).toBe('active');
     expect(saved.offer.visibility).toBe('public');
-    expect(new Date(saved.offer.start_at).toISOString()).toBe('2025-07-14T21:00:00.000Z');
-    expect(new Date(saved.offer.end_at).toISOString()).toBe('2026-09-15T20:59:59.000Z');
+    // datetime-local is interpreted in the browser's timezone. Calculate
+    // UTC in that same browser rather than assuming the developer's timezone.
+    const expectedUtc = await page.evaluate(() => ({
+      start: new Date('2025-07-15T00:00').toISOString(),
+      end: new Date('2026-09-15T23:59:59').toISOString(),
+    }));
+    expect(new Date(saved.offer.start_at).toISOString()).toBe(expectedUtc.start);
+    expect(new Date(saved.offer.end_at).toISOString()).toBe(expectedUtc.end);
     expect(saved.audit.some((row: any) => row.action === 'special_offer.updated' && row.offer_id === OFFER_ID)).toBe(true);
 
     const updatedCard = page.locator('.special-offer-campaign-card').filter({ hasText: 'Wygraj 3 dni w Lefkarze' });

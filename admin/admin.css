@@ -14758,6 +14758,11 @@ body.transport-route-wizard-open {
 }
 
 @media (max-width: 768px) {
+  /* Keep the blog editor usable even with reserved browser scrollbar gutters. */
+  #blogFormModal {
+    padding: 6px;
+  }
+
   .blog-modal-content {
     width: 96vw !important;
     max-width: 96vw !important;
