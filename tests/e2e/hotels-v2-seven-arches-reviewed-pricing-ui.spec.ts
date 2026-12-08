@@ -442,6 +442,7 @@ async function installAdminHarness(page: Page, real114415 = false, postConversio
   if (postConversion) {
     workspace.property.architecture_version = 'rooms_v2';
     workspace.flags = { ...pricingControl.feature_flags };
+    workspace.readiness = { state: 'BLOCKED', preparation_state: 'BLOCKED', blockers: ['h2b1_schedule_product_not_executable'], preparation_blockers: ['h2b1_schedule_product_not_executable'] };
   }
   await page.setContent(`<!doctype html><html lang="en"><body>
     <section id="hotelPropertyDirectory"></section>
@@ -506,6 +507,7 @@ async function installAdminHarness(page: Page, real114415 = false, postConversio
       setPostConversionWorkspace: realRepository.setPostConversionWorkspace,
       listProperties: async () => [],
       getWorkspace: async () => clone(workspaceValue),
+      getPublishedBookingRuntime: realRepository.getPublishedBookingRuntime,
       getH3Configuration: async () => { throw new Error('not needed by focused pricing harness'); },
       getContentControl: async () => { throw new Error('not needed by focused pricing harness'); },
       getPartnerPropertyProposals: async () => [],
@@ -548,7 +550,7 @@ async function installAdminHarness(page: Page, real114415 = false, postConversio
       store.rpcCalls = [];
       root.getSupabase = () => ({ rpc: async (name: string, payload: any) => {
         store.rpcCalls.push({ name, payload: clone(payload) });
-        if (name === 'hotel_v2_admin_preview_seven_arches_reviewed_pricing') {
+        if (['hotel_v2_admin_preview_seven_arches_reviewed_pricing','hotel_v2_admin_preview_seven_arches_reviewed_pricing_114493'].includes(name)) {
           if (store.deferBuild) await new Promise<void>((resolve) => { store.releaseBuild = resolve; });
           if (store.buildFailure === 'transport') throw new TypeError('Failed to fetch private-response-marker');
           if (store.buildFailure) return { data: null, status: store.buildFailure, error: {
@@ -573,6 +575,8 @@ async function installAdminHarness(page: Page, real114415 = false, postConversio
         const responses: any = {
           hotel_v2_admin_get_pricing_control_114490: store.pricing,
           hotel_v2_admin_get_seven_arches_reviewed_pricing: store.reviewed,
+          hotel_v2_admin_get_seven_arches_reviewed_pricing_114493: store.reviewed,
+          hotel_v2_public_request_context_114497: { contract_version:'hotels_v2_public_request_context_114497_v1',hotel_id:workspaceValue.property.id,booking_gate_snapshot_version:'hotels_v2_gate_snapshot_v1',booking_codes_version:'hotels_v2_mode_a_codes_v1',can_submit:true,auto_enabled:true,paid_enabled:true,rooms:[{id:'room'}],allocation_rules:[{id:'allocation'}] },
           hotel_v2_admin_get_seven_arches_pricing_activation_114483: activationValue,
         };
         if (!Object.hasOwn(responses, name)) throw new Error(`Unexpected RPC: ${name}`);
@@ -859,12 +863,17 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await expect(page.locator('#hotelPricingProducts .hotel-pricing-product-grid > article')).toHaveCount(2);
     await expect(page.locator('#hotelPricingProducts')).toContainText('upper · 27 tiers');
     await expect(page.locator('#hotelPricingProducts')).toContainText('ground · 27 tiers');
-    // 114490 intentionally suppresses the historical reviewed-pricing writer
-    // after conversion; this smoke tests the current read, not a new Review.
-    await expect(page.locator('[data-start-reviewed-pricing]')).toHaveCount(0);
+    // The converted property uses the exact 114493 successor, not the retired writer.
+    await expect(page.locator('[data-start-reviewed-pricing]')).toBeVisible();
+    await expect(page.locator('.hotel-workspace-header__status')).toContainText('LIVE');
+    await expect(page.locator('.hotel-pricing-safety-banner')).toContainText('Rooms V2 prices are authoritative');
+    await expect(page.locator('.hotel-pricing-safety-banner')).not.toContainText('inert');
+    await expect(page.getByText('Reviewed live pricing could not be loaded.',{exact:false})).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).HotelsV2Workspace.state.pricingControl.pricing_schedules.map((s: any) => s.tiers.length))).toEqual([27, 27]);
     const calls = await page.evaluate(() => (window as any).__reviewedAdmin.rpcCalls.map((c: any) => c.name));
     expect(calls.filter((name: string) => name === 'hotel_v2_admin_get_pricing_control_114490')).toHaveLength(1);
+    expect(calls.filter((name: string) => name === 'hotel_v2_admin_get_seven_arches_reviewed_pricing_114493')).toHaveLength(1);
+    expect(calls.filter((name: string) => name === 'hotel_v2_admin_get_seven_arches_reviewed_pricing')).toHaveLength(0);
     expect(calls.filter((name: string) => /preview|apply|submit/.test(name))).toEqual([]);
     expect(await page.evaluate(() => (window as any).__reviewedAdmin.genericCalls)).toBe(0);
   });

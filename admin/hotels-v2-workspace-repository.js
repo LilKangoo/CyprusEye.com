@@ -57,8 +57,11 @@
     previewSevenArchesPricingActivation: 'hotel_v2_admin_preview_seven_arches_pricing_activation',
     applySevenArchesPricingActivation: 'hotel_v2_admin_apply_seven_arches_pricing_activation',
     sevenArchesReviewedPricing: 'hotel_v2_admin_get_seven_arches_reviewed_pricing',
+    sevenArchesReviewedPricingSuccessor: 'hotel_v2_admin_get_seven_arches_reviewed_pricing_114493',
     previewSevenArchesReviewedPricing: 'hotel_v2_admin_preview_seven_arches_reviewed_pricing',
+    previewSevenArchesReviewedPricingSuccessor: 'hotel_v2_admin_preview_seven_arches_reviewed_pricing_114493',
     applySevenArchesReviewedPricing: 'hotel_v2_admin_apply_seven_arches_reviewed_pricing',
+    applySevenArchesReviewedPricingSuccessor: 'hotel_v2_admin_apply_seven_arches_reviewed_pricing_114493',
   });
 
   let postConversionWorkspace = false;
@@ -384,6 +387,20 @@
     return rows.map((row) => ({ ...Core.clone(row), id: Core.normalizeUuid(row?.id) })).filter((row) => row.id);
   }
 
+  // Exact scoped runtime: independent of the historical global release switch.
+  async function getPublishedBookingRuntime(hotelId) {
+    if (hotelId !== PUBLISHED_CONVERSION_HOTEL) throw new Error('Published booking runtime is scoped to 7 Kamares.');
+    const data = await runRpc('hotel_v2_public_request_context_114497', {}, 'Load published booking runtime');
+    if (!data || data.hotel_id !== hotelId || data.contract_version !== 'hotels_v2_public_request_context_114497_v1'
+        || data.booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1'
+        || data.booking_codes_version !== 'hotels_v2_mode_a_codes_v1'
+        || ['can_submit','auto_enabled','paid_enabled'].some(key => typeof data[key] !== 'boolean')
+        || !Array.isArray(data.rooms) || !data.rooms.length || !Array.isArray(data.allocation_rules) || !data.allocation_rules.length) {
+      throw new Error('Published booking runtime could not be verified.');
+    }
+    return Object.freeze({ hotel_id: hotelId, request_enabled: data.can_submit, auto_enabled: data.auto_enabled, paid_enabled: data.paid_enabled });
+  }
+
   async function getWorkspace(hotelId) {
     const id = Core.normalizeUuid(hotelId);
     if (!id) throw new Error('A valid property ID is required.');
@@ -647,26 +664,27 @@
     }
   }
 
-  async function getSevenArchesReviewedPricing(hotelId = Core.SEVEN_ARCHES_PROPERTY_ID) {
-    if (postConversionWorkspace) return null;
+  async function getSevenArchesReviewedPricing(hotelId = Core.SEVEN_ARCHES_PROPERTY_ID, successor = postConversionWorkspace) {
     const id = Core.normalizeUuid(hotelId);
     if (id !== Core.SEVEN_ARCHES_PROPERTY_ID) {
       throw new Error('Reviewed independent pricing is available only for the exact 7 Arches Hotel.');
     }
     return Core.validateSevenArchesReviewedPricingControl(await runRpc(
-      RPC.sevenArchesReviewedPricing, {}, 'Load reviewed 7 Arches pricing control',
+      successor ? RPC.sevenArchesReviewedPricingSuccessor : RPC.sevenArchesReviewedPricing, {}, 'Load reviewed 7 Arches pricing control',
     ), id);
   }
 
   async function previewSevenArchesReviewedPricing(requestValue, controlValue = null) {
     const request = Core.validateSevenArchesReviewedPricingAdminRequest(requestValue, controlValue);
+    const successor = postConversionWorkspace;
     const preview = Core.validateSevenArchesReviewedPricingPreview(await runRpc(
-      RPC.previewSevenArchesReviewedPricing, { p_request: request },
+      successor ? RPC.previewSevenArchesReviewedPricingSuccessor : RPC.previewSevenArchesReviewedPricing, { p_request: request },
       'Review 7 Arches independent pricing',
     ), request, controlValue);
     reviewedSevenArchesReviewedPricingPlans.set(preview.reviewed_plan.plan_fingerprint, {
       bytes: stableJson(preview.reviewed_plan),
       plan: preview.reviewed_plan,
+      successor,
     });
     return preview;
   }
@@ -687,7 +705,7 @@
     reviewedSevenArchesReviewedPricingPlans.delete(fingerprint);
     let receipt;
     try {
-      receipt = await runRpc(RPC.applySevenArchesReviewedPricing, {
+      receipt = await runRpc(cached.successor ? RPC.applySevenArchesReviewedPricingSuccessor : RPC.applySevenArchesReviewedPricing, {
         p_reviewed_plan: plan,
         p_correlation_id: correlation,
         p_idempotency_key: idempotency,
@@ -706,7 +724,7 @@
     }
     try {
       const [control, pricingControl] = await Promise.all([
-        getSevenArchesReviewedPricing(plan.hotel_id), getPricingControl(plan.hotel_id),
+        getSevenArchesReviewedPricing(plan.hotel_id, cached.successor), getPricingControl(plan.hotel_id),
       ]);
       return { ...validated, control, pricing_control: pricingControl };
     } catch (cause) {
@@ -1920,6 +1938,7 @@
     setPartnerStripeAuthorization,
     setCapabilityLifecycle,
     listProperties,
+    getPublishedBookingRuntime,
     getWorkspace,
     getBookingsPaymentsPresentation,
     getPaymentEscalations114494,
