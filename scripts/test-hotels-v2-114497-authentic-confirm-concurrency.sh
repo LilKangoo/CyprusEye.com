@@ -305,6 +305,37 @@ docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off 
 auto_sql < "$ROOT/tests/integration/hotels-v2-stage42-auto-b-synthetic.sql"
 echo "STAGE42_AUTO_B_NO_PAYMENT_SYNTHETIC=PASS"
 
+# Reuse the same isolated database and existing lifecycle fixtures. Payment
+# worker must not be used by Mode B; the sentinel fails on any invocation.
+auto_sql < "$ROOT/supabase/manual/hotels_v2_paid_release_v1_candidate.sql"
+auto_sql < "$ROOT/tests/integration/hotels-v2-cancel-v1-native-fixture.sql"
+auto_sql <<'SQL'
+CREATE FUNCTION public.hotel_v2_service_claim_paid_job_v2() RETURNS jsonb
+LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'synthetic_auto_b_must_not_claim_payment'; END $f$;
+CREATE FUNCTION hotels_public_booking_114494_private.require_service()
+RETURNS void LANGUAGE plpgsql SET search_path TO 'pg_catalog' AS $f$
+BEGIN
+ IF auth.role() IS DISTINCT FROM 'service_role' THEN
+  RAISE EXCEPTION USING errcode='42501',message='hotels_114494_trusted_service_required'; END IF;
+END $f$;
+CREATE FUNCTION public.hotel_v2_public_booking_status_114494(p_order_id uuid,p_lookup_token text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $f$
+BEGIN
+ PERFORM hotels_public_booking_114494_private.require_safety();
+ PERFORM hotels_public_booking_114494_private.require_quote(p_order_id,p_lookup_token);
+ RETURN hotels_public_booking_114494_private.status_core(p_order_id);
+END $f$;
+REVOKE ALL ON FUNCTION public.hotel_v2_public_booking_status_114494(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.hotel_v2_public_booking_status_114494(uuid,text) TO anon,authenticated;
+CREATE TABLE public.partners(id uuid PRIMARY KEY,status text NOT NULL,email text,notification_email text);
+INSERT INTO public.partners VALUES('40000000-0000-4000-8000-000000000001','active','partner-fallback@example.invalid','partner@example.invalid');
+SQL
+auto_sql < "$ROOT/supabase/manual/hotels_v2_confirmed_cancellation_v1_candidate.sql"
+auto_sql < "$ROOT/supabase/manual/hotels_v2_stay_notice_v1_candidate.sql"
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal < "$ROOT/supabase/manual/hotels_v2_stage42_auto_mode_b_integration_candidate.sql"
+auto_sql < "$ROOT/tests/integration/hotels-v2-stage42-auto-b-lifecycle-synthetic.sql"
+echo "STAGE42_AUTO_B_LIFECYCLE_SYNTHETIC=PASS"
+
 echo "SIMULATED_CALENDAR_PRICE_AND_CONSTRAINTS=YES"
 echo "FULL_REAL_114494_INTEGRATION=NOT_TESTED"
 echo "PRODUCTION_CHANGES=NONE"
