@@ -259,7 +259,7 @@ CREATE OR REPLACE FUNCTION public.hotel_v2_partner_accept_request_114497(p_order
  SET search_path TO 'pg_catalog', 'public', 'auth'
 AS $function$
 BEGIN
- RETURN hotels_stage42_request_fee_private.accept(p_order_id,p_partner_id);
+ RETURN hotels_stage42_request_fee_private.accept(p_order_id,p_partner_id)-'checkout_url';
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.hotel_v2_service_claim_paid_job_v2()

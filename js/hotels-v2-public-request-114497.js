@@ -15,13 +15,13 @@
   });
   const COPY = Object.freeze({
     en: {
-      heading: 'Request a stay', notice: 'No payment now. The Hotel Partner must confirm your dates.',
+      heading: 'Request a stay', notice: 'No payment now. After the partner accepts your dates, pay the CyprusEye reservation fee to confirm the stay.',
       name: 'Full name', email: 'Email', arrival: 'Check-in', departure: 'Check-out',
       adults: 'Adults', children: 'Children', age: 'Child age',
       room: 'Apartment', bundle: 'Both apartments (group booking)',
       price: 'Estimated total', preview: 'Check availability and price',
       submit: 'Send request to the Hotel Partner', pending: 'Your request was received and awaits Partner confirmation.',
-      confirmed: 'Your request is confirmed.', unavailable: 'These dates are not currently available.',
+      confirmed: 'Your stay is confirmed.', paymentPending: 'The partner accepted your dates. Check your email for the reservation fee payment link. Your stay is not confirmed until payment is verified.', paymentFailed: 'Payment failed. The stay is not confirmed.', paymentExpired: 'The payment deadline has passed. The stay is not confirmed.', paymentReview: 'Payment needs review. Contact the booking team; do not pay again.', paymentResolved: 'Payment resolution recorded. The stay is not confirmed.', unavailable: 'These dates are not currently available.',
       declined: 'The Hotel Partner declined your request.', cancelled: 'Your stay has been cancelled. Contact the booking team about settlement.', checkStatus: 'Check request status', statusUnavailable: 'The current status could not be verified. Check again.',
       needPreview: 'Check the price and dates first.', quoteChanged: 'Price or availability changed. Review your dates.',
       disabled: 'Request booking is currently unavailable.', network: 'The submission result is uncertain. Do not retry automatically.',
@@ -34,13 +34,13 @@
       childMinimum: 'Minimum child age: {age} years.', childPolicyError: 'The children’s ages do not meet the property policy.',
     },
     pl: {
-      heading: 'Zapytanie o pobyt', notice: 'Teraz nie płacisz. Partner hotelu musi potwierdzić wybrane terminy.',
+      heading: 'Zapytanie o pobyt', notice: 'Teraz nie płacisz. Po akceptacji terminu przez partnera opłać opłatę rezerwacyjną CyprusEye, aby potwierdzić pobyt.',
       name: 'Imię i nazwisko', email: 'Email', arrival: 'Przyjazd', departure: 'Wyjazd',
       adults: 'Dorośli', children: 'Dzieci', age: 'Wiek dziecka',
       room: 'Apartament', bundle: 'Oba apartamenty (rezerwacja grupowa)',
       price: 'Szacunkowa suma', preview: 'Sprawdź dostępność i cenę',
       submit: 'Wyślij zapytanie do Partnera', pending: 'Zapytanie zostało przyjęte i oczekuje na potwierdzenie Partnera.',
-      confirmed: 'Twoje zapytanie zostało potwierdzone.', unavailable: 'Te terminy nie są obecnie dostępne.',
+      confirmed: 'Twój pobyt został potwierdzony.', paymentPending: 'Partner zaakceptował termin. Sprawdź e-mail z linkiem do opłaty rezerwacyjnej. Pobyt zostanie potwierdzony po weryfikacji płatności.', paymentFailed: 'Płatność nie powiodła się. Pobyt nie jest potwierdzony.', paymentExpired: 'Termin płatności minął. Pobyt nie jest potwierdzony.', paymentReview: 'Płatność wymaga weryfikacji. Skontaktuj się z zespołem rezerwacji i nie płać ponownie.', paymentResolved: 'Rozliczenie płatności zostało zapisane. Pobyt nie jest potwierdzony.', unavailable: 'Te terminy nie są obecnie dostępne.',
       declined: 'Partner hotelu odrzucił Twoje zapytanie.', cancelled: 'Twój pobyt został anulowany. Skontaktuj się z zespołem w sprawie rozliczenia.', checkStatus: 'Sprawdź status zapytania', statusUnavailable: 'Nie udało się sprawdzić aktualnego statusu. Spróbuj ponownie.',
       needPreview: 'Najpierw sprawdź cenę i daty.', quoteChanged: 'Zmieniła się cena lub dostępność. Sprawdź daty ponownie.',
       disabled: 'Wysyłanie zapytań jest obecnie niedostępne.', network: 'Nie znamy wyniku wysłania. Nie ponawiaj automatycznie.',
@@ -53,13 +53,13 @@
       childMinimum: 'Minimalny wiek dziecka: {age} lat.', childPolicyError: 'Wiek dzieci nie spełnia zasad obiektu.',
     },
     he: {
-      heading: 'בקשה להזמנת שהייה', notice: 'אין תשלום בשלב הזה. שותף המלון חייב לאשר את התאריכים.',
+      heading: 'בקשה להזמנת שהייה', notice: 'אין תשלום בשלב הזה. לאחר אישור התאריכים על ידי השותף, יש לשלם דמי הזמנה ל-CyprusEye כדי לאשר את השהייה.',
       name: 'שם מלא', email: 'דוא״ל', arrival: 'צ׳ק-אין', departure: 'צ׳ק-אאוט',
       adults: 'מבוגרים', children: 'ילדים', age: 'גיל הילד',
       room: 'דירה', bundle: 'שתי הדירות (הזמנה לקבוצה)',
       price: 'מחיר משוער', preview: 'בדיקת זמינות ומחיר',
       submit: 'שליחת בקשה לשותף המלון', pending: 'הבקשה התקבלה וממתינה לאישור השותף.',
-      confirmed: 'הבקשה אושרה.', unavailable: 'התאריכים אינם זמינים כעת.',
+      confirmed: 'השהייה אושרה.', paymentPending: 'השותף אישר את התאריכים. יש לבדוק את הדוא״ל לקבלת קישור לתשלום דמי ההזמנה. השהייה תאושר לאחר אימות התשלום.', paymentFailed: 'התשלום נכשל. השהייה אינה מאושרת.', paymentExpired: 'מועד התשלום חלף. השהייה אינה מאושרת.', paymentReview: 'נדרשת בדיקת תשלום. יש לפנות לצוות ההזמנות ולא לשלם שוב.', paymentResolved: 'הסדר התשלום נרשם. השהייה אינה מאושרת.', unavailable: 'התאריכים אינם זמינים כעת.',
       declined: 'שותף המלון דחה את הבקשה שלך.', cancelled: 'השהייה בוטלה. יש לפנות לצוות ההזמנות בנוגע להסדר הכספי.', checkStatus: 'בדיקת מצב הבקשה', statusUnavailable: 'לא ניתן לאמת את המצב הנוכחי. יש לבדוק שוב.',
       needPreview: 'בדקו תחילה את התאריכים והמחיר.', quoteChanged: 'המחיר או הזמינות השתנו. בדקו שוב.',
       disabled: 'שליחת בקשות אינה זמינה כעת.', network: 'תוצאת השליחה אינה ידועה. אין לשלוח שוב באופן אוטומטי.',
@@ -205,14 +205,14 @@
     return typeof value==='string' && /^[0-9a-f]{64}$/.test(value);
   }
   function statusMessageFor(copy,value) {
-    return (value.status==='cancelled'?copy.cancelled:value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
-      +' '+copy.reference+': '+value.order_id;
+    const key={request_pending:'pending',confirmed:'confirmed',declined:'declined',cancelled:'cancelled',payment_pending:'paymentPending',payment_failed:'paymentFailed',expired:'paymentExpired',compensation_required:'paymentReview',compensated:'paymentResolved'}[value.status];
+    return (copy[key]||copy.statusUnavailable)+' '+copy.reference+': '+value.order_id;
   }
   function validLookupReceipt(value,id) {
-    return exactUUID(id) && value?.order_id===id && value.mode==='A'
-      && value.payment_required===false
-      && value.quote?.hotel_id===PILOT && value.quote?.mode==='A'
-      && ['request_pending','confirmed','declined','cancelled'].includes(value.status);
+    if(!exactUUID(id)||value?.order_id!==id||value.mode!=='A'||value.quote?.hotel_id!==PILOT||value.quote?.mode!=='A')return false;
+    if(value.payment_required===false)return ['request_pending','confirmed','declined','cancelled'].includes(value.status);
+    if(value.payment_required!==true||typeof value.quote.due_now!=='number'||!Number.isFinite(value.quote.due_now)||value.quote.due_now<=0||typeof value.quote.due_to_partner!=='number'||!Number.isFinite(value.quote.due_to_partner)||value.quote.due_to_partner<0)return false;
+    return ['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'].includes(value.status);
   }
   function privateReceiptText(copy,reference,token) {
     if(!exactUUID(reference)||!exactToken(token))throw new Error('INVALID_RECEIPT');
@@ -320,8 +320,7 @@
     let finalized=false,receiptLookup=null;
     function message(text) { feedback.textContent=String(text); }
     function validReceipt(value,id){
-      return value?.order_id===id&&value.mode==='A'&&value.payment_required===false
-        &&['request_pending','confirmed','declined','cancelled'].includes(value.status);
+      return validLookupReceipt(value,id);
     }
     function statusMessage(value){return statusMessageFor(copy,value);}
     saveReceiptButton.addEventListener('click',()=>{
@@ -430,8 +429,7 @@
           p_lookup_token:issued.lookup_token,
           p_customer:customer
         });
-        if(status?.mode!=='A'||!['request_pending','confirmed','declined','cancelled'].includes(status.status)
-          ||status.payment_required!==false||status.order_id!==issued.quote_id)
+        if(!validReceipt(status,issued.quote_id))
           throw new Error('INVALID_RECEIPT');
         finalized=true;
         message(statusMessage(status));
@@ -445,9 +443,7 @@
               p_order_id:issued.quote_id,
               p_lookup_token:issued.lookup_token
             });
-            if(status?.order_id===issued.quote_id && status?.mode==='A'
-              && status.payment_required===false
-              && ['request_pending','confirmed','declined','cancelled'].includes(status.status)) resolved=status;
+            if(validReceipt(status,issued.quote_id)) resolved=status;
           } catch (_) { /* Preserve an uncertain result without replay. */ }
           message(resolved
             ? statusMessage(resolved)

@@ -17,13 +17,13 @@ test('a valid scoped pending row may be accepted once; a failed refresh revokes 
   const id='33333333-3333-4333-8333-333333333333', partner=workspace.partner.id;
   const row={order_id:id,booking_id:id,status:'request_pending',arrival_date:'2028-02-29',
     departure_date:'2028-03-03',room_allocation:[{room_type_id:workspace.rooms[0].id,allocated_guests:2}],total_price:100,currency:'EUR'};
-  let deny=false, accepts=0;
+  let deny=false, accepts=0, paidMode=false;
   const rpc=async name=>{
     if(name.endsWith('get_workspace_114493')) return {data:workspace};
     if(name.endsWith('pending_requests_114497')) return deny?{error:{code:'42501',message:'denied'}}:
       {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',hotel_id:HOTEL,partner_id:partner,requests:[{...row}]}};
     assert.equal(name,'hotel_v2_partner_accept_request_114497'); accepts++;
-    return {data:{order_id:id,mode:'A',status:'confirmed',payment_required:false}};
+    return {data:{order_id:id,mode:'A',status:paidMode?'payment_pending':'confirmed',payment_required:paidMode}};
   };
   const ctx={TextEncoder,window:{getSupabase:()=>({rpc})}};
   for(const src of [readFileSync('admin/hotels-v2-workspace-core.js','utf8'),readFileSync('js/hotels-v2-partner-workspace-core.js','utf8'),repository]) vm.runInNewContext(src,ctx);
@@ -37,6 +37,11 @@ test('a valid scoped pending row may be accepted once; a failed refresh revokes 
   await assert.rejects(repo.acceptRequest114497(partner,HOTEL,id));
   deny=false; row.arrival_date='2027-02-29'; await assert.rejects(repo.listPendingRequests114497(partner,HOTEL));
   assert.equal(accepts,1);
+  row.arrival_date='2028-02-29';paidMode=true;
+  await repo.listPendingRequests114497(partner,HOTEL);
+  assert.equal((await repo.acceptRequest114497(partner,HOTEL,id)).status,'payment_pending');
+  await assert.rejects(repo.acceptRequest114497(partner,HOTEL,id));
+  assert.equal(accepts,2);
 });
 
 function testSyntax(path) {
@@ -92,7 +97,7 @@ test('new public pilot UI does not reuse legacy raw hotel_bookings.insert',()=>{
   assert.match(clientSrc,/hotel_v2_public_request_context_114497/);
   assert.doesNotMatch(clientSrc,/hotel_bookings/);
   assert.match(clientSrc,/q\.mode!=='A'/);
-  assert.match(clientSrc,/status\.payment_required!==false/);
+  assert.match(clientSrc,/validReceipt\(status,issued\.quote_id\)/);
 });
 test('Partner inbox is explicitly frontend gated and uses one-shot accept',()=>{
   assert.match(partner,/state\.partnerRequestInboxReady === true/);
@@ -103,7 +108,9 @@ test('Partner inbox is explicitly frontend gated and uses one-shot accept',()=>{
   assert.match(partner,/Repository\.acceptRequest114497/);
   assert.match(repository,/const currentRequestOnlyOrders = new Map\(\)/);
   assert.match(repository,/allowed\.delete\(order\)/);
-  assert.match(repository,/value\.mode!=='A'\|\|value\.status!=='confirmed'/);
+  assert.match(repository,/value\.mode!=='A'/);
+  assert.match(repository,/\['payment_pending','confirmed'\]\.includes\(value\.status\)/);
+  assert.match(repository,/value\.checkout_url!=null/);
 });
 test('Public request contract respects child ages and 1-4 choice / 5-8 bundle',()=>{
   const exported={exports:{}};
@@ -260,6 +267,13 @@ test('private receipt is local-only; recovery validates property, mode and order
  assert.equal(api.validLookupReceipt({...good,quote:{hotel_id:id,mode:'A'}},id),false);
  assert.equal(api.validLookupReceipt({...good,mode:'B'},id),false);
  assert.equal(api.validLookupReceipt({...good,payment_required:true},id),false);
+ const paid={...good,payment_required:true,quote:{...good.quote,due_now:20,due_to_partner:80}};
+ for(const status of ['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'])assert.equal(api.validLookupReceipt({...paid,status},id),true);
+ assert.equal(api.validLookupReceipt({...paid,status:'request_pending'},id),false);
+ assert.equal(api.validLookupReceipt({...paid,quote:{...paid.quote,due_now:0}},id),false);
+ assert.equal(api.validLookupReceipt({...paid,quote:{...paid.quote,due_to_partner:-1}},id),false);
+ assert.equal(api.validLookupReceipt({...good,status:'payment_pending'},id),false);
+ assert.notEqual(api.COPY.pl.paymentPending,api.COPY.pl.confirmed);
  const lookup=clientSrc.slice(clientSrc.indexOf('function mountPriorRequestLookup'),clientSrc.indexOf('async function mount('));
  assert.match(lookup,/RPC\.status/);
  assert.match(lookup,/codeField\.value=''/);
