@@ -201,7 +201,10 @@ test('display-only view stays protected while server-gated A-only form can appea
   assert.match(page,/Termin potwierdza partner\. Teraz nie płacisz\./);
   assert.match(page,/השותף מאשר תאריכים\. אין תשלום כעת\./);
   assert.doesNotMatch(page,/await hotelPageBookingUi\?\.loadPublicDisplayOnly/);
-  assert.match(page,/name === contextName \? contextPromise : supabase\.rpc\(name,args\)/);
+  assert.match(page,/if \(name === contextName\) return contextPromise/);
+  assert.match(page,/if \(!booting\) return supabase\.rpc\(name,args\)/);
+  assert.match(page,/booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1'/);
+  assert.match(page,/finally \{ booting = false; \}/);
 });
 
 test('live 7 Kamares child policy is server-derived, never invented',()=>{

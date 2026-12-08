@@ -1291,6 +1291,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
           }, error: null }));
           stub.setRpcHandler('hotel_v2_public_request_context_114497', () => ({ data: {
             contract_version: 'hotels_v2_public_request_context_114497_v1', hotel_id: hotel.id, can_submit: true,
+            booking_gate_snapshot_version: 'hotels_v2_gate_snapshot_v1', paid_enabled: false, auto_enabled: false,
             minimum_stay_nights: 2, maximum_stay_nights: 365, currency: 'EUR', children_policy: 'minimum_age',
             minimum_child_age: 15, extras: [],
             rooms: [
@@ -1379,6 +1380,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       .toEqual(expect.arrayContaining([[2, UPPER_ROOM], [5, null], [8, null]]));
     expect(options.every((call: any) => call.params.p_request.adults + call.params.p_request.child_ages.length <= 8)).toBe(true);
     expect(evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_request_context_114497')).toHaveLength(1);
+    expect(evidence.calls.filter((call: any) => ['hotel_v2_public_paid_capability_v1','hotel_v2_public_auto_capability_stage42','hotel_v2_seven_arches_public_pricing_context'].includes(call.name))).toHaveLength(0);
     const issued = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_create_request_quote_114497');
     expect(issued).toHaveLength(1);
     expect(issued[0].params.p_request).toMatchObject({ room_type_id: UPPER_ROOM, adults: 2 });
