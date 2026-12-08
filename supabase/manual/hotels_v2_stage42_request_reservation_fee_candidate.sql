@@ -78,6 +78,7 @@ BEGIN
  THEN RAISE EXCEPTION 'stage42_fee_fulfillment_scope'; END IF;
  -- Reuse the current Hotels native payment hold and Stripe expiry contract.
  created:=clock_timestamp();deadline:=created+interval '15 minutes';
+ SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology DEFERRED;
  INSERT INTO public.hotel_inventory_holds(id,hotel_id,expires_at,configuration_fingerprint,created_at,updated_at)
  VALUES(hid,'9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid,deadline,hotels_public_booking_114494_private.digest(j),created,created);
  FOR item IN SELECT value FROM jsonb_array_elements(j->'allocation') LOOP
