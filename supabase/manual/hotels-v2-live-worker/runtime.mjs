@@ -6,7 +6,9 @@ const check=(v,code)=>{if(!v)throw Error(code);};
 const sid=x=>typeof x==='string'&&/^cs_live_[A-Za-z0-9_]{1,200}$/.test(x);
 const validAccount=x=>typeof x==='string'&&/^acct_[A-Za-z0-9_]+$/.test(x);
 const validMoney=x=>Number.isSafeInteger(x)&&x>=0&&x<=99999999;
-const apiNames=new Set([...Object.values(QUEUE),RPC.finish,RPC.finalize]);
+export const READINESS=Object.freeze({due:'hotel_v2_service_due_stripe_readiness_stage42',verify:'hotel_v2_service_verify_stripe_account_114494'});
+const READINESS_PARTNER='0a321bfe-da6b-43f6-8e0b-7c68546a8b18';
+const apiNames=new Set([...Object.values(QUEUE),...Object.values(READINESS),RPC.finish,RPC.finalize]);
 export const LIVE_DB_URL='https://daoohnbnnowmmcizgvrq.supabase.co';
 export const LIVE_ACCOUNT='acct_1Lhv00FCQcJNEjaC';
 export const LIVE_RETURN_URL='https://cypruseye.com/hotel.html?slug=7-ukow';
@@ -60,10 +62,19 @@ export function createLiveAdapter(sdk,config,cryptoProvider){
   check(config?.liveOnly===true&&liveKey(config.key)&&config.account===LIVE_ACCOUNT,'RESTRICTED_LIVE_KEY_REQUIRED');
   let checked=false;
   const guarded=fn=>async(...args)=>{check(checked,'LIVE_NOT_VERIFIED');return fn(...args);};
+  const verifyRecipient=guarded(async account=>{check(validAccount(account),'RECIPIENT_ID');const a=await sdk.v2.core.accounts.retrieve(account,{include:['configuration.recipient']});return a?.id===account&&a?.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status==='active';});
   return {
     async assertLive(){if(checked)return true;const [balance,account]=await Promise.all([sdk.balance.retrieve(),sdk.accounts.retrieve()]);checked=balance?.object==='balance'&&balance.livemode===true&&account?.id===config.account;return checked;},
     verifyWebhook:(raw,signature)=>sdk.webhooks.constructEventAsync(raw,signature,config.webhookSecret,300,cryptoProvider),
-    verifyRecipient:guarded(async account=>{check(validAccount(account),'RECIPIENT_ID');const a=await sdk.v2.core.accounts.retrieve(account,{include:['configuration.recipient']});return a?.id===account&&a?.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status==='active';}),
+    verifyRecipient,
+    inspectConnectedAccount:guarded(async account=>{
+      check(validAccount(account)&&account!==config.account,'RECIPIENT_ID');
+      const a=await sdk.accounts.retrieve(account);
+      check(a?.id===account&&a.object==='account'&&a.deleted!==true&&typeof a.charges_enabled==='boolean'&&typeof a.payouts_enabled==='boolean','RECIPIENT_READINESS_SHAPE');
+      const charges=a.charges_enabled===true&&a.payouts_enabled===true;
+      const transfers=charges&&a.capabilities?.transfers==='active'&&await verifyRecipient(account);
+      return {charges,transfers};
+    }),
     checkout:{sessions:{create:guarded(async(p,o)=>{
       const pmc=await sdk.paymentMethodConfigurations.retrieve(config.paymentMethodConfiguration);
       check(pmc?.id===config.paymentMethodConfiguration&&pmc.active===true&&pmc.livemode===true&&pmc.card?.available===true,'LIVE_PAYMENT_CONFIGURATION_NOT_READY');
@@ -81,6 +92,20 @@ export function createLiveAdapter(sdk,config,cryptoProvider){
   };
 }
 async function rpc(service,name,args={}){const r=await service.rpc(name,args);check(r&&!r.error,'SERVICE_RPC_FAILED');return r.data;}
+// Refresh only a due, already-authorized live account. No provider writes.
+export async function refreshConnectedAccountReadiness({service,stripe,config}){
+  check(config?.liveOnly===true,'LIVE_ADAPTER_REJECTED');
+  const due=await rpc(service,READINESS.due);
+  if(due===null)return {state:'idle'};
+  check(due&&typeof due==='object'&&!Array.isArray(due)&&Object.keys(due).sort().join(',')==='account_id,partner_id,revision'
+    &&due.partner_id===READINESS_PARTNER&&validAccount(due.account_id)&&due.account_id!==config.account
+    &&Number.isSafeInteger(due.revision)&&due.revision>=1,'READINESS_SCOPE');
+  check(await stripe.assertLive()===true,'LIVE_ADAPTER_REJECTED');
+  const result=await stripe.inspectConnectedAccount(due.account_id);
+  check(result&&typeof result.charges==='boolean'&&typeof result.transfers==='boolean'&&(!result.transfers||result.charges),'READINESS_RECEIPT');
+  await rpc(service,READINESS.verify,{p_partner:due.partner_id,p_account:due.account_id,p_revision:due.revision,p_charges:result.charges,p_transfers:result.transfers});
+  return {state:result.charges&&result.transfers?'ready':'restricted'};
+}
 function validJob(j){
   check(j&&UUID.test(j.job_id)&&UUID.test(j.lease_id)&&UUID.test(j.order_id)&&['checkout','expire_session','refund','reversal'].includes(j.kind)&&['A','B','C'].includes(j.mode)&&(j.mode!=='A'||j.kind!=='reversal')&&j.currency==='eur'&&validMoney(j.amount_minor)&&j.amount_minor>0&&validMoney(j.partner_amount_minor)&&j.idempotency_key===`${CONTRACT}:${j.order_id}:${j.kind}`&&Number.isInteger(j.attempts)&&j.attempts>=1&&j.attempts<=8,'INVALID_JOB');
   check(j.mode!=='C'?(j.destination_account===null&&j.partner_amount_minor===0&&(j.mode!=='A'||j.transfer_id===null)):(validAccount(j.destination_account)&&j.partner_amount_minor>0&&j.partner_amount_minor<j.amount_minor),'INVALID_SPLIT');
@@ -169,7 +194,7 @@ export async function dispatchDueHotelNotifications(config,fetcher=fetch,clock=D
   return "dispatched";
 }
 
-export function createHandler({config,service,adapterFactory,clock=Date.now,notificationDispatch=null}){
+export function createHandler({config,service,adapterFactory,clock=Date.now,notificationDispatch=null,readinessDispatch=null}){
   return async req=>{
     const path=new URL(req.url).pathname.replace(/^\/functions\/v1\/hotels-v2-payment-worker-live(?=\/|$)/,'').replace(/^\/hotels-v2-payment-worker-live(?=\/|$)/,'');
     if(req.method!=='POST')return json(405,{ok:false,code:'METHOD'});
@@ -177,8 +202,10 @@ export function createHandler({config,service,adapterFactory,clock=Date.now,noti
     if(config?.liveOnly!==true)return json(503,{ok:false,code:'DISABLED'});
     if(path==='/worker'){
       if(!equalToken(req.headers.get('x-hotels-worker-token'),config.workerToken))return json(401,{ok:false,code:'DENIED'});
-      let response;
-      try{const r=await runScheduledJob({service,stripe:adapterFactory(),config,clock});response=json(200,{ok:true,...r});}catch(_){response=json(503,{ok:false,code:'WORKER_RETRY'});}
+      let response,stripe;
+      try{stripe=adapterFactory();const r=await runScheduledJob({service,stripe,config,clock});response=json(200,{ok:true,...r});}catch(_){response=json(503,{ok:false,code:'WORKER_RETRY'});}
+      // An account status failure is independent of payment and notification jobs.
+      if(stripe&&readinessDispatch)try{await readinessDispatch(stripe);}catch(_){console.warn('HOTELS_STRIPE_READINESS_RETRY');}
       // The authenticated minute worker drains due hotel notices even while Stripe is idle.
       // Notification failures never replay or invalidate the payment mutation.
       if(notificationDispatch)try{await notificationDispatch();}catch(_){console.warn('HOTELS_NOTICE_DISPATCH_RETRY');}

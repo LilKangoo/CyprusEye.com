@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readConfig,createService,createLiveAdapter,createHandler,runScheduledJob,dispatchDueHotelNotifications,QUEUE,LIVE_DB_URL,LIVE_ACCOUNT,LIVE_RETURN_URL} from './runtime.mjs';
+import {readConfig,createService,createLiveAdapter,createHandler,runScheduledJob,dispatchDueHotelNotifications,refreshConnectedAccountReadiness,READINESS,QUEUE,LIVE_DB_URL,LIVE_ACCOUNT,LIVE_RETURN_URL} from './runtime.mjs';
 import {RPC} from './core.mjs';
 // Fake credentials, not even valid JWT signatures. No network in these tests.
 const fakeJwt=(role='service_role',ref='daoohnbnnowmmcizgvrq',exp=4102444800)=>'e30.'+Buffer.from(JSON.stringify({role,ref,exp})).toString('base64url')+'.fixture';
@@ -93,4 +93,40 @@ test('only authenticated scheduled worker dispatches notices; mail errors never 
  assert.equal(dispatches,0);
  assert.equal((await h(route('worker',{'x-hotels-worker-token':config.workerToken}))).status,200);
  assert.equal(dispatches,1);
+});
+
+test('readiness refresh is scoped, idle without connected account and never writes to Stripe',async()=>{
+ const partner='0a321bfe-da6b-43f6-8e0b-7c68546a8b18',account='acct_FixtureConnected';
+ let due=null,liveCalls=0,reads=0,calls=[];
+ const service={rpc:async(n,args)=>{calls.push([n,args]);return {data:n===READINESS.due?due:null};}};
+ const stripe={assertLive:async()=>{liveCalls++;return true;},inspectConnectedAccount:async id=>{assert.equal(id,account);reads++;return {charges:true,transfers:true};}};
+ assert.equal((await refreshConnectedAccountReadiness({service,stripe,config})).state,'idle');
+ assert.equal(reads,0);assert.equal(liveCalls,0);assert.deepEqual(calls.map(x=>x[0]),[READINESS.due]);calls=[];
+ due={partner_id:partner,account_id:account,revision:7};
+ assert.equal((await refreshConnectedAccountReadiness({service,stripe,config})).state,'ready');
+ assert.deepEqual(calls,[[READINESS.due,{}],[READINESS.verify,{p_partner:partner,p_account:account,p_revision:7,p_charges:true,p_transfers:true}]]);
+ assert.equal(reads,1);
+ for(const wrong of [{...due,partner_id:'ffffffff-ffff-4fff-8fff-ffffffffffff'},{...due,account_id:LIVE_ACCOUNT},{...due,revision:'7'},{...due,extra:true}]){
+  due=wrong;calls=[];await assert.rejects(refreshConnectedAccountReadiness({service,stripe,config}),/READINESS_SCOPE/);assert.deepEqual(calls.map(x=>x[0]),[READINESS.due]);
+ }
+ assert.equal(reads,1);
+});
+test('account verification checks the live account identity and transfer capability',async()=>{
+ const account='acct_FixtureConnected';
+ let v2Calls=0;
+ const a=createLiveAdapter(sdk({accounts:{retrieve:async id=>id?{id,object:'account',charges_enabled:true,payouts_enabled:true,capabilities:{transfers:'active'}}:{id:LIVE_ACCOUNT}},v2:{core:{accounts:{retrieve:async id=>{v2Calls++;return {id,configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{status:'active'}}}}}};}}}}}),config);
+ await assert.rejects(a.inspectConnectedAccount(account),/LIVE_NOT_VERIFIED/);
+ assert.equal(await a.assertLive(),true);
+ assert.deepEqual(await a.inspectConnectedAccount(account),{charges:true,transfers:true});assert.equal(v2Calls,1);
+ const inactive=createLiveAdapter(sdk({accounts:{retrieve:async id=>id?{id,object:'account',charges_enabled:false,payouts_enabled:true,capabilities:{transfers:'active'}}:{id:LIVE_ACCOUNT}}}),config);
+ await inactive.assertLive();assert.deepEqual(await inactive.inspectConnectedAccount(account),{charges:false,transfers:false});
+ await assert.rejects(a.inspectConnectedAccount(LIVE_ACCOUNT),/RECIPIENT_ID/);
+});
+test('scheduled account status failure never replays or invalidates an independent payment job',async()=>{
+ let claims=0,refreshes=0;
+ const service={rpc:async n=>{assert.equal(n,QUEUE.claim);claims++;return {data:null};}};
+ const h=createHandler({config,service,adapterFactory:()=>({assertLive:async()=>true}),readinessDispatch:async()=>{refreshes++;throw Error('fixture');}});
+ assert.equal((await h(route('worker',{'x-hotels-worker-token':'wrong'}))).status,401);assert.equal(refreshes,0);
+ assert.equal((await h(route('worker',{'x-hotels-worker-token':config.workerToken}))).status,200);
+ assert.equal(claims,1);assert.equal(refreshes,1);
 });

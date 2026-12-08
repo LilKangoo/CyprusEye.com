@@ -61,9 +61,9 @@
       calendarProviderNote: 'All provider options use an ICS export URL. Provider is saved separately from the source code.',
       wizardTitle: "Connect a calendar — guided setup",
       wizardIntro: "First send a request to Admin. After approval, add the private export URL. This does not turn on synchronization or booking.",
-      wizardIntroDirect: "Add a calendar source to your assigned Hotel without individual Admin approval. Next set the private URL, enable the source and sync. Bookings stay OFF.",
+      wizardIntroDirect: "Add a calendar source to your assigned Hotel without individual Admin approval. Next set the private URL, enable the source and sync. Automatic bookings require verified coverage; without it stays remain on request.",
       wizardAirbnbDirect: "Airbnb: Calendar → your listing → Availability → Connect calendars → Connect to another website → copy the export link. Set this private URL on the new source card after saving.",
-      wizardNextDirect: "After saving: Set URL → Enable → Run manual sync. The source is connected only after a successful health check and imported day blocks.",
+      wizardNextDirect: "After saving: Set URL → Enable → Run manual sync. A successful import verifies the connection. For automatic availability use the 15-minute interval; coverage must also be verified.",
       wizardSubmitDirect: "3. Review and save calendar source",
       directSaved: "Calendar change saved. Connection is not confirmed until the worker imports availability successfully.",
       wizardProvider: "1. Choose the booking platform",
@@ -174,9 +174,9 @@
       calendarProviderNote: 'Wszystkie opcje dostawcy używają adresu eksportu ICS. Dostawca jest zapisywany niezależnie od kodu źródła.',
       wizardTitle: "Połącz kalendarz — prosty kreator",
       wizardIntro: "Najpierw wyślij zgłoszenie do administratora. Po zatwierdzeniu dodasz prywatny link eksportu. To nie włącza automatycznie synchronizacji ani rezerwacji.",
-      wizardIntroDirect: "Dodaj kalendarz bezpośrednio do przypisanego hotelu, bez indywidualnej zgody administratora. Następnie ustaw prywatny URL, włącz źródło i wykonaj synchronizację. Rezerwacje pozostają wyłączone.",
+      wizardIntroDirect: "Dodaj kalendarz bezpośrednio do przypisanego hotelu, bez indywidualnej zgody administratora. Następnie ustaw prywatny URL, włącz źródło i wykonaj synchronizację. Automatyczna rezerwacja wymaga potwierdzonego zakresu dostępności; bez niego pobyty pozostają na zapytanie.",
       wizardAirbnbDirect: "Airbnb: Kalendarz → Twoja oferta → Dostępność → Połącz kalendarze → Połącz z inną stroną → skopiuj link eksportu. Ustaw go po zapisaniu źródła.",
-      wizardNextDirect: "Po zapisaniu: Ustaw URL → Włącz → Uruchom ręczną synchronizację. Połączenie potwierdza dopiero udany import i blokady terminów.",
+      wizardNextDirect: "Po zapisaniu: Ustaw URL → Włącz → Uruchom ręczną synchronizację. Udany import potwierdza połączenie. Dla automatycznej dostępności użyj interwału 15 minut; wymagane jest również potwierdzenie zakresu dat.",
       wizardSubmitDirect: "3. Sprawdź i zapisz źródło",
       directSaved: "Zmiana kalendarza została zapisana. Połączenie będzie potwierdzone dopiero po udanym imporcie dostępności.",
       wizardProvider: "1. Wybierz platformę",
@@ -287,9 +287,9 @@
       calendarProviderNote: 'כל אפשרויות הספק משתמשות בכתובת יצוא ICS. הספק נשמר בנפרד מקוד המקור.',
       wizardTitle: "חיבור יומן — אשף פשוט",
       wizardIntro: "ראשית שולחים בקשה לאישור מנהל. לאחר האישור מוסיפים קישור יצוא פרטי. הפעולה אינה מפעילה אוטומטית סנכרון או הזמנות.",
-      wizardIntroDirect: "מוסיפים מקור יומן ישירות למלון המשויך, ללא אישור מנהל נפרד. לאחר מכן מגדירים קישור פרטי, מפעילים ומסנכרנים. ההזמנות נשארות כבויות.",
+      wizardIntroDirect: "מוסיפים מקור יומן ישירות למלון המשויך, ללא אישור מנהל נפרד. לאחר מכן מגדירים קישור פרטי, מפעילים ומסנכרנים. הזמנה אוטומטית דורשת טווח זמינות מאומת; בלעדיו ההזמנות נשארות בבקשה.",
       wizardAirbnbDirect: "Airbnb: יומן → הנכס → זמינות → חיבור יומנים → חיבור לאתר אחר → העתקת קישור הייצוא. הגדירו את הקישור בכרטיס המקור לאחר השמירה.",
-      wizardNextDirect: "לאחר השמירה: הגדרת קישור → הפעלה → סנכרון ידני. החיבור מאושר רק אחרי ייבוא מוצלח ועדכון חסימות תאריכים.",
+      wizardNextDirect: "לאחר השמירה: הגדרת קישור → הפעלה → סנכרון ידני. ייבוא מוצלח מאמת את החיבור. לזמינות אוטומטית השתמשו במרווח של 15 דקות; נדרש גם טווח תאריכים מאומת.",
       wizardSubmitDirect: "3. בדיקה ושמירת מקור היומן",
       directSaved: "השינוי ביומן נשמר. החיבור יאושר רק לאחר ייבוא זמינות מוצלח.",
       wizardProvider: "1. בחרו פלטפורמה",
@@ -1029,7 +1029,7 @@
           <summary>${html(text('wizardAdvanced'))}</summary>
           <div class="partner-hotel-workspace__form-grid">
             <label class="partner-hotel-workspace__field">${html(text('wizardCode'))}<input name="code" data-phw-wizard-code maxlength="80" pattern="[a-z0-9][a-z0-9_\\x2d]{0,79}" required></label>
-            <label class="partner-hotel-workspace__field">${html(text('intervalMinutes'))}<input name="sync_interval_minutes" type="number" min="15" max="1440" value="60" required></label>
+            <label class="partner-hotel-workspace__field">${html(text('intervalMinutes'))}<input name="sync_interval_minutes" type="number" min="15" max="1440" value="${directExternalCalendarEnabled() ? 15 : 60}" required></label>
             <label class="partner-hotel-workspace__field">${html(text('unitsPerEvent'))}<input name="units_per_event" type="number" min="1" max="100" value="1" required></label>
             <label class="partner-hotel-workspace__field">${html(text('priority'))}<input name="priority" type="number" min="-32768" max="32767" value="100" required></label>
           </div>
