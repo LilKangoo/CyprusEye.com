@@ -376,3 +376,20 @@ test('native reservation UI displays pending progress before RPC and blocks dupl
  assert.equal(ctx.progress(),'');assert.equal(views.at(-1),'');
  assert.match(src,/isNativeModeAHotelRequest\(fulfillment\) && fulfillment.status === 'awaiting_payment'/);
 });
+
+test('paid hotel calendar reads exact assigned payment evidence without treating confirmed unpaid bookings as paid',async()=>{
+ const src=readFileSync('js/partners.js','utf8');
+ const start=src.indexOf('  async function loadPartnerHotelPaidStatus(');
+ const end=src.indexOf('  async function enrichReferralAttributedOrders(',start);
+ assert.ok(start>=0&&end>start);
+ let rows=[{booking_id:'a',paid:true},{booking_id:'b',paid:false}],calls=0;
+ const ctx={normalizePartnerHotelContextIds:values=>Array.from(new Set(values)),withRateLimitRetry:fn=>fn(),
+ state:{sb:{rpc:async(name,args)=>{calls++;assert.equal(name,'partner_get_hotel_payment_status_stage42');assert.equal(args.p_partner_id,'p');assert.equal(JSON.stringify(args.p_booking_ids),'["a","b"]');return {data:rows,error:null};}}}};
+ vm.runInNewContext(src.slice(start,end)+'\nthis.read=loadPartnerHotelPaidStatus;',ctx);
+ assert.deepEqual(Array.from(await ctx.read('p',['a','b'])),['a']);
+ for(const bad of [[{booking_id:'foreign',paid:true}],[{booking_id:'a',paid:true},{booking_id:'a',paid:true}],[{booking_id:'a',paid:'true'}],null]){
+  rows=bad;assert.equal((await ctx.read('p',['a','b'])).size,0);
+ }
+ assert.equal((await ctx.read('', ['a','b'])).size,0);assert.equal(calls,5);
+ assert.match(src,/paid\.has\(row\.id\) \? 'paid' : null/);
+});
