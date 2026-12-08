@@ -95,7 +95,9 @@ test('Partner inbox is scoped by exact assignment and process_bookings; no token
 test('new public pilot UI does not reuse legacy raw hotel_bookings.insert',()=>{
   assert.match(page,/\/js\/hotels-v2-public-request-114497\.js/);
   assert.match(page,/HotelsV2PublicRequest114497\?\.mount/);
-  assert.match(page,/if \(isHotelPageDisplayOnly\(\)\)/);
+  assert.match(page,/const pilot = isHotelPageDisplayOnly\(\)/);
+  assert.match(page,/if \(pilot\) \{\s*await pilotMount;\s*return;/);
+  assert.match(page,/async function submitBooking\(e\)\{\s*e\.preventDefault\(\);\s*if \(renderHotelPageDisplayOnly\(\)\) return;/);
   assert.match(clientSrc,/const PILOT =/);
   assert.match(clientSrc,/hotel_v2_public_request_context_114497/);
   assert.doesNotMatch(clientSrc,/hotel_bookings/);
@@ -192,8 +194,14 @@ test('request UI pins authoritative quotes and never silently replays an ambiguo
 test('display-only view stays protected while server-gated A-only form can appear',()=>{
   assert.match(page,/form\.hidden = true/);
   assert.match(page,/data-hotel-request-only-114497/);
-  assert.match(page,/Wyślij zapytanie poniżej/);
-  assert.match(page,/אין תשלום מקוון/);
+  assert.match(page,/data-booking-state="loading"/);
+  assert.match(page,/form\.querySelectorAll\('\[type="submit"\]'\)\.forEach\(button => \{ button\.disabled = true; \}\)/);
+  assert.match(page,/form\.parentElement\.querySelector\('\[data-seven-arches-public-display\]'\)\?\.remove\(\)/);
+  assert.match(page,/pilotBookingState === 'disabled'/);
+  assert.match(page,/Termin potwierdza partner\. Teraz nie płacisz\./);
+  assert.match(page,/השותף מאשר תאריכים\. אין תשלום כעת\./);
+  assert.doesNotMatch(page,/await hotelPageBookingUi\?\.loadPublicDisplayOnly/);
+  assert.match(page,/name === contextName \? contextPromise : supabase\.rpc\(name,args\)/);
 });
 
 test('live 7 Kamares child policy is server-derived, never invented',()=>{
