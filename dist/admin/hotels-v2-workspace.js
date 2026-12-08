@@ -4479,14 +4479,16 @@
     openPricingModal({
       title: 'Start Admin independent pricing Review',
       className: 'hotel-workspace-modal--wide hotel-reviewed-pricing-editor-modal',
-      body: `<form id="sevenArchesReviewedPricingAdminForm" class="hotel-workspace-form"><p class="hotel-workspace-safety-note">Select only tiers that should change. Upper and Ground remain independently selectable. Customer totals, commission and Partner net are calculated by the server.</p><label class="admin-form-field"><span>Reason</span><textarea name="reason" minlength="3" maxlength="500" rows="3" required></textarea></label><div class="hotel-review-table-wrap"><table class="hotel-review-table hotel-reviewed-pricing-tier-editor"><thead><tr><th>Change</th><th>Room</th><th>Guests</th><th>Minimum nights</th><th>Current</th><th>Requested nightly price</th></tr></thead><tbody>${rows.map((row) => `<tr data-reviewed-pricing-tier="${escapeAttr(row.schedule_tier_id)}" data-room-key="${escapeAttr(row.room_key)}" data-room-type-id="${escapeAttr(row.room_type_id)}" data-room-rate-id="${escapeAttr(row.room_rate_id)}" data-schedule-id="${escapeAttr(row.pricing_schedule_id)}" data-guest-count="${escapeAttr(row.guest_count)}" data-minimum-nights="${escapeAttr(row.minimum_nights)}" data-currency="${escapeAttr(row.currency)}" data-before-price="${escapeAttr(row.before_price)}"><td><input type="checkbox" data-reviewed-pricing-select aria-label="Change ${escapeAttr(row.label)}, ${escapeAttr(row.guest_count)} guests, ${escapeAttr(row.minimum_nights)} nights" /></td><th>${escapeHtml(row.label)}</th><td>${escapeHtml(row.guest_count)}</td><td>${escapeHtml(row.minimum_nights)}+</td><td>${escapeHtml(formatMoney(row.before_price, row.currency))}</td><td><input type="number" min="10" max="9999999999.99" step="0.01" value="${escapeAttr(row.before_price)}" data-reviewed-pricing-price disabled /></td></tr>`).join('')}</tbody></table></div></form>`,
+      body: `<form id="sevenArchesReviewedPricingAdminForm" class="hotel-workspace-form"><p class="hotel-workspace-safety-note">Select only tiers that should change. Upper and Ground remain independently selectable. Customer totals, commission and Partner net are calculated by the server.</p><label class="admin-form-field"><span>Reason</span><textarea name="reason" minlength="3" maxlength="500" rows="3" required></textarea></label>${[["upper","Upper Floor Apartment"],["ground","Ground Floor Apartment"]].map(([roomKey,label]) => `<section class="hotel-workspace-card" data-reviewed-pricing-room="${roomKey}"><div class="hotel-workspace-card-heading"><h4>${escapeHtml(label)}</h4><div class="hotel-workspace-panel-actions"><button type="button" class="btn-secondary" data-reviewed-room-select="${roomKey}">Select room</button><button type="button" class="btn-secondary" data-reviewed-room-clear="${roomKey}">Clear room</button></div></div><div class="hotel-review-table-wrap"><table class="hotel-review-table hotel-reviewed-pricing-tier-editor" aria-label="${escapeAttr(label)}"><thead><tr><th>Change</th><th>Guests</th><th>Minimum nights</th><th>Current</th><th>New nightly price</th></tr></thead><tbody>${rows.filter(row => row.room_key === roomKey).map((row) => `<tr data-reviewed-pricing-tier="${escapeAttr(row.schedule_tier_id)}" data-room-key="${escapeAttr(row.room_key)}" data-room-type-id="${escapeAttr(row.room_type_id)}" data-room-rate-id="${escapeAttr(row.room_rate_id)}" data-schedule-id="${escapeAttr(row.pricing_schedule_id)}" data-guest-count="${escapeAttr(row.guest_count)}" data-minimum-nights="${escapeAttr(row.minimum_nights)}" data-currency="${escapeAttr(row.currency)}" data-before-price="${escapeAttr(row.before_price)}"><td><input type="checkbox" data-reviewed-pricing-select aria-label="Change ${escapeAttr(row.label)}, ${escapeAttr(row.guest_count)} guests, ${escapeAttr(row.minimum_nights)} nights" /></td><td>${escapeHtml(row.guest_count)}</td><td>${escapeHtml(row.minimum_nights)}+</td><td>${escapeHtml(formatMoney(row.before_price, row.currency))}</td><td><input type="number" min="10" max="9999999999.99" step="0.01" value="${escapeAttr(row.before_price)}" data-reviewed-pricing-price disabled /></td></tr>`).join('')}</tbody></table></div></section>`).join('')}</form>`,
       footer: '<button class="btn-secondary" type="button" data-hotel-modal-close>Cancel</button><button class="btn-primary" type="submit" form="sevenArchesReviewedPricingAdminForm">Build server Review</button>',
       onReady(overlay) {
         const form = overlay.querySelector('#sevenArchesReviewedPricingAdminForm');
         const tierRows = Array.from(form.querySelectorAll('[data-reviewed-pricing-tier]'));
         const submit = overlay.querySelector('button[form="sevenArchesReviewedPricingAdminForm"]');
-        form.querySelector('.hotel-review-table-wrap').insertAdjacentHTML('beforebegin', `
+        form.querySelector('[data-reviewed-pricing-room]').insertAdjacentHTML('beforebegin', `
           <div class="hotel-workspace-panel-actions" role="group" aria-label="${pricingUiAttr('Change')}">
+            <button type="button" class="btn-secondary" data-reviewed-room-jump="upper">Upper Floor</button>
+            <button type="button" class="btn-secondary" data-reviewed-room-jump="ground">Ground Floor</button>
             <button type="button" class="btn-secondary" data-reviewed-pricing-select-all>${pricingUiHtml('Select all')}</button>
             <button type="button" class="btn-secondary" data-reviewed-pricing-clear-all>${pricingUiHtml('Clear all')}</button>
             <button type="button" class="btn-secondary" data-reviewed-pricing-select-changed>${pricingUiHtml('Select changed')}</button>
@@ -4549,6 +4551,24 @@
             showState();
           });
         }
+        form.querySelectorAll('[data-reviewed-room-select],[data-reviewed-room-clear]').forEach(button => {
+          button.addEventListener('click', () => {
+            const selected = button.hasAttribute('data-reviewed-room-select');
+            const room = selected ? button.dataset.reviewedRoomSelect : button.dataset.reviewedRoomClear;
+            tierRows.filter(row => row.dataset.roomKey === room).forEach(row => {
+              row.querySelector('[data-reviewed-pricing-select]').checked = selected;
+              priceInput(row).disabled = !selected;
+            });
+            showState();
+          });
+        });
+        form.querySelectorAll('[data-reviewed-room-jump]').forEach(button => {
+          button.addEventListener('click', () => {
+            const section = form.querySelector(`[data-reviewed-pricing-room="${button.dataset.reviewedRoomJump}"]`);
+            section?.scrollIntoView?.({ block: 'start' });
+            section?.querySelector('button')?.focus({ preventScroll: true });
+          });
+        });
         form.addEventListener('input', showState);
         form.addEventListener('change', showState);
         // Native invalid inputs can prevent submit entirely: still explain the
@@ -9791,9 +9811,13 @@
   function adminBookingPresentationCard(booking, includePayment) {
     const payment = booking.payment;
     const publishedHistory = isPublishedPilot(state.workspace?.property);
+    // The history contract uses the native order UUID when one exists, otherwise the booking UUID.
+    const nativeOrder = publishedHistory && Core.normalizeUuid(booking.reference) === booking.reference && booking.reference !== booking.booking_id;
+    const reviewCancellation = !includePayment && nativeOrder && booking.status === 'confirmed';
     return `<article class="hotel-workspace-card hotel-workspace-booking-card" data-booking-id="${escapeAttr(booking.booking_id)}">
       <header><div><span class="hotel-workspace-eyebrow">${escapeHtml(booking.reference || workspacePresentationText('visibleBookings'))}</span><h4>${escapeHtml(workspacePresentationText('stay'))}: ${escapeHtml(booking.arrival_date)} – ${escapeHtml(booking.departure_date)}</h4></div><span class="hotel-workspace-status hotel-workspace-status--${statusTone(booking.status)}">${escapeHtml(adminPresentationStatus(booking.status))}</span></header>
       <dl><div><dt>${escapeHtml(workspacePresentationText('guests'))}</dt><dd>${booking.guest_count == null ? escapeHtml(workspacePresentationText('unavailable')) : escapeHtml(booking.guest_count)}</dd></div><div><dt>${escapeHtml(workspacePresentationText('allocation'))}</dt><dd>${adminAllocationMarkup(booking)}</dd></div><div><dt>${escapeHtml(workspacePresentationText('customerPays'))}</dt><dd>${escapeHtml(adminPresentationMoney(booking.customer_total, booking.currency))}</dd></div>${includePayment ? `<div><dt>${escapeHtml(workspacePresentationText('paymentState'))}</dt><dd>${escapeHtml(adminPresentationStatus(payment?.state, 'payment'))}</dd></div><div><dt>${escapeHtml(publishedHistory ? 'Recorded online amount' : workspacePresentationText('paid'))}</dt><dd>${escapeHtml(adminPresentationMoney(payment?.paid, payment?.currency || booking.currency))}</dd></div><div><dt>${escapeHtml(publishedHistory ? 'Verified outstanding balance' : workspacePresentationText('remaining'))}</dt><dd>${escapeHtml(adminPresentationMoney(payment?.remaining, payment?.currency || booking.currency))}</dd></div><div><dt>${escapeHtml(publishedHistory ? 'Quoted commission' : workspacePresentationText('commission'))}</dt><dd>${escapeHtml(adminPresentationMoney(payment?.cypruseye_commission, payment?.currency || booking.currency))}</dd></div><div><dt>${escapeHtml(publishedHistory ? 'Quoted partner share' : workspacePresentationText('partnerReceives'))}</dt><dd>${escapeHtml(adminPresentationMoney(payment?.partner_net, payment?.currency || booking.currency))}</dd></div>` : ''}</dl>
+      ${reviewCancellation ? `<button class="btn-secondary" type="button" data-review-booking-cancellation="${escapeAttr(booking.booking_id)}">Review cancellation</button>` : ''}
     </article>`;
   }
 
@@ -9928,6 +9952,19 @@
       feedback.textContent=r.status==='cancelled'?c.success:r.can_cancel?'':c.blocked+': '+r.blockers.map(k=>c[k]||k).join(' · ');sync();
     }
     ref.addEventListener('input',()=>{if(!busy)invalidate();});reviewed.addEventListener('change',sync);reason.addEventListener('change',()=>{reviewed.checked=false;sync();});
+    panel.querySelectorAll('[data-review-booking-cancellation]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (busy || !active()) return;
+        const bookingId = button.dataset.reviewBookingCancellation;
+        const row = state.presentation?.bookings.find(booking => booking.booking_id === bookingId);
+        if (!row || row.status !== 'confirmed' || Core.normalizeUuid(row.reference) !== row.reference || row.reference === row.booking_id) return;
+        ref.value = row.booking_id;
+        invalidate();
+        card.scrollIntoView?.({block:'start'});
+        preview.focus({preventScroll:true});
+        preview.click();
+      });
+    });
     preview.addEventListener('click',async()=>{
       if(busy||!active())return;invalidate();const seq=generation;busy=true;ref.disabled=true;preview.disabled=true;
       try{const r=await Repository.previewCancellationV1(ref.value.trim().toLowerCase());if(active()&&seq===generation)render(r);}
