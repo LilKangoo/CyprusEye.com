@@ -72,3 +72,57 @@ test('legacy paid B preview cannot trigger a new checkout; historical B status r
  assert.equal(api.validateStatus(receipt('B',quote('B')),ORDER).status,'payment_pending');
  assert.throws(()=>api.validateStatus(receipt('B',quote('B',{due_now:0,due_to_partner:200}),{status:'confirmed',payment_required:false,checkout_url:'https://checkout.stripe.com/c/pay/cs_Synthetic'}),ORDER));
 });
+
+test('native A acceptance changes only online due, preserves the pinned request and validates terminal states',async()=>{
+ const q=quote('A'),pinned=api.validateQuote(q,request,context),fee={...q,due_now:20};
+ const url='https://checkout.stripe.com/c/pay/cs_Synthetic',future=new Date(Date.now()+60000).toISOString();
+ const accepted=receipt('A',fee,{status:'payment_pending',payment_required:true,checkout_url:url,hold_expires_at:future});
+ assert.equal(api.validateStatus(accepted,ORDER,pinned).checkoutUrl,url);
+ for(const status of ['confirmed','payment_failed','expired','compensation_required','compensated','cancelled']){
+  assert.equal(api.validateStatus({...accepted,status,checkout_url:null},ORDER,pinned).status,status);
+ }
+ for(const bad of [{...accepted,status:'request_pending'},{...accepted,quote:{...fee,due_now:19,due_to_partner:181}},{...accepted,quote:{...fee,gross:201,due_to_partner:181}},{...accepted,quote:{...fee,arrival_date:'2027-10-09'}},{...accepted,status:'confirmed'}])assert.throws(()=>api.validateStatus(bad,ORDER,pinned));
+ const f=fixture('A',{respond:n=>n===R.status?{data:accepted}:undefined});
+ await f.session.preview(request);await f.session.submit(request,customer);
+ assert.equal((await f.session.status()).status,'payment_pending');
+ assert.equal(f.calls.filter(c=>c.name===R.beginA).length,1);
+});
+test('existing coupon-backed Mode A receipts remain readable in mixed booking lookup',()=>{
+ const q=quote('A',{coupon_code:'SAVE',pre_discount_total:200,discount_amount:30,gross:170,due_to_partner:150});
+ const accepted=receipt('A',{...q,due_now:20},{status:'confirmed',payment_required:true});
+ assert.equal(api.validateStatus(accepted,ORDER).quote.gross,170);
+ for(const bad of [{...accepted,quote:{...accepted.quote,discount_amount:31}},{...accepted,quote:{...accepted.quote,coupon_code:null}},{...accepted,quote:{...accepted.quote,unknown:true}}])assert.throws(()=>api.validateStatus(bad,ORDER));
+});
+
+test('mixed Mode A preserves coupon, canonical referral and source without changing the amount',async()=>{
+ const q=quote('A',{coupon_code:'SAVE',pre_discount_total:200,discount_amount:30,gross:170,due_to_partner:150});
+ const req={...request,coupon_code:'SAVE',coupon_email:customer.email};
+ const f=fixture('A',{context:{...context,booking_codes_version:'hotels_v2_mode_a_codes_v1'},respond:(n)=>{
+  if(n===R.options)return {data:{contract_version:'hotels_v2_paid_options_v1',quote:q,route:'request',can_submit:true}};
+  if(n==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};
+  if(n===R.quoteA)return {data:{quote_id:ORDER,lookup_token:code,quote:q}};
+  if(n===R.beginA)return {data:receipt('A',q)};
+ }});
+ assert.equal((await f.session.preview(req)).quote.gross,170);
+ const c={...customer,referral_code:'manual_code',referral_source:'manual'};
+ await assert.rejects(f.session.submit(req,{...c,email:'other@example.invalid'}),/COUPON_SCOPE/);
+ const result=await f.session.submit(req,c);
+ assert.equal(result.result.quote.gross,170);
+ assert.deepEqual(f.calls.map(x=>x.name),[R.options,'validate_referral_code_public',R.quoteA,R.beginA]);
+ assert.deepEqual(f.calls.at(-1).args.p_customer,{...customer,referral_code:'CANONICAL',referral_source:'manual'});
+});
+test('referral not supported in B/C or disabled codes never creates a quote',async()=>{
+ for(const mode of ['B','C','A']){
+  const f=fixture(mode,{context:{...context,booking_codes_version:mode==='A'?undefined:'hotels_v2_mode_a_codes_v1'}});
+  await f.session.preview(request);
+  await assert.rejects(f.session.submit(request,{...customer,referral_code:'SAVE',referral_source:'url'}),/INVALID_REFERRAL/);
+  assert.deepEqual(f.calls.map(x=>x.name),[R.options]);
+ }
+});
+test('invalid referral preflight cannot issue or begin a booking',async()=>{
+ const f=fixture('A',{context:{...context,booking_codes_version:'hotels_v2_mode_a_codes_v1'},respond:n=>n==='validate_referral_code_public'?{data:{ok:false}}:undefined});
+ await f.session.preview(request);
+ await assert.rejects(f.session.submit(request,{...customer,referral_code:'SAVE',referral_source:'stored'}),/INVALID_REFERRAL/);
+ assert.deepEqual(f.calls.map(x=>x.name),[R.options,'validate_referral_code_public']);
+ assert.equal(f.session.isFinalized(),false);
+});
