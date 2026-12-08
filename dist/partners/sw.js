@@ -1,4 +1,4 @@
-const CACHE_VERSION = '20261208_stage42_contact_privacy';
+const CACHE_VERSION = '20261208_stage42_contact_privacy_fee';
 const CACHE_PREFIX = 'ce-partners-pwa-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
