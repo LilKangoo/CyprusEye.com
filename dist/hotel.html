@@ -25,6 +25,9 @@
   <script type="module" src="/js/authUi.js?v=4"></script>
   <script src="/js/hotel-pricing.js?v=20260403_1"></script>
   <script src="/js/hotel-booking-ui.js?v=20260509_lang1"></script>
+  <link rel="stylesheet" href="/assets/css/hotels-v2-request.css?v=20261208_fast1" />
+  <script src="/js/hotels-v2-public-request-114497.js?v=20261208_fast1"></script>
+  <script src="/js/hotels-v2-paid-booking-v1.js?v=20261208_stage42_final_parity"></script>
   <script src="/js/hotels-v2-seven-arches-public-pricing.js?v=20260913_114489"></script>
   <script src="/js/footer-referral.js" defer></script>
   <link rel="stylesheet" href="/assets/css/compact-header.css?v=2" />
@@ -279,7 +282,7 @@
         </div>
 
         <aside class="offer-sidebar">
-          <section class="offer-card offer-booking-card" id="bookingSection">
+          <section class="offer-card offer-booking-card" id="bookingSection" data-booking-state="loading">
             <div class="offer-booking-head">
               <div>
                 <span class="offer-booking-kicker" id="hotelBookingKicker">Rezerwacja</span>
@@ -288,7 +291,8 @@
               <div id="priceLive" class="offer-live-price">Cena: —</div>
             </div>
             <p id="priceNote" class="offer-booking-note"></p>
-            <form id="bookForm" class="offer-form">
+            <p id="hotelBookingLoad" class="hotel-booking-load" role="status" aria-live="polite">Sprawdzamy rezerwację…</p>
+            <form id="bookForm" class="offer-form" hidden>
               <label for="hotelBookingName"><span class="offer-label-text" id="hotelBookingNameLabel">Imię i nazwisko</span><input id="hotelBookingName" name="name" required /></label>
               <label for="hotelBookingEmail"><span class="offer-label-text" id="hotelBookingEmailLabel">Email</span><input id="hotelBookingEmail" name="email" type="email" required /></label>
               <label for="hotelBookingPhone"><span class="offer-label-text" id="hotelBookingPhoneLabel">Telefon</span><input id="hotelBookingPhone" name="phone" /></label>
@@ -395,6 +399,7 @@
     let hotel = null;
     let appliedCoupon = null;
     let hotelLoadState = 'loading';
+    let pilotBookingState = 'loading';
     const hotelPricing = window.CE_HOTEL_PRICING || null;
     let hotelReferralController = null;
     let hotelReferralUiPromise = null;
@@ -723,18 +728,83 @@
     function renderHotelPageDisplayOnly() {
       if (!isHotelPageDisplayOnly()) return false;
       const form = $('#bookForm');
-      if (form) form.hidden = true;
-      hotelPageBookingUi?.renderPublicDisplayOnly?.(hotel, form);
-      setNodeText('#hotelHeroCtaLabel', pageText('Zobacz apartamenty', 'View apartments'));
-      setNodeText('#hotelHeroCtaMeta', pageText('Rezerwacja online nie jest włączona.', 'Online booking is not enabled.'));
-      setNodeText('#hotelBookingTitle', pageText('Informacje o apartamentach', 'Apartment information'));
-      setNodeText('#priceLive', pageText('Rezerwacja online nie jest włączona.', 'Online booking is not enabled.'));
+      if (form) {
+        form.hidden = true;
+        form.dataset.publicDisplayOnly = 'true';
+        form.querySelectorAll('[type="submit"]').forEach(button => { button.disabled = true; });
+        form.parentElement.querySelector('[data-seven-arches-public-display]')?.remove();
+      }
+      const target = $('#bookingSection');
+      target.dataset.bookingState = pilotBookingState;
+      const load = $('#hotelBookingLoad');
+      const paid = pilotBookingState === 'paid';
+      const request = pilotBookingState === 'request';
+      const pending = pilotBookingState === 'loading';
+      load.hidden = paid || request;
+      load.textContent = pending
+        ? pageText('Sprawdzamy rezerwację…','Checking booking…','בודקים הזמנה…')
+        : pilotBookingState === 'disabled'
+          ? pageText('Rezerwacja online nie jest włączona.','Online booking is not enabled.','הזמנה מקוונת אינה מופעלת.')
+          : pageText('Nie udało się sprawdzić rezerwacji. Odśwież stronę, aby spróbować ponownie.','Could not check booking. Refresh to try again.','לא ניתן לבדוק הזמנה. רעננו ונסו שוב.');
+      setNodeText('#hotelHeroCtaLabel', paid ? pageText('Sprawdź i zarezerwuj','Check and book','בדיקה והזמנה')
+        : request ? pageText('Zapytaj o pobyt','Request a stay','בקשת שהייה') : pageText('Zobacz apartamenty','View apartments','הצגת דירות'));
+      setNodeText('#hotelHeroCtaMeta', request ? pageText('Termin potwierdza partner. Teraz nie płacisz.','Partner confirms dates. No payment now.','השותף מאשר תאריכים. אין תשלום כעת.')
+        : paid ? pageText('Sposób rezerwacji potwierdza system.','The system verifies the booking method.','המערכת מאמתת את אופן ההזמנה.')
+        : load.textContent);
       return true;
     }
 
-    function pageText(pl, en){
+    async function mountPilotBooking(supabase) {
+      const target = $('#bookingSection');
+      // Read the shared context, including the three authoritative booking gates.
+      // Share this response only during this initial mount; all quotes/writes
+      // still use the real RPC client and its existing server-side validation.
+      const contextName = 'hotel_v2_public_request_context_114497';
+      const contextPromise = Promise.resolve().then(() => supabase.rpc(contextName, {}))
+        .catch(() => ({ data:null, error:{code:'CONTEXT_UNAVAILABLE'} }));
+      let booting = true;
+      const gateContracts = {
+        hotel_v2_public_paid_capability_v1: ['paid_enabled','hotels_v2_paid_capability_v1'],
+        hotel_v2_public_auto_capability_stage42: ['auto_enabled','hotels_stage42_auto_capability_v1'],
+      };
+      const client = { rpc(name,args) {
+        if (!booting) return supabase.rpc(name,args);
+        if (name === contextName) return contextPromise;
+        const gate = Object.hasOwn(gateContracts,name) ? gateContracts[name] : null;
+        if (!gate) return supabase.rpc(name,args);
+        return contextPromise.then(result => {
+          if (result?.error) return result;
+          let context;
+          try { context = window.HotelsV2PublicRequest114497.validateContext(result?.data); }
+          catch (_) { return {data:null,error:{code:'CONTEXT_UNAVAILABLE'}}; }
+          // Older deployments can still use their two existing capability RPCs.
+          if (context.booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1') return supabase.rpc(name,args);
+          if (typeof context.paid_enabled !== 'boolean' || typeof context.auto_enabled !== 'boolean')
+            return {data:null,error:{code:'INVALID_GATE_SNAPSHOT'}};
+          return {data:{contract_version:gate[1],hotel_id:context.hotel_id,enabled:context[gate[0]]},error:null};
+        });
+      }};
+      const options = {hotelId:hotel.id,target,client,lang:getHotelPageLanguage()};
+      try {
+        const paidWidget = await window.HotelsV2PaidBookingV1?.mount?.(options);
+        const requestWidget = paidWidget || await window.HotelsV2PublicRequest114497?.mount?.(options);
+        if (paidWidget?.querySelector('[data-paid-form]')) pilotBookingState = 'paid';
+        else if (requestWidget?.matches('[data-hotel-request-only-114497]')) pilotBookingState = 'request';
+        else {
+          const result = await contextPromise;
+          const context = window.HotelsV2PublicRequest114497?.validateContext(result?.data);
+          pilotBookingState = !result?.error && context?.can_submit === false && !paidWidget ? 'disabled' : 'unavailable';
+        }
+      } catch (_) { pilotBookingState = 'unavailable'; }
+      finally { booting = false; }
+      const paidLookup = target.querySelector('[data-hotel-paid-lookup-v1]');
+      if (paidLookup) target.appendChild(paidLookup);
+      renderHotelPageDisplayOnly();
+    }
+
+    function pageText(pl, en, he){
       const lang = String(hotelPageBookingUi?.getLanguage?.() || getHotelPageLanguage()).toLowerCase();
-      return lang.startsWith('pl') ? pl : en;
+      return lang.startsWith('pl') ? pl : lang.startsWith('he') ? (he || en) : en;
     }
 
     function renderHotelStaticCopy() {
@@ -1322,7 +1392,12 @@
       }
       hotelLoadState = 'ready';
       $('#viewLoading').hidden=true; $('#viewHotel').hidden=false;
-      await hotelPageBookingUi?.ensureAmenitiesCatalog?.();
+      const pilot = isHotelPageDisplayOnly();
+      const target = $('#bookingSection');
+      if (pilot) renderHotelPageDisplayOnly();
+      else { target.dataset.bookingState = 'legacy'; $('#hotelBookingLoad').hidden = true; $('#bookForm').hidden = false; }
+      const pilotMount = pilot ? mountPilotBooking((await import('/js/supabaseClient.js')).supabase) : null;
+      const amenitiesReady = Promise.resolve(hotelPageBookingUi?.ensureAmenitiesCatalog?.());
       const photos = Array.isArray(hotel.photos)? hotel.photos: [];
       const cover = hotel.cover_image_url || photos[0] || '/assets/cyprus_logo-1000x1054.png';
       $('#mainImg').src = cover;
@@ -1330,7 +1405,7 @@
       const gal = $('#gallery');
       gal.innerHTML = photos.map((u,i)=>`
         <button type="button" class="offer-thumb ${i===0 ? 'is-active' : ''}" data-gallery-index="${i}" data-src="${u}" aria-label="${pageText('Pokaż zdjęcie', 'Show photo')} ${i + 1}">
-          <img src="${u}" alt="${escapeAttribute(getHotelTitle(hotel))}" />
+          <img src="${u}" loading="lazy" decoding="async" alt="${escapeAttribute(getHotelTitle(hotel))}" />
         </button>
       `).join('');
       gal.hidden = photos.length < 2;
@@ -1344,13 +1419,19 @@
       });
       renderHotelHeroSummary(hotel);
       renderHotelPageBookingUi({ selectedExtraIds: [] });
-      await hotelPageBookingUi?.loadPublicDisplayOnly?.(hotel, $('#bookForm'), (await import('/js/supabaseClient.js')).supabase);
-      if (isHotelPageDisplayOnly()) {
-        renderHotelHeroSummary(hotel);
-        renderHotelPageDisplayOnly();
+      // Amenities and maps are independent of booking capabilities.
+      void amenitiesReady.then(() => {
+        if (hotel) {
+          const hasAmenities = hotelPageBookingUi?.renderAmenitiesChips?.($('#hotelPageAmenitiesSummary'), hotel, {language:getHotelPageLanguage()});
+          $('#hotelAmenitiesCard').hidden = !hasAmenities;
+        }
+      }).catch(() => {});
+      hotelPageBookingUi?.refreshLocationSummaryMap?.($('#hotelPageLocationSummary'));
+      if (pilot) {
+        await pilotMount;
+        return; // No legacy quote, referral, phone or submit handlers for Hotels V2.
       }
       void setupHotelPagePhoneInput();
-      hotelPageBookingUi?.refreshLocationSummaryMap?.(document.getElementById('hotelPageLocationSummary'));
       const bookMsg = $('#bookMsg');
       if (bookMsg) {
         bookMsg.hidden = true;
@@ -1543,12 +1624,13 @@
     }
 
     renderHotelStaticCopy();
+    $('#hotelBookingLoad').textContent=pageText('Sprawdzamy rezerwację…','Checking booking…','בודקים הזמנה…');
     loadHotel();
 
     const rerenderHotelPageForLanguage = () => {
       renderHotelStaticCopy();
-      void setHotelPagePhoneLanguage();
       if (!hotel) return;
+      if (!isHotelPageDisplayOnly()) void setHotelPagePhoneLanguage();
       renderHotelHeroSummary(hotel);
       renderHotelPageBookingUi({
         selectedExtraIds: hotelPageBookingUi?.getSelectedExtraIds($('#bookForm'), 'hotel_extra_ids') || [],

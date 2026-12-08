@@ -36,3 +36,29 @@ test('automatic B does not silently discard a referral code',async({page})=>{
  await page.locator('[data-paid-preview]').click();await expect(page.locator('[data-paid-feedback]')).toContainText('does not support codes');await expect(page.locator('[data-paid-submit]')).toBeDisabled();
  await page.locator('[name=referral_code]').fill('');await page.locator('[data-paid-preview]').click();await expect(page.locator('[data-paid-submit]')).toBeEnabled();
 });
+
+test('combined A checks price automatically and ignores contact-only edits',async({page})=>{
+ await mount(page,'A');
+ const f=page.locator('[data-paid-form]');
+ await f.locator('[name=arrival_date]').fill('2027-10-10');
+ await f.locator('[name=departure_date]').fill('2027-10-12');
+ await expect(page.locator('[data-paid-submit]')).toBeEnabled();
+ await expect(page.locator('[data-paid-feedback]')).toContainText('Booking fee after acceptance: €20.00');
+ const count=await page.evaluate(()=>(window as any).__paidCalls.filter((n:string)=>n==='hotel_v2_public_paid_options_v1').length);
+ expect(count).toBe(1);
+ await f.locator('[name=name]').fill('Synthetic Guest');
+ await f.locator('[name=email]').fill('guest@example.invalid');
+ await expect(page.locator('[data-paid-submit]')).toBeEnabled();
+ expect(await page.evaluate(()=>(window as any).__paidCalls.filter((n:string)=>n==='hotel_v2_public_paid_options_v1').length)).toBe(count);
+ await f.locator('[name=departure_date]').fill('2027-10-13');
+ await expect(page.locator('[data-paid-submit]')).toBeDisabled();
+});
+test('combined form retains entered child ages when guest counts change',async({page})=>{
+ await mount(page,'A');const f=page.locator('[data-paid-form]');
+ await f.locator('[name=children]').fill('1');await f.locator('[data-request-child-age]').fill('16');
+ await f.locator('[name=adults]').fill('3');
+ await expect(f.locator('[data-request-child-age]')).toHaveValue('16');
+ await f.locator('[name=children]').fill('2');
+ await expect(f.locator('[data-request-child-age]').first()).toHaveValue('16');
+ await expect(f.locator('[data-request-child-age]').last()).toHaveValue('');
+});

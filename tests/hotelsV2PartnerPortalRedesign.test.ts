@@ -95,6 +95,8 @@ describe('Partner hotel redesign presentation boundaries', () => {
       expect(html).toContain('hotels-v2-workspace.css?v=20261123_calendar_wizard');
       expect(html).toContain('hotels-v2-partner-workspace.js?v=20261208_stage42_readiness');
       expect(html).toContain('hotels-v2-partner-workspace-repository.js?v=20261208_stage42_contact_privacy_fee');
+      expect(html).toContain('/js/partners.js?v=20261208_stage42_paid_calendar');
+      expect(read('dist/'+file)).toBe(html);
     }
   });
 });

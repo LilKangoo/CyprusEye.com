@@ -402,7 +402,7 @@
     const reasons=['customer_request','property_request','operational_issue'];
     if(!row || row.contract_version!=='hotel_cancel_v1' || row.hotel_id!=='9b6d99a0-923a-4fbc-be54-c066e856e6ca' || typeof reference!=='string' || !uuid.test(reference) || typeof row.order_id!=='string' || !uuid.test(row.order_id) || typeof row.booking_id!=='string' || !uuid.test(row.booking_id) || ![row.order_id,row.booking_id].includes(reference)
       || !['A','B','C'].includes(row.mode) || !['request_pending','payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','declined','cancelled'].includes(row.status)
-      || !iso(row.arrival_date) || !iso(row.departure_date) || row.departure_date<=row.arrival_date || row.currency!=='EUR' || !money(row.gross) || !money(row.original_online_due) || row.original_online_due>row.gross || (row.mode==='A' && row.original_online_due!==0)
+      || !iso(row.arrival_date) || !iso(row.departure_date) || row.departure_date<=row.arrival_date || row.currency!=='EUR' || !money(row.gross) || !money(row.original_online_due) || row.original_online_due>row.gross
       || typeof row.can_cancel!=='boolean' || !Array.isArray(row.blockers) || row.blockers.some(x=>!allowed.includes(x)) || new Set(row.blockers).size!==row.blockers.length
       || !Number.isSafeInteger(row.allocations) || row.allocations<0 || !Number.isSafeInteger(row.room_nights) || row.room_nights<0 || row.finance_status!=='review_required' || row.contact_status!=='review_required') throw Error('Invalid cancellation response');
     if(row.status==='cancelled'){
@@ -988,6 +988,34 @@
       p_request: reviewedRequest,
     }, 'Preview authoritative available stay');
     return Core.validateAvailabilityStayPreview(data, reviewedRequest);
+  }
+
+  const reviewedCoverage = new Map();
+  async function getCalendarCoverageStage42(sourceId) {
+    if (!sourceId || Core.normalizeUuid(sourceId) !== sourceId) throw Error('Invalid calendar source.');
+    reviewedCoverage.delete(sourceId);
+    const v = await runRpc('hotel_v2_admin_calendar_coverage_stage42', {p_source:sourceId}, 'Load calendar coverage');
+    const exact='binding_version,can_approve,can_revoke,contract_version,coverage_from,coverage_until,current,hotel_id,revoked,source_id,source_version,version';
+    if (!v || Object.keys(v).sort().join(',')!==exact || v.contract_version!=='hotel_calendar_coverage_stage42_v1'
+      || v.hotel_id!==PUBLISHED_CONVERSION_HOTEL || v.source_id!==sourceId
+      || !Number.isSafeInteger(v.version) || v.version<0 || !Number.isSafeInteger(v.source_version) || v.source_version<1
+      || (v.binding_version!==null&&(!Number.isSafeInteger(v.binding_version)||v.binding_version<1))
+      || ['current','revoked','can_approve','can_revoke'].some(k=>typeof v[k]!=='boolean')
+      || ['coverage_from','coverage_until'].some(k=>v[k]!==null&&!ISO_DATE.test(v[k]))) throw Error('Invalid coverage receipt.');
+    const snapshot=Object.freeze({...v});reviewedCoverage.set(sourceId,snapshot);return snapshot;
+  }
+  async function saveCalendarCoverageStage42(snapshot,from,until,basis,revoke=false) {
+    if (!snapshot || reviewedCoverage.get(snapshot.source_id)!==snapshot || typeof revoke!=='boolean'
+      || (revoke?!snapshot.can_revoke:!snapshot.can_approve)
+      || (revoke?(from!==null||until!==null):(!ISO_DATE.test(from||'')||!ISO_DATE.test(until||'')||from>=until))
+      || typeof basis!=='string'||basis.trim().length<1||basis.trim().length>1000) throw Error('Review current calendar coverage first.');
+    reviewedCoverage.delete(snapshot.source_id);
+    const v=await runRpc('hotel_v2_admin_save_calendar_coverage_stage42',{
+      p_source:snapshot.source_id,p_version:snapshot.version,p_source_version:snapshot.source_version,
+      p_binding_version:snapshot.binding_version,p_from:from,p_until:until,p_basis:basis.trim(),p_revoke:revoke
+    },'Save reviewed calendar coverage');
+    if(!v||Object.keys(v).sort().join(',')!=='revoked,source_id,version'||v.source_id!==snapshot.source_id||v.version!==snapshot.version+1||v.revoked!==revoke) throw Error('Coverage result not verified; reload before any further action.');
+    return v;
   }
 
   async function getExternalCalendarControl(hotelId) {
@@ -1918,6 +1946,8 @@
     applyAvailabilityControlPlan,
     previewAvailabilityStay,
     getExternalCalendarControl,
+    getCalendarCoverageStage42,
+    saveCalendarCoverageStage42,
     previewExternalCalendarPlan,
     applyExternalCalendarPlan,
     getExternalCalendarProviderReviews,

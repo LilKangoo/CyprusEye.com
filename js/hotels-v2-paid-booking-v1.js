@@ -240,7 +240,7 @@
       <details><summary>${h(copy.lookup)}</summary><form data-paid-lookup autocomplete="off"><div class="offer-form"><label>${h(base.reference)}<input name="reference" required maxlength="36" autocomplete="off"></label><label>${h(base.privateCode)}<input name="code" type="password" required maxlength="64" autocomplete="off"></label><button class="btn-primary" type="submit">${h(base.checkStatus)}</button><p role="status" data-paid-lookup-feedback></p><a class="btn-primary" data-paid-lookup-checkout target="_blank" rel="noopener noreferrer" hidden>${h(copy.link)}</a></div></form></details>`;
     const form=section.querySelector('[data-paid-form]'),feedback=section.querySelector('[data-paid-feedback]'),preview=section.querySelector('[data-paid-preview]'),submit=section.querySelector('[data-paid-submit]');
     const ages=section.querySelector('[data-paid-ages]'),room=section.querySelector('[data-paid-room]'),area=section.querySelector('[data-paid-receipt]'),checkout=section.querySelector('[data-paid-checkout]'),statusButton=section.querySelector('[data-paid-status]');
-    let revision=0,submitting=false,checking=false,timer=null,polls=0;
+    let revision=0,submitting=false,checking=false,timer=null,polls=0,previewTimer=null,activePreview=null;
     const referralField=form.elements.referral_code;
     let referralSource='manual';
     if(referralField){
@@ -257,10 +257,10 @@
       if(referral){customer.referral_code=referral;customer.referral_source=referralSource;}
       return customer;
     }
-    function invalidate(){revision++;session.invalidate();submit.disabled=true;feedback.textContent='';}
+    function invalidate(){revision++;session.invalidate();submit.disabled=true;feedback.textContent='';if(previewTimer!==null){root.clearTimeout(previewTimer);previewTimer=null;}}
     function guestFields(){
-      invalidate();const count=Math.min(7,Math.max(0,Number(form.elements.children.value)||0));ages.replaceChildren();
-      for(let i=0;i<count;i++){const label=document.createElement('label'),input=document.createElement('input');label.textContent=base.age+' '+(i+1);input.type='number';input.min=context.children_policy==='minimum_age'?String(context.minimum_child_age):'0';input.max='17';input.required=true;input.setAttribute('data-request-child-age','');label.appendChild(input);ages.appendChild(label);}
+      const count=Math.min(7,Math.max(0,Number(form.elements.children.value)||0));const prior=Array.from(ages.querySelectorAll('input'),node=>node.value);ages.replaceChildren();
+      for(let i=0;i<count;i++){const label=document.createElement('label'),input=document.createElement('input');label.textContent=base.age+' '+(i+1);input.type='number';input.min=context.children_policy==='minimum_age'?String(context.minimum_child_age):'0';input.max='17';input.required=true;input.value=prior[i]||'';input.setAttribute('data-request-child-age','');label.appendChild(input);ages.appendChild(label);}
       const total=(Number(form.elements.adults.value)||0)+count,rule=context.allocation_rules.find(r=>r.min_guest_count<=total&&r.max_guest_count>=total);room.hidden=rule?.allocation_mode!=='customer_choice';form.elements.room_type_id.required=!room.hidden;if(room.hidden)feedback.textContent=base.bundle;
     }
     function showLink(link,result){
@@ -279,18 +279,46 @@
       try{const r=await session.status();displayResult(r);schedule(r);}catch(_){showLink(checkout,null);feedback.textContent=copy.uncertain;}
       finally{checking=false;statusButton.disabled=false;}
     }
-    form.addEventListener('input',e=>{if(submitting||session.isFinalized())return;if(e.target===referralField)referralSource='manual';if(['adults','children'].includes(e.target.name))guestFields();else invalidate();});
-    preview.addEventListener('click',async()=>{
-      if(submitting||session.isFinalized())return;preview.disabled=true;invalidate();const gen=revision;
-      try{const request=A.prepareRequest(form,context),r=await session.preview(request);if(gen!==revision)return;
+    const previewCopy={
+      en:{dates:'Select your stay dates',checking:'Checking price and availability…',couponEmail:'Enter your email to check the promo code.'},
+      pl:{dates:'Wybierz daty pobytu',checking:'Sprawdzamy cenę i dostępność…',couponEmail:'Uzupełnij e-mail, aby sprawdzić kod promocyjny.'},
+      he:{dates:'בחרו תאריכי שהייה',checking:'בודקים מחיר וזמינות…',couponEmail:'הזינו דוא״ל כדי לבדוק את קוד המבצע.'}
+    }[locale];
+    function queuePreview(immediate=false){
+      if(submitting||session.isFinalized()||!section.isConnected)return;
+      // A click during the same in-flight preview does not create another RPC.
+      if(immediate&&activePreview===revision)return;
+      invalidate();const gen=revision;
+      let request;
+      try{request=A.prepareRequest(form,context);}catch(error){
+        feedback.textContent=error?.message==='COUPON_EMAIL'?previewCopy.couponEmail:
+          error?.message==='INVALID_GUESTS'?base.guestError:error?.message==='INVALID_CHILD_POLICY'?base.childPolicyError:
+          error?.message==='INVALID_COUPON'?codesCopy.invalidCoupon:previewCopy.dates;return;
+      }
+      feedback.textContent=previewCopy.checking;
+      if(immediate){void runPreview(request,gen);return;}
+      previewTimer=root.setTimeout(()=>{previewTimer=null;void runPreview(request,gen);},request.coupon_code?220:100);
+    }
+    form.addEventListener('input',e=>{
+      if(submitting||session.isFinalized())return;
+      if(e.target===referralField)referralSource='manual';
+      if(e.target.name==='name'||(e.target.name==='email'&&!String(form.elements.coupon_code?.value||'').trim()))return;
+      if(['adults','children'].includes(e.target.name))guestFields();
+      queuePreview();
+    });
+    preview.addEventListener('click',()=>queuePreview(true));
+    async function runPreview(request,gen){
+      if(submitting||session.isFinalized()||gen!==revision||!section.isConnected)return;
+      activePreview=gen;
+      try{const r=await session.preview(request);if(gen!==revision||submitting||session.isFinalized())return;
         const feeLabel={en:'Booking fee after acceptance',pl:'Opłata rezerwacyjna po akceptacji',he:'דמי הזמנה לאחר אישור'}[locale];
         feedback.textContent=copy.total+': '+money(r.quote.gross)+(r.quote.mode==='A'?' · '+base.notice+' · '+feeLabel+': '+money(r.quote.gross-r.quote.due_to_partner)+' · '+copy.later+': '+money(r.quote.due_to_partner):' · '+copy.now+': '+money(r.quote.due_now)+' · '+copy.later+': '+money(r.quote.due_to_partner));
         if(r.quote.coupon_code)feedback.textContent+=' · '+codesCopy.discount+': −'+money(r.quote.discount_amount);
         if(!r.canSubmit){feedback.textContent+=' · '+copy.unavailable;return;}
         if(r.route!=='request'&&String(referralField?.value||'').trim()){feedback.textContent+=' · '+codesCopy.unsupported;return;}
         submit.textContent=r.route==='request'?copy.request:r.route==='auto'?({en:'Book stay',pl:'Zarezerwuj pobyt',he:'הזמנת שהייה'}[locale]):copy.pay;submit.disabled=false;
-      }catch(error){if(gen===revision)feedback.textContent=errorText(error);}finally{preview.disabled=session.isFinalized();}
-    });
+      }catch(error){if(gen===revision&&!submitting&&!session.isFinalized())feedback.textContent=errorText(error);}finally{if(activePreview===gen)activePreview=null;}
+    }
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(submitting||session.isFinalized()||submit.disabled)return;
       let request;try{request=A.prepareRequest(form,context);}catch(_){invalidate();feedback.textContent=copy.changed;return;}
@@ -307,7 +335,7 @@
     });
     const prior=section.querySelector('[data-paid-lookup]'),priorFeedback=section.querySelector('[data-paid-lookup-feedback]'),priorLink=section.querySelector('[data-paid-lookup-checkout]'),priorButton=prior.querySelector('button');
     prior.addEventListener('submit',async e=>{e.preventDefault();if(priorButton.disabled)return;priorButton.disabled=true;const id=prior.elements.reference.value.trim(),token=prior.elements.code.value.trim();prior.elements.code.value='';showLink(priorLink,null);priorFeedback.textContent='';try{const r=await lookup(client,id,token);priorFeedback.textContent=describe(r);showLink(priorLink,r);}catch(_){priorFeedback.textContent=base.statusUnavailable;}finally{priorButton.disabled=false;}});
-    guestFields();return section;
+    guestFields();queuePreview();return section;
   }
   return Object.freeze({PILOT,RPC,canonical,validateQuote,validateStatus,checkoutLink,capability,createSession,lookup,mount});
 });
