@@ -16,3 +16,10 @@ test('unavailable and uncertain do not send',async()=>{for(const state of ['revi
 test('SMTP uncertainty cannot cause fallback/retry in handler',async()=>{let sends=0;let state='claimed';const supabase={rpc:async(n,a)=>{if(n.includes('claim'))return {data:state==='claimed'?claim:{state}};assert.equal(a.p_sent,false);state='review_required';return {data:true};}};const run=()=>deliverStayNotice({supabase,id,send:async()=>{sends++;throw Error('uncertain');}});assert.equal((await run()).code,'review_required');assert.equal((await run()).code,'review_required');assert.equal(sends,1);});
 test('malformed finish cannot report sent',async()=>{assert.equal((await deliverStayNotice({supabase:{rpc:async n=>({data:n.includes('claim')?claim:false})},id,send:async()=>true})).ok,false);});
 test('paid pending guard fails closed',async()=>{for(const [data,expected] of [[true,'skip'],[false,'continue'],[null,'unavailable'],['true','unavailable']])assert.equal(await paidPendingNoticeDecision({rpc:async(n,a)=>{assert.equal(n,'hotel_v2_service_skip_paid_pending_notice_v1');assert.equal(a.p_fulfillment_id,id);return {data};}},id),expected);assert.equal(await paidPendingNoticeDecision({rpc:async()=>{throw Error()}},id),'unavailable');});
+
+test('automatic B confirmation never asserts online payment was made',()=>{
+ for(const lang of ['en','pl','he'])for(const audience of ['guest','partner']){
+  const mail=renderStayNotice({...claim,lang,mode:'B',audience},id);
+  assert.ok(mail);assert.doesNotMatch(mail.text,/after online payment|po płatności online|לאחר תשלום מקוון/);
+ }
+});
