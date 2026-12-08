@@ -15,6 +15,17 @@ function serviceRoleKey(k){
   if(typeof k!=='string'||k.length>4096||!/^[-_A-Za-z0-9]+\.[-_A-Za-z0-9]+\.[-_A-Za-z0-9]+$/.test(k))return false;
   try{const p=JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.role==='service_role'&&p.ref==='daoohnbnnowmmcizgvrq'&&Number.isFinite(p.exp)&&p.exp>Date.now()/1000;}catch{return false;}
 }
+// The current hosted runtime injects a project-owned JSON dictionary of secret
+// API keys. These are not JWTs. Accept the default only from server environment;
+// the exact project URL is pinned above and each RPC enforces service_role.
+// Never read database credentials from an HTTP request.
+function hostedSecretKey(env){
+  try{
+    const keys=JSON.parse(env.SUPABASE_SECRET_KEYS||'{}');
+    const key=keys&&typeof keys==='object'&&!Array.isArray(keys)&&Object.hasOwn(keys,'default')?keys.default:null;
+    return typeof key==='string'&&/^sb_secret_[A-Za-z0-9_-]{16,256}$/.test(key)?key:null;
+  }catch{return null;}
+}
 export function readConfig(env){
   check(env.HOTELS_LIVE_RUNTIME==='LIVE_RELEASE_APPROVED','LIVE_RUNTIME_DISABLED');
   check(liveKey(env.HOTELS_LIVE_STRIPE_KEY),'RESTRICTED_LIVE_KEY_REQUIRED');
@@ -22,16 +33,23 @@ export function readConfig(env){
   check(env.HOTELS_LIVE_STRIPE_ACCOUNT===LIVE_ACCOUNT,'LIVE_ACCOUNT_REQUIRED');
   check(/^[A-Za-z0-9_-]{43,128}$/.test(env.HOTELS_LIVE_WORKER_TOKEN||''),'WORKER_TOKEN_REQUIRED');
   check(env.SUPABASE_URL===LIVE_DB_URL,'EXACT_LIVE_PROJECT_REQUIRED');
-  check(serviceRoleKey(env.SUPABASE_SERVICE_ROLE_KEY),'PROJECT_SERVICE_ROLE_REQUIRED');
+  const hostedKey=hostedSecretKey(env);
+  const legacyKey=serviceRoleKey(env.SUPABASE_SERVICE_ROLE_KEY)?env.SUPABASE_SERVICE_ROLE_KEY:null;
+  const dbKey=hostedKey||legacyKey;
+  check(dbKey,'PROJECT_SERVICE_ROLE_REQUIRED');
   check(env.HOTELS_LIVE_RETURN_URL===LIVE_RETURN_URL,'EXACT_PILOT_RETURN_URL_REQUIRED');
   check(/^pmc_[A-Za-z0-9_]+$/.test(env.HOTELS_LIVE_PAYMENT_METHOD_CONFIGURATION||''),'PAYMENT_CONFIGURATION_REQUIRED');
-  return Object.freeze({liveOnly:true,key:env.HOTELS_LIVE_STRIPE_KEY,webhookSecret:env.HOTELS_LIVE_WEBHOOK_SECRET,account:LIVE_ACCOUNT,workerToken:env.HOTELS_LIVE_WORKER_TOKEN,dbUrl:LIVE_DB_URL,dbKey:env.SUPABASE_SERVICE_ROLE_KEY,returnUrl:LIVE_RETURN_URL,paymentMethodConfiguration:env.HOTELS_LIVE_PAYMENT_METHOD_CONFIGURATION});
+  return Object.freeze({liveOnly:true,key:env.HOTELS_LIVE_STRIPE_KEY,webhookSecret:env.HOTELS_LIVE_WEBHOOK_SECRET,account:LIVE_ACCOUNT,workerToken:env.HOTELS_LIVE_WORKER_TOKEN,dbUrl:LIVE_DB_URL,dbKey,dbKeyType:hostedKey?'secret':'legacy_jwt',returnUrl:LIVE_RETURN_URL,paymentMethodConfiguration:env.HOTELS_LIVE_PAYMENT_METHOD_CONFIGURATION});
 }
 export function createService(config,fetcher=fetch){
   check(config?.liveOnly===true&&config.dbUrl===LIVE_DB_URL,'EXACT_LIVE_PROJECT_REQUIRED');
+  check((config.dbKeyType==='secret'&&typeof config.dbKey==='string'&&/^sb_secret_[A-Za-z0-9_-]{16,256}$/.test(config.dbKey))||(config.dbKeyType==='legacy_jwt'&&serviceRoleKey(config.dbKey)),'PROJECT_SERVICE_ROLE_REQUIRED');
   return {async rpc(name,args={}){
     check(apiNames.has(name),'RPC_NOT_ALLOWED');
-    const r=await fetcher(config.dbUrl+'/rest/v1/rpc/'+name,{method:'POST',redirect:'error',headers:{apikey:config.dbKey,Authorization:'Bearer '+config.dbKey,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(8000)});
+    const headers={apikey:config.dbKey,'Content-Type':'application/json'};
+    // Opaque secret API keys belong only in apikey, not Authorization.
+    if(config.dbKeyType==='legacy_jwt')headers.Authorization='Bearer '+config.dbKey;
+    const r=await fetcher(config.dbUrl+'/rest/v1/rpc/'+name,{method:'POST',redirect:'error',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(8000)});
     if(!r.ok)return {error:{code:'RPC_HTTP_ERROR'}};
     const body=await r.text();return {data:body?JSON.parse(body):null};
   }};
