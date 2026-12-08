@@ -145,7 +145,31 @@ export async function runScheduledJob({service,stripe,config,clock=Date.now}){
 function equalToken(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length>256||b.length>256)return false;let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0;}
 async function rawBody(req,max=1048576){const len=req.headers.get('content-length');check(len===null||(/^\d+$/.test(len)&&Number(len)<=max),'BODY_TOO_LARGE');const reader=req.body?.getReader();check(reader,'BODY_REQUIRED');let total=0;const chunks=[];try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;check(total<=max,'BODY_TOO_LARGE');chunks.push(value);}}catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}const bytes=new Uint8Array(total);let n=0;for(const c of chunks){bytes.set(c,n);n+=c.length;}return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
 const json=(code,value)=>new Response(JSON.stringify(value),{status:code,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
-export function createHandler({config,service,adapterFactory,clock=Date.now}){
+export async function dispatchDueHotelNotifications(config,fetcher=fetch,clock=Date.now,timeout=ms=>AbortSignal.timeout(ms)){
+  if(config?.liveOnly!==true||config.dbUrl!=="https://daoohnbnnowmmcizgvrq.supabase.co")throw Error("NOTICE_PROJECT_SCOPE");
+  const headers={apikey:config.dbKey,"Content-Type":"application/json"};
+  if(config.dbKeyType==="legacy_jwt")headers.Authorization="Bearer "+config.dbKey;
+  const now=new Date(clock()).toISOString(),stale=new Date(clock()-600000).toISOString();
+  const due=encodeURIComponent(`(and(status.in.(pending,failed),next_attempt_at.lte.${now}),and(status.eq.processing,updated_at.lt.${stale}))`);
+  const query=config.dbUrl+"/rest/v1/admin_notification_jobs?select=id&category=eq.hotels&event=in.(hotel_stay_status_v1,hotel_request_decision,partner_accepted,deposit_paid)&or="+due+"&limit=1";
+  const jobs=await fetcher(query,{method:"GET",headers,redirect:"error",signal:timeout(5000)});
+  if(!jobs.ok)throw Error("NOTICE_QUEUE_READ");
+  const rows=await jobs.json();
+  if(!Array.isArray(rows)||rows.length>1)throw Error("NOTICE_QUEUE_RECEIPT");
+  if(!rows.length)return "idle";
+  // Read only the existing server-side worker credential; never return it or log it.
+  const settings=await fetcher(config.dbUrl+"/rest/v1/shop_settings?select=admin_notify_secret&id=eq.1&limit=1",{method:"GET",headers,redirect:"error",signal:timeout(5000)});
+  if(!settings.ok)throw Error("NOTICE_SECRET_READ");
+  const values=await settings.json(),secret=values?.[0]?.admin_notify_secret;
+  if(!Array.isArray(values)||values.length!==1||typeof secret!=="string"||!secret.trim()||secret.length>1024||/[\r\n]/.test(secret))throw Error("NOTICE_SECRET_MISSING");
+  const result=await fetcher(config.dbUrl+"/functions/v1/process-admin-notifications?limit=10",{method:"POST",headers:{...headers,"x-admin-notify-worker-secret":secret.trim()},body:"{}",redirect:"error",signal:timeout(20000)});
+  if(!result.ok)throw Error("NOTICE_WORKER_HTTP");
+  const receipt=await result.json();
+  if(receipt?.ok!==true||Number(receipt.failed||0)>0)throw Error("NOTICE_WORKER_RETRY");
+  return "dispatched";
+}
+
+export function createHandler({config,service,adapterFactory,clock=Date.now,notificationDispatch=null}){
   return async req=>{
     const path=new URL(req.url).pathname.replace(/^\/functions\/v1\/hotels-v2-payment-worker-live(?=\/|$)/,'').replace(/^\/hotels-v2-payment-worker-live(?=\/|$)/,'');
     if(req.method!=='POST')return json(405,{ok:false,code:'METHOD'});
@@ -153,7 +177,12 @@ export function createHandler({config,service,adapterFactory,clock=Date.now}){
     if(config?.liveOnly!==true)return json(503,{ok:false,code:'DISABLED'});
     if(path==='/worker'){
       if(!equalToken(req.headers.get('x-hotels-worker-token'),config.workerToken))return json(401,{ok:false,code:'DENIED'});
-      try{const r=await runScheduledJob({service,stripe:adapterFactory(),config,clock});return json(200,{ok:true,...r});}catch(_){return json(503,{ok:false,code:'WORKER_RETRY'});}
+      let response;
+      try{const r=await runScheduledJob({service,stripe:adapterFactory(),config,clock});response=json(200,{ok:true,...r});}catch(_){response=json(503,{ok:false,code:'WORKER_RETRY'});}
+      // The authenticated minute worker drains due hotel notices even while Stripe is idle.
+      // Notification failures never replay or invalidate the payment mutation.
+      if(notificationDispatch)try{await notificationDispatch();}catch(_){console.warn('HOTELS_NOTICE_DISPATCH_RETRY');}
+      return response;
     }
     const signature=req.headers.get('stripe-signature');if(!signature||signature.length>4096)return json(400,{ok:false,code:'SIGNATURE'});
     let raw,stripe;
