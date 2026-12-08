@@ -372,7 +372,7 @@
     let verifiedQuote=null,revision=0;
     let submitting=false;
     let finalized=false,receiptLookup=null;
-    function message(text) { feedback.textContent=String(text); }
+    function message(text,quoteReady=false) { feedback.textContent=String(text); if(quoteReady)feedback.dataset.quoteReady='true';else delete feedback.dataset.quoteReady; }
     function validReceipt(value,id){
       return validLookupReceipt(value,id);
     }
@@ -445,7 +445,7 @@
         return;
       }
       message(prefix||ux.checking);
-      timer=root.setTimeout(()=>{timer=null;void preview(request,seq,prefix);},280);
+      timer=root.setTimeout(()=>{timer=null;void preview(request,seq,prefix);},request.coupon_code?220:100);
     }
     async function preview(request,previewRevision,prefix){
       if(submitting||finalized||revision!==previewRevision)return;
@@ -467,7 +467,7 @@
         balanceEl.textContent=ux.partnerBalance+': '+money(quote.gross-fee);
         section.querySelector('[data-request-available]').textContent=ux.available+' · '+ux.nights+': '+nights;
         summary.hidden=false;
-        message((prefix?prefix+' ':'')+copy.price+': '+money(quote.gross));
+        message((prefix?prefix+' ':'')+copy.price+': '+money(quote.gross),!prefix);
         verifiedQuote=fingerprint;verified=JSON.stringify(request);submitButton.disabled=false;
       } catch(error){
         if(revision!==previewRevision||submitting||finalized)return;

@@ -29,3 +29,18 @@
 .hotels-v2-request-only .ce-request-recovery p { flex:1 0 100%; }
 .hotels-v2-request-only .ce-request-link { background:none!important; border:0!important; padding:0!important; box-shadow:none!important; color:var(--request-accent); text-decoration:underline; text-underline-offset:3px; cursor:pointer; font-size:.8rem; font-weight:600; text-align:start; }
 @media(max-width:380px){.hotels-v2-request-only .ce-request-fields input:not([type=checkbox]),.hotels-v2-request-only .ce-request-fields select{padding:.5rem;font-size:.8rem;}.hotels-v2-request-only .ce-request-code-grid{grid-template-columns:1fr;}}
+
+/* Keep the modern booking card stable during the initial RPC checks. */
+#bookingSection[data-booking-state]:not([data-booking-state="legacy"]) > .offer-booking-head,
+#bookingSection[data-booking-state]:not([data-booking-state="legacy"]) > #priceNote,
+#bookingSection[data-booking-state]:not([data-booking-state="legacy"]) > #bookForm {display:none!important;}
+#bookingSection .hotel-booking-load {padding:.6rem 0;color:#52637b;font-size:.88rem;min-height:1.5rem;margin:0;}
+#bookingSection .hotel-booking-load[hidden]{display:none!important;}
+#bookingSection[data-booking-state="loading"] .hotel-booking-load::before {content:'';display:inline-block;width:.8em;height:.8em;border:2px solid #dce5f3;border-top-color:#1559d6;border-radius:50%;margin-inline-end:.5em;animation:hotel-booking-spin .8s linear infinite;}
+@keyframes hotel-booking-spin {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#bookingSection .hotel-booking-load::before{animation:none}}
+#bookingSection[data-booking-state="request"] > [data-hotel-request-only-114497],
+#bookingSection[data-booking-state="paid"] > [data-hotel-paid-booking-v1] {padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;}
+#bookingSection > [data-hotel-request-lookup-114497],#bookingSection > [data-hotel-paid-lookup-v1] {padding:.7rem 0!important;margin:.6rem 0 0!important;border:0!important;border-top:1px solid #e1e8f2!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;font-size:.78rem;color:#52637b;}
+#bookingSection > [data-hotel-request-lookup-114497] summary,#bookingSection > [data-hotel-paid-lookup-v1] summary {cursor:pointer;}
+.hotels-v2-request-only [data-request-feedback][data-quote-ready="true"] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0;}

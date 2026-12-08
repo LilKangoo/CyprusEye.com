@@ -1332,6 +1332,11 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
 
     const request = page.locator('[data-request-form]');
     await expect(request).toBeVisible();
+    await expect(page.locator('#bookingSection')).toHaveAttribute('data-booking-state','request');
+    await expect(page.locator('[data-seven-arches-public-display]')).toHaveCount(0);
+    await expect(page.locator('#hotelBookingLoad')).toBeHidden();
+    await expect(page.locator('#bookingSection > .offer-booking-head')).toBeHidden();
+    await expect(request.locator('[data-request-preview]')).toHaveCount(0);
     await expect(page.locator('#bookForm')).toBeHidden();
     await request.locator('[name="arrival_date"]').fill('2027-04-10');
     await request.locator('[name="departure_date"]').fill('2027-04-13');
@@ -1340,30 +1345,26 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     const children = request.locator('[name="children"]');
     const feedback = request.locator('[data-request-feedback]');
     await room.selectOption(UPPER_ROOM);
-    await request.locator('[data-request-preview]').click();
-    await expect(feedback).toContainText('300.00');
+    await expect(request.locator('[data-request-total]')).toContainText('300.00');
 
     await adults.fill('5');
     await expect(room).toBeHidden();
-    await expect(feedback).toContainText(/both apartments/i);
-    await request.locator('[data-request-preview]').click();
-    await expect(feedback).toContainText('600.00');
+    await expect(request.locator('[data-request-bundle]')).toContainText(/both apartments/i);
+    await expect(request.locator('[data-request-total]')).toContainText('600.00');
     await adults.fill('8');
     await children.fill('1');
     await request.locator('[data-request-child-age]').fill('15');
-    await request.locator('[data-request-preview]').click();
     await expect(request.locator('[data-request-submit]')).toBeDisabled();
+    await expect(request.locator('[data-request-summary]')).toBeHidden();
     await children.fill('0');
-    await request.locator('[data-request-preview]').click();
-    await expect(feedback).toContainText('600.00');
+    await expect(request.locator('[data-request-total]')).toContainText('600.00');
 
     await adults.fill('2');
     await expect(room).toBeVisible();
     await room.selectOption(UPPER_ROOM);
     await request.locator('[name="name"]').fill('Ada Lovelace');
     await request.locator('[name="email"]').fill('ada@example.invalid');
-    await request.locator('[data-request-preview]').click();
-    await expect(feedback).toContainText('300.00');
+    await expect(request.locator('[data-request-total]')).toContainText('300.00');
     await request.evaluate((form) => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -1375,7 +1376,9 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     }));
     const options = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_get_request_options_114497');
     expect(options.map((call: any) => [call.params.p_request.adults, call.params.p_request.room_type_id]))
-      .toEqual([[2, UPPER_ROOM], [5, null], [8, null], [2, UPPER_ROOM]]);
+      .toEqual(expect.arrayContaining([[2, UPPER_ROOM], [5, null], [8, null]]));
+    expect(options.every((call: any) => call.params.p_request.adults + call.params.p_request.child_ages.length <= 8)).toBe(true);
+    expect(evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_request_context_114497')).toHaveLength(1);
     const issued = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_create_request_quote_114497');
     expect(issued).toHaveLength(1);
     expect(issued[0].params.p_request).toMatchObject({ room_type_id: UPPER_ROOM, adults: 2 });

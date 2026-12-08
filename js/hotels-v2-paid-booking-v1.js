@@ -164,7 +164,7 @@
     if(hotelId!==PILOT||!target||!client||!A)return null;
     const locale=A.language(lang),copy=UI[locale],base=A.COPY[locale],h=escapeHtml;
     // Gate OFF stops new writes, not access to earlier paid bookings.
-    try{if(!await capability(client)){let auto=false;try{auto=await autoCapability(client);}catch(_){}if(!auto){mountDisabledLookup(target,client,locale,base,copy);return null;}}}catch(_){return null;}
+    try{const [paid,auto]=await Promise.all([capability(client),autoCapability(client).catch(()=>false)]);if(!paid&&!auto){mountDisabledLookup(target,client,locale,base,copy);return null;}}catch(_){return null;}
     const section=document.createElement('section');section.className='offer-card offer-section';section.setAttribute('data-hotel-paid-booking-v1','');section.dir=locale==='he'?'rtl':'ltr';
     section.innerHTML='<h2>'+h(copy.title)+'</h2><p>'+h(copy.intro)+'</p><p data-paid-load role="status">'+h(copy.processing)+'</p>';target.appendChild(section);
     let context;
