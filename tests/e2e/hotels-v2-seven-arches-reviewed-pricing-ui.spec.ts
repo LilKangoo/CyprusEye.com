@@ -868,6 +868,8 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await expect(page.locator('.hotel-workspace-header__status')).toContainText('LIVE');
     await expect(page.locator('.hotel-pricing-safety-banner')).toContainText('Rooms V2 prices are authoritative');
     await expect(page.locator('.hotel-pricing-safety-banner')).not.toContainText('inert');
+    await expect(page.locator('#hotelPricingSchedules')).toContainText('Current linked Room prices');
+    await expect(page.locator('#hotelPricingActivityDetails')).not.toHaveAttribute('open', '');
     await expect(page.getByText('Reviewed live pricing could not be loaded.',{exact:false})).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).HotelsV2Workspace.state.pricingControl.pricing_schedules.map((s: any) => s.tiers.length))).toEqual([27, 27]);
     const calls = await page.evaluate(() => (window as any).__reviewedAdmin.rpcCalls.map((c: any) => c.name));
@@ -876,6 +878,38 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     expect(calls.filter((name: string) => name === 'hotel_v2_admin_get_seven_arches_reviewed_pricing')).toHaveLength(0);
     expect(calls.filter((name: string) => /preview|apply|submit/.test(name))).toEqual([]);
     expect(await page.evaluate(() => (window as any).__reviewedAdmin.genericCalls)).toBe(0);
+  });
+
+  test('published Admin history renders actual records and refreshes the secure contract without writes', async ({ page }) => {
+    await installAdminHarness(page, true, true);
+    await page.addScriptTag({ path: path.join(process.cwd(), 'js/hotels-v2-workspace-help.js') });
+    await page.evaluate(async (hotelId) => {
+      const root = window as any;
+      const store = root.__reviewedAdmin;
+      const old = root.getSupabase;
+      root.getSupabase = () => ({rpc:async(name:string,args:any)=>{
+        if(name!=='hotel_v2_admin_get_bookings_payments_v1') return old().rpc(name,args);
+        store.rpcCalls.push({name,payload:args});
+        return {error:null,data:{
+          contract_version:'hotels_v2_workspace_bookings_payments_presentation_v1',scope:'admin',hotel_id:hotelId,generated_at:'2026-12-08T23:42:12.000Z',
+          capabilities:{bookings_visible:true,payments_visible:true,full_booking_management:true,full_payment_management:true},
+          summary:{total_bookings:1,upcoming_bookings:0,current_recent_bookings:0},
+          bookings:[{booking_id:'11111111-1111-4111-8111-111111111111',reference:'BOOKING-1',status:'confirmed',arrival_date:'2026-01-01',departure_date:'2026-01-03',guest_count:2,allocation:[],customer_total:200,currency:'EUR',payment:{state:'recorded_online_payment',paid:30,remaining:null,cypruseye_commission:null,partner_net:null,currency:'EUR'}}],
+        }};
+      }});
+      root.HotelsV2WorkspaceRepository.getBookingsPaymentsPresentation=store.realRepository.getBookingsPaymentsPresentation;
+      await root.HotelsV2Workspace.openWorkspace(hotelId,{tab:'bookings'});
+    }, HOTEL);
+    await expect(page.locator('.hotel-workspace-booking-card')).toHaveCount(1);
+    await expect(page.locator('.hotel-workspace-booking-card')).toContainText('BOOKING-1');
+    await page.locator('[data-hotel-workspace-tab="payments"]').click();
+    await expect(page.locator('.hotel-workspace-booking-card')).toContainText('Recorded online amount');
+    await expect(page.locator('.hotel-workspace-booking-card')).toContainText('30.00');
+    await page.locator('[data-refresh-published-history]').click();
+    await expect(page.locator('[data-refresh-published-history]')).toBeEnabled();
+    const calls = await page.evaluate(()=> (window as any).__reviewedAdmin.rpcCalls.map((c:any)=>c.name));
+    expect(calls.filter((name:string)=>name==='hotel_v2_admin_get_bookings_payments_v1')).toHaveLength(2);
+    expect(calls.filter((name:string)=>/apply|submit/.test(name))).toEqual([]);
   });
 
   test('114415 real repository/parser retains independent topology and immutable activation before any Preview', async ({ page }) => {
