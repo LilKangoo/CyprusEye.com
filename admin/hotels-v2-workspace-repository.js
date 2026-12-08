@@ -402,7 +402,7 @@
     const reasons=['customer_request','property_request','operational_issue'];
     if(!row || row.contract_version!=='hotel_cancel_v1' || row.hotel_id!=='9b6d99a0-923a-4fbc-be54-c066e856e6ca' || typeof reference!=='string' || !uuid.test(reference) || typeof row.order_id!=='string' || !uuid.test(row.order_id) || typeof row.booking_id!=='string' || !uuid.test(row.booking_id) || ![row.order_id,row.booking_id].includes(reference)
       || !['A','B','C'].includes(row.mode) || !['request_pending','payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','declined','cancelled'].includes(row.status)
-      || !iso(row.arrival_date) || !iso(row.departure_date) || row.departure_date<=row.arrival_date || row.currency!=='EUR' || !money(row.gross) || !money(row.original_online_due) || row.original_online_due>row.gross || (row.mode==='A' && row.original_online_due!==0)
+      || !iso(row.arrival_date) || !iso(row.departure_date) || row.departure_date<=row.arrival_date || row.currency!=='EUR' || !money(row.gross) || !money(row.original_online_due) || row.original_online_due>row.gross
       || typeof row.can_cancel!=='boolean' || !Array.isArray(row.blockers) || row.blockers.some(x=>!allowed.includes(x)) || new Set(row.blockers).size!==row.blockers.length
       || !Number.isSafeInteger(row.allocations) || row.allocations<0 || !Number.isSafeInteger(row.room_nights) || row.room_nights<0 || row.finance_status!=='review_required' || row.contact_status!=='review_required') throw Error('Invalid cancellation response');
     if(row.status==='cancelled'){

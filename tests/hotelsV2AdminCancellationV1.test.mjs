@@ -18,6 +18,13 @@ test('review validates reference, property, mode and financial state, discards p
  for(const change of [{hotel_id:foreign},{mode:'D'},{status:'pending'},{gross:1.123},{original_online_due:401},{finance_status:'refunded'},{contact_status:'sent'},{arrival_date:'2027-02-31'},{can_cancel:true,blockers:['gate_off']},{fingerprint:null},{room_nights:0},{allocations:0},{status:'payment_pending'}])assert.throws(()=>ctx.validateCancellationV1({...row,...change},order));
  assert.throws(()=>ctx.validateCancellationV1(row,foreign));
 });
+test('paid Mode A cancellation preserves the actual platform reservation fee',()=>{
+ const fee={...row,mode:'A',original_online_due:20};
+ assert.equal(ctx.validateCancellationV1(fee,order).original_online_due,20);
+ assert.equal(ctx.validateCancellationV1({...receipt,mode:'A',original_online_due:20},order).original_online_due,20);
+ assert.equal(ctx.validateCancellationV1({...fee,original_online_due:0},order).original_online_due,0);
+ assert.throws(()=>ctx.validateCancellationV1({...fee,original_online_due:401},order));
+});
 test('disabled and blocked reviews remain read-only; cancelled receipt does not imply refund',()=>{
  assert.equal(ctx.validateCancellationV1({...row,can_cancel:false,blockers:['gate_off']},order).can_cancel,false);
  assert.equal(ctx.validateCancellationV1(receipt,order).status,'cancelled');

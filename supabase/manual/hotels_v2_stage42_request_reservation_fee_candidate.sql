@@ -26,6 +26,7 @@ DO $pre$ BEGIN
  OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='hotels_stay_notice_v1_private.enqueue_status()'::regprocedure) IS DISTINCT FROM '55a8b6760420348e3aa4f32169635b60e19a144b2300c701a1cdb6b5dcbf4400'
  OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='public.hotel_v2_service_claim_stay_notice_v1(uuid)'::regprocedure) IS DISTINCT FROM '0c842295a9d2726e3f1dba3b2c2cf83a698c1de86fa4ee09981058cdf98d0f39'
  OR (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='hotels_stay_notice_v1_private.delivery'::regclass AND conname='delivery_decision_check' AND convalidated) IS DISTINCT FROM $check$CHECK ((decision = ANY (ARRAY['confirmed'::text, 'cancelled'::text])))$check$
+ OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='hotels_cancel_v1_private.snapshot(uuid)'::regprocedure) IS DISTINCT FROM '1bc3cda6f690b8002ffc168707b7cc7649767862a5512d10e21906db25fc682a'
  THEN RAISE EXCEPTION 'stage42_fee_predecessor'; END IF;
 END $pre$;
 ALTER TABLE hotels_stay_notice_v1_private.delivery DROP CONSTRAINT delivery_decision_check,
@@ -648,6 +649,88 @@ BEGIN
  || CASE WHEN d.decision='payment_required' THEN jsonb_build_object('checkout_url',o.checkout_url,'payment_amount_minor',v_amount,'payment_expires_at',v_expiry)
  WHEN o.mode='A' AND d.decision='confirmed' THEN jsonb_build_object('mode_a_fee_confirmed',true)
  ELSE '{}'::jsonb END;
+END $function$;
+
+CREATE OR REPLACE FUNCTION hotels_cancel_v1_private.snapshot(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE o hotels_public_booking_114494_private.orders%rowtype;
+ q hotels_public_booking_114494_private.quotes%rowtype; b public.hotel_bookings%rowtype;
+ r hotels_cancel_v1_private.receipts%rowtype; a jsonb; alloc jsonb; nights jsonb; fulf jsonb; jobs jsonb;
+ enabled boolean; blockers text[]:=ARRAY[]::text[]; expected_nights integer; fingerprint text; mail_state text; auto_b boolean; fee_a boolean;
+BEGIN
+ SELECT * INTO STRICT o FROM hotels_public_booking_114494_private.orders WHERE id=p_id;
+ SELECT * INTO STRICT q FROM hotels_public_booking_114494_private.quotes WHERE id=p_id;
+ SELECT * INTO STRICT b FROM public.hotel_bookings WHERE id=o.booking_id;
+ a:=q.authority;
+ fee_a:=o.mode='A' AND hotels_stage42_request_fee_private.managed(o.id);
+ auto_b:=o.mode='B' AND EXISTS(SELECT 1 FROM hotels_stage42_auto_private.quotes x WHERE x.quote_id=o.id);
+ SELECT g.enabled INTO STRICT enabled FROM hotels_cancel_v1_private.gate g WHERE singleton;
+ SELECT * INTO r FROM hotels_cancel_v1_private.receipts WHERE order_id=o.id;
+ IF FOUND THEN
+  IF o.status<>'cancelled' OR b.status IS DISTINCT FROM 'cancelled' THEN RAISE EXCEPTION 'hotel_cancel_v1_receipt_drift'; END IF;
+  RETURN jsonb_build_object('contract_version','hotel_cancel_v1','hotel_id',b.hotel_id,'order_id',o.id,'booking_id',b.id,'mode',o.mode,'status','cancelled',
+   'arrival_date',b.arrival_date,'departure_date',b.departure_date,'gross',(a->>'gross')::numeric,'original_online_due',CASE WHEN auto_b THEN 0 WHEN fee_a THEN (a->>'commission')::numeric ELSE (a->>'due_now')::numeric END,
+   'currency','EUR','can_cancel',false,'fingerprint',NULL,'blockers','[]'::jsonb,'allocations',r.released_allocations,'room_nights',r.released_nights,
+   'reason',r.reason,'finance_status',r.finance_status,'contact_status',r.contact_status,'cancelled_at',r.cancelled_at);
+ END IF;
+ IF NOT enabled THEN blockers:=array_append(blockers,'gate_off'); END IF;
+ IF hotels_public_booking_114494_private.public_booking_state() IS DISTINCT FROM false THEN blockers:=array_append(blockers,'global_booking_on'); END IF;
+ IF o.status IS DISTINCT FROM 'confirmed' OR b.status IS DISTINCT FROM 'confirmed' THEN blockers:=array_append(blockers,'not_confirmed'); END IF;
+ IF b.arrival_date<=(clock_timestamp() AT TIME ZONE 'Asia/Nicosia')::date THEN blockers:=array_append(blockers,'not_future'); END IF;
+ IF b.arrival_date IS DISTINCT FROM (a->>'arrival_date')::date OR b.departure_date IS DISTINCT FROM (a->>'departure_date')::date
+ OR b.pricing_quote_fingerprint IS DISTINCT FROM hotels_public_booking_114494_private.digest(a)
+ OR b.total_price IS DISTINCT FROM (a->>'gross')::numeric OR a->>'currency' IS DISTINCT FROM 'EUR' THEN blockers:=array_append(blockers,'quote_mismatch'); END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'room',x.room_type_id,'rate',x.room_rate_id,'plan',x.rate_plan_id,'units',x.units_required,'version',x.version,'booking_updated_at',x.booking_updated_at) ORDER BY x.id),'[]'::jsonb)
+ INTO alloc FROM public.hotel_booking_room_allocations x WHERE x.booking_id=b.id AND x.status='active';
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'allocation',c.booking_allocation_id,'room',c.room_type_id,'day',c.stay_date,'units',c.units,'version',c.version) ORDER BY c.id),'[]'::jsonb)
+ INTO nights FROM public.hotel_inventory_commitments c JOIN public.hotel_booking_room_allocations x ON x.id=c.booking_allocation_id WHERE x.booking_id=b.id AND c.status='active';
+ expected_nights:=(b.departure_date-b.arrival_date)*jsonb_array_length(a->'allocation');
+ IF jsonb_array_length(alloc)<>jsonb_array_length(a->'allocation') OR jsonb_array_length(alloc) NOT BETWEEN 1 AND 2
+ OR jsonb_array_length(nights)<>expected_nights OR EXISTS(
+ SELECT 1 FROM jsonb_array_elements(a->'allocation') z WHERE NOT EXISTS(SELECT 1 FROM public.hotel_booking_room_allocations x
+ WHERE x.booking_id=b.id AND x.hotel_id=b.hotel_id AND x.status='active' AND x.room_type_id=(z->>'room_type_id')::uuid
+ AND x.room_rate_id=(z->>'room_rate_id')::uuid AND x.rate_plan_id=(z->>'rate_plan_id')::uuid AND x.units_required=1
+ AND cardinality(x.unit_ids)=0 AND x.units_required=(z->>'units')::integer
+ AND x.allocated_guest_counts=ARRAY[(z->>'allocated_guests')::smallint] AND x.pricing_guest_counts=ARRAY[(z->>'pricing_guests')::smallint]
+ AND x.booking_updated_at=b.updated_at
+ AND NOT EXISTS(SELECT 1 FROM generate_series(b.arrival_date,b.departure_date-1,interval '1 day') day
+ WHERE NOT EXISTS(SELECT 1 FROM public.hotel_inventory_commitments c WHERE c.booking_allocation_id=x.id AND c.hotel_id=b.hotel_id AND c.room_type_id=x.room_type_id
+ AND c.stay_date=day::date AND c.status='active' AND c.units=1 AND c.unit_id IS NULL AND c.hold_id IS NULL))))
+ OR EXISTS(SELECT 1 FROM public.hotel_inventory_commitments c JOIN public.hotel_booking_room_allocations x ON x.id=c.booking_allocation_id
+ WHERE x.booking_id=b.id AND c.status='active' AND x.status<>'active') THEN blockers:=array_append(blockers,'allocation_mismatch'); END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',f.id,'status',f.status,'updated_at',f.updated_at,'partner',f.partner_id,'resource',f.resource_id) ORDER BY f.id),'[]'::jsonb)
+ INTO fulf FROM public.partner_service_fulfillments f WHERE f.resource_type='hotels' AND f.booking_id=b.id;
+ IF jsonb_array_length(fulf)<>1 OR fulf#>>'{0,resource}' IS DISTINCT FROM b.hotel_id::text OR fulf#>>'{0,partner}' IS DISTINCT FROM a->>'partner_id'
+ OR coalesce(fulf#>>'{0,status}','') NOT IN('pending_acceptance','awaiting_payment','accepted') THEN blockers:=array_append(blockers,'fulfillment_mismatch'); END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',j.id,'kind',j.kind,'status',j.status,'attempts',j.attempts) ORDER BY j.id),'[]'::jsonb)
+ INTO jobs FROM hotels_public_booking_114494_private.payment_jobs j WHERE j.order_id=o.id;
+ IF o.mode='A' AND NOT fee_a THEN
+  SELECT d.state INTO mail_state FROM hotels_public_booking_114497_private.decision_delivery d WHERE d.order_id=o.id AND d.decision='confirmed';
+  IF mail_state IS DISTINCT FROM 'sent' THEN blockers:=array_append(blockers,'confirmation_mail_unresolved'); END IF;
+  IF o.paid_at IS NOT NULL OR o.session_id IS NOT NULL OR o.payment_id IS NOT NULL OR o.hold_id IS NOT NULL OR jsonb_array_length(jobs)<>0 THEN blockers:=array_append(blockers,'payment_mismatch'); END IF;
+ ELSIF auto_b THEN
+  IF o.paid_at IS NOT NULL OR o.session_id IS NOT NULL OR o.payment_id IS NOT NULL OR o.hold_id IS NOT NULL
+  OR o.account_id IS NOT NULL OR o.transfer_id IS NOT NULL OR o.checkout_url IS NOT NULL OR jsonb_array_length(jobs)<>0
+  THEN blockers:=array_append(blockers,'payment_mismatch'); END IF;
+ ELSE
+  IF o.paid_at IS NULL OR o.session_id IS NULL OR o.payment_id IS NULL OR o.hold_id IS NULL OR (o.mode='C' AND o.transfer_id IS NULL) OR (o.mode='B' AND o.transfer_id IS NOT NULL)
+  OR (fee_a AND (o.account_id IS NOT NULL OR o.transfer_id IS NOT NULL OR fulf#>>'{0,status}' IS DISTINCT FROM 'accepted'))
+  OR NOT EXISTS(SELECT 1 FROM public.hotel_inventory_holds h WHERE h.id=o.hold_id AND h.status='consumed')
+  OR EXISTS(SELECT 1 FROM public.hotel_inventory_commitments c WHERE c.hold_id=o.hold_id AND c.status='active')
+  OR NOT EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.payment_jobs j WHERE j.order_id=o.id AND j.kind='checkout' AND j.status='succeeded' AND j.provider_id=o.session_id)
+  OR EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.payment_jobs j WHERE j.order_id=o.id AND (j.kind IN('refund','reversal') OR j.status<>'succeeded')) THEN blockers:=array_append(blockers,'payment_mismatch'); END IF;
+ END IF;
+ fingerprint:=hotels_public_booking_114494_private.digest(jsonb_build_object('order',o.id,'booking',b.id,'status',o.status,'booking_status',b.status,'updated',b.updated_at,
+ 'quote',hotels_public_booking_114494_private.digest(a),'paid_at',o.paid_at,'deposit_paid_at',b.deposit_paid_at,'deposit_amount',b.deposit_amount,'deposit_currency',b.deposit_currency,
+ 'alloc',alloc,'nights',nights,'fulfillment',fulf,'jobs',jobs,'mail',mail_state,'enabled',enabled,'blockers',blockers));
+ RETURN jsonb_build_object('contract_version','hotel_cancel_v1','hotel_id',b.hotel_id,'order_id',o.id,'booking_id',b.id,'mode',o.mode,'status',o.status,
+ 'arrival_date',b.arrival_date,'departure_date',b.departure_date,'gross',(a->>'gross')::numeric,'original_online_due',CASE WHEN auto_b THEN 0 WHEN fee_a THEN (a->>'commission')::numeric ELSE (a->>'due_now')::numeric END,'currency','EUR',
+ 'can_cancel',cardinality(blockers)=0,'fingerprint',fingerprint,'blockers',to_jsonb(blockers),'allocations',jsonb_array_length(alloc),'room_nights',jsonb_array_length(nights),
+ 'finance_status','review_required','contact_status','review_required');
 END $function$;
 
 DO $post$ BEGIN
