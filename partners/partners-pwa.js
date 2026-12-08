@@ -1,4 +1,4 @@
-const PARTNERS_SW_URL = '/partners/sw.js?v=20261208_stage42_contact_privacy';
+const PARTNERS_SW_URL = '/partners/sw.js?v=20261208_stage42_contact_privacy_fee';
 
 let deferredPrompt = null;
 let notifyInstallUi = null;
