@@ -10,7 +10,7 @@ type TransportRejectCode =
   | "route_not_supported"
   | "other";
 
-const PARTNER_FULFILLMENT_ACTION_VERSION = "2026-12-05-hotels-v2-scoped-decision";
+const PARTNER_FULFILLMENT_ACTION_VERSION = "2026-12-08-hotels-v2-native-decision-bridge";
 
 type PartnerFulfillmentActionRequest = {
   fulfillment_id?: string;
@@ -1533,6 +1533,30 @@ async function legacyHotelRequestActionAllowed(supabase: any, category: string, 
       && typeof data.managed==="boolean" && data.allowed===true;
   }catch(_){return false;}
 }
+async function nativeHotelRequestDecision(service: any,user: any,fulfillmentId: string,bookingId: string,partnerId: string,action: string,reason: string) {
+  if (!["accept","reject"].includes(action)) return null;
+  if (action==="reject" && (typeof reason!=="string" || reason.length<3 || reason.length>500)) return null;
+  const guard=await service.rpc("hotel_v2_service_legacy_request_access_114497",{p_fulfillment_id:fulfillmentId,p_action:action});
+  const g=guard.data;
+  if(guard.error||g?.contract_version!=="hotels_v2_legacy_request_access_114497_v1"||g.fulfillment_id!==fulfillmentId||g.action!==action||g.managed!==true||g.allowed!==false) return null;
+  const inbox=await user.rpc("hotel_v2_partner_pending_requests_114497",{p_partner_id:partnerId});
+  const d=inbox.data;
+  if(inbox.error||d?.contract_version!=="hotels_v2_partner_pending_requests_114497_v1"||d.hotel_id!=="9b6d99a0-923a-4fbc-be54-c066e856e6ca"||d.partner_id!==partnerId||!Array.isArray(d.requests)||d.requests.length>100) return null;
+  const matches=d.requests.filter((r: any)=>r?.booking_id===bookingId&&r.status==="request_pending");
+  if(matches.length!==1||!(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/).test(matches[0].order_id)) return null;
+  const orderId=matches[0].order_id;
+  const args={p_order_id:orderId,p_partner_id:partnerId,...(action==="reject"?{p_reason:reason}:{})};
+  // This is the caller's authenticated client, never the service-role client.
+  // One mutation only; an ambiguous response is reconciled by refresh.
+  const result=await user.rpc(action==="accept"?"hotel_v2_partner_accept_request_114497":"hotel_v2_partner_decline_request_114497",args);
+  const receipt=result.data;
+  if(result.error||receipt?.order_id!==orderId||receipt.mode!=="A"||receipt.checkout_url!=null) return null;
+  if(action==="reject") return receipt.status==="declined"&&receipt.payment_required===false?{status:"declined"}:null;
+  if(receipt.status==="payment_pending"&&receipt.payment_required===true) return {status:"awaiting_payment"};
+  if(receipt.status==="confirmed"&&typeof receipt.payment_required==="boolean") return {status:"confirmed"};
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: buildCorsHeaders(req) });
@@ -1696,6 +1720,19 @@ serve(async (req) => {
   }
 
   if (!(await legacyHotelRequestActionAllowed(supabase,serviceCategory,String(fulfillment.resource_id||""),fulfillmentId,action))) {
+    // Old cached Partner Portal clients can reach the same native lifecycle.
+    // The historical mutation path remains blocked, even on a failed native receipt.
+    if (serviceCategory==="hotels" && fulfillment.resource_id==="9b6d99a0-923a-4fbc-be54-c066e856e6ca"
+      && fulfillmentStatus==="pending_acceptance" && (action==="accept"||action==="reject")) {
+      try {
+        const anonKey=(Deno.env.get("SUPABASE_ANON_KEY")||"").trim();
+        if (anonKey) {
+          const userClient=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+          const native=await nativeHotelRequestDecision(supabase,userClient,fulfillmentId,bookingId,partnerId,action,typeof body.reason==="string"?body.reason.trim():"");
+          if(native) return new Response(JSON.stringify({ok:true,data:{...native,booking_id:bookingId,fulfillment_id:fulfillmentId}}),{status:200,headers:{...buildCorsHeaders(req),"Content-Type":"application/json"}});
+        }
+      } catch (_) { /* No legacy retry or mutation fallback. */ }
+    }
     return new Response(JSON.stringify({ok:false,code:"hotels_114497_use_native_request_decision",error:"Use the Hotel V2 request workspace for this booking."}),{
       status:409,headers:{...buildCorsHeaders(req),"Content-Type":"application/json"}
     });

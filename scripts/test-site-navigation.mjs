@@ -197,7 +197,20 @@ test("Public page content outside navigation retains its original main markup", 
     const section = (s) => s.match(/<main\b[\s\S]*?<\/main>/)?.[0];
     // The approved rental filters are the only later addition inside car.html main.
     const rentalFilters = '\n              <fieldset class="vehicle-kind-filter" id="rentalVehicleKinds"></fieldset>\n              <div class="auto-checkbox"><input type="checkbox" id="rentalNorth"><label for="rentalNorth" data-rental-north-label>Jadę na północ Cypru</label></div>';
-    const currentSection = file === "car.html" ? section(current)?.replace(rentalFilters, "") : section(current);
+    let currentSection = file === "car.html" ? section(current)?.replace(rentalFilters, "") : section(current);
+    if (file === "hotel.html") {
+      // Stage 42: keep the booking form hidden until the authoritative gate resolves.
+      // Permit only these three deliberate markup changes, not arbitrary hotel content.
+      const hotelGateMarkup = [
+        ['id="bookingSection" data-booking-state="loading"', 'id="bookingSection"'],
+        ['            <p id="hotelBookingLoad" class="hotel-booking-load" role="status" aria-live="polite">Sprawdzamy rezerwację…</p>\n', ''],
+        ['<form id="bookForm" class="offer-form" hidden>', '<form id="bookForm" class="offer-form">'],
+      ];
+      for (const [approved, original] of hotelGateMarkup) {
+        assert.equal(currentSection.split(approved).length - 1, 1, `${file}: ${approved}`);
+        currentSection = currentSection.replace(approved, original);
+      }
+    }
     assert.equal(currentSection, section(old), file);
   }
 });

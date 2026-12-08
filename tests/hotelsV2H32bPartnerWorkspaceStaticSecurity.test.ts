@@ -54,7 +54,7 @@ describe('Hotels V2 H3.2B independent Partner workspace static security', () => 
 
   test('pins the approved pilot-scoped fulfillment guard and keeps the Partner UI out of the legacy mutation path', () => {
     expect(sha256('supabase/functions/partner-fulfillment-action/index.ts'))
-      .toBe('ed427b1d774962badb82382ec23554ea84f9c8b20bed65dc8c80f4518a4745b5');
+      .toBe('cb7e0ee5b8f3fe6512a39d5408ce794fe495c9797e815cc3494e93d95dd7faaf');
     expect(workspace).not.toContain('partner-fulfillment-action');
     expect(core).toContain("'process_bookings'");
     expect(core).toContain("'view_payment_status'");

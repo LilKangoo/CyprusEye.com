@@ -307,3 +307,72 @@ test('native release runner is syntactically valid and requires an explicit isol
   'catalog_epoch_is_exact_114493','require_safety','DROP DATABASE hotels114497_rehearsal',
   'SIGNED_JWT_POSTGREST_AND_MAIL_TRANSPORT=NOT_TESTED']) assert.ok(text.includes(guard),guard);
 });
+
+
+test('Reservations route scoped Mode A decisions through native workspace, never legacy fallback', async()=>{
+  const source=readFileSync('js/partners.js','utf8');
+  const begin=source.indexOf('  const pendingNativeHotelDecisions = new Set();');
+  const end=source.indexOf('  async function dispatchTripDateOptionsToCustomer(',begin);
+  assert.ok(begin>=0&&end>begin);
+  const partnerId='11111111-1111-4111-8111-111111111111';
+  const bookingId='22222222-2222-4222-8222-222222222222';
+  const orderId='33333333-3333-4333-8333-333333333333';
+  const calls=[];
+  const row={id:'f',__source:'service',resource_type:'hotels',resource_id:HOTEL,partner_id:partnerId,
+    booking_id:bookingId,status:'pending_acceptance',details:{booking_details:{contract:'114494',mode:'A'}}};
+  let mismatch=false,fail=false;
+  const repo={
+    getWorkspace:async(p,h)=>{assert.equal(p,partnerId);assert.equal(h,HOTEL);calls.push('workspace');},
+    listPendingRequests114497:async()=>{calls.push('inbox');return mismatch?[]:[{booking_id:bookingId,order_id:orderId}];},
+    acceptRequest114497:async(p,h,id)=>{assert.equal(p,partnerId);assert.equal(h,HOTEL);assert.equal(id,orderId);calls.push('accept');if(fail)throw Error('uncertain');return {status:'payment_pending'};},
+    declineRequest114497:async(p,h,id,reason)=>{assert.equal(p,partnerId);assert.equal(h,HOTEL);assert.equal(id,orderId);assert.equal(reason,'Not available');calls.push('reject');return {status:'declined'};}
+  };
+  const ctx={state:{selectedPartnerId:partnerId,fulfillments:[row]},window:{HotelsV2PartnerWorkspaceRepository:repo},
+    callFulfillmentAction:async()=>{calls.push('legacy');return {ok:true};},
+    refreshFulfillments:async()=>{calls.push('refresh');}};
+  vm.runInNewContext(source.slice(begin,end)+'\nthis.route=callServiceFulfillmentAction;',ctx);
+  const res=await ctx.route('f','accept');
+  assert.equal(res.data.status,'awaiting_payment');
+  assert.deepEqual(calls.splice(0),['workspace','inbox','accept']);
+  await ctx.route('f','reject','Not available');
+  assert.deepEqual(calls.splice(0),['workspace','inbox','reject']);
+  await assert.rejects(ctx.route('f','reject',''));
+  assert.equal(calls.length,0);
+  mismatch=true;
+  await assert.rejects(ctx.route('f','accept'));
+  assert.deepEqual(calls.splice(0),['workspace','inbox','refresh']);
+  mismatch=false;fail=true;
+  await assert.rejects(ctx.route('f','accept'));
+  assert.deepEqual(calls.splice(0),['workspace','inbox','accept','refresh']);
+  row.resource_type='cars';
+  await ctx.route('f','accept');
+  assert.deepEqual(calls,['legacy']);
+  testSyntax('js/partners.js');
+});
+
+test('native reservation UI displays pending progress before RPC and blocks duplicate or opposite decisions until refresh',async()=>{
+ const src=readFileSync('js/partners.js','utf8');
+ const start=src.indexOf('  const hotelDecisionUi = new Map();');
+ const end=src.indexOf('  function isNativeModeAHotelRequest(',start);
+ assert.ok(start>=0&&end>start);
+ let resolveDecision, resolveRefresh, calls=0, refreshes=0;
+ const row={id:'fixture',status:'pending_acceptance',contact_revealed_at:null};
+ const views=[];
+ const ctx={state:{selectedPartnerId:'partner',fulfillments:[row]},showToast:()=>{},
+   callServiceFulfillmentAction:()=>{calls++;return new Promise(resolve=>{resolveDecision=resolve;});},
+   refreshFulfillments:()=>{refreshes++;return new Promise(resolve=>{resolveRefresh=resolve;});},
+   refreshOrdersPanelViews:()=>{views.push(ctx.progress());}};
+ vm.runInNewContext(src.slice(start,end)+'\nthis.run=runNativeHotelDecisionUi;this.progress=()=>hotelDecisionUi.has("fixture")?hotelDecisionProgressHtml(hotelDecisionUi.get("fixture")):"";',ctx);
+ const pending=ctx.run(row,'accept','');
+ assert.match(views[0],/Accepting…/);
+ assert.match(views[0],/aria-busy="true"/);
+ await ctx.run(row,'accept','');await ctx.run(row,'reject','Unavailable');
+ assert.equal(calls,1);
+ resolveDecision({ok:true,data:{status:'awaiting_payment'}});
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(row.status,'awaiting_payment');assert.equal(row.contact_revealed_at,null);
+ assert.equal(refreshes,1);assert.match(ctx.progress(),/Accepting/);
+ resolveRefresh();await pending;
+ assert.equal(ctx.progress(),'');assert.equal(views.at(-1),'');
+ assert.match(src,/isNativeModeAHotelRequest\(fulfillment\) && fulfillment.status === 'awaiting_payment'/);
+});

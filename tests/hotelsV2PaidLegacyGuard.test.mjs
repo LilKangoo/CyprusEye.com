@@ -26,3 +26,26 @@ test('paid managed bookings cannot use accept, reject, mark-paid or deposit path
 test('missing or malformed or cross-fulfillment response fails closed',async()=>{for(const data of [null,{...good(),fulfillment_id:OTHER},{...good(),action:'reject'},{...good(),allowed:'true'},{...good(),managed:null},{...good(),contract_version:'wrong'},{...good(),allowed:false}])assert.equal(await invoke({data}),false);assert.equal(await invoke({error:{code:'PGRST202'}}),false);assert.equal(await ctx.legacyHotelPaidActionAllowed({rpc:async()=>{throw Error('timeout');}},'hotels',PILOT,ID,'accept'),false);});
 test('Cars, Trips, Transport, Shop and other hotels never call the paid guard RPC',async()=>{let calls=0;const sb={rpc:async()=>{calls++;throw Error('unexpected');}};for(const cat of ['cars','trips','transport','shop',''])for(const action of actions)assert.equal(await ctx.legacyHotelPaidActionAllowed(sb,cat,PILOT,ID,action),true);assert.equal(await ctx.legacyHotelPaidActionAllowed(sb,'hotels',OTHER,ID,'reject'),true);assert.equal(calls,0);});
 test('unknown pilot action is blocked before RPC',async()=>{let calls=0;assert.equal(await ctx.legacyHotelPaidActionAllowed({rpc:async()=>{calls++;}},'hotels',PILOT,ID,'delete'),false);assert.equal(calls,0);});
+
+
+test('cached hotel portal decisions route only exact managed Mode A requests through the user RPC',async()=>{
+ const native=sf.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='nativeHotelRequestDecision');
+ assert.ok(native);
+ vm.runInContext(ts.transpileModule(native.getText(sf),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
+ const booking=OTHER,partner='55555555-5555-4555-8555-555555555555',order='66666666-6666-4666-8666-666666666666';
+ let action='accept',managed=true,matched=true,mutations=0,ambiguous=false;
+ const service={rpc:async(name,args)=>{assert.equal(name,'hotel_v2_service_legacy_request_access_114497');assert.equal(args.p_fulfillment_id,ID);return {data:{contract_version:'hotels_v2_legacy_request_access_114497_v1',fulfillment_id:ID,action,managed,allowed:false}};}};
+ const user={rpc:async(name,args)=>{
+  if(name==='hotel_v2_partner_pending_requests_114497')return {data:{contract_version:'hotels_v2_partner_pending_requests_114497_v1',hotel_id:PILOT,partner_id:partner,requests:matched?[{booking_id:booking,order_id:order,status:'request_pending'}]:[]}};
+  assert.equal(args.p_order_id,order);assert.equal(args.p_partner_id,partner);mutations++;
+  if(ambiguous)throw Error('network');
+  return {data:{order_id:order,mode:'A',status:action==='accept'?'payment_pending':'declined',payment_required:action==='accept'}};
+ }};
+ const run=(a=action,r='Unavailable')=>ctx.nativeHotelRequestDecision(service,user,ID,booking,partner,a,r);
+ assert.equal((await run()).status,'awaiting_payment');assert.equal(mutations,1);
+ managed=false;assert.equal(await run(),null);managed=true;
+ matched=false;assert.equal(await run(),null);matched=true;
+ assert.equal(await run('mark_paid'),null);assert.equal(mutations,1);
+ action='reject';assert.equal(await run('reject',''),null);assert.equal((await run()).status,'declined');assert.equal(mutations,2);
+ action='accept';ambiguous=true;await assert.rejects(run());assert.equal(mutations,3);
+});

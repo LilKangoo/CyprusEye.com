@@ -34,7 +34,7 @@ describe('Car Rental Multi-City Stage 2D static safety guards', () => {
       // Car source pinned to unchanged main 5cf9267; shared Edge pin includes the reviewed, pilot-only Hotels guard.
       'js/car-reservation.js': '2dc70df6f7b60bb1cdc2967f2bd40d1b892fc2a2caee9ef3fb159fbc4bf4edb4',
       'js/car-rental-flow.js': '64a461171c4496ce53ced64146623ec15025e8784645e4e1f572e817db546f16',
-      'supabase/functions/partner-fulfillment-action/index.ts': 'ed427b1d774962badb82382ec23554ea84f9c8b20bed65dc8c80f4518a4745b5',
+      'supabase/functions/partner-fulfillment-action/index.ts': 'cb7e0ee5b8f3fe6512a39d5408ce794fe495c9797e815cc3494e93d95dd7faaf',
       'supabase/migrations/103_car_coupon_quote_rpc_and_partner_snapshot.sql': 'a45d46f3b16ca42d3c750e320300a18530c25e8f7be8640ea2bf91faaac5627b',
       'supabase/migrations/104_partner_car_duration_days_consistency.sql': 'f1d33de2f078b99b42d5d5a78dd0806277f548107374338fa01828ff4f80c7db',
       'supabase/migrations/107_car_booking_status_paid_sync_from_deposit.sql': '397226a4c5066303b353adf7c5f14ec4d830f61d424121f17f40c1e224d2fcc9',
