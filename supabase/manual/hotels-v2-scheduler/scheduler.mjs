@@ -17,8 +17,10 @@ export async function tick(event,env,fetcher=fetch,now=Date.now){
   while(calls<3){
     const left=45000-(now()-start);
     if(left<1000)break;
+    // Cloudflare compatibility dates before 2026-12-22 reject redirect:error.
+    // Manual never follows a redirect; the HTTP 200 gate below rejects every 3xx.
     let r;
-    try{r=await fetcher(ENDPOINT,{method:'POST',redirect:'error',headers:{'x-hotels-worker-token':token,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(Math.min(14000,left))});}catch{fail('WORKER_UNREACHABLE');}
+    try{r=await fetcher(ENDPOINT,{method:'POST',redirect:'manual',headers:{'x-hotels-worker-token':token,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(Math.min(14000,left))});}catch{fail('WORKER_UNREACHABLE');}
     calls++;
     if(r.status!==200)fail('WORKER_HTTP_NONPASS');
     if(!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')||''))fail('WORKER_BAD_RECEIPT');
