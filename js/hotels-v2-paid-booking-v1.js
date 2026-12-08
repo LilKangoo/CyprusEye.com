@@ -8,7 +8,8 @@
   const RPC=Object.freeze({capability:'hotel_v2_public_paid_capability_v1',options:'hotel_v2_public_paid_options_v1',
     quoteA:'hotel_v2_public_create_request_quote_114497',beginA:'hotel_v2_public_begin_request_114497',
     quotePaid:'hotel_v2_public_create_paid_quote_v1',beginPaid:'hotel_v2_public_begin_paid_booking_v1',
-    status:'hotel_v2_public_booking_status_114494'});
+    quoteAuto:'hotel_v2_public_create_auto_quote_stage42',beginAuto:'hotel_v2_public_begin_auto_booking_stage42',
+    autoCapability:'hotel_v2_public_auto_capability_stage42',status:'hotel_v2_public_booking_status_114494'});
   const UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   const TOKEN=/^[a-f0-9]{64}$/;
   const isUuid=v=>typeof v==='string'&&UUID.test(v);
@@ -38,7 +39,7 @@
       ||q.adults+q.child_ages.length>8||!Array.isArray(q.allocation)||q.allocation.length!==((q.adults+q.child_ages.length)>4?2:1)||!Array.isArray(q.extras))throw Error('INVALID_QUOTE');
     const gross=minor(q.gross),now=minor(q.due_now),later=minor(q.due_to_partner);
     if(minor(q.base_total)+minor(q.extras_total)!==gross||later>gross||now>gross
-      ||(q.mode==='A'&&now!==0)||(q.mode==='B'&&(now<=0||now+later!==gross))||(q.mode==='C'&&(now<=0||now!==gross||later!==0)))throw Error('INVALID_PAYMENT_SPLIT');
+      ||(q.mode==='A'&&now!==0)||(q.mode==='B'&&(now+later!==gross))||(q.mode==='C'&&(now<=0||now!==gross||later!==0)))throw Error('INVALID_PAYMENT_SPLIT');
     const ids=new Set();let guests=0,base=0;
     for(const a of q.allocation){
       if(!exactKeys(a,'room_type_id,room_rate_id,rate_plan_id,units,allocated_guests,pricing_guests,room_version,rate_version,stay_total,nightly_breakdown')
@@ -65,12 +66,12 @@
     return url;
   }
   function validateStatus(v,id,pinned=null){
-    if(!isUuid(id)||!v||v.order_id!==id||!['A','B','C'].includes(v.mode)||v.payment_required!==(v.mode!=='A')||v.quote?.mode!==v.mode)throw Error('INVALID_RECEIPT');
+    if(!isUuid(id)||!v||v.order_id!==id||!['A','B','C'].includes(v.mode)||v.payment_required!==(v.mode==='C'||(v.mode==='B'&&v.quote?.due_now>0))||v.quote?.mode!==v.mode)throw Error('INVALID_RECEIPT');
     const fingerprint=validateQuote(v.quote);
     if(pinned!==null&&pinned!==fingerprint)throw Error('RECEIPT_QUOTE_CHANGED');
-    const states=v.mode==='A'?['request_pending','confirmed','declined','cancelled']:['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'];
+    const states=v.mode==='A'?['request_pending','confirmed','declined','cancelled']:v.mode==='B'&&v.quote.due_now===0?['confirmed','cancelled']:['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'];
     if(!states.includes(v.status))throw Error('INVALID_STATUS');
-    if(v.checkout_url!=null&&(v.mode==='A'||v.status!=='payment_pending'))throw Error('UNEXPECTED_CHECKOUT');
+    if(v.checkout_url!=null&&(!v.payment_required||v.status!=='payment_pending'))throw Error('UNEXPECTED_CHECKOUT');
     if(v.checkout_url!=null&&!checkoutLink(v.checkout_url,v.hold_expires_at))throw Error('INVALID_CHECKOUT');
     return {orderId:id,mode:v.mode,status:v.status,quote:v.quote,checkoutUrl:v.checkout_url==null?null:checkoutLink(v.checkout_url,v.hold_expires_at),holdExpiresAt:v.hold_expires_at??null};
   }
@@ -83,6 +84,11 @@
   async function capability(client){
     const d=await call(client,RPC.capability,{});
     if(!exactKeys(d,'contract_version,hotel_id,enabled')||d.contract_version!=='hotels_v2_paid_capability_v1'||d.hotel_id!==PILOT||typeof d.enabled!=='boolean')throw Error('INVALID_CAPABILITY');
+    return d.enabled;
+  }
+  async function autoCapability(client){
+    const d=await call(client,RPC.autoCapability,{});
+    if(!exactKeys(d,'contract_version,hotel_id,enabled')||d.contract_version!=='hotels_stage42_auto_capability_v1'||d.hotel_id!==PILOT||typeof d.enabled!=='boolean')throw Error('INVALID_AUTO_CAPABILITY');
     return d.enabled;
   }
   function validCustomer(c){
@@ -99,10 +105,10 @@
       if(request?.hotel_id!==PILOT)throw Error('REQUEST_SCOPE');
       const d=await call(client,RPC.options,{p_request:request});
       if(current!==generation||finalized||busy)throw Error('PREVIEW_SUPERSEDED');
-      if(!exactKeys(d,'contract_version,quote,route,can_submit')||d.contract_version!=='hotels_v2_paid_options_v1'||typeof d.can_submit!=='boolean'||![null,'request','paid'].includes(d.route))throw Error('INVALID_OPTIONS');
+      if(!exactKeys(d,'contract_version,quote,route,can_submit')||d.contract_version!=='hotels_v2_paid_options_v1'||typeof d.can_submit!=='boolean'||![null,'request','paid','auto'].includes(d.route))throw Error('INVALID_OPTIONS');
       const fingerprint=validateQuote(d.quote,request,context);
-      const expected=d.quote.mode==='A'?'request':'paid';
-      if(d.can_submit!==(d.route!==null)||(d.can_submit&&(!d.quote.available||d.route!==expected||(expected==='request'&&context.can_submit!==true))))throw Error('ROUTE_SCOPE');
+      const expected=d.quote.mode==='A'?'request':d.quote.mode==='B'?'auto':'paid';
+      if(d.can_submit!==(d.route!==null)||(d.can_submit&&(!d.quote.available||d.route!==expected||(expected==='auto'&&d.quote.due_now!==0)||(expected==='request'&&context.can_submit!==true))))throw Error('ROUTE_SCOPE');
       if(d.can_submit)verified={requestKey,fingerprint,route:d.route,mode:d.quote.mode};
       return {canSubmit:d.can_submit,quote:d.quote,route:d.route};
     }
@@ -114,11 +120,11 @@
       if(busy||finalized||!verified||verified.requestKey!==canonical(request))throw Error('REVIEW_REQUIRED');
       const c=validCustomer(customer);const plan=verified;verified=null;busy=true;let attempted=false;
       try{
-        const issued=await call(client,plan.route==='request'?RPC.quoteA:RPC.quotePaid,{p_request:request});
+        const issued=await call(client,plan.route==='request'?RPC.quoteA:plan.route==='auto'?RPC.quoteAuto:RPC.quotePaid,{p_request:request});
         if(!isUuid(issued?.quote_id)||!isToken(issued?.lookup_token)||validateQuote(issued.quote,request,context)!==plan.fingerprint)throw Error('QUOTE_CHANGED');
         receipt={id:issued.quote_id,token:issued.lookup_token,fingerprint:plan.fingerprint};
         attempted=true;finalized=true;
-        const value=await call(client,plan.route==='request'?RPC.beginA:RPC.beginPaid,{p_quote_id:receipt.id,p_lookup_token:receipt.token,p_customer:c});
+        const value=await call(client,plan.route==='request'?RPC.beginA:plan.route==='auto'?RPC.beginAuto:RPC.beginPaid,{p_quote_id:receipt.id,p_lookup_token:receipt.token,p_customer:c});
         return {result:validateStatus(value,receipt.id,plan.fingerprint),uncertain:false};
       }catch(error){
         if(!attempted)throw error;
@@ -158,7 +164,7 @@
     if(hotelId!==PILOT||!target||!client||!A)return null;
     const locale=A.language(lang),copy=UI[locale],base=A.COPY[locale],h=escapeHtml;
     // Gate OFF stops new writes, not access to earlier paid bookings.
-    try{if(!await capability(client)){mountDisabledLookup(target,client,locale,base,copy);return null;}}catch(_){return null;}
+    try{if(!await capability(client)){let auto=false;try{auto=await autoCapability(client);}catch(_){}if(!auto){mountDisabledLookup(target,client,locale,base,copy);return null;}}}catch(_){return null;}
     const section=document.createElement('section');section.className='offer-card offer-section';section.setAttribute('data-hotel-paid-booking-v1','');section.dir=locale==='he'?'rtl':'ltr';
     section.innerHTML='<h2>'+h(copy.title)+'</h2><p>'+h(copy.intro)+'</p><p data-paid-load role="status">'+h(copy.processing)+'</p>';target.appendChild(section);
     let context;
@@ -215,7 +221,7 @@
       try{const request=A.prepareRequest(form,context),r=await session.preview(request);if(gen!==revision)return;
         feedback.textContent=copy.total+': '+money(r.quote.gross)+(r.quote.mode==='A'?' · '+base.notice:' · '+copy.now+': '+money(r.quote.due_now)+' · '+copy.later+': '+money(r.quote.due_to_partner));
         if(!r.canSubmit){feedback.textContent+=' · '+copy.unavailable;return;}
-        submit.textContent=r.route==='request'?copy.request:copy.pay;submit.disabled=false;
+        submit.textContent=r.route==='request'?copy.request:r.route==='auto'?({en:'Book stay',pl:'Zarezerwuj pobyt',he:'הזמנת שהייה'}[locale]):copy.pay;submit.disabled=false;
       }catch(_){if(gen===revision)feedback.textContent=copy.changed;}finally{preview.disabled=session.isFinalized();}
     });
     form.addEventListener('submit',async e=>{
