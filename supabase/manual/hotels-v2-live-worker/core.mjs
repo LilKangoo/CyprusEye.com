@@ -32,17 +32,25 @@ function checkIntent(p,j){
   liveObject(p);check(id(p.id,'pi_')&&p.id===j.payment_id&&owns(p,j.order_id)&&p.currency==='eur'&&p.amount===j.amount_minor&&p.amount_received===j.amount_minor&&p.status==='succeeded','PAYMENT_MISMATCH');
   check(j.mode!=='C'?!p.transfer_data:(ref(p.transfer_data?.destination)===j.destination_account&&p.transfer_data?.amount===j.partner_amount_minor),'PAYMENT_SPLIT_MISMATCH');return p;
 }
-// Checkout allows an expiration of at least 30 minutes. The native inventory hold is 15 minutes.
-// Stable deadline (hold end + 30 minutes) keeps the create payload identical on retries.
-// expire_session must close Checkout at the hold deadline; a late charge requires manual Stripe settlement.
+// Mode A's trusted order_created_at is the hold creation time, not the original request time.
+// A 24-hour Mode A hold uses its exact deadline (Stripe permits 30 min to 24 h).
+// Old short holds retain their original idempotent payload; B/C stay unchanged.
+// expire_session and verified settlement remain authoritative at the inventory deadline.
 export function checkoutParams(j,config,now=Date.now()){
   jobShape(j);check(j.kind==='checkout'&&j.order_status==='payment_pending'&&j.payment_id===null,'CHECKOUT_NOT_PENDING');
-  const end=Date.parse(j.hold_expires_at);check(end>now&&end<=now+16*60*1000,'HOLD_EXPIRED_OR_INVALID');
+  const end=Date.parse(j.hold_expires_at);
+  const created=Date.parse(j.order_created_at);
+  const longA=j.mode==='A'&&Number.isFinite(created)&&end-created===24*60*60*1000;
+  check(end>now&&end<=now+(longA?24*60:16)*60*1000,'HOLD_EXPIRED_OR_INVALID');
+  // A new 24h checkout is never recreated with a different expiry near the deadline.
+  // Recovery of an existing provider session is handled by the runtime before this step.
+  const providerExpiry=Math.floor(end/1000)+(longA?0:1800);
+  check(!longA||providerExpiry*1000>now+1800*1000,'HOLD_EXPIRED_OR_INVALID');
   check(config?.liveOnly===true&&typeof config.returnUrl==='string'&&config.returnUrl==='https://cypruseye.com/hotel.html?slug=7-ukow'&&/^pmc_[A-Za-z0-9_]+$/.test(config.paymentMethodConfiguration||''),'LIVE_CONFIGURATION_REQUIRED');
   const metadata=meta(j.order_id);
   return {mode:'payment',client_reference_id:j.order_id,metadata,success_url:config.returnUrl,cancel_url:config.returnUrl,
     integration_identifier:'cypruseye-hotels-live-sdspchli',adaptive_pricing:{enabled:false},allow_promotion_codes:false,
-    payment_method_configuration:config.paymentMethodConfiguration,expires_at:Math.floor(end/1000)+1800,
+    payment_method_configuration:config.paymentMethodConfiguration,expires_at:providerExpiry,
     line_items:[{quantity:1,price_data:{currency:'eur',unit_amount:j.amount_minor,product_data:{name:j.mode!=='C'?'CyprusEye hotel booking fee':'CyprusEye hotel stay'}}}],
     payment_intent_data:{metadata,...(j.mode==='C'?{transfer_data:{destination:j.destination_account,amount:j.partner_amount_minor}}:{})}};
 }
