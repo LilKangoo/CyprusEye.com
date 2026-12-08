@@ -9337,8 +9337,56 @@
     return data;
   }
 
+  const pendingNativeHotelDecisions = new Set();
+
+  function isNativeModeAHotelRequest(row) {
+    return row?.__source === 'service'
+      && row.resource_type === 'hotels'
+      && row.resource_id === '9b6d99a0-923a-4fbc-be54-c066e856e6ca'
+      && row.details?.booking_details?.contract === '114494'
+      && row.details?.booking_details?.mode === 'A';
+  }
+
   async function callServiceFulfillmentAction(fulfillmentId, action, reason, reasonCode, extraPayload) {
-    return callFulfillmentAction(fulfillmentId, action, reason, reasonCode, extraPayload);
+    const row = (state.fulfillments || []).find(f => String(f?.id || '') === String(fulfillmentId));
+    if (!isNativeModeAHotelRequest(row) || !['accept', 'reject'].includes(action)) {
+      return callFulfillmentAction(fulfillmentId, action, reason, reasonCode, extraPayload);
+    }
+    const partnerId = state.selectedPartnerId;
+    const hotelId = row.resource_id;
+    if (!partnerId || row.partner_id !== partnerId || row.status !== 'pending_acceptance') {
+      throw new Error('Refresh the exact Hotel request before deciding.');
+    }
+    if (pendingNativeHotelDecisions.has(fulfillmentId)) throw new Error('Hotel request decision already in progress.');
+    const cleanReason = String(reason || '').trim();
+    if (action === 'reject' && (cleanReason.length < 3 || cleanReason.length > 500)) {
+      throw new Error('Provide a rejection reason of 3–500 characters.');
+    }
+    const repository = window.HotelsV2PartnerWorkspaceRepository;
+    if (!repository) throw new Error('Hotel V2 request workspace is unavailable. Refresh the page.');
+    pendingNativeHotelDecisions.add(fulfillmentId);
+    try {
+      const now = new Date();
+      const from = now.toISOString().slice(0, 10);
+      now.setUTCDate(now.getUTCDate() + 30);
+      await repository.getWorkspace(partnerId, hotelId, from, now.toISOString().slice(0, 10));
+      const requests = await repository.listPendingRequests114497(partnerId, hotelId);
+      const matches = requests.filter(request => request.booking_id === row.booking_id);
+      if (state.selectedPartnerId !== partnerId || matches.length !== 1) {
+        throw new Error('Hotel request changed or is no longer available. Refresh before deciding.');
+      }
+      const orderId = matches[0].order_id;
+      const receipt = action === 'accept'
+        ? await repository.acceptRequest114497(partnerId, hotelId, orderId)
+        : await repository.declineRequest114497(partnerId, hotelId, orderId, cleanReason);
+      return { ok: true, data: { status: receipt.status === 'payment_pending' ? 'awaiting_payment' : receipt.status } };
+    } catch (error) {
+      // Reconcile by a fresh read; never replay a native mutation through the legacy endpoint.
+      if (state.selectedPartnerId === partnerId) await refreshFulfillments();
+      throw new Error(error?.userMessage || error?.message || 'Hotel request decision could not be verified. Refresh before deciding again.');
+    } finally {
+      pendingNativeHotelDecisions.delete(fulfillmentId);
+    }
   }
 
   async function dispatchTripDateOptionsToCustomer(fulfillmentId, bookingId) {
@@ -11423,7 +11471,10 @@
               reason = String(picked.reason || '').trim();
               reasonCode = String(picked.reasonCode || '').trim();
             } else {
-              reason = String(prompt('Provide a rejection reason (optional):') || '').trim();
+              const nativeHotel = source === 'service' && isNativeModeAHotelRequest(row);
+              const enteredReason = prompt(nativeHotel ? 'Provide a rejection reason (at least 3 characters):' : 'Provide a rejection reason (optional):');
+              if (nativeHotel && enteredReason === null) return;
+              reason = String(enteredReason || '').trim();
             }
 
             if (!confirm('Are you sure you want to reject this fulfillment?')) return;
