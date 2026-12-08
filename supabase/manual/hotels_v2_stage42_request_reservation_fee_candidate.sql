@@ -145,9 +145,11 @@ BEGIN
  VALUES(p->>'event_id',p->>'payment_id',o.id,event_hash);
  IF p->>'status'='failed' THEN
   IF o.status='payment_pending' AND o.paid_at IS NULL THEN
+   SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology DEFERRED;
    UPDATE hotels_public_booking_114494_private.orders SET status='payment_failed',payment_id=p->>'payment_id' WHERE id=o.id;
    PERFORM hotels_public_booking_114494_private.release_hold(o.hold_id,'released');
    PERFORM hotels_public_booking_114494_private.enqueue(o.id,'expire_session');
+   SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology IMMEDIATE;
   END IF;
   RETURN hotels_stage42_request_fee_private.status(o.id);
  END IF;
@@ -167,7 +169,11 @@ BEGIN
   -- survive in this transaction. Customer receives every charged cent back.
   failed:=true;
  END;
- IF failed THEN PERFORM hotels_public_booking_114494_private.compensate_core(o.id); END IF;
+ IF failed THEN
+  SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology DEFERRED;
+  PERFORM hotels_public_booking_114494_private.compensate_core(o.id);
+  SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology IMMEDIATE;
+ END IF;
  RETURN hotels_stage42_request_fee_private.status(o.id);
 END $f$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA hotels_stage42_request_fee_private FROM PUBLIC,anon,authenticated,service_role;
@@ -280,7 +286,13 @@ BEGIN
  JOIN public.hotel_inventory_holds h ON h.id=o.hold_id
  WHERE (o.mode IN('B','C') AND EXISTS(SELECT 1 FROM hotels_paid_release_v1_private.quotes scope WHERE scope.quote_id=o.id) OR (o.mode='A' AND hotels_stage42_request_fee_private.managed(o.id))) AND o.status='payment_pending' AND o.paid_at IS NULL AND h.expires_at<=v_now
  ORDER BY h.expires_at,o.id LIMIT 30 FOR UPDATE OF o SKIP LOCKED LOOP
-  PERFORM hotels_public_booking_114494_private.expire_core(v_expired);
+  IF hotels_stage42_request_fee_private.managed(v_expired) THEN
+   SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology DEFERRED;
+   PERFORM hotels_public_booking_114494_private.expire_core(v_expired);
+   SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology IMMEDIATE;
+  ELSE
+   PERFORM hotels_public_booking_114494_private.expire_core(v_expired);
+  END IF;
  END LOOP;
  -- Claim the ORDER before the job, matching original finish/payment locking.
  -- An unresolved expiry with no registered session must not block checkout recovery.
