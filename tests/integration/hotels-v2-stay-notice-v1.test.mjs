@@ -23,3 +23,15 @@ test('automatic B confirmation never asserts online payment was made',()=>{
   assert.ok(mail);assert.doesNotMatch(mail.text,/after online payment|po płatności online|לאחר תשלום מקוון/);
  }
 });
+
+
+const feeClaim={...claim,mode:'A',decision:'payment_required',payment_amount_minor:2000,payment_expires_at:new Date(Date.now()+600000).toISOString(),checkout_url:'https://checkout.stripe.com/c/pay/cs_live_example#x&y'};
+test('Mode A guest fee link and deadline in three languages',()=>{
+ for(const lang of ['en','pl','he']){const mail=renderStayNotice({...feeClaim,lang},id);assert.ok(mail);assert.equal(mail.to,claim.email);assert.ok(mail.text.includes(feeClaim.checkout_url));assert.ok(mail.html.includes('#x&amp;y'));}
+});
+test('Mode A checkout rejects expired or unsafe claims',()=>{
+ for(const bad of [{audience:'partner'},{mode:'C'},{payment_amount_minor:0},{payment_amount_minor:20.5},{payment_expires_at:'invalid'},{payment_expires_at:new Date(Date.now()-1000).toISOString()},{checkout_url:'https://checkout.stripe.com.evil.invalid/c/pay/x'},{checkout_url:'https://checkout.stripe.com/c/../pay/x'},{checkout_url:'https://checkout.stripe.com/c/pay/%ZZ'},{checkout_url:'https://checkout.stripe.com/c/pay/x"'}])assert.equal(renderStayNotice({...feeClaim,...bad},id),null);
+});
+test('Mode A paid confirmation requires explicit trusted marker',()=>{
+ for(const lang of ['en','pl','he'])for(const audience of ['guest','partner']){const paid={...claim,lang,audience,mode:'A',mode_a_fee_confirmed:true};assert.ok(renderStayNotice(paid,id));assert.equal(renderStayNotice({...paid,mode_a_fee_confirmed:false},id),null);}
+});

@@ -24,8 +24,12 @@ DO $pre$ BEGIN
  OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='hotels_public_booking_114494_private.confirm_core(uuid)'::regprocedure) IS DISTINCT FROM '0821a063e122cf068546e6e0b092531d94721897cf3e9abbb30602b82bb1ecba'
  OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='hotels_stage34_reconcile_private.sync_paid_status()'::regprocedure) IS DISTINCT FROM '458f66dca926fcad76cb4c11549faf6ffa3dbe3037c56e6f4e677775a2d5d700'
  OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='hotels_stay_notice_v1_private.enqueue_status()'::regprocedure) IS DISTINCT FROM '55a8b6760420348e3aa4f32169635b60e19a144b2300c701a1cdb6b5dcbf4400'
+ OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='public.hotel_v2_service_claim_stay_notice_v1(uuid)'::regprocedure) IS DISTINCT FROM '0c842295a9d2726e3f1dba3b2c2cf83a698c1de86fa4ee09981058cdf98d0f39'
+ OR (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='hotels_stay_notice_v1_private.delivery'::regclass AND conname='delivery_decision_check' AND convalidated) IS DISTINCT FROM $check$CHECK ((decision = ANY (ARRAY['confirmed'::text, 'cancelled'::text])))$check$
  THEN RAISE EXCEPTION 'stage42_fee_predecessor'; END IF;
 END $pre$;
+ALTER TABLE hotels_stay_notice_v1_private.delivery DROP CONSTRAINT delivery_decision_check,
+ ADD CONSTRAINT delivery_decision_check CHECK(decision IN('confirmed','cancelled','payment_required') AND (decision<>'payment_required' OR audience='guest'));
 CREATE SCHEMA hotels_stage42_request_fee_private AUTHORIZATION postgres;
 REVOKE ALL ON SCHEMA hotels_stage42_request_fee_private FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION hotels_stage42_request_fee_private.managed(p_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path TO 'pg_catalog' AS $f$
@@ -384,7 +388,7 @@ CREATE OR REPLACE FUNCTION public.hotel_v2_service_finish_paid_job_v3(p_job uuid
  SET search_path TO 'pg_catalog'
 AS $function$
 DECLARE o hotels_public_booking_114494_private.orders%rowtype;
- j hotels_public_booking_114494_private.payment_jobs%rowtype;
+ j hotels_public_booking_114494_private.payment_jobs%rowtype; v_notice uuid;
 BEGIN
  PERFORM hotels_public_booking_114494_private.require_service();
  PERFORM hotels_public_booking_114494_private.require_safety();
@@ -420,6 +424,17 @@ BEGIN
    WHERE order_id=o.id AND kind='expire_session' AND status='succeeded';
  END IF;
  UPDATE hotels_public_booking_114494_private.payment_jobs SET status='succeeded',provider_id=p_provider_id,leased_until=NULL,urgent_admin=false WHERE id=j.id;
+ IF o.mode='A' AND o.status='payment_pending' AND o.paid_at IS NULL
+ AND EXISTS(SELECT 1 FROM public.hotel_inventory_holds h WHERE h.id=o.hold_id AND h.hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid AND h.status='active' AND h.expires_at>clock_timestamp()) THEN
+  INSERT INTO hotels_stay_notice_v1_private.delivery(order_id,decision,audience) VALUES(o.id,'payment_required','guest')
+  ON CONFLICT(order_id,decision,audience) DO NOTHING RETURNING id INTO v_notice;
+  IF FOUND THEN
+   INSERT INTO public.admin_notification_jobs(category,event,record_id,table_name,payload,dedupe_key)
+   VALUES('hotels','hotel_stay_status_v1',v_notice::text,'hotel_stay_notice_v1',
+   jsonb_build_object('category','hotels','event','hotel_stay_status_v1','record_id',v_notice::text,'table','hotel_stay_notice_v1'),
+   'hotel_stay_status_v1:'||v_notice::text);
+  END IF;
+ END IF;
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.hotel_v2_service_finalize_live_payment_v1(p_verified_event jsonb)
@@ -546,6 +561,83 @@ BEGIN
  RETURN NEW;
 END
 $function$;
+CREATE OR REPLACE FUNCTION public.hotel_v2_service_claim_stay_notice_v1(p_delivery_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE d hotels_stay_notice_v1_private.delivery%rowtype; o hotels_public_booking_114494_private.orders%rowtype;
+ b public.hotel_bookings%rowtype; a jsonb; v_order uuid; v_email text; v_lang text; v_attempt uuid; v_expiry timestamptz; v_amount numeric;
+BEGIN
+ PERFORM hotels_public_booking_114494_private.require_service();
+ SELECT order_id INTO STRICT v_order FROM hotels_stay_notice_v1_private.delivery WHERE id=p_delivery_id;
+ SELECT * INTO STRICT o FROM hotels_public_booking_114494_private.orders WHERE id=v_order FOR UPDATE;
+ SELECT * INTO STRICT d FROM hotels_stay_notice_v1_private.delivery WHERE id=p_delivery_id FOR UPDATE;
+ IF NOT EXISTS(SELECT 1 FROM public.admin_notification_jobs j WHERE j.category='hotels' AND j.event='hotel_stay_status_v1'
+ AND j.record_id=d.id::text AND j.table_name='hotel_stay_notice_v1' AND j.dedupe_key='hotel_stay_status_v1:'||d.id::text AND j.status='processing')
+ THEN RAISE EXCEPTION USING errcode='42501',message='hotel_notice_v1_queue_required'; END IF;
+ IF d.state IN('sent','superseded') THEN RETURN jsonb_build_object('state',d.state); END IF;
+ IF d.state IN('sending','uncertain') THEN RETURN jsonb_build_object('state','review_required'); END IF;
+ IF d.decision='payment_required' THEN
+  IF o.mode<>'A' OR d.audience<>'guest' OR NOT hotels_stage42_request_fee_private.managed(o.id) THEN RAISE EXCEPTION 'stage42_fee_notice_scope'; END IF;
+  SELECT h.expires_at INTO v_expiry FROM public.hotel_inventory_holds h WHERE h.id=o.hold_id AND h.hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid AND h.status='active';
+  IF o.status<>'payment_pending' OR o.paid_at IS NOT NULL OR v_expiry IS NULL OR v_expiry<=clock_timestamp() THEN
+   UPDATE hotels_stay_notice_v1_private.delivery SET state='superseded' WHERE id=d.id;
+   RETURN jsonb_build_object('state','superseded');
+  END IF;
+  IF o.payment_id IS NOT NULL OR o.account_id IS NOT NULL OR o.transfer_id IS NOT NULL OR o.session_id IS NULL OR o.session_id !~ '^cs_live_[A-Za-z0-9_]{1,200}$' OR o.checkout_url IS NULL
+   OR NOT EXISTS(SELECT 1 FROM hotels_public_booking_114494_private.payment_jobs j WHERE j.order_id=o.id AND j.kind='checkout' AND j.status='succeeded' AND j.provider_id=o.session_id)
+  THEN RAISE EXCEPTION 'stage42_fee_notice_receipt'; END IF;
+ ELSIF o.status IS DISTINCT FROM d.decision THEN
+  IF o.status='cancelled' AND d.decision='confirmed' THEN
+   UPDATE hotels_stay_notice_v1_private.delivery SET state='superseded' WHERE id=d.id;
+   RETURN jsonb_build_object('state','superseded');
+  END IF;
+  RAISE EXCEPTION USING errcode='55000',message='hotel_notice_v1_state_mismatch';
+ END IF;
+ SELECT q.authority INTO STRICT a FROM hotels_public_booking_114494_private.quotes q WHERE q.id=o.id;
+ SELECT * INTO STRICT b FROM public.hotel_bookings WHERE id=o.booking_id;
+ IF b.hotel_id<>'9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid OR a->>'hotel_id' IS DISTINCT FROM b.hotel_id::text
+ OR a->>'mode' IS DISTINCT FROM o.mode OR b.status IS DISTINCT FROM (CASE WHEN d.decision='payment_required' THEN 'pending' ELSE d.decision END)
+ OR (d.decision='cancelled' AND NOT EXISTS(SELECT 1 FROM hotels_cancel_v1_private.receipts r WHERE r.order_id=o.id AND r.booking_id=b.id))
+ OR NOT ((o.mode='A' AND EXISTS(SELECT 1 FROM hotels_public_booking_114497_private.request_orders x WHERE x.order_id=o.id))
+ OR (o.mode IN('B','C') AND EXISTS(SELECT 1 FROM hotels_paid_release_v1_private.quotes x WHERE x.quote_id=o.id))
+ OR (o.mode='B' AND EXISTS(SELECT 1 FROM hotels_stage42_auto_private.quotes x WHERE x.quote_id=o.id)))
+ THEN RAISE EXCEPTION USING errcode='42501',message='hotel_notice_v1_scope_denied'; END IF;
+ IF d.decision='payment_required' THEN
+  v_amount:=(a->>'commission')::numeric*100;
+  IF a->>'currency' IS DISTINCT FROM 'EUR' OR v_amount IS NULL OR v_amount<=0 OR v_amount>99999999 OR v_amount<>trunc(v_amount)
+   OR NOT EXISTS(SELECT 1 FROM public.partner_service_fulfillments f WHERE f.resource_type='hotels' AND f.booking_id=b.id AND f.resource_id=b.hotel_id AND f.partner_id::text=a->>'partner_id' AND f.status='awaiting_payment' AND f.contact_revealed_at IS NULL)
+  THEN RAISE EXCEPTION 'stage42_fee_notice_fulfillment'; END IF;
+ ELSIF o.mode='A' AND d.decision='confirmed' THEN
+  IF NOT hotels_stage42_request_fee_private.managed(o.id) OR o.paid_at IS NULL OR o.payment_id IS NULL OR o.session_id IS NULL
+   OR NOT EXISTS(SELECT 1 FROM public.partner_service_fulfillments f WHERE f.resource_type='hotels' AND f.booking_id=b.id AND f.resource_id=b.hotel_id AND f.partner_id::text=a->>'partner_id' AND f.status='accepted' AND f.contact_revealed_at IS NOT NULL)
+  THEN RAISE EXCEPTION 'stage42_fee_notice_unpaid'; END IF;
+ END IF;
+ IF d.audience='guest' THEN
+  v_email:=btrim(b.customer_email);
+  v_lang:=CASE to_jsonb(b)->>'lang' WHEN 'pl' THEN 'pl' WHEN 'he' THEN 'he' ELSE 'en' END;
+ ELSE
+  -- A single, explicitly configured partner mailbox. No broad membership fallback.
+  SELECT coalesce(nullif(btrim(p.notification_email),''),nullif(btrim(p.email),'')) INTO STRICT v_email
+  FROM public.partner_service_fulfillments f JOIN public.partners p ON p.id=f.partner_id
+  WHERE f.resource_type='hotels' AND f.booking_id=b.id AND f.resource_id=b.hotel_id
+  AND f.partner_id::text=a->>'partner_id' AND p.status='active';
+  v_lang:='en';
+ END IF;
+ IF v_email IS NULL OR length(v_email)>254 OR v_email !~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' THEN
+  RETURN jsonb_build_object('state','recipient_unavailable');
+ END IF;
+ v_attempt:=gen_random_uuid();
+ UPDATE hotels_stay_notice_v1_private.delivery SET state='sending',attempt_id=v_attempt,attempted_at=clock_timestamp() WHERE id=d.id;
+ RETURN jsonb_build_object('state','claimed','delivery_id',d.id,'attempt_id',v_attempt,'order_id',o.id,'mode',o.mode,'decision',d.decision,
+ 'audience',d.audience,'email',v_email,'lang',v_lang,'arrival_date',b.arrival_date,'departure_date',b.departure_date)
+ || CASE WHEN d.decision='payment_required' THEN jsonb_build_object('checkout_url',o.checkout_url,'payment_amount_minor',v_amount,'payment_expires_at',v_expiry)
+ WHEN o.mode='A' AND d.decision='confirmed' THEN jsonb_build_object('mode_a_fee_confirmed',true)
+ ELSE '{}'::jsonb END;
+END $function$;
+
 DO $post$ BEGIN
  IF hotels_post_114493_private.catalog_epoch_is_exact_114493() IS DISTINCT FROM true OR public.hotel_v2_public_request_capability_114497()->'can_submit' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'stage42_fee_postcondition'; END IF;
 END $post$;
