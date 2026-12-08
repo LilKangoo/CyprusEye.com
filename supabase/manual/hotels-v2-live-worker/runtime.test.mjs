@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readConfig,createService,createLiveAdapter,createHandler,runScheduledJob,QUEUE,LIVE_DB_URL,LIVE_ACCOUNT,LIVE_RETURN_URL} from './runtime.mjs';
+import {readConfig,createService,createLiveAdapter,createHandler,runScheduledJob,dispatchDueHotelNotifications,QUEUE,LIVE_DB_URL,LIVE_ACCOUNT,LIVE_RETURN_URL} from './runtime.mjs';
 import {RPC} from './core.mjs';
 // Fake credentials, not even valid JWT signatures. No network in these tests.
 const fakeJwt=(role='service_role',ref='daoohnbnnowmmcizgvrq',exp=4102444800)=>'e30.'+Buffer.from(JSON.stringify({role,ref,exp})).toString('base64url')+'.fixture';
@@ -66,4 +66,31 @@ test('Stage42 A scheduled checkout uses trusted fee and exact lease without part
   await assert.rejects(runScheduledJob({service:{rpc:async()=>({data:{...row,...patch}})},stripe,config,clock:()=>now}));
  }
  assert.equal(creates,1);assert.equal(recipientChecks,0);
+});
+
+
+test('hotel notices use the existing server-side worker only when a scoped job is due',async()=>{
+ const calls=[];let due=false;let failed=false;
+ const fetcher=async(url,options)=>{
+  calls.push({url,options});
+  return new Response(JSON.stringify(url.includes('admin_notification_jobs')?(due?[{id:'fixture'}]:[]):url.includes('shop_settings')?[{admin_notify_secret:'fixture-notice-secret'}]:{ok:!failed,failed:0}));
+ };
+ assert.equal(await dispatchDueHotelNotifications(config,fetcher,()=>Date.parse('2027-01-01T12:00Z')),'idle');
+ assert.equal(calls.length,1);calls.length=0;due=true;
+ assert.equal(await dispatchDueHotelNotifications(config,fetcher,()=>Date.parse('2027-01-01T12:00Z')),'dispatched');
+ assert.equal(calls.length,3);
+ assert.ok(calls[0].url.includes('category=eq.hotels'));
+ assert.equal(calls[2].options.headers['x-admin-notify-worker-secret'],'fixture-notice-secret');
+ assert.ok(calls.every(c=>c.options.redirect==='error'&&!c.url.includes('fixture-notice-secret')));
+ failed=true;await assert.rejects(dispatchDueHotelNotifications(config,fetcher),/NOTICE_WORKER_RETRY/);
+ await assert.rejects(dispatchDueHotelNotifications({...config,dbUrl:'https://wrong.invalid'},fetcher),/NOTICE_PROJECT_SCOPE/);
+});
+test('only authenticated scheduled worker dispatches notices; mail errors never invalidate payment receipt',async()=>{
+ let dispatches=0;
+ const h=createHandler({config,service:{rpc:async()=>({data:null})},adapterFactory:()=>({assertLive:async()=>true,verifyWebhook:async()=>({livemode:false})}),notificationDispatch:async()=>{dispatches++;throw Error('fixture');}});
+ assert.equal((await h(route('worker',{'x-hotels-worker-token':'wrong'}))).status,401);
+ assert.equal((await h(route('webhook',{'stripe-signature':'fixture'}))).status,400);
+ assert.equal(dispatches,0);
+ assert.equal((await h(route('worker',{'x-hotels-worker-token':config.workerToken}))).status,200);
+ assert.equal(dispatches,1);
 });
