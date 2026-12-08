@@ -38,6 +38,7 @@
     submitExternalCalendarProposal114493: 'hotel_v2_partner_apply_external_calendar_plan_114493',
     pendingRequests114497: 'hotel_v2_partner_pending_requests_114497',
     acceptRequest114497: 'hotel_v2_partner_accept_request_114497',
+    verifyBankPaymentStage42: 'hotel_v2_partner_verify_bank_payment_stage42',
     declineRequest114497: 'hotel_v2_partner_decline_request_114497',
     applyExternalCalendarDirect114496: 'hotel_v2_partner_apply_external_calendar_direct_114496',
     externalCalendarDirectCapability114496: 'hotel_v2_partner_external_calendar_direct_capability_114496',
@@ -49,6 +50,7 @@
   const reviewedExternalCalendarPlans = new Map();
   const reviewedSevenArchesPricingPlans = new Map();
   const currentRequestOnlyOrders = new Map();
+  const currentBankPaymentOrders = new Map();
   const workspaceLoads = new Map();
 
   async function sha256Hex(value) {
@@ -146,6 +148,7 @@
     const loadToken = Symbol('workspace-load');
     workspaceLoads.set(workspaceKey, loadToken);
     currentRequestOnlyOrders.delete(workspaceKey);
+    currentBankPaymentOrders.delete(workspaceKey);
     currentWorkspaces.delete(workspaceKey);
     workspaceRanges.delete(workspaceKey);
     let workspace;
@@ -540,6 +543,7 @@
     const {partner,hotel,workspace}=requireRequestOnlyPartner(partnerId,hotelId);
     const key=partner+':'+hotel, pending=new Set();
     currentRequestOnlyOrders.set(key,pending);
+    currentBankPaymentOrders.delete(key);
     const value=await call(RPC.pendingRequests114497,{p_partner_id:partner},'booking_requests');
     if (!value
       || value.contract_version!=='hotels_v2_partner_pending_requests_114497_v1'
@@ -547,11 +551,11 @@
       || !Array.isArray(value.requests)||value.requests.length>100) {
       throw new Error('Request inbox returned an invalid scoped read contract.');
     }
-    const ids=new Set();
+    const ids=new Set(), actions=new Set(), bankActions=new Map();
     const requests=value.requests.map(item=>{
       if (!item||!Core.requireCanonicalUuid(item.order_id,'order_id')
         || !Core.requireCanonicalUuid(item.booking_id,'booking_id')
-        || item.status!=='request_pending'
+        || !['request_pending','awaiting_payment','expired'].includes(item.status)
         || exactDate(item.departure_date,'departure_date')<=exactDate(item.arrival_date,'arrival_date')
         || item.currency!=='EUR' || !Number.isFinite(item.total_price) || item.total_price<0
         || !Array.isArray(item.room_allocation) || ![1,2].includes(item.room_allocation.length)
@@ -562,12 +566,17 @@
         throw new Error('Request inbox contains an invalid order.');
       }
       ids.add(item.order_id);
+      if(item.status==='request_pending')actions.add(item.order_id);
+      const bank=item.status==='request_pending'?null:item.bank_payment;
+      if(item.status!=='request_pending'&&(!bank||bank.currency!=='EUR'||!Number.isFinite(bank.amount)||bank.amount<=0||Math.abs(bank.amount+bank.remaining-item.total_price)>0.00001||Math.abs(bank.amount-Math.round(item.total_price*50)/100)>0.00001||!Number.isFinite(Date.parse(bank.deadline))))throw new Error('Invalid bank payment state.');
+      if(item.status==='awaiting_payment'&&Date.parse(bank.deadline)>Date.now())bankActions.set(item.order_id,bank.amount);
       // The pending inbox is an operational view, not a customer-contact API.
       // Do not retain contact or unexpected fields even with an older backend.
       return Object.freeze({
         order_id:item.order_id,booking_id:item.booking_id,status:item.status,
         arrival_date:item.arrival_date,departure_date:item.departure_date,
         currency:item.currency,total_price:item.total_price,
+        ...(bank?{bank_payment:Object.freeze({amount:bank.amount,remaining:bank.remaining,currency:'EUR',deadline:bank.deadline})}:{}),
         room_allocation:Object.freeze(item.room_allocation.map(r=>Object.freeze({
           room_type_id:r.room_type_id,allocated_guests:r.allocated_guests
         })))
@@ -575,7 +584,8 @@
     });
     if(currentRequestOnlyOrders.get(key)!==pending || currentWorkspaces.get(key)!==workspace)
       throw new Error('The request inbox was superseded.');
-    currentRequestOnlyOrders.set(key,ids);
+    currentRequestOnlyOrders.set(key,actions);
+    currentBankPaymentOrders.set(key,bankActions);
     return Object.freeze(requests);
   }
 
@@ -591,13 +601,26 @@
       p_order_id:order,p_partner_id:partner,
     },'booking_requests');
     if (!value || value.order_id!==order
-      || value.mode!=='A'||value.status!=='confirmed'
+      || value.mode!=='A'||!['awaiting_payment','confirmed'].includes(value.status)
       || value.payment_required!==false) {
       const error=new Error('Accept returned an unverifiable receipt. Reload the inbox; no retry was sent.');
       error.saveSucceeded=true;
       throw error;
     }
     return Object.freeze(value);
+  }
+
+  async function verifyBankPaymentStage42(partnerId,hotelId,orderId,amount,reference) {
+    const {partner,hotel}=requireRequestOnlyPartner(partnerId,hotelId);
+    const order=exactUuid(orderId,'order_id'),allowed=currentBankPaymentOrders.get(partner+':'+hotel);
+    const ref=typeof reference==='string'?reference.trim():'';
+    if(!allowed?.has(order)||allowed.get(order)!==amount||ref.length<3||ref.length>160)throw new Error('Review the exact received bank transfer first.');
+    allowed.delete(order);
+    const value=await call(RPC.verifyBankPaymentStage42,{p_order_id:order,p_partner_id:partner,p_amount:amount,p_bank_reference:ref,p_reviewed:true},'booking_requests');
+    if(!value||value.order_id!==order||value.mode!=='A'||value.status!=='confirmed'||value.payment_required!==false){
+      const error=new Error('Bank verification receipt is uncertain. Reload before another action.');error.saveSucceeded=true;throw error;
+    }
+    return Object.freeze({order_id:order,status:'confirmed'});
   }
 
   async function declineRequest114497(partnerId,hotelId,orderId,reason) {
@@ -671,6 +694,7 @@
 
   function clearReviewedPlans() {
     currentRequestOnlyOrders.clear();
+    currentBankPaymentOrders.clear();
     reviewedPlans.clear();
     reviewedExternalCalendarPlans.clear();
     reviewedSevenArchesPricingPlans.clear();
@@ -723,6 +747,7 @@
     getRequestOnlyCapability114497,
     listPendingRequests114497,
     acceptRequest114497,
+    verifyBankPaymentStage42,
     declineRequest114497,
     previewContentPlan: (draft) => preview('content', draft),
     applyContentPlan: (plan, correlationId, idempotencyKey) => apply('content', plan, correlationId, idempotencyKey),

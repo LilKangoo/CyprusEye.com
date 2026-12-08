@@ -21,7 +21,7 @@
       room: 'Apartment', bundle: 'Both apartments (group booking)',
       price: 'Estimated total', preview: 'Check availability and price',
       submit: 'Send request to the Hotel Partner', pending: 'Your request was received and awaits Partner confirmation.',
-      confirmed: 'Your request is confirmed.', unavailable: 'These dates are not currently available.',
+      confirmed: 'Your request is confirmed.', bankWaiting:'Dates accepted. Pay the deposit directly to the Hotel Partner by bank transfer.', bankExpired:'The deposit deadline expired. Contact the booking team if you already transferred funds.', bankDeposit:'Deposit',bankBalance:'Remaining on arrival',bankDeadline:'Pay by',bankHolder:'Account holder',bankName:'Bank',bankRef:'Transfer reference', unavailable: 'These dates are not currently available.',
       declined: 'The Hotel Partner declined your request.', cancelled: 'Your stay has been cancelled. Contact the booking team about settlement.', checkStatus: 'Check request status', statusUnavailable: 'The current status could not be verified. Check again.',
       needPreview: 'Check the price and dates first.', quoteChanged: 'Price or availability changed. Review your dates.',
       disabled: 'Request booking is currently unavailable.', network: 'The submission result is uncertain. Do not retry automatically.',
@@ -40,7 +40,7 @@
       room: 'Apartament', bundle: 'Oba apartamenty (rezerwacja grupowa)',
       price: 'Szacunkowa suma', preview: 'Sprawdź dostępność i cenę',
       submit: 'Wyślij zapytanie do Partnera', pending: 'Zapytanie zostało przyjęte i oczekuje na potwierdzenie Partnera.',
-      confirmed: 'Twoje zapytanie zostało potwierdzone.', unavailable: 'Te terminy nie są obecnie dostępne.',
+      confirmed: 'Twoje zapytanie zostało potwierdzone.', bankWaiting:'Termin zaakceptowany. Wpłać zaliczkę przelewem bezpośrednio do partnera hotelu.', bankExpired:'Termin płatności minął. Jeśli przelew został wysłany, skontaktuj się z zespołem rezerwacji.', bankDeposit:'Zaliczka',bankBalance:'Pozostała kwota przy przyjeździe',bankDeadline:'Zapłać do',bankHolder:'Odbiorca',bankName:'Bank',bankRef:'Tytuł przelewu', unavailable: 'Te terminy nie są obecnie dostępne.',
       declined: 'Partner hotelu odrzucił Twoje zapytanie.', cancelled: 'Twój pobyt został anulowany. Skontaktuj się z zespołem w sprawie rozliczenia.', checkStatus: 'Sprawdź status zapytania', statusUnavailable: 'Nie udało się sprawdzić aktualnego statusu. Spróbuj ponownie.',
       needPreview: 'Najpierw sprawdź cenę i daty.', quoteChanged: 'Zmieniła się cena lub dostępność. Sprawdź daty ponownie.',
       disabled: 'Wysyłanie zapytań jest obecnie niedostępne.', network: 'Nie znamy wyniku wysłania. Nie ponawiaj automatycznie.',
@@ -59,7 +59,7 @@
       room: 'דירה', bundle: 'שתי הדירות (הזמנה לקבוצה)',
       price: 'מחיר משוער', preview: 'בדיקת זמינות ומחיר',
       submit: 'שליחת בקשה לשותף המלון', pending: 'הבקשה התקבלה וממתינה לאישור השותף.',
-      confirmed: 'הבקשה אושרה.', unavailable: 'התאריכים אינם זמינים כעת.',
+      confirmed: 'הבקשה אושרה.', bankWaiting:'התאריכים אושרו. יש להעביר את המקדמה ישירות לשותף המלון.', bankExpired:'מועד המקדמה חלף. אם כבר העברתם כספים, פנו לצוות ההזמנות.', bankDeposit:'מקדמה',bankBalance:'יתרה בהגעה',bankDeadline:'לתשלום עד',bankHolder:'בעל החשבון',bankName:'בנק',bankRef:'אסמכתת העברה', unavailable: 'התאריכים אינם זמינים כעת.',
       declined: 'שותף המלון דחה את הבקשה שלך.', cancelled: 'השהייה בוטלה. יש לפנות לצוות ההזמנות בנוגע להסדר הכספי.', checkStatus: 'בדיקת מצב הבקשה', statusUnavailable: 'לא ניתן לאמת את המצב הנוכחי. יש לבדוק שוב.',
       needPreview: 'בדקו תחילה את התאריכים והמחיר.', quoteChanged: 'המחיר או הזמינות השתנו. בדקו שוב.',
       disabled: 'שליחת בקשות אינה זמינה כעת.', network: 'תוצאת השליחה אינה ידועה. אין לשלוח שוב באופן אוטומטי.',
@@ -204,15 +204,25 @@
   function exactToken(value) {
     return typeof value==='string' && /^[0-9a-f]{64}$/.test(value);
   }
+  function bankPaymentMessage(copy,value) {
+    if(value.status!=='awaiting_payment')return null;
+    const b=value.bank_payment;
+    if(!b||b.recipient!=='partner'||b.currency!=='EUR'||!Number.isFinite(b.amount)||b.amount<=0||!Number.isFinite(b.remaining)||b.remaining<0
+      ||!Number.isFinite(value.quote?.gross)||Math.abs(b.amount+b.remaining-value.quote.gross)>0.00001||Math.abs(b.amount-Math.round(value.quote.gross*50)/100)>0.00001
+      ||!Number.isFinite(Date.parse(b.deadline))||Date.parse(b.deadline)<=Date.now()||typeof b.iban!=='string'||!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(b.iban)
+      ||typeof b.account_holder!=='string'||!b.account_holder.trim()||typeof b.bank_name!=='string'||!b.bank_name.trim())throw Error('INVALID_BANK_PAYMENT');
+    return [copy.bankWaiting,copy.bankDeposit+': €'+b.amount.toFixed(2),copy.bankBalance+': €'+b.remaining.toFixed(2),copy.bankDeadline+': '+new Date(b.deadline).toLocaleString(),
+      copy.bankHolder+': '+b.account_holder,copy.bankName+': '+b.bank_name,'IBAN: '+b.iban,b.bic?'BIC: '+b.bic:null,copy.bankRef+': '+value.order_id].filter(Boolean).join(' · ');
+  }
   function statusMessageFor(copy,value) {
-    return (value.status==='cancelled'?copy.cancelled:value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
+    return (value.status==='awaiting_payment'?bankPaymentMessage(copy,value):value.status==='expired'?copy.bankExpired:value.status==='cancelled'?copy.cancelled:value.status==='confirmed'?copy.confirmed:value.status==='declined'?copy.declined:copy.pending)
       +' '+copy.reference+': '+value.order_id;
   }
   function validLookupReceipt(value,id) {
     return exactUUID(id) && value?.order_id===id && value.mode==='A'
       && value.payment_required===false
       && value.quote?.hotel_id===PILOT && value.quote?.mode==='A'
-      && ['request_pending','confirmed','declined','cancelled'].includes(value.status);
+      && ['request_pending','awaiting_payment','confirmed','declined','cancelled','expired'].includes(value.status);
   }
   function privateReceiptText(copy,reference,token) {
     if(!exactUUID(reference)||!exactToken(token))throw new Error('INVALID_RECEIPT');
@@ -321,7 +331,7 @@
     function message(text) { feedback.textContent=String(text); }
     function validReceipt(value,id){
       return value?.order_id===id&&value.mode==='A'&&value.payment_required===false
-        &&['request_pending','confirmed','declined','cancelled'].includes(value.status);
+        &&['request_pending','awaiting_payment','confirmed','declined','cancelled','expired'].includes(value.status);
     }
     function statusMessage(value){return statusMessageFor(copy,value);}
     saveReceiptButton.addEventListener('click',()=>{
@@ -430,7 +440,7 @@
           p_lookup_token:issued.lookup_token,
           p_customer:customer
         });
-        if(status?.mode!=='A'||!['request_pending','confirmed','declined','cancelled'].includes(status.status)
+        if(status?.mode!=='A'||!['request_pending','awaiting_payment','confirmed','declined','cancelled','expired'].includes(status.status)
           ||status.payment_required!==false||status.order_id!==issued.quote_id)
           throw new Error('INVALID_RECEIPT');
         finalized=true;
@@ -447,7 +457,7 @@
             });
             if(status?.order_id===issued.quote_id && status?.mode==='A'
               && status.payment_required===false
-              && ['request_pending','confirmed','declined','cancelled'].includes(status.status)) resolved=status;
+              && ['request_pending','awaiting_payment','confirmed','declined','cancelled','expired'].includes(status.status)) resolved=status;
           } catch (_) { /* Preserve an uncertain result without replay. */ }
           message(resolved
             ? statusMessage(resolved)
@@ -470,5 +480,5 @@
   }
 
   return Object.freeze({PILOT,RPC,COPY,language,exactUUID,exactDate,
-    prepareRequest,validateContext,boundQuote,validLookupReceipt,privateReceiptText,mount});
+    prepareRequest,validateContext,boundQuote,validLookupReceipt,statusMessageFor,bankPaymentMessage,privateReceiptText,mount});
 });

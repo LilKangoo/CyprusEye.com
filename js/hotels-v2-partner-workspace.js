@@ -102,7 +102,7 @@
       commissionReadOnly: 'Commission is server-derived and read-only.', noPricingChanges: 'Change at least one exact Room tier before Preview.',
       pricingProposalHistory: 'Reviewed pricing proposals', pricingControlUnavailable: 'Exact reviewed pricing control is unavailable. No proposal can be prepared.',
       acceptedProposal: 'Accepted', rejectedProposal: 'Rejected', consumed: 'Consumed', expires: 'Expires',
-      pendingContactPrivate: 'Customer contact is private at the request stage.', pendingPartnerRequests: 'Requests awaiting your confirmation', acceptPartnerRequest: 'Confirm stay', declinePartnerRequest: 'Decline request', declinePartnerReason: 'Reason for declining this request (3–500 characters)', partnerRequestDeclined: 'Request declined. No payment or room allocation was created.', partnerDeclineUncertain: 'The result could not be verified. Reload the inbox before another decision.', partnerRequestAccepted: 'Stay confirmed after a fresh availability check.', partnerRequestInboxUnavailable: 'Partner request inbox is unavailable. Refresh before proceeding.', partnerAcceptanceUncertain: 'Confirmation could have succeeded. The inbox was refreshed. Check the reservation status; never click Confirm again without verifying.', partnerAcceptanceReview: 'Confirm this stay after reviewing dates, guests and the final amount? Availability will be checked again.',
+      pendingContactPrivate: 'Customer contact is private at the request stage.', pendingPartnerRequests: 'Requests awaiting your confirmation', acceptPartnerRequest: 'Accept dates', bankWaiting:'Awaiting bank transfer', bankExpired:'Payment deadline expired', bankVerify:'Confirm received transfer', bankReference:'Enter the bank transaction reference only after checking the exact amount has arrived in your account.', bankConfirmed:'Bank transfer recorded. Stay confirmed.', bankUncertain:'Payment verification could not be confirmed. Refresh before another action.', declinePartnerRequest: 'Decline request', declinePartnerReason: 'Reason for declining this request (3–500 characters)', partnerRequestDeclined: 'Request declined. No payment or room allocation was created.', partnerDeclineUncertain: 'The result could not be verified. Reload the inbox before another decision.', partnerRequestAccepted: 'Dates accepted. Awaiting the guest’s bank transfer.', partnerRequestInboxUnavailable: 'Partner request inbox is unavailable. Refresh before proceeding.', partnerAcceptanceUncertain: 'Confirmation could have succeeded. The inbox was refreshed. Check the reservation status; never click Confirm again without verifying.', partnerAcceptanceReview: 'Accept these dates and request the 50% bank transfer? Availability will be checked again.',
       totalBookings: 'Visible bookings', upcomingBookings: 'Upcoming', currentRecentBookings: 'Current / recent',
       noBookings: 'No matching bookings are currently available.', noPayments: 'No authorized payment summaries are currently available.',
       bookingDates: 'Stay', bookingStatus: 'Booking status', guestCount: 'Guests', roomAllocation: 'Room allocation',
@@ -215,7 +215,7 @@
       commissionReadOnly: 'Prowizja jest wyliczana przez serwer i tylko do odczytu.', noPricingChanges: 'Przed podglądem zmień co najmniej jeden dokładny próg pokoju.',
       pricingProposalHistory: 'Propozycje cen do weryfikacji', pricingControlUnavailable: 'Dokładna kontrola cen do weryfikacji jest niedostępna. Nie można przygotować propozycji.',
       acceptedProposal: 'Zaakceptowana', rejectedProposal: 'Odrzucona', consumed: 'Rozpatrzona', expires: 'Wygasa',
-      pendingContactPrivate: 'Dane kontaktowe klienta są ukryte na etapie zapytania.', pendingPartnerRequests: 'Zapytania czekające na Twoje potwierdzenie', acceptPartnerRequest: 'Potwierdź pobyt', declinePartnerRequest: 'Odrzuć zapytanie', declinePartnerReason: 'Powód odrzucenia zapytania (3–500 znaków)', partnerRequestDeclined: 'Zapytanie odrzucono. Nie utworzono płatności ani przydziału apartamentu.', partnerDeclineUncertain: 'Nie udało się potwierdzić wyniku. Odśwież listę przed kolejną decyzją.', partnerRequestAccepted: 'Pobyt potwierdzono po ponownej kontroli dostępności.', partnerRequestInboxUnavailable: 'Lista zapytań Partnera jest niedostępna. Odśwież przed kolejną operacją.', partnerAcceptanceUncertain: 'Potwierdzenie mogło się udać. Odświeżono listę. Sprawdź status rezerwacji — nie potwierdzaj ponownie bez weryfikacji.', partnerAcceptanceReview: 'Potwierdzić ten pobyt po sprawdzeniu dat, gości i końcowej ceny? Dostępność zostanie ponownie sprawdzona.',
+      pendingContactPrivate: 'Dane kontaktowe klienta są ukryte na etapie zapytania.', pendingPartnerRequests: 'Zapytania czekające na Twoje potwierdzenie', acceptPartnerRequest: 'Zaakceptuj termin', bankWaiting:'Oczekiwanie na przelew', bankExpired:'Termin płatności minął', bankVerify:'Potwierdź otrzymany przelew', bankReference:'Podaj numer transakcji bankowej dopiero po sprawdzeniu, że dokładna kwota wpłynęła na Twoje konto.', bankConfirmed:'Przelew zaksięgowany. Pobyt potwierdzony.', bankUncertain:'Nie udało się potwierdzić zapisu płatności. Odśwież przed kolejną operacją.', declinePartnerRequest: 'Odrzuć zapytanie', declinePartnerReason: 'Powód odrzucenia zapytania (3–500 znaków)', partnerRequestDeclined: 'Zapytanie odrzucono. Nie utworzono płatności ani przydziału apartamentu.', partnerDeclineUncertain: 'Nie udało się potwierdzić wyniku. Odśwież listę przed kolejną decyzją.', partnerRequestAccepted: 'Termin zaakceptowany. Oczekiwanie na przelew gościa.', partnerRequestInboxUnavailable: 'Lista zapytań Partnera jest niedostępna. Odśwież przed kolejną operacją.', partnerAcceptanceUncertain: 'Potwierdzenie mogło się udać. Odświeżono listę. Sprawdź status rezerwacji — nie potwierdzaj ponownie bez weryfikacji.', partnerAcceptanceReview: 'Zaakceptować termin i poprosić o przelew 50%? Dostępność zostanie ponownie sprawdzona.',
       totalBookings: 'Widoczne rezerwacje', upcomingBookings: 'Nadchodzące', currentRecentBookings: 'Bieżące / ostatnie',
       noBookings: 'Obecnie nie ma pasujących rezerwacji.', noPayments: 'Obecnie nie ma dostępnych podsumowań płatności w tym zakresie uprawnień.',
       bookingDates: 'Pobyt', bookingStatus: 'Status rezerwacji', guestCount: 'Goście', roomAllocation: 'Przydział pokoi',
@@ -328,7 +328,7 @@
       commissionReadOnly: 'העמלה מחושבת בשרת ומוצגת לקריאה בלבד.', noPricingChanges: 'יש לשנות לפחות מדרגת חדר מדויקת אחת לפני התצוגה המקדימה.',
       pricingProposalHistory: 'הצעות תמחור לבדיקה', pricingControlUnavailable: 'בקרת התמחור המדויקת אינה זמינה. לא ניתן להכין הצעה.',
       acceptedProposal: 'אושרה', rejectedProposal: 'נדחתה', consumed: 'טופלה', expires: 'תפוגה',
-      pendingContactPrivate: 'פרטי הקשר של הלקוח מוסתרים בשלב הבקשה.', pendingPartnerRequests: 'בקשות שממתינות לאישור שלך', acceptPartnerRequest: 'אישור השהייה', declinePartnerRequest: 'דחיית הבקשה', declinePartnerReason: 'סיבת הדחייה (3–500 תווים)', partnerRequestDeclined: 'הבקשה נדחתה. לא נוצר תשלום או הקצאת חדר.', partnerDeclineUncertain: 'לא ניתן לאמת את התוצאה. יש לרענן את הרשימה לפני החלטה נוספת.', partnerRequestAccepted: 'השהייה אושרה לאחר בדיקת זמינות חוזרת.', partnerRequestInboxUnavailable: 'תיבת הבקשות אינה זמינה. יש לרענן לפני פעולה נוספת.', partnerAcceptanceUncertain: 'ייתכן שהאישור הצליח. הרשימה רועננה. יש לבדוק את מצב ההזמנה ולא לאשר שוב ללא אימות.', partnerAcceptanceReview: 'לאשר את השהייה לאחר בדיקת התאריכים, האורחים והמחיר? הזמינות תיבדק מחדש.',
+      pendingContactPrivate: 'פרטי הקשר של הלקוח מוסתרים בשלב הבקשה.', pendingPartnerRequests: 'בקשות שממתינות לאישור שלך', acceptPartnerRequest: 'אישור התאריכים', bankWaiting:'ממתינים להעברה בנקאית', bankExpired:'מועד התשלום חלף', bankVerify:'אישור קבלת העברה', bankReference:'יש להזין אסמכתת העברה רק לאחר בדיקת קבלת הסכום המדויק בחשבון.', bankConfirmed:'ההעברה נרשמה והשהייה אושרה.', bankUncertain:'לא ניתן לאמת את רישום התשלום. יש לרענן לפני פעולה נוספת.', declinePartnerRequest: 'דחיית הבקשה', declinePartnerReason: 'סיבת הדחייה (3–500 תווים)', partnerRequestDeclined: 'הבקשה נדחתה. לא נוצר תשלום או הקצאת חדר.', partnerDeclineUncertain: 'לא ניתן לאמת את התוצאה. יש לרענן את הרשימה לפני החלטה נוספת.', partnerRequestAccepted: 'התאריכים אושרו. ממתינים להעברה בנקאית מהאורח.', partnerRequestInboxUnavailable: 'תיבת הבקשות אינה זמינה. יש לרענן לפני פעולה נוספת.', partnerAcceptanceUncertain: 'ייתכן שהאישור הצליח. הרשימה רועננה. יש לבדוק את מצב ההזמנה ולא לאשר שוב ללא אימות.', partnerAcceptanceReview: 'לאשר את התאריכים ולבקש העברה של 50%? הזמינות תיבדק מחדש.',
       totalBookings: 'הזמנות מוצגות', upcomingBookings: 'קרובות', currentRecentBookings: 'נוכחיות / אחרונות',
       noBookings: 'אין כרגע הזמנות תואמות.', noPayments: 'אין כרגע סיכומי תשלום מורשים להצגה.',
       bookingDates: 'שהייה', bookingStatus: 'סטטוס הזמנה', guestCount: 'אורחים', roomAllocation: 'הקצאת חדרים',
@@ -1176,12 +1176,12 @@
       ${rows.length ? `<div class="partner-hotel-workspace__grid">${rows.map(item=>
         `<article class="partner-hotel-workspace__card" data-phw-request-order="${html(item.order_id)}">
           <strong>${html(item.arrival_date)} – ${html(item.departure_date)}</strong>
-          <p><bdi>#${html(item.order_id)}</bdi> · ${html(presentationStatus('pending'))}</p>
+          <p><bdi>#${html(item.order_id)}</bdi> · ${html(item.status==='awaiting_payment'?text('bankWaiting'):item.status==='expired'?text('bankExpired'):presentationStatus('pending'))}</p>
           <p>${html(text('pendingContactPrivate'))}</p>
           ${allocatedRooms(item)}
           <p>${html(text('customerPays'))}: ${html(presentationMoney(Number(item.total_price),item.currency || 'EUR'))}</p>
-          <button class="btn-sm primary" type="button" data-phw-request-accept="${html(item.order_id)}">${html(text('acceptPartnerRequest'))}</button>
-          <button class="btn-sm" type="button" data-phw-request-decline="${html(item.order_id)}">${html(text('declinePartnerRequest'))}</button>
+          ${item.status==='request_pending'?`<button class="btn-sm primary" type="button" data-phw-request-accept="${html(item.order_id)}">${html(text('acceptPartnerRequest'))}</button>
+          <button class="btn-sm" type="button" data-phw-request-decline="${html(item.order_id)}">${html(text('declinePartnerRequest'))}</button>`:item.status==='awaiting_payment'?`<p><strong>${html(presentationMoney(item.bank_payment.amount,'EUR'))}</strong> · ${html(new Date(item.bank_payment.deadline).toLocaleString())}</p><button class="btn-sm primary" type="button" data-phw-bank-verify="${html(item.order_id)}">${html(text('bankVerify'))}</button>`:''}
         </article>`).join('')}</div>` : `<p>${html(text('noBookings'))}</p>`}
     </section>`;
   }
@@ -1717,6 +1717,23 @@
         if (from === state.workspace.availability.from) return;
         state.windowFrom = from;
         closeReview(); Repository.clearReviewedPlans(); void load(); return;
+      }
+      if (button.matches('[data-phw-bank-verify]')) {
+        if (!requestOnlyInboxEnabled()||button.disabled||state.loading)return;
+        const orderId=button.dataset.phwBankVerify,request=state.pendingPartnerRequests.find(item=>item.order_id===orderId);
+        if(!request||request.status!=='awaiting_payment'||typeof root.prompt!=='function')return;
+        const amount=request.bank_payment.amount,ref=root.prompt(text('bankReference')+'\n'+presentationMoney(amount,'EUR'));
+        if(ref===null||ref.trim().length<3||ref.trim().length>160)return;
+        const generation=state.generation,partnerId=state.partnerId,hotelId=state.workspace.hotel_id;
+        button.disabled=true;
+        void(async()=>{let ok=false;
+          try{await Repository.verifyBankPaymentStage42(partnerId,hotelId,orderId,amount,ref);ok=true;}catch(_){}
+          if(generation!==state.generation)return;
+          state.section='bookings';const refreshing=load(),refreshGeneration=state.generation;
+          try{await refreshing;}catch(_){}
+          if(refreshGeneration===state.generation)setStatus(text(ok?'bankConfirmed':'bankUncertain'),ok?'success':'warning');
+        })();
+        return;
       }
       if (button.matches('[data-phw-request-decline]')) {
         if (!requestOnlyInboxEnabled() || button.disabled || state.loading) return;

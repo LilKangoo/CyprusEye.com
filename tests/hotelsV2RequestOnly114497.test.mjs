@@ -106,7 +106,7 @@ test('Partner inbox is explicitly frontend gated and uses one-shot accept',()=>{
   assert.match(partner,/Repository\.acceptRequest114497/);
   assert.match(repository,/const currentRequestOnlyOrders = new Map\(\)/);
   assert.match(repository,/allowed\.delete\(order\)/);
-  assert.match(repository,/value\.mode!=='A'\|\|value\.status!=='confirmed'/);
+  assert.match(repository,/value\.mode!=='A'\|\|!\['awaiting_payment','confirmed'\]\.includes\(value.status\)/);
 });
 test('Public request contract respects child ages and 1-4 choice / 5-8 bundle',()=>{
   const exported={exports:{}};
@@ -279,4 +279,11 @@ test('native release runner is syntactically valid and requires an explicit isol
   'CREATE DATABASE hotels114497_rehearsal TEMPLATE hotels114497_baseline',
   'catalog_epoch_is_exact_114493','require_safety','DROP DATABASE hotels114497_rehearsal',
   'SIGNED_JWT_POSTGREST_AND_MAIL_TRANSPORT=NOT_TESTED']) assert.ok(text.includes(guard),guard);
+});
+
+test('guest bank payment requires exact server split and private receipt; no false confirmation',()=>{
+ const ctx={};vm.runInNewContext(clientSrc,ctx);const api=ctx.HotelsV2PublicRequest114497;
+ const v={mode:'A',order_id:'33333333-3333-4333-8333-333333333333',status:'awaiting_payment',payment_required:false,quote:{hotel_id:HOTEL,mode:'A',gross:200},bank_payment:{amount:100,remaining:100,currency:'EUR',recipient:'partner',deadline:new Date(Date.now()+3600000).toISOString(),iban:'GB82WEST12345698765432',account_holder:'Synthetic',bank_name:'Synthetic',bic:null}};
+ assert.equal(api.validLookupReceipt(v,v.order_id),true);assert.match(api.statusMessageFor(api.COPY.pl,v),/Wpłać zaliczkę/);assert.match(api.statusMessageFor(api.COPY.en,v),/IBAN: GB82WEST/);
+ for(const b of [{...v.bank_payment,amount:99},{...v.bank_payment,recipient:'platform'},{...v.bank_payment,iban:'bad'}])assert.throws(()=>api.bankPaymentMessage(api.COPY.en,{...v,bank_payment:b}));
 });

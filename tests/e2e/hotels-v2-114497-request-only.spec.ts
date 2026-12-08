@@ -86,7 +86,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
   childAge?: number;
   drift?: boolean;
   wrongReceipt?: boolean;
-  statusAfterSubmit?: 'declined'|'confirmed';
+  statusAfterSubmit?: 'declined'|'confirmed'|'awaiting_payment';
   gateOff?: boolean;
   foreignLookup?: boolean;
 } = {}) {
@@ -142,7 +142,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
             if ((args as any).p_lookup_token!=='a'.repeat(64)||(args as any).p_order_id!==order)
               return {data:null,error:{code:'42501',message:'lookup denied'}};
             return { data:{ order_id:order, mode:'A',status:params.statusAfterSubmit||'request_pending',
-              payment_required:false,quote:{hotel_id:params.foreignLookup?roomB:hotelId,mode:'A'} }, error:null };
+              payment_required:false,quote:{hotel_id:params.foreignLookup?roomB:hotelId,mode:'A',gross:200},...(params.statusAfterSubmit==='awaiting_payment'?{bank_payment:{amount:100,remaining:100,currency:'EUR',recipient:'partner',deadline:new Date(Date.now()+3600000).toISOString(),iban:'GB82WEST12345698765432',account_holder:'Synthetic',bank_name:'Synthetic',bic:null}}:{}) }, error:null };
           default:
             return { data:null,error:{code:'PGRST202',message:'unsupported test RPC'} };
         }
@@ -533,4 +533,13 @@ for(const mode of ['ok','denied','foreign'] as const) test('Assigned booking his
   await expect(payments.locator('.phw-payment-policy')).toBeVisible();
   await expect(payments.locator('[data-booking-id], [data-phw-stripe-connection]')).toHaveCount(0);
   expect(calls.filter((x:any)=>/apply|accept_request|decline_request|submit|create_quote|begin_booking/.test(x.name))).toEqual([]);
+});
+
+test('guest sees direct bank instructions only from private awaiting-payment receipt',async({page})=>{
+ await mountMock(page,{gateOff:true,statusAfterSubmit:'awaiting_payment',lang:'en'});
+ await page.locator('[data-hotel-request-lookup-114497] summary').click();
+ await page.locator('[data-prior-request-reference]').fill(ORDER);await page.locator('[data-prior-request-code]').fill('a'.repeat(64));
+ await page.locator('[data-prior-request-form] button').click();
+ await expect(page.locator('[data-prior-request-feedback]')).toContainText('Deposit: €100.00');await expect(page.locator('[data-prior-request-feedback]')).toContainText('IBAN: GB82WEST');
+ await expect(page.locator('[data-prior-request-feedback]')).not.toContainText('Your request is confirmed.');
 });
