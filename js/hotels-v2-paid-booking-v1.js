@@ -32,13 +32,21 @@
   }
   function validateQuote(q,request=null,context=null){
     // These are the exact public_quote(quote_core(...)) fields of 114494. No account or commission identifiers in the browser.
-    if(!exactKeys(q,'contract_version,hotel_id,arrival_date,departure_date,adults,child_ages,allocation,mode,calendar_ready,available,currency,base_total,extras_total,extras,gross,due_now,due_to_partner')
+    const fields='contract_version,hotel_id,arrival_date,departure_date,adults,child_ages,allocation,mode,calendar_ready,available,currency,base_total,extras_total,extras,gross,due_now,due_to_partner';
+    const couponFields=['coupon_code','discount_amount','pre_discount_total'];
+    const hasCoupon=q&&couponFields.some(k=>Object.prototype.hasOwnProperty.call(q,k));
+    if(!exactKeys(q,fields+(hasCoupon?','+couponFields.join(','):''))
       ||q.contract_version!=='hotels_public_booking_114494_v1'||q.hotel_id!==PILOT||!['A','B','C'].includes(q.mode)||q.currency!=='EUR'
       ||typeof q.available!=='boolean'||q.calendar_ready!==(q.mode!=='A')||!date(q.arrival_date)||!date(q.departure_date)||q.departure_date<=q.arrival_date
       ||!Number.isInteger(q.adults)||q.adults<1||q.adults>8||!Array.isArray(q.child_ages)||q.child_ages.some(a=>!Number.isInteger(a)||a<0||a>17)
       ||q.adults+q.child_ages.length>8||!Array.isArray(q.allocation)||q.allocation.length!==((q.adults+q.child_ages.length)>4?2:1)||!Array.isArray(q.extras))throw Error('INVALID_QUOTE');
     const gross=minor(q.gross),now=minor(q.due_now),later=minor(q.due_to_partner);
-    if(minor(q.base_total)+minor(q.extras_total)!==gross||later>gross||now>gross
+    const subtotal=minor(q.base_total)+minor(q.extras_total);
+    if(hasCoupon&&(q.mode!=='A'||typeof q.coupon_code!=='string'||!q.coupon_code.trim()||q.coupon_code.length>64
+      ||minor(q.pre_discount_total)!==subtotal||subtotal-minor(q.discount_amount)!==gross))throw Error('INVALID_COUPON_QUOTE');
+    if(request&&(hasCoupon!==(typeof request.coupon_code==='string'&&request.coupon_code.length>0)
+      ||(hasCoupon&&q.coupon_code!==request.coupon_code)))throw Error('COUPON_SCOPE');
+    if((!hasCoupon&&subtotal!==gross)||later>gross||now>gross
       ||(q.mode==='A'&&now!==0)||(q.mode==='B'&&(now+later!==gross))||(q.mode==='C'&&(now<=0||now!==gross||later!==0)))throw Error('INVALID_PAYMENT_SPLIT');
     const ids=new Set();let guests=0,base=0;
     for(const a of q.allocation){
@@ -66,10 +74,20 @@
     return url;
   }
   function validateStatus(v,id,pinned=null){
-    if(!isUuid(id)||!v||v.order_id!==id||!['A','B','C'].includes(v.mode)||v.payment_required!==(v.mode==='C'||(v.mode==='B'&&v.quote?.due_now>0))||v.quote?.mode!==v.mode)throw Error('INVALID_RECEIPT');
-    const fingerprint=validateQuote(v.quote);
+    if(!isUuid(id)||!v||v.order_id!==id||!['A','B','C'].includes(v.mode)||typeof v.payment_required!=='boolean'||v.quote?.mode!==v.mode)throw Error('INVALID_RECEIPT');
+    // A starts as a request with zero online due. After acceptance the server
+    // projects the existing immutable fee; only due_now changes in the receipt.
+    const feeA=v.mode==='A'&&v.payment_required;
+    if(v.payment_required!==(feeA||v.mode==='C'||(v.mode==='B'&&v.quote?.due_now>0)))throw Error('INVALID_RECEIPT');
+    if(feeA){
+      const due=minor(v.quote.due_now),gross=minor(v.quote.gross),later=minor(v.quote.due_to_partner);
+      if(due<=0||due+later!==gross)throw Error('INVALID_REQUEST_FEE');
+      const nights=(Date.parse(v.quote.departure_date+'T12:00:00Z')-Date.parse(v.quote.arrival_date+'T12:00:00Z'))/86400000;
+      if(!Number.isInteger(nights)||nights<1||!Array.isArray(v.quote.allocation)||due!==1000*v.quote.allocation.length*nights)throw Error('INVALID_REQUEST_FEE');
+    }
+    const fingerprint=validateQuote(feeA?{...v.quote,due_now:0}:v.quote);
     if(pinned!==null&&pinned!==fingerprint)throw Error('RECEIPT_QUOTE_CHANGED');
-    const states=v.mode==='A'?['request_pending','confirmed','declined','cancelled']:v.mode==='B'&&v.quote.due_now===0?['confirmed','cancelled']:['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'];
+    const states=v.mode==='A'&&!feeA?['request_pending','confirmed','declined','cancelled']:v.mode==='B'&&v.quote.due_now===0?['confirmed','cancelled']:['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'];
     if(!states.includes(v.status))throw Error('INVALID_STATUS');
     if(v.checkout_url!=null&&(!v.payment_required||v.status!=='payment_pending'))throw Error('UNEXPECTED_CHECKOUT');
     if(v.checkout_url!=null&&!checkoutLink(v.checkout_url,v.hold_expires_at))throw Error('INVALID_CHECKOUT');
@@ -219,7 +237,8 @@
     preview.addEventListener('click',async()=>{
       if(submitting||session.isFinalized())return;preview.disabled=true;invalidate();const gen=revision;
       try{const request=A.prepareRequest(form,context),r=await session.preview(request);if(gen!==revision)return;
-        feedback.textContent=copy.total+': '+money(r.quote.gross)+(r.quote.mode==='A'?' · '+base.notice:' · '+copy.now+': '+money(r.quote.due_now)+' · '+copy.later+': '+money(r.quote.due_to_partner));
+        const feeLabel={en:'Booking fee after acceptance',pl:'Opłata rezerwacyjna po akceptacji',he:'דמי הזמנה לאחר אישור'}[locale];
+        feedback.textContent=copy.total+': '+money(r.quote.gross)+(r.quote.mode==='A'?' · '+base.notice+' · '+feeLabel+': '+money(r.quote.gross-r.quote.due_to_partner)+' · '+copy.later+': '+money(r.quote.due_to_partner):' · '+copy.now+': '+money(r.quote.due_now)+' · '+copy.later+': '+money(r.quote.due_to_partner));
         if(!r.canSubmit){feedback.textContent+=' · '+copy.unavailable;return;}
         submit.textContent=r.route==='request'?copy.request:r.route==='auto'?({en:'Book stay',pl:'Zarezerwuj pobyt',he:'הזמנת שהייה'}[locale]):copy.pay;submit.disabled=false;
       }catch(_){if(gen===revision)feedback.textContent=copy.changed;}finally{preview.disabled=session.isFinalized();}

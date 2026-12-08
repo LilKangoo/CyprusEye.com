@@ -72,3 +72,24 @@ test('legacy paid B preview cannot trigger a new checkout; historical B status r
  assert.equal(api.validateStatus(receipt('B',quote('B')),ORDER).status,'payment_pending');
  assert.throws(()=>api.validateStatus(receipt('B',quote('B',{due_now:0,due_to_partner:200}),{status:'confirmed',payment_required:false,checkout_url:'https://checkout.stripe.com/c/pay/cs_Synthetic'}),ORDER));
 });
+
+test('native A acceptance changes only online due, preserves the pinned request and validates terminal states',async()=>{
+ const q=quote('A'),pinned=api.validateQuote(q,request,context),fee={...q,due_now:20};
+ const url='https://checkout.stripe.com/c/pay/cs_Synthetic',future=new Date(Date.now()+60000).toISOString();
+ const accepted=receipt('A',fee,{status:'payment_pending',payment_required:true,checkout_url:url,hold_expires_at:future});
+ assert.equal(api.validateStatus(accepted,ORDER,pinned).checkoutUrl,url);
+ for(const status of ['confirmed','payment_failed','expired','compensation_required','compensated','cancelled']){
+  assert.equal(api.validateStatus({...accepted,status,checkout_url:null},ORDER,pinned).status,status);
+ }
+ for(const bad of [{...accepted,status:'request_pending'},{...accepted,quote:{...fee,due_now:19,due_to_partner:181}},{...accepted,quote:{...fee,gross:201,due_to_partner:181}},{...accepted,quote:{...fee,arrival_date:'2027-10-09'}},{...accepted,status:'confirmed'}])assert.throws(()=>api.validateStatus(bad,ORDER,pinned));
+ const f=fixture('A',{respond:n=>n===R.status?{data:accepted}:undefined});
+ await f.session.preview(request);await f.session.submit(request,customer);
+ assert.equal((await f.session.status()).status,'payment_pending');
+ assert.equal(f.calls.filter(c=>c.name===R.beginA).length,1);
+});
+test('existing coupon-backed Mode A receipts remain readable in mixed booking lookup',()=>{
+ const q=quote('A',{coupon_code:'SAVE',pre_discount_total:200,discount_amount:30,gross:170,due_to_partner:150});
+ const accepted=receipt('A',{...q,due_now:20},{status:'confirmed',payment_required:true});
+ assert.equal(api.validateStatus(accepted,ORDER).quote.gross,170);
+ for(const bad of [{...accepted,quote:{...accepted.quote,discount_amount:31}},{...accepted,quote:{...accepted.quote,coupon_code:null}},{...accepted,quote:{...accepted.quote,unknown:true}}])assert.throws(()=>api.validateStatus(bad,ORDER));
+});
