@@ -590,9 +590,10 @@
     const value=await call(RPC.acceptRequest114497,{
       p_order_id:order,p_partner_id:partner,
     },'booking_requests');
-    if (!value || value.order_id!==order
-      || value.mode!=='A'||value.status!=='confirmed'
-      || value.payment_required!==false) {
+    if (!value || value.order_id!==order || value.mode!=='A'
+      || value.checkout_url!=null
+      || !((value.status==='confirmed'&&value.payment_required===false)
+        || (['payment_pending','confirmed'].includes(value.status)&&value.payment_required===true))) {
       const error=new Error('Accept returned an unverifiable receipt. Reload the inbox; no retry was sent.');
       error.saveSucceeded=true;
       throw error;

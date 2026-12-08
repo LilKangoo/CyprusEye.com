@@ -8,7 +8,7 @@ const ROOM_A = '11111111-1111-4111-8111-111111111111';
 const ROOM_B = '22222222-2222-4222-8222-222222222222';
 const ORDER = '33333333-3333-4333-8333-333333333333';
 
-for (const scenario of ['assigned','denied','lost-response','declined','decline-lost-response'] as const)
+for (const scenario of ['assigned','awaiting-fee','denied','lost-response','declined','decline-lost-response'] as const)
 test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
   const dto=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
   dto.assignment.capabilities.process_bookings=true;
@@ -33,7 +33,7 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
       if(name==='hotel_v2_partner_accept_request_114497' && args.p_order_id===order && args.p_partner_id===dto.partner.id && scenario!=='denied'){
         pending=false;
         if(scenario==='lost-response') throw new Error('network timeout');
-        return {data:{mode:'A',status:'confirmed',payment_required:false,order_id:order}};
+        return {data:{mode:'A',status:scenario==='awaiting-fee'?'payment_pending':'confirmed',payment_required:scenario==='awaiting-fee',order_id:order}};
       }
       if(name==='hotel_v2_partner_decline_request_114497'&&args.p_order_id===order&&args.p_partner_id===dto.partner.id&&args.p_reason==='No availability'&&scenario.startsWith('decline')){
         pending=false;
@@ -65,6 +65,7 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
     }
     await expect(inbox).toBeVisible();
     await expect(inbox).not.toContainText(ORDER);
+    if(scenario==='awaiting-fee') await expect(page.locator('[data-phw-status]')).toContainText('Awaiting the guest’s verified reservation fee payment.');
     if(scenario==='lost-response') {
       await expect(page.locator('[data-phw-status]')).toContainText('Confirmation could have succeeded.');
     }
@@ -86,7 +87,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
   childAge?: number;
   drift?: boolean;
   wrongReceipt?: boolean;
-  statusAfterSubmit?: 'declined'|'confirmed';
+  statusAfterSubmit?: 'declined'|'confirmed'|'payment_pending'|'expired';
   gateOff?: boolean;
   foreignLookup?: boolean;
 } = {}) {
@@ -137,12 +138,12 @@ async function mountMock(page: import('@playwright/test').Page, options: {
           case 'hotel_v2_public_begin_request_114497':
             if (params.beginFails) return { data:null,error:{code:'PGRST_ERROR',message:'network timeout'} };
             return { data:{ order_id:params.wrongReceipt?roomB:order, mode:'A',status:'request_pending',
-              payment_required:false }, error:null };
+              payment_required:false,quote:{hotel_id:hotelId,mode:'A'} }, error:null };
           case 'hotel_v2_public_booking_status_114494':
             if ((args as any).p_lookup_token!=='a'.repeat(64)||(args as any).p_order_id!==order)
               return {data:null,error:{code:'42501',message:'lookup denied'}};
             return { data:{ order_id:order, mode:'A',status:params.statusAfterSubmit||'request_pending',
-              payment_required:false,quote:{hotel_id:params.foreignLookup?roomB:hotelId,mode:'A'} }, error:null };
+              payment_required:['payment_pending','expired'].includes(params.statusAfterSubmit||''),quote:{hotel_id:params.foreignLookup?roomB:hotelId,mode:'A',due_now:20,due_to_partner:180} }, error:null };
           default:
             return { data:null,error:{code:'PGRST202',message:'unsupported test RPC'} };
         }
@@ -264,7 +265,7 @@ test('guest downloads private receipt and recovers status after reopening with s
   await page.locator('[data-prior-request-reference]').fill(ORDER);
   await page.locator('[data-prior-request-code]').fill('a'.repeat(64));
   await page.locator('[data-prior-request-form] button').click();
-  await expect(page.locator('[data-prior-request-feedback]')).toContainText('potwierdzone');
+  await expect(page.locator('[data-prior-request-feedback]')).toContainText('potwierdzony');
   await expect(page.locator('[data-prior-request-code]')).toHaveValue('');
   const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
   expect(calls).toEqual(['hotel_v2_public_request_context_114497','hotel_v2_public_booking_status_114494']);
@@ -533,4 +534,16 @@ for(const mode of ['ok','denied','foreign'] as const) test('Assigned booking his
   await expect(payments.locator('.phw-payment-policy')).toBeVisible();
   await expect(payments.locator('[data-booking-id], [data-phw-stripe-connection]')).toHaveCount(0);
   expect(calls.filter((x:any)=>/apply|accept_request|decline_request|submit|create_quote|begin_booking/.test(x.name))).toEqual([]);
+});
+
+for(const status of ['payment_pending','expired'] as const) test('Guest private lookup shows fee state '+status,async({page})=>{
+  await mountMock(page,{gateOff:true,statusAfterSubmit:status,lang:'pl'});
+  await page.locator('[data-hotel-request-lookup-114497] summary').click();
+  await page.locator('[data-prior-request-reference]').fill(ORDER);
+  await page.locator('[data-prior-request-code]').fill('a'.repeat(64));
+  await page.locator('[data-prior-request-form] button').click();
+  await expect(page.locator('[data-prior-request-feedback]')).toContainText(status==='payment_pending'?'Partner zaakceptował termin':'Termin płatności minął');
+  await expect(page.locator('[data-prior-request-feedback]')).not.toContainText('Twój pobyt został potwierdzony');
+  const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
+  expect(calls).toEqual(['hotel_v2_public_request_context_114497','hotel_v2_public_booking_status_114494']);
 });

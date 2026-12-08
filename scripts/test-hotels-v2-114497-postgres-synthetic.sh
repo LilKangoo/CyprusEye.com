@@ -55,7 +55,9 @@ started=true
 
 ready=false
 for attempt in $(seq 1 45); do
-  if docker exec "$CTR" pg_isready -q -U postgres -d postgres; then
+  # The image briefly starts a temporary server during initialization.
+  # Wait for the final postgres PID 1, not that transient socket.
+  if docker exec "$CTR" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -U postgres -d postgres'; then
     ready=true
     break
   fi
