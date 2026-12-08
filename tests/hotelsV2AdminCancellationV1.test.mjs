@@ -52,7 +52,11 @@ function fixture(){
  nodes.ref.value=order;nodes.reason.value='customer_request';nodes.apply.disabled=true;
  const card={isConnected:true,querySelector(s){return nodes[s.slice('[data-cancel-v1-'.length,-1)];}};
  ctx.state={activeTab:'bookings',workspace:{property:{id:pilot}}};ctx.pricingUiLanguage=()=> 'en';ctx.escapeHtml=String;ctx.root={confirm:()=>true};
- const panel={insertAdjacentHTML(){},querySelector:()=>card};return {nodes,card,panel};
+ const direct={dataset:{reviewBookingCancellation:booking},handlers:{},addEventListener(e,fn){this.handlers[e]=fn;}};
+ ctx.Core={normalizeUuid:v=>typeof v==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)?v:null};
+ ctx.state.presentation={bookings:[{booking_id:booking,reference:order,status:'confirmed'}]};
+ nodes.preview.focus=()=>{};nodes.preview.click=()=>{nodes.preview.pending=nodes.preview.handlers.click();};
+ const panel={insertAdjacentHTML(){},querySelector:()=>card,querySelectorAll:s=>{assert.equal(s,'[data-review-booking-cancellation]');return [direct];}};return {nodes,card,panel,direct};
 }
 test('Admin must review, choose reason, acknowledge and confirm; one mutation',async()=>{
  const {nodes,panel}=fixture();let calls=0;ctx.Repository={previewCancellationV1:async()=>ctx.validateCancellationV1(row,order),cancelConfirmedV1:async()=>{calls++;return ctx.validateCancellationV1(receipt,order);}};
@@ -70,3 +74,12 @@ test('superseded property cannot receive an old review; changing input invalidat
 });
 
 test('cancelled stay UI directs refunds to Stripe and contains no refund amount input or refund action',()=>{for(const lang of ['en','pl','he']){assert.match(ctx.cancellationCopyV1(lang).success,/Stripe/);ctx.pricingUiLanguage=()=>lang;ctx.escapeHtml=String;assert.doesNotMatch(ctx.cancellationCardV1(),/data-[a-z-]*(?:refund|followup|settlement)/i);}});
+
+test('booking card opens exact cancellation preview, never applies without confirmation',async()=>{
+ const {nodes,panel,direct}=fixture();let reads=0,writes=0;
+ ctx.Repository={previewCancellationV1:async id=>{reads++;assert.equal(id,booking);return ctx.validateCancellationV1(row,booking);},cancelConfirmedV1:async()=>{writes++;throw Error('must not apply');}};
+ ctx.bindCancellationV1(panel);direct.handlers.click();await nodes.preview.pending;
+ assert.equal(nodes.ref.value,booking);assert.equal(reads,1);assert.equal(writes,0);assert.equal(nodes.apply.disabled,true);
+ ctx.state.presentation.bookings[0].reference=booking;direct.handlers.click();assert.equal(reads,1);
+ ctx.state.presentation.bookings[0].reference=order;ctx.state.presentation.bookings[0].status='cancelled';direct.handlers.click();assert.equal(reads,1);
+});
