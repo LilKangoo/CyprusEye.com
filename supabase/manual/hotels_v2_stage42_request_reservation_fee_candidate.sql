@@ -371,7 +371,7 @@ DECLARE v_result jsonb;
 BEGIN
  PERFORM hotels_public_booking_114494_private.require_service();
  PERFORM hotels_public_booking_114494_private.require_safety();
- SELECT jsonb_build_object('order_id',o.id,'session_id',o.session_id) INTO STRICT v_result
+ SELECT jsonb_build_object('order_id',o.id,'session_id',o.session_id,'mode',o.mode) INTO STRICT v_result
  FROM hotels_public_booking_114494_private.orders o
  WHERE o.id=p_order AND (o.mode IN('B','C') AND EXISTS(SELECT 1 FROM hotels_paid_release_v1_private.quotes scope WHERE scope.quote_id=o.id) OR (o.mode='A' AND hotels_stage42_request_fee_private.managed(o.id)));
  RETURN v_result;

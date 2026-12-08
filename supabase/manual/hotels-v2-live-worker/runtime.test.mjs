@@ -34,3 +34,22 @@ test('reject Connect child, shared default, unrelated and incomplete payment con
   assert.equal((await a.checkout.sessions.create(params,{})).id,'cs_live_Fixture');
   assert.equal(creates,1);
 });
+
+test('Stage42 A scheduled checkout uses trusted fee and exact lease without partner transfer',async()=>{
+ const order='33333333-3333-4333-8333-333333333333',job='44444444-4444-4444-8444-444444444444',lease='55555555-5555-4555-8555-555555555555';
+ const now=Date.parse('2027-01-01T12:00:00Z'),sid='cs_live_Fixture',url='https://checkout.stripe.com/c/pay/'+sid+'#fixture';
+ const row={job_id:job,lease_id:lease,order_id:order,kind:'checkout',order_status:'payment_pending',idempotency_key:'hotels-114494:'+order+':checkout',mode:'A',session_id:null,payment_id:null,transfer_id:null,destination_account:null,currency:'eur',amount_minor:4000,partner_amount_minor:0,order_created_at:new Date(now).toISOString(),hold_expires_at:new Date(now+900000).toISOString(),attempts:1};
+ let creates=0,recipientChecks=0,calls=[];
+ const stripe={assertLive:async()=>true,verifyRecipient:async()=>{recipientChecks++;return false;},checkout:{sessions:{create:async(p,o)=>{
+  creates++;assert.equal(p.line_items[0].price_data.unit_amount,4000);assert.equal(p.payment_intent_data.transfer_data,undefined);assert.equal(o.idempotencyKey,row.idempotency_key);
+  return {object:'checkout.session',id:sid,mode:'payment',livemode:true,client_reference_id:order,metadata:{cypruseye_contract:'hotels-114494',order_id:order},currency:'eur',amount_total:4000,status:'open',payment_status:'unpaid',url};
+ }}}};
+ const service={rpc:async(name,args)=>{calls.push([name,args]);if(name===QUEUE.claim)return {data:row};if(name===RPC.finish)return {data:null};throw Error('unexpected RPC');}};
+ assert.deepEqual(await runScheduledJob({service,stripe,config,clock:()=>now}),{state:'finished',kind:'checkout'});
+ assert.equal(creates,1);assert.equal(recipientChecks,0);
+ assert.deepEqual(calls[1],[RPC.finish,{p_job:job,p_lease:lease,p_ok:true,p_provider_id:sid,p_checkout_url:url}]);
+ for(const patch of [{destination_account:'acct_Foreign'},{partner_amount_minor:1},{transfer_id:'tr_Foreign'},{kind:'reversal',idempotency_key:'hotels-114494:'+order+':reversal'}]){
+  await assert.rejects(runScheduledJob({service:{rpc:async()=>({data:{...row,...patch}})},stripe,config,clock:()=>now}));
+ }
+ assert.equal(creates,1);assert.equal(recipientChecks,0);
+});

@@ -64,8 +64,8 @@ export function createLiveAdapter(sdk,config,cryptoProvider){
 }
 async function rpc(service,name,args={}){const r=await service.rpc(name,args);check(r&&!r.error,'SERVICE_RPC_FAILED');return r.data;}
 function validJob(j){
-  check(j&&UUID.test(j.job_id)&&UUID.test(j.lease_id)&&UUID.test(j.order_id)&&['checkout','expire_session','refund','reversal'].includes(j.kind)&&['B','C'].includes(j.mode)&&j.currency==='eur'&&validMoney(j.amount_minor)&&j.amount_minor>0&&validMoney(j.partner_amount_minor)&&j.idempotency_key===`${CONTRACT}:${j.order_id}:${j.kind}`&&Number.isInteger(j.attempts)&&j.attempts>=1&&j.attempts<=8,'INVALID_JOB');
-  check(j.mode==='B'?(j.destination_account===null&&j.partner_amount_minor===0):(validAccount(j.destination_account)&&j.partner_amount_minor>0&&j.partner_amount_minor<j.amount_minor),'INVALID_SPLIT');
+  check(j&&UUID.test(j.job_id)&&UUID.test(j.lease_id)&&UUID.test(j.order_id)&&['checkout','expire_session','refund','reversal'].includes(j.kind)&&['A','B','C'].includes(j.mode)&&(j.mode!=='A'||j.kind!=='reversal')&&j.currency==='eur'&&validMoney(j.amount_minor)&&j.amount_minor>0&&validMoney(j.partner_amount_minor)&&j.idempotency_key===`${CONTRACT}:${j.order_id}:${j.kind}`&&Number.isInteger(j.attempts)&&j.attempts>=1&&j.attempts<=8,'INVALID_JOB');
+  check(j.mode!=='C'?(j.destination_account===null&&j.partner_amount_minor===0&&(j.mode!=='A'||j.transfer_id===null)):(validAccount(j.destination_account)&&j.partner_amount_minor>0&&j.partner_amount_minor<j.amount_minor),'INVALID_SPLIT');
   check(j.session_id===null||sid(j.session_id),'INVALID_SESSION');
   check(Number.isFinite(Date.parse(j.order_created_at))&&Number.isFinite(Date.parse(j.hold_expires_at)),'INVALID_TIMES');
 }

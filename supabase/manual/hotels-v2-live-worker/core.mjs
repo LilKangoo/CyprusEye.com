@@ -18,9 +18,9 @@ export function checkoutUrl(url){
   try{const u=new URL(url);return u.origin==='https://checkout.stripe.com'&&!u.username&&!u.password&&!u.port&&u.pathname.length>1&&!u.pathname.startsWith('//');}catch{return false;}
 }
 function jobShape(j){
-  check(j&&uuid(j.job_id)&&uuid(j.lease_id)&&uuid(j.order_id)&&kindSet.includes(j.kind)&&['B','C'].includes(j.mode)&&j.currency==='eur'&&money(j.amount_minor)&&j.amount_minor>0&&money(j.partner_amount_minor)&&j.idempotency_key===`${CONTRACT}:${j.order_id}:${j.kind}`,'INVALID_JOB');
+  check(j&&uuid(j.job_id)&&uuid(j.lease_id)&&uuid(j.order_id)&&kindSet.includes(j.kind)&&['A','B','C'].includes(j.mode)&&(j.mode!=='A'||j.kind!=='reversal')&&j.currency==='eur'&&money(j.amount_minor)&&j.amount_minor>0&&money(j.partner_amount_minor)&&j.idempotency_key===`${CONTRACT}:${j.order_id}:${j.kind}`,'INVALID_JOB');
   check(nullableId(j.session_id,'cs_live_')&&nullableId(j.payment_id,'pi_')&&nullableId(j.transfer_id,'tr_'),'INVALID_PROVIDER_ID');
-  check(j.mode==='B'?(j.destination_account===null&&j.partner_amount_minor===0&&j.transfer_id===null):(id(j.destination_account,'acct_')&&j.partner_amount_minor>0&&j.partner_amount_minor<j.amount_minor),'INVALID_SPLIT');
+  check(j.mode!=='C'?(j.destination_account===null&&j.partner_amount_minor===0&&j.transfer_id===null):(id(j.destination_account,'acct_')&&j.partner_amount_minor>0&&j.partner_amount_minor<j.amount_minor),'INVALID_SPLIT');
   check(typeof j.hold_expires_at==='string'&&Number.isFinite(Date.parse(j.hold_expires_at)),'INVALID_HOLD');
   return j;
 }
@@ -30,7 +30,7 @@ function checkSession(s,j){
 }
 function checkIntent(p,j){
   liveObject(p);check(id(p.id,'pi_')&&p.id===j.payment_id&&owns(p,j.order_id)&&p.currency==='eur'&&p.amount===j.amount_minor&&p.amount_received===j.amount_minor&&p.status==='succeeded','PAYMENT_MISMATCH');
-  check(j.mode==='B'?!p.transfer_data:(ref(p.transfer_data?.destination)===j.destination_account&&p.transfer_data?.amount===j.partner_amount_minor),'PAYMENT_SPLIT_MISMATCH');return p;
+  check(j.mode!=='C'?!p.transfer_data:(ref(p.transfer_data?.destination)===j.destination_account&&p.transfer_data?.amount===j.partner_amount_minor),'PAYMENT_SPLIT_MISMATCH');return p;
 }
 // Checkout allows an expiration of at least 30 minutes. The native inventory hold is 15 minutes.
 // Stable deadline (hold end + 30 minutes) keeps the create payload identical on retries.
@@ -43,7 +43,7 @@ export function checkoutParams(j,config,now=Date.now()){
   return {mode:'payment',client_reference_id:j.order_id,metadata,success_url:config.returnUrl,cancel_url:config.returnUrl,
     integration_identifier:'cypruseye-hotels-live-sdspchli',adaptive_pricing:{enabled:false},allow_promotion_codes:false,
     payment_method_configuration:config.paymentMethodConfiguration,expires_at:Math.floor(end/1000)+1800,
-    line_items:[{quantity:1,price_data:{currency:'eur',unit_amount:j.amount_minor,product_data:{name:j.mode==='B'?'CyprusEye hotel booking fee':'CyprusEye hotel stay'}}}],
+    line_items:[{quantity:1,price_data:{currency:'eur',unit_amount:j.amount_minor,product_data:{name:j.mode!=='C'?'CyprusEye hotel booking fee':'CyprusEye hotel stay'}}}],
     payment_intent_data:{metadata,...(j.mode==='C'?{transfer_data:{destination:j.destination_account,amount:j.partner_amount_minor}}:{})}};
 }
 // Require the caller to verify its live credential before any job is claimed.
@@ -133,12 +133,16 @@ export async function handleSignedEvent({service,stripe,config,raw,signature,now
   }
   check(!failed||original.payment_status==='unpaid','EVENT_PAYMENT_STATUS');
   const ctx=await rpc(service,RPC.context,{p_order:order});check(ctx?.order_id===order&&ctx.session_id===original.id,'SESSION_NOT_REGISTERED');
+  // New A orders must be explicitly identified by the trusted service context.
+  // Old deployed B/C context has no mode key; keep its established receipt scope.
+  check(ctx.mode===undefined||['A','B','C'].includes(ctx.mode),'INVALID_PAYMENT_CONTEXT_MODE');
   const s=liveObject(await stripe.checkout.sessions.retrieve(original.id));
   check(s.id===original.id&&s.object==='checkout.session'&&s.mode==='payment'&&s.status==='complete'&&owns(s,order)&&s.client_reference_id===order&&s.currency==='eur'&&money(s.amount_total)&&s.amount_total>0&&id(ref(s.payment_intent),'pi_'),'VERIFIED_SESSION_MISMATCH');
   const p=liveObject(await stripe.paymentIntents.retrieve(ref(s.payment_intent)));
   check(p.id===ref(s.payment_intent)&&owns(p,order)&&p.currency==='eur'&&p.amount===s.amount_total,'VERIFIED_PAYMENT_MISMATCH');
   let account=null,partner=0,transfer=null;
   if(p.transfer_data){account=ref(p.transfer_data.destination);partner=p.transfer_data.amount;check(id(account,'acct_')&&money(partner)&&partner>0&&partner<p.amount,'VERIFIED_SPLIT_MISMATCH');}
+  if(ctx.mode==='A')check(!p.transfer_data,'MODE_A_UNEXPECTED_SPLIT');
   if(failed){
     // An older failure delivered after a later success is not a new successful event.
     if(s.payment_status==='paid'&&p.status==='succeeded')return {state:'superseded'};
@@ -156,6 +160,6 @@ export async function handleSignedEvent({service,stripe,config,raw,signature,now
   // Event timestamp is stable across delivery retries; no client or return-page success assertion.
   const verified={event_id:e.id,order_id:order,session_id:s.id,payment_id:p.id,status:failed?'failed':'succeeded',amount:s.amount_total,currency:'eur',account_id:account,partner_amount:partner,transfer_id:transfer,paid_at:failed?null:new Date(e.created*1000).toISOString()};
   const result=await rpc(service,RPC.finalize,{p_verified_event:verified});
-  check(result?.order_id===order&&['B','C'].includes(result.mode)&&['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'].includes(result.status),'FINALIZE_RECEIPT_MISMATCH');
+  check(result?.order_id===order&&(ctx.mode===undefined?['B','C'].includes(result.mode):result.mode===ctx.mode)&&['payment_pending','confirmed','payment_failed','expired','compensation_required','compensated','cancelled'].includes(result.status),'FINALIZE_RECEIPT_MISMATCH');
   return {state:'finalized',status:result.status};
 }
