@@ -1081,6 +1081,26 @@
       }));
   }
 
+  async function loadPartnerHotelPaidStatus(partnerId, bookingIds) {
+    const ids = normalizePartnerHotelContextIds(bookingIds);
+    const paid = new Set();
+    if (!partnerId || !ids.length || ids.length > 500) return paid;
+    const { data, error } = await withRateLimitRetry(() => state.sb.rpc(
+      'partner_get_hotel_payment_status_stage42',
+      { p_partner_id: partnerId, p_booking_ids: ids },
+    ));
+    if (error) throw error;
+    if (!Array.isArray(data)) return paid;
+    const allowed = new Set(ids);
+    const seen = new Set();
+    for (const row of data) {
+      if (!row || !allowed.has(row.booking_id) || seen.has(row.booking_id) || typeof row.paid !== 'boolean') return new Set();
+      seen.add(row.booking_id);
+      if (row.paid === true) paid.add(row.booking_id);
+    }
+    return paid;
+  }
+
   async function enrichReferralAttributedOrders(rows) {
     const items = Array.isArray(rows) ? rows.map((row) => ({ ...row })) : [];
     if (!items.length || !state.sb) return items;
@@ -6979,13 +6999,15 @@
       if (!ids.length) return;
       for (const idChunk of chunkArray(ids, 120)) {
         try {
-          const rows = await loadPartnerHotelBookingOperationalContext({
-            bookingIds: idChunk,
-            limit: 500,
-          });
+          const partnerId = state.selectedPartnerId;
+          const [rows, paid] = await Promise.all([
+            loadPartnerHotelBookingOperationalContext({ partnerId, bookingIds: idChunk, limit: 500 }),
+            loadPartnerHotelPaidStatus(partnerId, idChunk).catch(() => new Set()),
+          ]);
+          if (state.selectedPartnerId !== partnerId) return;
           rows.forEach((row) => {
             if (!row?.id) return;
-            upsertState('hotels', row.id, row.status, null);
+            upsertState('hotels', row.id, row.status, paid.has(row.id) ? 'paid' : null);
           });
         } catch (error) {
           console.warn('Partner panel: failed to load hotels booking statuses:', error);
