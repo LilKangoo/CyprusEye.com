@@ -112,6 +112,62 @@ fi
 [[ "$native_error" == *"native_source_not_verified: require_safety()"* ]] || { echo "STOP: wrong failure at native gate"; exit 1; }
 echo "NATIVE_GATE_DENIES_EMPTY_DATABASE=PASS"
 
+
+# Isolated regression for the exact optional-referral guard installed on production.
+# Reproduces the PL/pgSQL unassigned-record error before applying the tracked
+# migration, then checks absent, matching and mismatching referral paths.
+docker exec -u postgres "$CTR" createdb -U postgres hotels_referral_guard
+{
+  cat <<'SQL'
+CREATE SCHEMA hotels_public_booking_114494_private;
+CREATE FUNCTION hotels_public_booking_114494_private.begin_core(p_id uuid,p_token text,p_customer jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $fixture$
+DECLARE ref_code text:=p_customer->>'referral_code'; ref_match record; saved record;
+BEGIN
+ SELECT (p_customer->>'saved_referrer')::uuid AS referral_referrer_user_id INTO saved;
+ IF ref_code IS NOT NULL THEN
+  SELECT '11111111-1111-4111-8111-111111111111'::uuid AS referrer_user_id INTO ref_match;
+ END IF;
+ IF ref_code IS NOT NULL AND saved.referral_referrer_user_id IS DISTINCT FROM ref_match.referrer_user_id
+ THEN RAISE EXCEPTION 'hotels_v2_referral_write_mismatch'; END IF;
+ RETURN jsonb_build_object('status','request_pending');
+END $fixture$;
+REVOKE ALL ON FUNCTION hotels_public_booking_114494_private.begin_core(uuid,text,jsonb) FROM PUBLIC;
+DO $before$
+BEGIN
+ BEGIN
+  PERFORM hotels_public_booking_114494_private.begin_core(NULL,NULL,'{}');
+  RAISE EXCEPTION 'expected original regression';
+ EXCEPTION WHEN SQLSTATE '55000' THEN
+  IF SQLERRM NOT LIKE '%ref_match%not assigned%' THEN RAISE; END IF;
+ END;
+END $before$;
+SQL
+  cat "$ROOT/supabase/migrations/20261208223816_hotels_v2_optional_referral_guard.sql"
+  printf '\n'
+  # The guard is idempotent and preserves the function definition and ACL.
+  cat "$ROOT/supabase/migrations/20261208223816_hotels_v2_optional_referral_guard.sql"
+  printf '\n'
+  cat <<'SQL'
+DO $after$
+BEGIN
+ IF hotels_public_booking_114494_private.begin_core(NULL,NULL,'{}')->>'status' IS DISTINCT FROM 'request_pending'
+ OR hotels_public_booking_114494_private.begin_core(NULL,NULL,'{"referral_code":"fixture","saved_referrer":"11111111-1111-4111-8111-111111111111"}')->>'status' IS DISTINCT FROM 'request_pending'
+ THEN RAISE EXCEPTION 'optional_referral_guard_success_paths'; END IF;
+ BEGIN
+  PERFORM hotels_public_booking_114494_private.begin_core(NULL,NULL,'{"referral_code":"fixture","saved_referrer":"22222222-2222-4222-8222-222222222222"}');
+  RAISE EXCEPTION 'expected referral mismatch rejection';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'hotels_v2_referral_write_mismatch' THEN RAISE; END IF;
+ END;
+ IF EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE p.oid='hotels_public_booking_114494_private.begin_core(uuid,text,jsonb)'::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE')
+ OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='hotels_public_booking_114494_private.begin_core(uuid,text,jsonb)'::regprocedure AND prosecdef AND proconfig @> ARRAY['search_path=pg_catalog'])
+ THEN RAISE EXCEPTION 'optional_referral_guard_security_drift'; END IF;
+END $after$;
+\echo OPTIONAL_REFERRAL_ABSENT_MATCH_MISMATCH_REPLAY_ACL=PASS
+SQL
+} | docker exec -i -u postgres "$CTR" psql -X -v ON_ERROR_STOP=1 -P pager=off -U postgres -d hotels_referral_guard
+
 echo "MIGRATION_COMPILE=PASS"
 echo "SYNTHETIC_RLS_AND_ACL=PASS"
 echo "SYNTHETIC_A_ONLY_AND_PARTNER_ROUTE=PASS"
