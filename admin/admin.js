@@ -934,6 +934,7 @@ function showElement(element) {
 // =====================================================
 
 const EMAIL_TEMPLATE_CATALOG = [
+  {"key":"hotel_reservation_fee_requested","group":"Hotels","label":"Hotel reservation fee request","recipient":"Customer","source":"send-admin-notification:event=hotel_stay_status_v1/payment_required","description":"Hotels V2 Mode A only. Editable subject, heading, introduction, CTA and optional custom body. Verified booking reference, dates, reservation fee, Cyprus-time deadline, payment button and payment conditions are appended automatically.","requiredVars":["booking_reference","hotel_name","stay_dates","reservation_fee","currency","payment_deadline","payment_url"],"sample":{"pl":{"subject":"Dokończ rezerwację w {{hotel_name}}","heading":"Partner zaakceptował Twoje zapytanie","intro":"Twój termin jest dostępny. Dokończ rezerwację, opłacając opłatę rezerwacyjną CyprusEye bezpiecznie przez Stripe.","cta":"Opłać rezerwację"},"en":{"subject":"Complete your booking at {{hotel_name}}","heading":"Your request has been accepted","intro":"Your requested dates are available. Complete your booking by securely paying the CyprusEye reservation fee through Stripe.","cta":"Pay reservation fee"},"he":{"subject":"השלמת ההזמנה ב-{{hotel_name}}","heading":"בקשת ההזמנה שלך אושרה","intro":"התאריכים שביקשת זמינים. יש להשלים את ההזמנה באמצעות תשלום מאובטח של דמי ההזמנה של CyprusEye דרך Stripe.","cta":"תשלום דמי הזמנה"}}},
   {
     key: 'customer_deposit_requested',
     group: 'Bookings',
@@ -1642,6 +1643,17 @@ function renderEmailsCustomHtmlPreviewDocument(html, previewNotice) {
 </html>`;
 }
 
+
+function renderHotelFeePreviewDetails(lang) {
+  const words = {
+    pl: ['Hotel','Termin pobytu','Opłata rezerwacyjna','Termin płatności (czas cypryjski)','Numer rezerwacji','Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem.'],
+    en: ['Hotel','Stay','Reservation fee','Payment deadline (Cyprus time)','Booking reference','Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.'],
+    he: ['מלון','תאריכי השהייה','דמי הזמנה','מועד אחרון לתשלום (שעון קפריסין)','מספר הזמנה','השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף.']
+  }[lang] || ['Hotel','Stay','Reservation fee','Payment deadline (Cyprus time)','Booking reference','Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.'];
+  const values = ['{{hotel_name}}','{{stay_dates}}','{{reservation_fee}}','{{payment_deadline}}','{{booking_reference}}'];
+  return '<div style="background:#f1f5f9;border-radius:12px;padding:14px;margin:16px 0;font-size:13px;text-align:start">'+values.map((value,i)=>'<div style="margin:5px 0"><strong>'+escapeHtml(words[i])+':</strong> '+escapeHtml(value)+'</div>').join('')+'<p style="font-size:12px;margin:12px 0 0">'+escapeHtml(words[5])+'</p></div>';
+}
+
 function renderEmailsPreview() {
   const template = getEmailsCatalogTemplate(emailsAdminState.selectedKey);
   const sample = getEmailsEditorLiveSample(template);
@@ -1718,11 +1730,12 @@ function renderEmailsPreview() {
     }
 
     const customHtml = String(sample.html || '').trim();
+    const hotelFeePreview = template.key === 'hotel_reservation_fee_requested' ? renderHotelFeePreviewDetails(emailsAdminState.language) : '';
     if (customHtml) {
       frame.innerHTML = '<iframe class="emails-custom-html-preview" title="Custom HTML email preview" sandbox></iframe>';
       const iframe = frame.querySelector('iframe');
       if (iframe) {
-        iframe.srcdoc = renderEmailsCustomHtmlPreviewDocument(customHtml, previewNotice);
+        iframe.srcdoc = renderEmailsCustomHtmlPreviewDocument(hotelFeePreview ? '<article style="max-width:560px;margin:0 auto;background:#fff;border-radius:18px;padding:24px"><h2>'+escapeHtml(sample.heading||template.label)+'</h2>'+customHtml+hotelFeePreview+'<a href="#" style="background:#ef4444;color:#fff;padding:12px 16px;border-radius:10px;text-decoration:none">'+escapeHtml(sample.cta||'Open')+'</a></article>' : customHtml, previewNotice);
       }
       return;
     }
@@ -1735,6 +1748,7 @@ function renderEmailsPreview() {
         </div>
         <h4>${escapeHtml(sample.heading || template.label)}</h4>
         <p>${escapeHtml(sample.intro || template.description)}</p>
+        ${hotelFeePreview}
         <a href="#" aria-disabled="true">${escapeHtml(sample.cta || 'Open')}</a>
         <div class="emails-sample-footer">
           ${escapeHtml(previewNotice)}
