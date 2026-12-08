@@ -166,7 +166,9 @@ BEGIN
    '40000000-0000-4000-8000-000000000001'::uuid);
  IF inbox->>'contract_version'<>'hotels_v2_partner_pending_requests_114497_v1'
     OR jsonb_array_length(inbox->'requests')<>1
-    OR inbox#>>'{requests,0,customer_email}'<>'synthetic@example.invalid'
+    OR inbox#>'{requests,0,customer_email}' IS DISTINCT FROM 'null'::jsonb
+    OR inbox#>'{requests,0,customer_name}' IS DISTINCT FROM 'null'::jsonb
+    OR inbox::text LIKE '%synthetic@example.invalid%'
  THEN RAISE EXCEPTION 'synthetic_partner_inbox_wrong'; END IF;
  IF inbox::text LIKE '%aaaaaaaaaa%' THEN
    RAISE EXCEPTION 'private_quote_token_was_exposed'; END IF;

@@ -562,7 +562,16 @@
         throw new Error('Request inbox contains an invalid order.');
       }
       ids.add(item.order_id);
-      return Object.freeze(item);
+      // The pending inbox is an operational view, not a customer-contact API.
+      // Do not retain contact or unexpected fields even with an older backend.
+      return Object.freeze({
+        order_id:item.order_id,booking_id:item.booking_id,status:item.status,
+        arrival_date:item.arrival_date,departure_date:item.departure_date,
+        currency:item.currency,total_price:item.total_price,
+        room_allocation:Object.freeze(item.room_allocation.map(r=>Object.freeze({
+          room_type_id:r.room_type_id,allocated_guests:r.allocated_guests
+        })))
+      });
     });
     if(currentRequestOnlyOrders.get(key)!==pending || currentWorkspaces.get(key)!==workspace)
       throw new Error('The request inbox was superseded.');
