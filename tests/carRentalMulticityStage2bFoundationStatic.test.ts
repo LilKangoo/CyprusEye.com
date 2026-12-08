@@ -177,7 +177,7 @@ describe('Car Rental Multi-City Stage 2B inert foundation', () => {
       // Car source pinned to unchanged main 5cf9267; shared Edge pin includes the reviewed, pilot-only Hotels guard.
       'js/car-reservation.js': '2dc70df6f7b60bb1cdc2967f2bd40d1b892fc2a2caee9ef3fb159fbc4bf4edb4',
       'js/car-rental-flow.js': '64a461171c4496ce53ced64146623ec15025e8784645e4e1f572e817db546f16',
-      'supabase/functions/partner-fulfillment-action/index.ts': 'ed427b1d774962badb82382ec23554ea84f9c8b20bed65dc8c80f4518a4745b5',
+      'supabase/functions/partner-fulfillment-action/index.ts': 'cb7e0ee5b8f3fe6512a39d5408ce794fe495c9797e815cc3494e93d95dd7faaf',
       'supabase/migrations/057_admin_notification_queue.sql': '509f701e938ba08672968d303529fa2bac8c2f7bad3cc4aa677a82158090211a',
       'supabase/migrations/061_customer_received_notifications.sql': '960881ed4feca587df941daa3e6d4e0d5a23bbbd2369ac7c8dbda655f17c831a',
       'supabase/migrations/096_partner_fulfillment_form_snapshots.sql': 'b4c9650057f128c180c1f1c5aeffd2ce9425cdcdeae9e2fdff6cfa7d99a24b3c',
