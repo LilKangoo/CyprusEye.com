@@ -1358,6 +1358,8 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await expect(request.locator('[data-request-submit]')).toBeDisabled();
     await expect(request.locator('[data-request-summary]')).toBeHidden();
     await children.fill('0');
+    // The total is unchanged from five guests; wait for the fresh visible quote, not hidden stale text.
+    await expect(request.locator('[data-request-summary]')).toBeVisible();
     await expect(request.locator('[data-request-total]')).toContainText('600.00');
 
     await adults.fill('2');
