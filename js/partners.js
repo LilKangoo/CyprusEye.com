@@ -6790,7 +6790,7 @@
       : s === 'rejected'
         ? '❌ rejected'
           : s === 'awaiting_payment'
-            ? '💳 awaiting'
+            ? '💳 awaiting payment'
             : s === 'closed'
               ? '🔒 closed'
             : s ? s : '—';
@@ -6826,6 +6826,7 @@
 
     if (bookingStatus === 'completed' || bookingStatus === 'cancelled') return bookingStatus;
     if (bookingStatus === 'confirmed') return 'confirmed';
+    if (isNativeModeAHotelRequest(fulfillment) && fulfillment.status === 'awaiting_payment') return 'awaiting_payment';
     if (fulfillmentStatus) return fulfillmentStatus;
     return bookingStatus;
   }
@@ -9338,6 +9339,46 @@
   }
 
   const pendingNativeHotelDecisions = new Set();
+  // UI lock is independent of the RPC lock: it survives table re-render and refresh.
+  const hotelDecisionUi = new Map();
+
+  function hotelDecisionProgressHtml(action) {
+    const label = action === 'reject' ? 'Rejecting…' : 'Accepting…';
+    return `<div class="small" role="status" aria-live="polite" aria-busy="true" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;"><progress aria-label="${label}" style="width:28px;height:7px;"></progress>${label}</div>`;
+  }
+
+  async function runNativeHotelDecisionUi(row, action, reason) {
+    const id = String(row.id);
+    if (hotelDecisionUi.has(id)) return;
+    const partnerId = state.selectedPartnerId;
+    hotelDecisionUi.set(id, action);
+    refreshOrdersPanelViews();
+    try {
+      const result = await callServiceFulfillmentAction(id, action, reason, '');
+      const status = result?.data?.status;
+      if (result?.ok !== true || !['awaiting_payment','confirmed','declined'].includes(status)) {
+        throw new Error('Hotel decision result could not be verified. Refresh before deciding again.');
+      }
+      // Reflect only the verified receipt; never synthesize paid/contact fields.
+      if (state.selectedPartnerId === partnerId) {
+        const current = (state.fulfillments || []).find(f => String(f.id) === id);
+        if (current && current.status === 'pending_acceptance') {
+          current.status = status === 'declined' ? 'rejected' : status === 'confirmed' ? 'accepted' : 'awaiting_payment';
+        }
+        showToast(status === 'awaiting_payment' ? 'Accepted. Awaiting payment.' : status === 'declined' ? 'Request rejected.' : 'Request confirmed.', 'success');
+        await refreshFulfillments();
+      }
+    } catch (error) {
+      // No automatic repeat. Read the current server state before removing the UI lock.
+      if (state.selectedPartnerId === partnerId) {
+        showToast(error?.message || 'Hotel decision could not be verified. Refresh before deciding again.', 'error');
+        await refreshFulfillments();
+      }
+    } finally {
+      hotelDecisionUi.delete(id);
+      if (state.selectedPartnerId === partnerId) refreshOrdersPanelViews();
+    }
+  }
 
   function isNativeModeAHotelRequest(row) {
     return row?.__source === 'service'
@@ -11101,7 +11142,9 @@
         const isSuspended = Boolean(partner?.status === 'suspended');
         let actionHtml = '';
 
-        if (currentFlowStatus === 'pending_acceptance') {
+        if (isNativeModeAHotelRequest(f) && hotelDecisionUi.has(String(id))) {
+          actionHtml = hotelDecisionProgressHtml(hotelDecisionUi.get(String(id)));
+        } else if (currentFlowStatus === 'pending_acceptance') {
           actionHtml = `
             <button class="btn-action btn-success" type="button" data-modal-fulfillment-action="accept" ${isSuspended ? 'disabled' : ''}>Accept request</button>
             <button class="btn-action btn-danger" type="button" data-modal-fulfillment-action="reject" ${isSuspended ? 'disabled' : ''}>Reject request</button>
@@ -11390,6 +11433,11 @@
 
         const actionsHtml = (() => {
           const st = String(f.status || '');
+          if (isNativeModeAHotelRequest(f)) {
+            const processing = hotelDecisionUi.get(String(id));
+            if (processing) return hotelDecisionProgressHtml(processing);
+            if (st === 'awaiting_payment') return '<div class="muted small">Awaiting customer payment</div>';
+          }
           if (st === 'closed') {
             return '<div class="muted small">Accepted by another partner</div>';
           }
@@ -11455,7 +11503,25 @@
         const action = btn.getAttribute('data-action');
         const fulfillmentId = btn.getAttribute('data-id');
         const source = btn.getAttribute('data-source') || 'shop';
-        if (!action || !fulfillmentId) return;
+        if (!action || !fulfillmentId || btn.disabled) return;
+        const nativeRow = (state.fulfillments || []).find(f => String(f?.id || '') === String(fulfillmentId));
+        if (source === 'service' && isNativeModeAHotelRequest(nativeRow)) {
+          if (hotelDecisionUi.has(String(fulfillmentId)) || nativeRow.status !== 'pending_acceptance') return;
+          let reason = '';
+          if (action === 'reject') {
+            const entered = prompt('Provide a rejection reason (at least 3 characters):');
+            if (entered === null) return;
+            reason = entered.trim();
+            if (reason.length < 3 || reason.length > 500) {
+              showToast('Provide a rejection reason of 3–500 characters.', 'error');
+              return;
+            }
+          }
+          if (!['accept','reject'].includes(action)) return;
+          if (!confirm(action === 'accept' ? 'Accept this request and send the customer a reservation payment link?' : 'Reject this reservation request?')) return;
+          await runNativeHotelDecisionUi(nativeRow, action, reason);
+          return;
+        }
 
         try {
           if (action === 'reject') {
