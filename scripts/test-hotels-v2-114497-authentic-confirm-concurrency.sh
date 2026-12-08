@@ -290,6 +290,21 @@ SQL
 gate_psql -c "UPDATE hotels_public_booking_114497_private.request_mode_gate SET request_mode_enabled=false WHERE singleton;" >/dev/null
 echo "REQUEST_GATE_READ_ONLY_COMPATIBILITY=PASS"
 
+# Isolated second database for automatic Mode B; no production actors, calendar or transport.
+docker exec -u postgres "$CTR" createdb -U postgres hotels_stage42_auto_rehearsal
+auto_sql() {
+  docker exec -i -u postgres "$CTR" psql -X -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal
+}
+# Roles already exist at cluster level, from the first isolated fixture.
+sed -E '/^CREATE ROLE (anon|authenticated|service_role) NOLOGIN;$/d' "$BOOT" | auto_sql
+auto_sql < "$MIG"
+auto_sql < "$ROOT/tests/integration/hotels-v2-paid-v1-native-fixture.sql"
+auto_sql < "$CORE"
+auto_sql < "$BEGIN_CORE"
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal < "$ROOT/supabase/manual/hotels_v2_stage42_auto_mode_b_candidate.sql"
+auto_sql < "$ROOT/tests/integration/hotels-v2-stage42-auto-b-synthetic.sql"
+echo "STAGE42_AUTO_B_NO_PAYMENT_SYNTHETIC=PASS"
+
 echo "SIMULATED_CALENDAR_PRICE_AND_CONSTRAINTS=YES"
 echo "FULL_REAL_114494_INTEGRATION=NOT_TESTED"
 echo "PRODUCTION_CHANGES=NONE"
