@@ -27,8 +27,8 @@ describe('Hotels V2 ADMIN-C pricing UI/static gate', () => {
     expect(repository).toContain("previewPricingQuote: 'hotel_v2_admin_preview_pricing_quote_114490'");
     expect(dashboard).toContain('/admin/admin.css?v=20261207_blog_mobile_gutter');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-core.js?v=20260922_2');
-    expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20261208_stage42_coverage');
-    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20261208_stage42_coverage');
+    expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20261209_published_runtime');
+    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20261209_published_runtime');
     expect(repository).toContain('data.replayed !== true && data.activity.some');
     expect(repository).toContain('receiptActivityProbe.recent_activity = Core.clone(data.activity)');
     expect(repository).toContain('Core.validatePricingControl(receiptActivityProbe');
@@ -46,8 +46,7 @@ describe('Hotels V2 ADMIN-C pricing UI/static gate', () => {
   });
 
   test('keeps the accepted 7 Kamares graph read-only and future properties fully reviewed', () => {
-    expect(ui).toContain('7 Kamares ADMIN-C pricing is read-only');
-    expect(ui).toContain('Its exact H3.1P parity graph must remain unchanged');
+    expect(ui).toContain('7 Kamares generic ADMIN-C pricing is protected. Use the reviewed independent Room pricing editor.');
     expect(ui).toContain('pricingHotelMutationLocked');
     expect(core).toContain('The accepted 7 Kamares H3.1P pricing graph is read-only in ADMIN-C.');
     expect(ui).toContain('Clone schedule for this product');

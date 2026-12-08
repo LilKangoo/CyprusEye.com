@@ -12,6 +12,7 @@
     loading: false,
     properties: [],
     workspace: null,
+    bookingRuntime: null,
     capabilityLifecycle: null,
     capabilityLifecycleError: null,
     capabilityLifecycleBusy: false,
@@ -929,7 +930,7 @@
       'Protected accepted contract': 'Chroniony zatwierdzony kontrakt',
       'This exact accepted legacy-parity Hotel pricing graph is read-only in ADMIN-C. No clone, draft, rule, exact-date or allocation mutation is available here.': 'Dokładny, zatwierdzony graf cen Hotelu zgodny z legacy jest w ADMIN-C tylko do odczytu. Nie można tu wykonać klonowania ani zmiany wersji roboczej, reguły, konkretnej daty lub przydziału.',
       'This exact protected object cannot be edited or activated through ADMIN-C. Clone a supported schedule or create a separate draft contract when the server readiness rules allow it.': 'Tego dokładnego chronionego obiektu nie można edytować ani aktywować w ADMIN-C. Gdy pozwolą na to kontrole gotowości serwera, sklonuj obsługiwany harmonogram lub utwórz oddzielny kontrakt roboczy.',
-      '7 Kamares ADMIN-C pricing is read-only. Its exact H3.1P parity graph must remain unchanged while legacy pricing is authoritative.': 'Ceny 7 Kamares w ADMIN-C są tylko do odczytu. Dokładny graf zgodności H3.1P musi pozostać bez zmian, gdy ceny legacy są wiążące.',
+      '7 Kamares generic ADMIN-C pricing is protected. Use the reviewed independent Room pricing editor.': 'Ogólny edytor cen ADMIN-C dla 7 Kamares jest chroniony. Użyj edytora zatwierdzanych niezależnych cen pokoi.',
       'Only same-currency manual room-occupancy schedules are newly attachable. Existing nonmanual links may be retained or detached, and their source can be cloned into a separate manual draft. A direct schedule-to-schedule switch is prohibited.': 'Nowo połączyć można tylko ręczne harmonogramy obłożenia pokoju w tej samej walucie. Istniejące połączenia nieręczne można zachować lub odłączyć, a ich źródło sklonować do oddzielnej ręcznej wersji roboczej. Bezpośrednia zmiana harmonogramu na inny jest zabroniona.',
       'reference only': 'tylko odniesienie',
       'other currency': 'inna waluta',
@@ -1284,7 +1285,7 @@
       'Protected accepted contract': 'חוזה מאושר ומוגן',
       'This exact accepted legacy-parity Hotel pricing graph is read-only in ADMIN-C. No clone, draft, rule, exact-date or allocation mutation is available here.': 'גרף תמחור המלון המדויק והמאושר לתאימות legacy הוא לקריאה בלבד ב־ADMIN-C. אין כאן שינוי של שכפול, טיוטה, כלל, תאריך מדויק או הקצאה.',
       'This exact protected object cannot be edited or activated through ADMIN-C. Clone a supported schedule or create a separate draft contract when the server readiness rules allow it.': 'אי אפשר לערוך או להפעיל אובייקט מוגן מדויק זה דרך ADMIN-C. שכפל לוח נתמך או צור חוזה טיוטה נפרד כאשר כללי המוכנות בשרת מאפשרים זאת.',
-      '7 Kamares ADMIN-C pricing is read-only. Its exact H3.1P parity graph must remain unchanged while legacy pricing is authoritative.': 'תמחור 7 Kamares ב־ADMIN-C הוא לקריאה בלבד. גרף התאימות המדויק H3.1P חייב להישאר ללא שינוי כל עוד תמחור legacy הוא מקור הסמכות.',
+      '7 Kamares generic ADMIN-C pricing is protected. Use the reviewed independent Room pricing editor.': 'התמחור הכללי של 7 Kamares ב־ADMIN-C מוגן. השתמש בעורך התמחור העצמאי המאושר של החדרים.',
       'Only same-currency manual room-occupancy schedules are newly attachable. Existing nonmanual links may be retained or detached, and their source can be cloned into a separate manual draft. A direct schedule-to-schedule switch is prohibited.': 'אפשר לקשר מחדש רק לוחות ידניים לתפוסת חדר באותו מטבע. אפשר להשאיר או לנתק קישורים קיימים שאינם ידניים, ולשכפל את המקור שלהם לטיוטה ידנית נפרדת. מעבר ישיר מלוח ללוח אסור.',
       'reference only': 'לעיון בלבד',
       'other currency': 'מטבע אחר',
@@ -1858,7 +1859,7 @@
 
   function statusTone(status) {
     const normalized = String(status || '').toUpperCase();
-    if (normalized.includes('READY')) return 'success';
+    if (normalized.includes('READY') || normalized === 'LIVE') return 'success';
     if (normalized === 'BLOCKED') return 'danger';
     if (normalized === 'LEGACY') return 'neutral';
     return 'warning';
@@ -2027,8 +2028,23 @@
     </div>`;
   }
 
+  function isPublishedPilot(row) {
+    return row?.id === Core.SEVEN_ARCHES_PROPERTY_ID && row.architecture_version === 'rooms_v2' && row.is_published === true;
+  }
+
   function getPropertyReadiness(row) {
     const source = Core.asObject(row?.readiness);
+    if (isPublishedPilot(row)) {
+      const runtime = row.booking_runtime;
+      const blockers = Core.asArray(source.preparation_blockers ?? source.blockers);
+      // H2B1 preparation is not the published 114497 booking contract.
+      // Preserve every unrelated blocker and never infer LIVE from publication alone.
+      const currentBlockers = blockers.filter(code => code !== 'h2b1_schedule_product_not_executable');
+      const verified = runtime?.hotel_id === row.id && ['request_enabled','auto_enabled','paid_enabled'].every(key => typeof runtime[key] === 'boolean');
+      const active = verified && (runtime.request_enabled || runtime.auto_enabled || runtime.paid_enabled);
+      const status = currentBlockers.length ? 'BLOCKED' : !verified ? 'UNVERIFIED' : active ? 'LIVE' : 'BLOCKED';
+      return { ...source, state: status, preparation_state: status, blockers: currentBlockers.length ? currentBlockers : !verified ? ['Published booking runtime could not be verified'] : active ? [] : ['All scoped booking routes are disabled'], historical_preparation: source };
+    }
     if (source.state) return source;
     return {
       state: row?.architecture_version === 'legacy' ? 'LEGACY' : (row?.readiness_state || 'DRAFT'),
@@ -2082,7 +2098,13 @@
     const list = byId('hotelPropertyList');
     if (list) list.innerHTML = '<div class="hotel-property-empty"><span class="hotel-workspace-spinner" aria-hidden="true"></span> Loading properties…</div>';
     try {
-      state.properties = await Repository.listProperties();
+      const properties = await Repository.listProperties();
+      state.properties = await Promise.all(properties.map(async property => {
+        if (!isPublishedPilot(property)) return property;
+        let runtime = null;
+        try { runtime = await Repository.getPublishedBookingRuntime(property.id); } catch (_) { /* Unknown, never infer LIVE. */ }
+        return { ...property, booking_runtime: runtime };
+      }));
       renderPropertyList();
       updateDirectoryStats();
       await openReviewFromLocation();
@@ -2199,7 +2221,7 @@
     const architecture = property.architecture_version || 'legacy';
     const legacySummary = architecture === 'legacy' ? legacyPricingSummary(property) : null;
     const owner = property.owner_partner_name || property.owner_partner?.name || 'Not assigned';
-    const publicLabel = property.is_published ? 'Published legacy page' : 'Not published';
+    const publicLabel = property.is_published ? (architecture === 'rooms_v2' ? 'Published Rooms V2' : 'Published legacy page') : 'Not published';
     const readinessLabel = architecture === 'legacy' && !hasPreparation
       ? 'LEGACY'
       : preparation.replaceAll('_', ' ');
@@ -2256,10 +2278,10 @@
             <button class="btn-secondary" type="button" disabled title="Property duplication is deferred until rooms, rates and media copy semantics are reviewed">Duplicate</button>
             ${architecture === 'legacy'
               ? `<button class="btn-secondary" type="button" data-hotel-toggle-legacy-publication="${escapeAttr(property.id)}">${property.is_published ? 'Unpublish' : 'Publish'}</button>`
-              : '<button class="btn-secondary" type="button" disabled title="Rooms V2 publication is not available in H2A">Publish unavailable</button>'}
+              : isPublishedPilot(property) ? '' : '<button class="btn-secondary" type="button" disabled title="Requires a reviewed publication contract">Publish unavailable</button>'}
             ${architecture === 'legacy'
               ? `<button class="btn-secondary" type="button" data-hotel-advanced="${escapeAttr(property.id)}">Advanced / legacy</button>`
-              : '<button class="btn-secondary" type="button" disabled title="Legacy JSON pricing and publication controls do not apply to Rooms V2 drafts">Legacy editor unavailable</button>'}
+              : isPublishedPilot(property) ? '' : '<button class="btn-secondary" type="button" disabled title="Legacy JSON pricing controls do not apply to Rooms V2">Legacy editor unavailable</button>'}
           </div>
         </div>
       </article>`;
@@ -2279,6 +2301,10 @@
     try {
       Repository.setPostConversionWorkspace(false);
       state.workspace = await Repository.getWorkspace(id);
+      state.bookingRuntime = null;
+      if (isPublishedPilot(state.workspace.property)) {
+        try { state.bookingRuntime = await Repository.getPublishedBookingRuntime(id); } catch (_) { /* Readiness stays unverified. */ }
+      }
       Repository.setPostConversionWorkspace(
         state.workspace?.property?.architecture_version === 'rooms_v2',
       );
@@ -2451,6 +2477,7 @@
     const directory = byId('hotelPropertyDirectory');
     const workspaceElement = byId('hotelPropertyWorkspace');
     state.workspace = null;
+    state.bookingRuntime = null;
     state.h3Configuration = null;
     state.h3ConfigurationError = null;
     state.contentControl = null;
@@ -2487,7 +2514,9 @@
     const container = byId('hotelPropertyWorkspace');
     if (!container || !state.workspace) return;
     const property = state.workspace.property;
-    const readiness = Core.deriveWorkspaceReadiness(state.workspace);
+    const readiness = isPublishedPilot(property)
+      ? getPropertyReadiness({ ...property, readiness: state.workspace.readiness, booking_runtime: state.bookingRuntime })
+      : Core.deriveWorkspaceReadiness(state.workspace);
     const preparationLabel = readiness.preparation_label || readiness.preparation_state;
     container.innerHTML = `
       <header class="hotel-workspace-header">
@@ -2601,8 +2630,8 @@
     const descriptions = { rooms: 'Enables the backend capability, not public customer booking.',
       external: 'Existing reviewed source and worker activation remains a separate contract.',
       stripe: 'Does not grant Partner onboarding permission, connect an account or change payment routing.',
-      instant: 'Requires a separately approved instant-booking contract.', public_booking: 'Requires a separately approved public release. Remains OFF.' };
-    return `<details class="hotel-workspace-card" data-capability-lifecycle><summary>Audited global Hotels capabilities</summary><p>Applies platform-wide. Architecture remains legacy; public booking remains OFF. Each change requires a reason and a separate explicit confirmation.</p><p data-capability-audit>Audit version ${lifecycle.version}</p>${state.capabilityLifecycleError ? `<p role="alert">${escapeHtml(state.capabilityLifecycleError.message || 'Decision could not be verified. Do not retry automatically; inspect current state.')}</p>` : ''}<div class="hotel-workspace-grid">${lifecycle.capabilities.map((row) => `<article class="hotel-workspace-card" data-capability="${row.key}"><h4>${labels[row.key]}</h4><strong>${row.enabled ? 'ON' : 'OFF'}</strong><p>${descriptions[row.key]}</p>${row.blocked_reasons.length ? `<p data-capability-blocked>${row.blocked_reasons.map(escapeHtml).join(', ')}</p>` : '<p>Prerequisites satisfied; explicit human confirmation required.</p>'}<button class="btn-secondary" type="button" data-capability-request="${row.key}" ${state.capabilityLifecycleBusy || !['rooms', 'stripe'].includes(row.key) || (!row.enabled && row.blocked_reasons.length) ? 'disabled' : ''}>Review ${row.enabled ? 'disable' : 'enable'}</button><div data-capability-form-slot></div></article>`).join('')}</div></details>`;
+      instant: 'Requires a separately approved instant-booking contract.', public_booking: 'Historical platform-wide public switch. Scoped published booking routes are verified separately.' };
+    return `<details class="hotel-workspace-card" data-capability-lifecycle><summary>Audited global Hotels capabilities</summary><p>Historical platform-wide capability ledger. Its legacy public switch is not the published 7 Kamares booking runtime. Each permitted change requires explicit review and confirmation.</p><p data-capability-audit>Audit version ${lifecycle.version}</p>${state.capabilityLifecycleError ? `<p role="alert">${escapeHtml(state.capabilityLifecycleError.message || 'Decision could not be verified. Do not retry automatically; inspect current state.')}</p>` : ''}<div class="hotel-workspace-grid">${lifecycle.capabilities.map((row) => `<article class="hotel-workspace-card" data-capability="${row.key}"><h4>${labels[row.key]}</h4><strong>${row.enabled ? 'ON' : 'OFF'}</strong><p>${descriptions[row.key]}</p>${row.blocked_reasons.length ? `<p data-capability-blocked>${row.blocked_reasons.map(escapeHtml).join(', ')}</p>` : '<p>Prerequisites satisfied; explicit human confirmation required.</p>'}<button class="btn-secondary" type="button" data-capability-request="${row.key}" ${state.capabilityLifecycleBusy || !['rooms', 'stripe'].includes(row.key) || (!row.enabled && row.blocked_reasons.length) ? 'disabled' : ''}>Review ${row.enabled ? 'disable' : 'enable'}</button><div data-capability-form-slot></div></article>`).join('')}</div></details>`;
   }
 
   function bindCapabilityLifecycle(container) {
@@ -2637,7 +2666,7 @@
   function adminLifecycleBannerMarkup() {
     const messages = [];
     if (state.workspace?.property?.id === Core.SEVEN_ARCHES_PROPERTY_ID && !state.reviewedPricingControl) {
-      messages.push(workspacePresentationText('pricingUnavailable'));
+      messages.push(isPublishedPilot(state.workspace.property) ? 'Reviewed live pricing could not be loaded. Open Rates & Pricing and retry the secure read.' : workspacePresentationText('pricingUnavailable'));
     }
     if (Core.asArray(state.reviewedPricingControl?.proposals).some((proposal) => proposal.status === 'pending_admin_review')) {
       messages.push(workspacePresentationText('pricingPending'));
@@ -2722,7 +2751,7 @@
       <h4>${escapeHtml(childPolicyText(property.children_policy, property.minimum_child_age))}</h4>
       <p>${property.architecture_version === 'legacy'
         ? 'Shadow metadata only. Current legacy public booking remains unchanged until an exact future migration.'
-        : 'This policy will become authoritative only when the future Rooms V2 public booking contract is activated.'}</p>
+        : isPublishedPilot(property) ? 'The published Rooms V2 booking contract uses this reviewed guest policy.' : 'Guest policy is checked by the property publication contract.'}</p>
       <button class="btn-secondary" type="button" data-edit-property-child-policy>${reviewed ? 'Edit children policy' : 'Review children policy'}</button>
     </section>`;
   }
@@ -3275,14 +3304,14 @@
             <p class="hotel-workspace-safety-note">This is the current legacy configuration. Rooms V2 preparation below is separate and cannot overwrite it.</p>
           </section>` : ''}
           ${property.id === '9b6d99a0-923a-4fbc-be54-c066e856e6ca' ? renderPublishedConversionCard() : renderReadinessCard(readiness)}
-          <section class="hotel-workspace-card hotel-migration-preview">
+          ${property.architecture_version === 'legacy' ? `<section class="hotel-workspace-card hotel-migration-preview">
             <span class="hotel-workspace-eyebrow">Migration preview · read only</span>
             <h4>${escapeHtml(preview.property_name)}</h4>
             <dl><div><dt>Live accommodation products</dt><dd>${preview.legacy_live_product_count}</dd></div><div><dt>Legacy room rows</dt><dd>${preview.legacy_room_count}</dd></div><div><dt>Legacy pricing rules</dt><dd>${preview.legacy_pricing_rule_count}</dd></div><div><dt>Status</dt><dd>Not migrated</dd></div></dl>
             <p>${escapeHtml(preview.messages[0])}</p>
             ${preview.suggestions.length ? `<ul>${preview.suggestions.map((item) => `<li>${escapeHtml(Core.i18nText(item.proposed_name, 'en', item.proposed_code))} → draft Room Type</li>`).join('')}</ul>` : ''}
             ${legacySummary ? renderLegacyProductPreview(preview, legacySummary) : ''}
-          </section>
+          </section>` : ''}
         </aside>
       </div>`;
     const overviewForm = byId('hotelWorkspaceOverviewForm');
@@ -3302,7 +3331,24 @@
     }));
   }
 
+  function renderPublishedRuntimeCard() {
+    const property = state.workspace.property;
+    const runtime = state.bookingRuntime;
+    const readiness = getPropertyReadiness({ ...property, readiness: state.workspace.readiness, booking_runtime: runtime });
+    return `<section class="hotel-workspace-card" data-published-runtime>
+      <div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Published Rooms V2</span><h4>7 Kamares booking runtime</h4></div><span class="hotel-workspace-status hotel-workspace-status--${statusTone(readiness.state)}">${escapeHtml(readiness.state)}</span></div>
+      <p>Publication and scoped booking routes are separate from the historical global capability ledger. Availability and the actual payment route are checked for every stay.</p>
+      <dl><div><dt>Mode A · request confirmation</dt><dd>${runtime ? (runtime.request_enabled ? 'Enabled · payment after acceptance (24 hours)' : 'Disabled') : 'Unverified'}</dd></div>
+      <div><dt>Mode B · calendar-confirmed</dt><dd>${runtime ? (runtime.auto_enabled ? 'Enabled when verified calendar coverage is available · no online payment' : 'Disabled') : 'Unverified'}</dd></div>
+      <div><dt>Mode C · calendar + Stripe</dt><dd>${runtime ? (runtime.paid_enabled ? 'Enabled when verified calendar and Stripe account are available' : 'Disabled') : 'Unverified'}</dd></div></dl>
+      ${readiness.blockers.length ? `<ul class="hotel-readiness-list hotel-readiness-list--blockers">${readiness.blockers.map(code => `<li>${escapeHtml(code)}</li>`).join('')}</ul>` : ''}
+      <p>Calendar connectivity and Stripe account authorization are managed in Distribution & Sync and Partner & Access; enabled routes do not establish that these integrations are connected.</p>
+      <details class="hotel-review-diagnostics"><summary>Historical preparation diagnostics</summary><p>H2B1 preparation diagnostics are retained for audit only; the live route is verified by the published booking contract.</p><code>${escapeHtml(Core.asArray(readiness.historical_preparation?.preparation_blockers).join(', ') || 'None')}</code></details>
+    </section>`;
+  }
+
   function renderPublishedConversionCard() {
+    if (isPublishedPilot(state.workspace.property)) return renderPublishedRuntimeCard();
     return `<section class="hotel-workspace-card" data-published-conversion>
       <span class="hotel-workspace-eyebrow">Published Rooms V2 successor</span>
       <h4>7 Kamares architecture</h4>
@@ -4030,7 +4076,7 @@
 
   function requirePricingHotelMutationAccess() {
     if (!pricingHotelMutationLocked()) return true;
-    toast('7 Kamares ADMIN-C pricing is read-only. Its exact H3.1P parity graph must remain unchanged while legacy pricing is authoritative.', 'warning');
+    toast('7 Kamares generic ADMIN-C pricing is protected. Use the reviewed independent Room pricing editor.', 'warning');
     return false;
   }
 
@@ -4311,18 +4357,17 @@
   }
 
   function renderSevenArchesReviewedPricingPanel() {
-    if (state.workspace?.property?.architecture_version === 'rooms_v2') return '';
     if (state.workspace?.property?.id !== Core.SEVEN_ARCHES_PROPERTY_ID) return '';
     if (state.reviewedPricingLoading) return '<section class="hotel-workspace-card hotel-reviewed-pricing-control"><span class="hotel-workspace-spinner" aria-hidden="true"></span> Loading reviewed independent pricing…</section>';
     if (state.reviewedPricingError || !state.reviewedPricingControl) {
       if (state.reviewedPricingError?.classification === 'FUTURE_STAGE_NOT_INSTALLED') {
         return '<section class="hotel-workspace-card hotel-reviewed-pricing-control"><span class="hotel-workspace-eyebrow">Independent Room pricing</span><h4>Reviewed pricing control unavailable</h4><p>Independent reviewed Room pricing becomes available after the 114415 stage.</p><span class="hotel-workspace-status hotel-workspace-status--warning">FUTURE STAGE</span></section>';
       }
-      return `<section class="hotel-workspace-card hotel-property-empty--error hotel-reviewed-pricing-control"><span class="hotel-workspace-eyebrow">Independent Room pricing</span><h4>Reviewed pricing control unavailable</h4><p>${escapeHtml(state.reviewedPricingError?.userMessage || state.reviewedPricingError?.message || 'The exact 114415 Admin control could not be loaded.')}</p><button class="btn-secondary" type="button" data-retry-reviewed-pricing>Retry secure load</button></section>`;
+      return `<section class="hotel-workspace-card hotel-property-empty--error hotel-reviewed-pricing-control"><span class="hotel-workspace-eyebrow">Independent Room pricing</span><h4>Reviewed pricing control unavailable</h4><p>${escapeHtml(state.reviewedPricingError?.userMessage || state.reviewedPricingError?.message || 'The reviewed pricing control could not be loaded.')}</p><button class="btn-secondary" type="button" data-retry-reviewed-pricing>Retry secure load</button></section>`;
     }
     const control = state.reviewedPricingControl;
     const proposals = Core.asArray(control.proposals);
-    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div><dl class="hotel-reviewed-pricing-summary"><div><dt>Pending proposals</dt><dd>${proposals.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${proposals.length ? `<div class="hotel-reviewed-pricing-proposals">${proposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the 114415 server contract.</p></section>`;
+    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div><dl class="hotel-reviewed-pricing-summary"><div><dt>Pending proposals</dt><dd>${proposals.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${proposals.length ? `<div class="hotel-reviewed-pricing-proposals">${proposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
   }
 
   async function refreshSevenArchesReviewedPricing() {
@@ -4600,9 +4645,10 @@
     const architecture = String(control.property.architecture_version || 'unknown');
     const legacyArchitecture = architecture === 'legacy';
     const mutationsLocked = pricingHotelMutationLocked(control);
+    const publishedPilot = isPublishedPilot(state.workspace.property);
     const headerActions = `<div class="hotel-workspace-panel-actions"><button class="btn-secondary" type="button" data-preview-pricing>Preview stay</button>${mutationsLocked ? '' : '<button class="btn-secondary" type="button" data-add-pricing-schedule>+ Schedule</button><button class="btn-primary" type="button" data-add-pricing-plan>+ Rate Plan</button>'}</div>`;
     panel.innerHTML = `${workspacePanelHeader('Rates & Pricing', 'Configure Rate Plans, Room products, occupancy / LOS schedules, seasonal prices, exact dates and allocation. The server remains authoritative.', headerActions)}
-      <section class="hotel-pricing-safety-banner"><div><span class="hotel-workspace-eyebrow">Shadow pricing safety</span><h4>${pricingUiHtml(legacyArchitecture ? 'Legacy public pricing remains authoritative' : 'Rooms V2 property remains inert and unpublished')}</h4><p>Every change below stays inside the normalized shadow graph. Public Hotels V2 remains OFF and no existing booking, payment, commission, coupon or referral is changed.</p><small>${pricingUiHtml('Property booking mode: {mode}. A Rate Plan override is explicit and server-validated.', { mode: bookingModeLabel(control.property.booking_mode) })}</small></div><div><span class="hotel-workspace-status hotel-workspace-status--${flagsCompatible ? 'success' : 'danger'}">${pricingUiHtml(flagStatus)}</span><span class="hotel-workspace-status hotel-workspace-status--success">${escapeHtml(architecture.replaceAll('_', ' ').toUpperCase())} · INERT</span></div></section>
+      ${publishedPilot ? `<section class="hotel-pricing-safety-banner"><div><span class="hotel-workspace-eyebrow">Published pricing authority</span><h4>Rooms V2 prices are authoritative</h4><p>Reviewed independent apartment schedules are used by the live booking engine. Existing booking receipts remain immutable. Review and Save are required for changes.</p></div><div><span class="hotel-workspace-status hotel-workspace-status--${state.bookingRuntime && (state.bookingRuntime.request_enabled || state.bookingRuntime.auto_enabled || state.bookingRuntime.paid_enabled) ? 'success' : 'warning'}">${state.bookingRuntime ? 'Scoped booking routes verified' : 'Runtime unverified'}</span></div></section>` : `<section class="hotel-pricing-safety-banner"><div><span class="hotel-workspace-eyebrow">Shadow pricing safety</span><h4>${pricingUiHtml(legacyArchitecture ? 'Legacy public pricing remains authoritative' : 'Rooms V2 property remains inert and unpublished')}</h4><p>Every change below stays inside the normalized shadow graph. Public Hotels V2 remains OFF and no existing booking, payment, commission, coupon or referral is changed.</p><small>${pricingUiHtml('Property booking mode: {mode}. A Rate Plan override is explicit and server-validated.', { mode: bookingModeLabel(control.property.booking_mode) })}</small></div><div><span class="hotel-workspace-status hotel-workspace-status--${flagsCompatible ? 'success' : 'danger'}">${pricingUiHtml(flagStatus)}</span><span class="hotel-workspace-status hotel-workspace-status--success">${escapeHtml(architecture.replaceAll('_', ' ').toUpperCase())} · INERT</span></div></section>`}
       ${mutationsLocked ? '<section class="hotel-workspace-card hotel-pricing-activation-blockers"><span class="hotel-workspace-eyebrow">Protected 7 Arches boundary</span><h4>The generic ADMIN-C pricing editor remains read-only</h4><p>Use the dedicated reviewed independent Room pricing control below. It is the only Admin path allowed to evolve the protected Upper/Ground schedule tiers while preserving topology, parity, commission, payment and receipt lineage.</p></section>' : ''}
       ${lifecycleMarkup}
       ${pricingPropertyDefaultMarkup(control)}
@@ -9589,17 +9635,17 @@
     const payment = configuration.payment_policies.find((entry) => entry.is_active);
     const commission = configuration.commission_policies.find((entry) => entry.is_active);
     const manual = configuration.calendar_sources.find((entry) => entry.source_type === 'manual' && entry.is_enabled);
-    const templateReady = state.workspace.property.id === Core.SEVEN_ARCHES_PROPERTY_ID && !h3ConfigurationHasReviewedRows(configuration);
-    const setupActions = `<div class="hotel-workspace-panel-actions">${state.workspace.property.id === Core.SEVEN_ARCHES_PROPERTY_ID ? '<button class="btn-secondary" type="button" data-apply-seven-kamares-h3-template>Review 7 Kamares template</button>' : ''}<button class="btn-primary" type="button" data-edit-h3-configuration>Configure & Review</button></div>`;
+    const templateReady = !roomsV2Authoritative && state.workspace.property.id === Core.SEVEN_ARCHES_PROPERTY_ID && !h3ConfigurationHasReviewedRows(configuration);
+    const setupActions = `<div class="hotel-workspace-panel-actions">${!roomsV2Authoritative && state.workspace.property.id === Core.SEVEN_ARCHES_PROPERTY_ID ? '<button class="btn-secondary" type="button" data-apply-seven-kamares-h3-template>Review 7 Kamares template</button>' : ''}<button class="btn-primary" type="button" data-edit-h3-configuration>Configure & Review</button></div>`;
     panel.innerHTML = `${workspacePanelHeader('Booking setup', 'Review exact stay rules, room allocation, customer payment terms, commission and availability source.', setupActions)}
       ${pricingPromotionCardMarkup()}
       ${templateReady ? `<section class="hotel-h3-template-banner"><span class="hotel-workspace-eyebrow">7 Kamares reviewed business template</span><h4>Ready to prepare — not saved</h4><p>The editor prefills the approved 1–8 guest allocation, 2-night stay, minimum 2-person billing, inclusions, payment, commission and manual Calendar. Admin must inspect Review and explicitly Save.</p><p>Operational readiness also requires separately reviewed ${Core.SEVEN_ARCHES_CHECK_IN_FROM} check-in, ${Core.SEVEN_ARCHES_CHECK_OUT_UNTIL} check-out and confirmed partner bank-transfer instructions.</p></section>` : ''}
       <div class="hotel-h3-dashboard">
-        <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Stay & price basis</span><h4>${configuration.property.minimum_stay_nights || '—'} night minimum</h4><dl><div><dt>Pricing schedules</dt><dd>${configuration.pricing_schedules.length}</dd></div><div><dt>Minimum billable guests</dt><dd>${configuration.pricing_schedules.map((entry) => entry.minimum_billable_occupancy || '—').join(', ') || 'Not configured'}</dd></div><div><dt>Rate inclusions</dt><dd>${Array.from(new Set(configuration.rate_plans.flatMap((entry) => entry.price_inclusions))).join(', ') || 'Not reviewed'}</dd></div></dl>${state.workspace.property.id === Core.SEVEN_ARCHES_PROPERTY_ID ? '<p><strong>Future price:</strong> sum of exact allocated Room Rates · room_occupancy schedule. The 63-tier property_booking_party schedule remains legacy preview only.</p>' : ''}</section>
+        <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Stay & price basis</span><h4>${configuration.property.minimum_stay_nights || '—'} night minimum</h4><dl><div><dt>Pricing schedules</dt><dd>${configuration.pricing_schedules.length}</dd></div><div><dt>Minimum billable guests</dt><dd>${configuration.pricing_schedules.map((entry) => entry.minimum_billable_occupancy || '—').join(', ') || 'Not configured'}</dd></div><div><dt>Rate inclusions</dt><dd>${Array.from(new Set(configuration.rate_plans.flatMap((entry) => entry.price_inclusions))).join(', ') || 'Not reviewed'}</dd></div></dl>${state.workspace.property.id === Core.SEVEN_ARCHES_PROPERTY_ID ? `<p><strong>${roomsV2Authoritative ? 'Current price' : 'Future price'}:</strong> sum of exact allocated Room Rates · room_occupancy schedule. The 63-tier property_booking_party schedule remains legacy preview only.</p>` : ''}</section>
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Guest allocation</span><h4>${activeRules.length} active rule${activeRules.length === 1 ? '' : 's'}</h4>${activeRules.length ? `<ul class="hotel-simple-list">${activeRules.map((rule) => `<li><span>${rule.min_guest_count}${rule.max_guest_count === rule.min_guest_count ? '' : `–${rule.max_guest_count}`} guests</span><strong>${rule.allocation_mode === 'customer_choice' ? 'Customer choice' : 'Exact bundle'}</strong></li>`).join('')}</ul>` : '<p>No reviewed allocation rules.</p>'}</section>
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Payment terms</span><h4>${payment ? `${payment.terms.length} reviewed step${payment.terms.length === 1 ? '' : 's'}` : 'Not configured'}</h4>${payment ? `<ul class="hotel-simple-list">${payment.terms.map((term) => `<li><span>${escapeHtml(term.due_event.replaceAll('_', ' '))}</span><strong>${term.amount_mode === 'remaining_balance' ? 'Remaining balance' : term.amount_mode === 'percent_total' ? `${term.amount_value}%` : formatMoney(term.amount_value, payment.currency)}</strong></li>`).join('')}</ul>` : '<p>Customer payment and partner settlement remain separate.</p>'}</section>
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Platform commission</span><h4>${escapeHtml(h3CommissionLabel(commission))}</h4><p>Calculated separately from customer payment due and partner payout.</p></section>
-        <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Availability source</span><h4>${manual ? 'Manual Calendar' : 'Not configured'}</h4><p>Booking.com, Airbnb and iCal remain disabled future capabilities.</p></section>
+        <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Availability source</span><h4>${manual ? 'Manual Calendar' : 'Not configured'}</h4><p>${isPublishedPilot(state.workspace.property) ? 'External calendar sources can be configured in Distribution & Sync. Automatic booking needs verified coverage for the requested dates.' : 'External calendars require a reviewed source and activation.'}</p></section>
         ${readiness
           ? renderH3Readiness(readiness)
           : `<section class="hotel-workspace-card hotel-h3-readiness">
@@ -9765,7 +9811,7 @@
     const capability = lifecycle ? (lifecycle.feature_flags.hotel_stripe_connect_enabled ? 'capabilityEnabled' : 'capabilityDisabled') : 'capabilityUnavailable';
     return `<section class="hotel-workspace-card" data-payments-stripe><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('partnerPayoutStripe'))}</span>
       <h4 data-payments-stripe-capability>${escapeHtml(workspacePresentationText(capability))}</h4>
-      <dl><div><dt>${escapeHtml(workspacePresentationText('stripePublicBooking'))}</dt><dd data-payments-public-booking>${escapeHtml(workspacePresentationText(lifecycle ? (lifecycle.public_booking_enabled ? 'stripeOn' : 'stripeOff') : 'unavailable'))}</dd></div></dl>
+      <dl><div><dt>${isPublishedPilot(state.workspace.property) ? 'Scoped Mode C release' : escapeHtml(workspacePresentationText('stripePublicBooking'))}</dt><dd data-payments-public-booking>${isPublishedPilot(state.workspace.property) ? (state.bookingRuntime ? (state.bookingRuntime.paid_enabled ? 'Enabled · requires eligible calendar and Stripe account' : 'Disabled') : 'Unverified') : escapeHtml(workspacePresentationText(lifecycle ? (lifecycle.public_booking_enabled ? 'stripeOn' : 'stripeOff') : 'unavailable'))}</dd></div></dl>
       ${view.partners.map((entry) => `<div data-payments-stripe-partner="${escapeAttr(entry.partner_id)}"><strong>${escapeHtml(entry.partner?.name || entry.partner_id)}</strong><div data-payments-stripe-state aria-live="polite">${escapeHtml(workspacePresentationText(lifecycle ? 'stripeStateLoading' : 'stripeStateUnavailable'))}</div></div>`).join('') || `<p>${escapeHtml(workspacePresentationText('stripeNoAssignment'))}</p>`}
       <p>${escapeHtml(workspacePresentationText('stripeConnectionSeparate'))}</p></section>`;
   }
@@ -9898,9 +9944,10 @@
       ? presentation.bookings.filter((booking) => booking.payment !== null)
       : [];
     panel.innerHTML = `${workspacePanelHeader(workspacePresentationText('paymentsTitle'), workspacePresentationText('paymentsDescription'))}
+      ${isPublishedPilot(state.workspace.property) ? renderPublishedRuntimeCard() : ''}
       ${presentation?.capabilities.payments_visible ? `<div class="hotel-workspace-presentation-grid">${paymentRows.length ? paymentRows.map((booking) => adminBookingPresentationCard(booking, true)).join('') : `<section class="hotel-workspace-card"><p>${escapeHtml(workspacePresentationText('noPayments'))}</p></section>`}</div>` : `<section class="hotel-workspace-card hotel-placeholder-card"><p>${escapeHtml(state.presentationError?.message || workspacePresentationText('paymentUnavailable'))}</p></section>`}
-      <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('legacyPaymentDue'))}</span><h4>${escapeHtml(depositRuleLabel(effective))}</h4><p>${escapeHtml(workspacePresentationText(Object.keys(exact).length ? 'exactPropertyOverrideSource' : 'defaultHotelRuleSource'))}</p><button class="btn-primary" type="button" data-open-hotel-deposit>${escapeHtml(workspacePresentationText('manageDepositSettings'))}</button></section>
-      <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('shadowPaymentTerms'))}</span><h4>${h3Payment ? escapeHtml(workspacePresentationText(h3Payment.terms.length === 1 ? 'reviewedStep' : 'reviewedSteps', { count: h3Payment.terms.length })) : escapeHtml(workspacePresentationText('notConfigured'))}</h4><p>${escapeHtml(workspacePresentationText('shadowTermsInert'))}</p><button class="btn-secondary" type="button" data-open-h3-payment-setup>${escapeHtml(workspacePresentationText('openBookingSetup'))}</button></section>
+      <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${isPublishedPilot(state.workspace.property) ? 'Legacy central rule · not the scoped booking charge' : escapeHtml(workspacePresentationText('legacyPaymentDue'))}</span><h4>${escapeHtml(depositRuleLabel(effective))}</h4><p>${escapeHtml(workspacePresentationText(Object.keys(exact).length ? 'exactPropertyOverrideSource' : 'defaultHotelRuleSource'))}</p><button class="btn-primary" type="button" data-open-hotel-deposit>${escapeHtml(workspacePresentationText('manageDepositSettings'))}</button></section>
+      <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('shadowPaymentTerms'))}</span><h4>${h3Payment ? escapeHtml(workspacePresentationText(h3Payment.terms.length === 1 ? 'reviewedStep' : 'reviewedSteps', { count: h3Payment.terms.length })) : escapeHtml(workspacePresentationText('notConfigured'))}</h4><p>${isPublishedPilot(state.workspace.property) ? 'Stored commercial terms are shown for reference. The scoped booking engine determines actual online amounts and the payment route; see the verified runtime above.' : escapeHtml(workspacePresentationText('shadowTermsInert'))}</p><button class="btn-secondary" type="button" data-open-h3-payment-setup>${escapeHtml(workspacePresentationText('openBookingSetup'))}</button></section>
       <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('platformCommission'))}</span><h4>${escapeHtml(h3CommissionLabel(h3Commission))}</h4><p>${escapeHtml(workspacePresentationText('commissionSeparate'))}</p></section>
       ${stripePaymentsCard(stripeView)}</div>`;
     bindStripePaymentsState(panel, stripeView);

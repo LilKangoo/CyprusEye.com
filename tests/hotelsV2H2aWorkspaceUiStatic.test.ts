@@ -334,7 +334,9 @@ describe('Hotels V2 H2A Property Workspace UI/static contract', () => {
 
   test('keeps legacy/public Hotels inert and never publishes Rooms V2 from H2A', () => {
     expect(ui).toContain("architecture === 'legacy'");
-    expect(ui).toContain('Rooms V2 publication is not available in H2A');
+    expect(ui).toContain('Requires a reviewed publication contract');
+    expect(ui).toContain('Published Rooms V2');
+    expect(ui).toContain('isPublishedPilot');
     expect(ui).toContain('This is Admin readiness only. It never means the property is publicly live.');
     expect(ui).toContain('Migration preview · read only');
     expect(ui).toContain('Not migrated');

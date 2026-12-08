@@ -283,3 +283,21 @@ describe('7 Arches reviewed independent pricing Admin client', () => {
     expect(css).toContain('.hotel-reviewed-pricing-control');
   });
 });
+
+test('published runtime uses exact scoped snapshot and rejects mismatched scope or missing evidence',async()=>{
+ const context:any={console,URL,TextEncoder,crypto:{randomUUID:()=>CORRELATION}};
+ context.globalThis=context;context.window=context;
+ vm.runInNewContext(fs.readFileSync('admin/hotels-v2-workspace-core.js','utf8'),context);
+ const payload:any={contract_version:'hotels_v2_public_request_context_114497_v1',hotel_id:HOTEL,booking_gate_snapshot_version:'hotels_v2_gate_snapshot_v1',booking_codes_version:'hotels_v2_mode_a_codes_v1',can_submit:true,auto_enabled:true,paid_enabled:true,rooms:[{}],allocation_rules:[{}]};
+ context.getSupabase=()=>({rpc:async(name:string)=>{
+   expect(name).toBe('hotel_v2_public_request_context_114497');return {data:payload,error:null};
+ }});
+ vm.runInNewContext(fs.readFileSync('admin/hotels-v2-workspace-repository.js','utf8'),context);
+ const repository=context.HotelsV2WorkspaceRepository;
+ expect(await repository.getPublishedBookingRuntime(HOTEL)).toEqual({hotel_id:HOTEL,request_enabled:true,auto_enabled:true,paid_enabled:true});
+ payload.hotel_id=PARTNER;
+ await expect(repository.getPublishedBookingRuntime(HOTEL)).rejects.toThrow();
+ payload.hotel_id=HOTEL;delete payload.auto_enabled;
+ await expect(repository.getPublishedBookingRuntime(HOTEL)).rejects.toThrow();
+ await expect(repository.getPublishedBookingRuntime(PARTNER)).rejects.toThrow();
+});
