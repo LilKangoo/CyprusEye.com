@@ -131,3 +131,16 @@ test('Stage42 A manual compensation still requires an exact completed refund in 
  assert.equal((await executeClaimedJob(p.stripe,j,config,now)).providerId,'re_Manual');
  assert.equal(mutation(p,'refund').length,0);assert.equal(mutation(p,'reversal').length,0);
 });
+
+test('24h Mode A uses stable exact deadline, not the short-hold Stripe offset',()=>{
+ const created=new Date(now).toISOString(),deadline=new Date(now+86400000).toISOString();
+ const j=job('checkout','A',{order_created_at:created,hold_expires_at:deadline});
+ const p=checkoutParams(j,config,now);
+ assert.equal(p.expires_at,Date.parse(deadline)/1000);
+ assert.deepEqual(checkoutParams(j,config,now+60000),p);
+ assert.equal(p.payment_intent_data.transfer_data,undefined);
+ assert.throws(()=>checkoutParams(j,config,now+86400000-1799000),/HOLD_EXPIRED_OR_INVALID/);
+ assert.throws(()=>checkoutParams({...j,hold_expires_at:new Date(now+86401000).toISOString()},config,now),/HOLD_EXPIRED_OR_INVALID/);
+ assert.throws(()=>checkoutParams(job('checkout','C',{order_created_at:created,hold_expires_at:deadline}),config,now),/HOLD_EXPIRED_OR_INVALID/);
+ assert.equal(checkoutParams(job('checkout','A',{order_created_at:created,hold_expires_at:new Date(now+900000).toISOString()}),config,now).expires_at,Math.floor((now+900000)/1000)+1800);
+});

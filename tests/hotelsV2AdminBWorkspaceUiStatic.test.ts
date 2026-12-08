@@ -29,7 +29,7 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       '/admin/hotels-v2-workspace-core.js?v=20260922_2',
       '/admin/hotels-v2-workspace-repository.js?v=20261208_stage42_coverage',
       '/admin/hotels-v2-workspace.js?v=20261208_stage42_coverage',
-      '/admin/admin.js?v=20261208_hotels_reservation_email',
+      '/admin/admin.js?v=20261209_hotels_mode_a_24h',
     ]) expect(dashboard).toContain(asset);
   });
 
@@ -41,7 +41,7 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       expect(source).toContain('renderHotelFeePreviewDetails');
       expect(source).toContain('{{payment_deadline}}');
     }
-    expect(fs.readFileSync('dist/admin/dashboard.html', 'utf8')).toContain('/admin/admin.js?v=20261208_hotels_reservation_email');
+    expect(fs.readFileSync('dist/admin/dashboard.html', 'utf8')).toContain('/admin/admin.js?v=20261209_hotels_mode_a_24h');
   });
 
   test('uses structured PL/EN/HE property and Room controls with private profile concurrency', () => {
@@ -149,4 +149,20 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
     expect(ui).not.toContain('pattern="[a-z0-9-]*"');
     expect(ui).toContain('pattern="[a-z0-9](?:[a-z0-9_]|-)*"');
   });
+});
+
+test('Hotels Dashboard reads native status and distinguishes payment expiry without hiding history',()=>{
+ const dist=fs.readFileSync('dist/admin/admin.js','utf8');
+ for(const source of [admin,dist]){
+  expect(source).toContain('hotel_v2_admin_dashboard_status_stage42');
+  expect(source).toContain("payment_pending:'Awaiting payment'");
+  expect(source).toContain("expired:'Payment expired'");
+  expect(source).toContain('hotel_awaiting_payment');
+  expect(source).toContain('hotel_payment_expired');
+  expect(source).toContain('getAllOrdersHotelDeadline');
+ }
+ for(const source of [dashboard,fs.readFileSync('dist/admin/dashboard.html','utf8')]){
+  expect(source).toContain('value="hotel_payment_expired"');
+  expect(source).toContain('value="hotel_awaiting_payment"');
+ }
 });

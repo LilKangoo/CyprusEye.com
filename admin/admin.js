@@ -43724,9 +43724,39 @@ function normalizeServiceFulfillmentStatus(statusRaw) {
   return status;
 }
 
+
+async function getAllOrdersHotelStatuses(client, ids) {
+  if (!ids.length) return new Map();
+  const { data, error } = await client.rpc('hotel_v2_admin_dashboard_status_stage42', { p_booking_ids: ids });
+  if (error || !Array.isArray(data)) throw Error('Hotels booking status unavailable: ' + (error?.message || 'Invalid response'));
+  return new Map(data.filter(row => row && ids.includes(row.booking_id)).map(row => [row.booking_id, row]));
+}
+
+function getAllOrdersNativeHotelStatus(order) {
+  if (order?.category !== 'hotels') return '';
+  const status = order.hotel_v2_status?.status;
+  if (order.status === 'completed' && status === 'confirmed') return 'completed';
+  const mapping = {request_pending:'pending',payment_pending:'pending',confirmed:'confirmed',payment_failed:'failed',expired:'cancelled',declined:'cancelled',cancelled:'cancelled',compensation_required:'failed',compensated:'refunded'};
+  return Object.prototype.hasOwnProperty.call(mapping,status) ? mapping[status] : '';
+}
+
+function getAllOrdersStatusLabel(order, fallback) {
+  const labels = {request_pending:'Awaiting partner',payment_pending:'Awaiting payment',expired:'Payment expired',payment_failed:'Payment failed',declined:'Declined',compensation_required:'Payment review required',compensated:'Refund recorded',cancelled:'Cancelled'};
+  const status=order?.category==='hotels'?order.hotel_v2_status?.status:null;
+  return Object.prototype.hasOwnProperty.call(labels,status) ? labels[status] : (fallback||'unknown');
+}
+
+function getAllOrdersHotelDeadline(order) {
+  const row=order?.hotel_v2_status;
+  if(order?.category!=='hotels'||!row||!['payment_pending','expired'].includes(row.status)||!Number.isFinite(Date.parse(row.payment_deadline)))return '';
+  return '<div style="font-size:10px;color:var(--admin-text-muted);margin-top:3px">Payment deadline: '+escapeHtml(new Date(row.payment_deadline).toLocaleString('en-GB',{timeZone:'Asia/Nicosia'}))+' (Cyprus)</div>';
+}
+
 function getAllOrdersNormalizedStatus(order) {
   if (!order) return '';
   const cat = String(order.category || '').trim();
+  const nativeStatus = getAllOrdersNativeHotelStatus(order);
+  if (nativeStatus) return nativeStatus;
   if (cat === 'cars' || cat === 'trips' || cat === 'hotels' || cat === 'transport') {
     const bookingStatus = normalizeServiceBookingStatus(order.status);
     const fulfillmentStatus = normalizeServiceFulfillmentStatus(order.fulfillment_status);
@@ -43818,6 +43848,7 @@ function canShowAllOrdersManualPaidAction(order) {
   const category = String(order?.category || '').trim();
   if (!['cars', 'trips', 'hotels', 'transport'].includes(category)) return false;
   if (!order?.fulfillment_id) return false;
+  if (category === 'hotels' && (order.hotel_v2_status || parseJsonObjectSafe(order.booking_details)?.contract === '114494')) return false;
   const fulfillmentStatus = String(order.fulfillment_status || '').trim().toLowerCase();
   if (fulfillmentStatus !== 'awaiting_payment') return false;
 
@@ -43898,7 +43929,9 @@ async function loadAllOrders(opts = {}) {
 
     const carIds = (carsResult.data || []).map((b) => b && b.id).filter(Boolean);
     const tripIds = (tripsResult.data || []).map((b) => b && b.id).filter(Boolean);
+    if (hotelsResult.error) throw hotelsResult.error;
     const hotelIds = (hotelsResult.data || []).map((b) => b && b.id).filter(Boolean);
+    const hotelStatusMap = await getAllOrdersHotelStatuses(client, hotelIds);
     const transportIds = (transportResult.data || []).map((b) => b && b.id).filter(Boolean);
     const serviceBookingIds = [...carIds, ...tripIds, ...hotelIds, ...transportIds];
     const carPaidDepositMap = await fetchCarsPaidDepositMap(client, carIds);
@@ -43993,6 +44026,7 @@ async function loadAllOrders(opts = {}) {
       return ({
       ...booking,
       category: 'hotels',
+      hotel_v2_status: hotelStatusMap.get(booking.id) || null,
       categoryLabel: 'Hotel',
       categoryIcon: '🏨',
       categoryColor: '#8b5cf6',
@@ -44250,7 +44284,7 @@ function applyOrderFilters() {
 
   filteredOrders = allOrdersCache.filter(order => {
     const matchCategory = categoryFilter === 'all' || order.category === categoryFilter;
-    const matchStatus = statusFilter === 'all' || getAllOrdersNormalizedStatus(order) === statusFilter;
+    const matchStatus = statusFilter === 'all' || (statusFilter === 'hotel_payment_expired' ? order.category === 'hotels' && order.hotel_v2_status?.status === 'expired' : statusFilter === 'hotel_awaiting_payment' ? order.category === 'hotels' && order.hotel_v2_status?.status === 'payment_pending' : getAllOrdersNormalizedStatus(order) === statusFilter);
     return matchCategory && matchStatus;
   });
 
@@ -44373,9 +44407,10 @@ function renderAllOrdersTable() {
         </td>
         <td>
           <span class="badge ${statusClass}">
-            ${(effectiveStatus || 'unknown').toUpperCase()}
+            ${escapeHtml(getAllOrdersStatusLabel(order, effectiveStatus).toUpperCase())}
           </span>
           ${statusDetail}
+          ${getAllOrdersHotelDeadline(order)}
         </td>
         <td style="font-weight: 600; color: var(--admin-success); font-size: 14px;">
           ${priceText}
