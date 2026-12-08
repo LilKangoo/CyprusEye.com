@@ -11179,7 +11179,9 @@
         } else if (currentFlowStatus === 'rejected') {
           actionHtml = '<div class="partner-details-actions-note">This request has already been rejected.</div>';
         } else if (currentFlowStatus === 'closed') {
-          actionHtml = '<div class="partner-details-actions-note">This request was accepted by another partner.</div>';
+          actionHtml = isNativeModeAHotelRequest(f)
+            ? '<div class="partner-details-actions-note">This reservation is closed.</div>'
+            : '<div class="partner-details-actions-note">This request was accepted by another partner.</div>';
         } else if (currentFlowStatus === 'expired') {
           actionHtml = '<div class="partner-details-actions-note">This request expired before acceptance.</div>';
         }
@@ -11461,6 +11463,7 @@
             if (st === 'awaiting_payment') return '<div class="muted small">Awaiting customer payment</div>';
           }
           if (st === 'closed') {
+            if (isNativeModeAHotelRequest(f)) return '<div class="muted small">Reservation closed</div>';
             return '<div class="muted small">Accepted by another partner</div>';
           }
           if (st !== 'pending_acceptance') {
