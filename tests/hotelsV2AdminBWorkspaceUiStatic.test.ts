@@ -29,8 +29,19 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       '/admin/hotels-v2-workspace-core.js?v=20260922_2',
       '/admin/hotels-v2-workspace-repository.js?v=20261208_stage42_coverage',
       '/admin/hotels-v2-workspace.js?v=20261208_stage42_coverage',
-      '/admin/admin.js?v=20261206_shop_filters',
+      '/admin/admin.js?v=20261208_hotels_reservation_email',
     ]) expect(dashboard).toContain(asset);
+  });
+
+  test('registers the dedicated Hotels payment-request template in the existing email editor and production mirror', () => {
+    const dist = fs.readFileSync('dist/admin/admin.js', 'utf8');
+    for (const source of [admin, dist]) {
+      expect(source).toContain('hotel_reservation_fee_requested');
+      expect(source).toContain('Hotel reservation fee request');
+      expect(source).toContain('renderHotelFeePreviewDetails');
+      expect(source).toContain('{{payment_deadline}}');
+    }
+    expect(fs.readFileSync('dist/admin/dashboard.html', 'utf8')).toContain('/admin/admin.js?v=20261208_hotels_reservation_email');
   });
 
   test('uses structured PL/EN/HE property and Room controls with private profile concurrency', () => {

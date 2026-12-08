@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {renderStayNotice,deliverStayNotice,paidPendingNoticeDecision} from '../../supabase/functions/send-admin-notification/stay-notice-v1.mjs';
+import {renderStayNotice,deliverStayNotice,paidPendingNoticeDecision,renderHotelFeeTemplate,HOTEL_FEE_TEMPLATE_KEY} from '../../supabase/functions/send-admin-notification/stay-notice-v1.mjs';
 const id='10000000-0000-4000-8000-000000000001',order='20000000-0000-4000-8000-000000000001',attempt='30000000-0000-4000-8000-000000000001';
 const claim={state:'claimed',delivery_id:id,order_id:order,attempt_id:attempt,mode:'C',audience:'guest',decision:'confirmed',email:'guest@example.invalid',lang:'en',arrival_date:'2027-04-10',departure_date:'2027-04-12'};
 for(const lang of ['en','pl','he'])test('confirmation and cancellation language '+lang,()=>{
@@ -34,4 +34,47 @@ test('Mode A checkout rejects expired or unsafe claims',()=>{
 });
 test('Mode A paid confirmation requires explicit trusted marker',()=>{
  for(const lang of ['en','pl','he'])for(const audience of ['guest','partner']){const paid={...claim,lang,audience,mode:'A',mode_a_fee_confirmed:true};assert.ok(renderStayNotice(paid,id));assert.equal(renderStayNotice({...paid,mode_a_fee_confirmed:false},id),null);}
+});
+
+const editableFeeContent={"pl":{"subject":"Dokończ rezerwację w {{hotel_name}}","heading":"Partner zaakceptował Twoje zapytanie","intro":"Twój termin jest dostępny. Dokończ rezerwację, opłacając opłatę rezerwacyjną CyprusEye bezpiecznie przez Stripe.","cta":"Opłać rezerwację"},"en":{"subject":"Complete your booking at {{hotel_name}}","heading":"Your request has been accepted","intro":"Your requested dates are available. Complete your booking by securely paying the CyprusEye reservation fee through Stripe.","cta":"Pay reservation fee"},"he":{"subject":"השלמת ההזמנה ב-{{hotel_name}}","heading":"בקשת ההזמנה שלך אושרה","intro":"התאריכים שביקשת זמינים. יש להשלים את ההזמנה באמצעות תשלום מאובטח של דמי ההזמנה של CyprusEye דרך Stripe.","cta":"תשלום דמי הזמנה"}};
+test('editable reservation fee notice preserves canonical amount, deadline, recipient and checkout in all three languages',()=>{
+ for(const lang of ['pl','en','he']){
+  const content={...editableFeeContent,[lang]:{...editableFeeContent[lang],heading:'Edited {{hotel_name}}',intro:'Edited body',cta:'Edited CTA'}};
+  const mail=renderHotelFeeTemplate({...feeClaim,lang},id,content);
+  assert.ok(mail);assert.equal(mail.to,feeClaim.email);assert.match(mail.html,/CyprusEye/);
+  assert.match(mail.html,/Edited 7 Kamares/);assert.match(mail.html,/Edited body/);assert.match(mail.html,/Edited CTA/);
+  assert.ok(mail.html.includes(feeClaim.order_id));assert.ok(mail.html.includes(feeClaim.arrival_date));
+  assert.ok(mail.html.includes('#x&amp;y'));assert.ok(mail.text.includes(feeClaim.checkout_url));
+  assert.ok(mail.text.includes('20'));assert.ok(mail.html.includes(lang==='he'?'dir="rtl"':'dir="ltr"'));
+ }
+});
+test('custom body cannot remove the canonical fee, expiry, reference or Stripe CTA',()=>{
+ const mail=renderHotelFeeTemplate(feeClaim,id,{en:{...editableFeeContent.en,html:'<p>Custom {{stay_dates}}</p>'}});
+ assert.ok(mail);assert.match(mail.html,/Custom 2027-04-10/);assert.match(mail.html,/Payment deadline/);
+ assert.ok(mail.html.includes('href="https://checkout.stripe.com/c/pay/cs_live_example#x&amp;y"'));
+ assert.ok(mail.html.includes(order));
+ for(const bad of [{checkout_url:'https://evil.invalid'},{payment_expires_at:new Date(Date.now()-1000).toISOString()},{audience:'partner'},{mode:'C'}])assert.equal(renderHotelFeeTemplate({...feeClaim,...bad},id,editableFeeContent),null);
+ assert.equal(renderHotelFeeTemplate(feeClaim,id,{en:{...editableFeeContent.en,subject:'bad\nBcc: other@example.invalid'}}),null);
+ assert.equal(renderHotelFeeTemplate(feeClaim,id,{en:{...editableFeeContent.en,intro:'{{unknown}}'}}),null);
+});
+test('live published fee template is used once; disabled or broken catalog safely falls back',async()=>{
+ const vid='40000000-0000-4000-8000-000000000001';
+ for(const mode of ['published','disabled','draft','unavailable']){
+  let sent,finishes=0,queries=[];
+  const supabase={rpc:async(n,a)=>{if(n.includes('claim'))return {data:feeClaim};finishes++;assert.equal(a.p_sent,true);return {data:true};},from(table){
+   queries.push(table);if(mode==='unavailable')throw Error('offline');
+   const chain={select(){return chain;},eq(){return chain;},async maybeSingle(){return {data:table==='email_template_catalog'?{key:HOTEL_FEE_TEMPLATE_KEY,active_version_id:vid,production_enabled:mode!=='disabled'}:{id:vid,template_key:HOTEL_FEE_TEMPLATE_KEY,status:mode==='draft'?'draft':'published',content:{en:{...editableFeeContent.en,heading:'Edited heading'}}}};}};return chain;
+  }};
+  const result=await deliverStayNotice({supabase,id,send:async m=>{assert.equal(sent,undefined);sent=m;return true;}});
+  assert.equal(result.code,'sent');assert.equal(finishes,1);assert.equal(sent.to,feeClaim.email);assert.ok(sent.text.includes(feeClaim.checkout_url));
+  if(mode==='published')assert.match(sent.html,/Edited heading/);else assert.doesNotMatch(sent.html,/Edited heading/);
+ }
+});
+test('confirmed or invalid notices never read the editable fee catalog',async()=>{
+ for(const fixture of [claim,{...feeClaim,checkout_url:'https://evil.invalid'}]){
+  let reads=0,sends=0;
+  const supabase={rpc:async n=>({data:n.includes('claim')?fixture:true}),from(){reads++;throw Error('unexpected catalog read');}};
+  await deliverStayNotice({supabase,id,send:async()=>{sends++;return true;}});
+  assert.equal(reads,0);assert.equal(sends,fixture===claim?1:0);
+ }
 });

@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import nodemailer from "npm:nodemailer@6.9.11";
 
-type SupportedLang = "pl" | "en";
+type SupportedLang = "pl" | "en" | "he";
 
 type TestEmailRequest = {
   template_key?: string;
@@ -230,6 +230,16 @@ function renderTemplateTestEmail(params: {
     : asStringArray(catalog.required_variables);
   const versionLabel = versionNumber ? `${sourceStatus} #${versionNumber}` : sourceStatus;
 
+  const hotelFeeDetails = catalog.key === "hotel_reservation_fee_requested"
+    ? ({
+      pl:["Hotel","Termin pobytu","Opłata rezerwacyjna","Termin płatności (czas cypryjski)","Numer rezerwacji","Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem."],
+      en:["Hotel","Stay","Reservation fee","Payment deadline (Cyprus time)","Booking reference","Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner."],
+      he:["מלון","תאריכי השהייה","דמי הזמנה","מועד אחרון לתשלום (שעון קפריסין)","מספר הזמנה","השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף."]
+    }[lang]).map((label,i)=>i===5?label:label+": "+["{{hotel_name}}","{{stay_dates}}","{{reservation_fee}}","{{payment_deadline}}","{{booking_reference}}"][i])
+    : [];
+  const feePreviewBlock = hotelFeeDetails.length ? '<div style="background:#f1f5f9;border-radius:12px;padding:14px;margin:16px 0;font-size:13px">'+hotelFeeDetails.map(line=>'<p style="margin:5px 0">'+escapeHtml(line)+'</p>').join('')+'</div>' : '';
+
+
   const customHtmlBlock = customHtml
     ? `
       <div style="margin-top:18px; padding-top:18px; border-top:1px solid #e5e7eb;">
@@ -241,7 +251,7 @@ function renderTemplateTestEmail(params: {
 
   const html = `
     <!doctype html>
-    <html lang="${escapeHtml(lang)}">
+    <html lang="${escapeHtml(lang)}" dir="${lang === "he" ? "rtl" : "ltr"}">
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -263,6 +273,7 @@ function renderTemplateTestEmail(params: {
                     ${renderSmallBrandHeader()}
                     <h1 style="margin:0 0 12px; font-size:24px; line-height:1.2; color:#111827;">${escapeHtml(heading)}</h1>
                     ${intro ? `<p style="margin:0 0 18px; color:#475569; font-size:15px; line-height:1.6;">${escapeHtml(intro)}</p>` : ""}
+                    ${feePreviewBlock}
                     <a href="#" style="display:inline-block; background:#ef4444; color:#ffffff; text-decoration:none; border-radius:10px; padding:12px 16px; font-weight:800;">${escapeHtml(cta)}</a>
                     ${customHtmlBlock}
                     <div style="margin-top:24px; padding-top:18px; border-top:1px solid #e5e7eb; color:#64748b; font-size:12px; line-height:1.6;">
@@ -291,6 +302,7 @@ function renderTemplateTestEmail(params: {
     heading,
     intro,
     customHtml ? stripHtml(customHtml) : "",
+    ...hotelFeeDetails,
     "",
     `Required variables: ${requiredVariables.map((item) => `{{${item}}}`).join(", ") || "none"}`,
   ].filter(Boolean).join("\n");
@@ -343,7 +355,7 @@ serve(async (req: Request) => {
   }
 
   const templateKey = normalizeTemplateKey(payload.template_key);
-  const lang = normalizeLang(payload.language);
+  const lang: SupportedLang = templateKey === "hotel_reservation_fee_requested" && String(payload.language || "").toLowerCase().startsWith("he") ? "he" : normalizeLang(payload.language);
   const recipientEmail = normalizeEmail(payload.recipient_email);
 
   if (!templateKey) return json({ ok: false, error: "template_key is required" }, 400);

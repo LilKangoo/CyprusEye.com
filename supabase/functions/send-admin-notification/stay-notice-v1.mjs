@@ -27,6 +27,60 @@ export function renderStayNotice(claim,id){
  const title=copy[claim.decision];const message=claim.mode==='A'&&claim.decision==='confirmed'&&claim.audience==='partner'?{en:'A stay at 7 Kamares has been confirmed after the verified reservation fee payment. Please check the partner panel.',pl:'Pobyt w 7 Kamares został potwierdzony po zweryfikowaniu opłaty rezerwacyjnej. Sprawdź panel partnera.',he:'השהייה ב-7 Kamares אושרה לאחר אימות תשלום דמי ההזמנה. יש לבדוק את לוח הבקרה לשותפים.'}[claim.lang]:copy[claim.audience+(claim.decision==='confirmed'?'Confirmed':'Cancelled')];const dates=copy.dates+': '+claim.arrival_date+' – '+claim.departure_date;const ref=copy.ref+': '+claim.order_id;
  return {to:claim.email,subject:title+' — 7 Kamares',text:[title,message,dates,ref,'https://cypruseye.com'].join('\n\n'),html:`<div dir="${claim.lang==='he'?'rtl':'ltr'}" lang="${claim.lang}"><h2>${title}</h2><p>${message}</p><p>${dates}</p><p>${ref}</p><p><a href="https://cypruseye.com">CyprusEye.com</a></p></div>`};
 }
+
+export const HOTEL_FEE_TEMPLATE_KEY='hotel_reservation_fee_requested';
+const feeCopy={
+ en:['Hotel','Stay','Reservation fee','Payment deadline (Cyprus time)','Booking reference','Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.'],
+ pl:['Hotel','Termin pobytu','Opłata rezerwacyjna','Termin płatności (czas cypryjski)','Numer rezerwacji','Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem.'],
+ he:['מלון','תאריכי השהייה','דמי הזמנה','מועד אחרון לתשלום (שעון קפריסין)','מספר הזמנה','השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף.']
+};
+const feeEsc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
+function feeVariables(claim){
+ const locale={en:'en-GB',pl:'pl-PL',he:'he-IL'}[claim.lang];
+ return {
+  hotel_name:'7 Kamares',booking_reference:claim.order_id,stay_dates:claim.arrival_date+' – '+claim.departure_date,
+  reservation_fee:new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(claim.payment_amount_minor/100),
+  currency:'EUR',payment_deadline:new Intl.DateTimeFormat(locale,{timeZone:'Asia/Nicosia',dateStyle:'medium',timeStyle:'short'}).format(new Date(claim.payment_expires_at)),
+  payment_url:claim.checkout_url
+ };
+}
+// Editable prose is separate from the immutable, verified payment details.
+// Only a valid, unexpired Mode A guest claim may render this template.
+export function renderHotelFeeTemplate(claim,id,content){
+ const fallback=renderStayNotice(claim,id);
+ if(!fallback||claim.decision!=='payment_required')return null;
+ const entry=content?.[claim.lang];
+ if(!entry||typeof entry!=='object'||Array.isArray(entry))return null;
+ const vars=feeVariables(claim),copy=feeCopy[claim.lang];
+ try{
+  const replace=(value,html=false)=>{
+   if(typeof value!=='string')return '';
+   return value.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,(_,name)=>{
+    if(!Object.prototype.hasOwnProperty.call(vars,name))throw Error('unknown_variable');
+    return html?feeEsc(vars[name]):vars[name];
+   }).trim();
+  };
+  const subject=replace(entry.subject),heading=replace(entry.heading),intro=replace(entry.intro),cta=replace(entry.cta);
+  if(!subject||!heading||!intro||!cta||/[\r\n]/.test(subject)||subject.length>998)return null;
+  const custom=replace(entry.html,true);
+  // Custom HTML is an admin-authored body fragment, not a way to replace the canonical payment controls.
+  const body=custom||'<p style="margin:0 0 20px;color:#475569;font-size:16px;line-height:1.55">'+feeEsc(intro)+'</p>';
+  const values=[vars.hotel_name,vars.stay_dates,vars.reservation_fee,vars.payment_deadline,vars.booking_reference];
+  const details=values.map((v,i)=>copy[i]+': '+v);
+  const rows=values.map((v,i)=>'<tr><td style="padding:6px 8px;color:#475569;font-size:13px">'+feeEsc(copy[i])+'</td><td style="padding:6px 8px;font-size:13px;font-weight:700;overflow-wrap:anywhere">'+feeEsc(v)+'</td></tr>').join('');
+  const html='<div lang="'+claim.lang+'" dir="'+(claim.lang==='he'?'rtl':'ltr')+'" style="background:#eef4ff;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:18px;padding:28px"><table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 18px"><tr><td style="padding:0 7px 0 0"><img src="https://cypruseye.com/assets/cyprus_logo-1000x1054.png" alt="" width="16" height="16" style="display:block"></td><td style="font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#ef4444">CyprusEye</td></tr></table><h1 style="font-size:24px;line-height:1.25;margin:0 0 16px">'+feeEsc(heading)+'</h1>'+body+'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9;border-radius:12px;margin:16px 0">'+rows+'</table><p style="font-size:13px;color:#475569;line-height:1.5">'+feeEsc(copy[5])+'</p><p style="margin:20px 0 0"><a href="'+feeEsc(vars.payment_url)+'" style="display:inline-block;background:#ef4444;color:#ffffff;text-decoration:none;border-radius:10px;padding:12px 18px;font-weight:800">'+feeEsc(cta)+'</a></p></div></div>';
+  return {to:fallback.to,subject,html,text:[heading,intro,...details,copy[5],cta+': '+vars.payment_url].join('\n\n')};
+ }catch(_){return null;}
+}
+async function loadHotelFeeTemplate(supabase){
+ try{
+  const {data:catalog,error}=await supabase.from('email_template_catalog').select('key,active_version_id,production_enabled').eq('key',HOTEL_FEE_TEMPLATE_KEY).eq('is_active',true).maybeSingle();
+  if(error||catalog?.key!==HOTEL_FEE_TEMPLATE_KEY||catalog.production_enabled!==true||!uuid.test(catalog.active_version_id||''))return null;
+  const {data:version,error:versionError}=await supabase.from('email_template_versions').select('id,template_key,status,content').eq('id',catalog.active_version_id).eq('template_key',HOTEL_FEE_TEMPLATE_KEY).eq('status','published').maybeSingle();
+  return !versionError&&version?.id===catalog.active_version_id&&version.template_key===HOTEL_FEE_TEMPLATE_KEY&&version.status==='published'?version.content:null;
+ }catch(_){return null;}
+}
+
 export async function deliverStayNotice({supabase,id,send}){
  if(typeof id!=='string'||!uuid.test(id))return {ok:false,code:'invalid_delivery'};
  try{
@@ -34,7 +88,13 @@ export async function deliverStayNotice({supabase,id,send}){
   if(error||!data)return {ok:false,code:'claim_failed'};
   if(data.state==='sent'||data.state==='superseded')return {ok:true,code:data.state};
   if(data.state==='review_required'||data.state==='recipient_unavailable')return {ok:false,code:data.state};
-  const mail=renderStayNotice(data,id);if(!mail)return {ok:false,code:'invalid_claim'};
+  let mail=renderStayNotice(data,id);if(!mail)return {ok:false,code:'invalid_claim'};
+  if(data.decision==='payment_required'){
+   const content=await loadHotelFeeTemplate(supabase);
+   // Re-check the expiry after the DB read, including the fallback path.
+   mail=renderHotelFeeTemplate(data,id,content)||renderStayNotice(data,id);
+   if(!mail)return {ok:false,code:'invalid_claim'};
+  }
   let sent=false;try{sent=(await send(mail))===true;}catch(_){sent=false;}
   const finish=await supabase.rpc('hotel_v2_service_finish_stay_notice_v1',{p_delivery_id:id,p_attempt_id:data.attempt_id,p_sent:sent});
   if(finish.error||finish.data!==true)return {ok:false,code:'review_required'};

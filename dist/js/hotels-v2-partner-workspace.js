@@ -61,9 +61,9 @@
       calendarProviderNote: 'All provider options use an ICS export URL. Provider is saved separately from the source code.',
       wizardTitle: "Connect a calendar — guided setup",
       wizardIntro: "First send a request to Admin. After approval, add the private export URL. This does not turn on synchronization or booking.",
-      wizardIntroDirect: "Add a calendar source to your assigned Hotel without individual Admin approval. Next set the private URL, enable the source and sync. Bookings stay OFF.",
+      wizardIntroDirect: "Add a calendar source to your assigned Hotel without individual Admin approval. Next set the private URL, enable the source and sync. Automatic bookings require verified coverage; without it stays remain on request.",
       wizardAirbnbDirect: "Airbnb: Calendar → your listing → Availability → Connect calendars → Connect to another website → copy the export link. Set this private URL on the new source card after saving.",
-      wizardNextDirect: "After saving: Set URL → Enable → Run manual sync. The source is connected only after a successful health check and imported day blocks.",
+      wizardNextDirect: "After saving: Set URL → Enable → Run manual sync. A successful import verifies the connection. For automatic availability use the 15-minute interval; coverage must also be verified.",
       wizardSubmitDirect: "3. Review and save calendar source",
       directSaved: "Calendar change saved. Connection is not confirmed until the worker imports availability successfully.",
       wizardProvider: "1. Choose the booking platform",
@@ -102,7 +102,7 @@
       commissionReadOnly: 'Commission is server-derived and read-only.', noPricingChanges: 'Change at least one exact Room tier before Preview.',
       pricingProposalHistory: 'Reviewed pricing proposals', pricingControlUnavailable: 'Exact reviewed pricing control is unavailable. No proposal can be prepared.',
       acceptedProposal: 'Accepted', rejectedProposal: 'Rejected', consumed: 'Consumed', expires: 'Expires',
-      pendingContactPrivate: 'Customer contact is private at the request stage.', pendingPartnerRequests: 'Requests awaiting your confirmation', acceptPartnerRequest: 'Confirm stay', declinePartnerRequest: 'Decline request', declinePartnerReason: 'Reason for declining this request (3–500 characters)', partnerRequestDeclined: 'Request declined. No payment or room allocation was created.', partnerDeclineUncertain: 'The result could not be verified. Reload the inbox before another decision.', partnerRequestAccepted: 'Stay confirmed after a fresh availability check.', partnerRequestInboxUnavailable: 'Partner request inbox is unavailable. Refresh before proceeding.', partnerAcceptanceUncertain: 'Confirmation could have succeeded. The inbox was refreshed. Check the reservation status; never click Confirm again without verifying.', partnerAcceptanceReview: 'Confirm this stay after reviewing dates, guests and the final amount? Availability will be checked again.',
+      pendingContactPrivate: 'Customer contact is private at the request stage.', pendingPartnerRequests: 'Requests awaiting your confirmation', acceptPartnerRequest: 'Accept dates', declinePartnerRequest: 'Decline request', declinePartnerReason: 'Reason for declining this request (3–500 characters)', partnerRequestDeclined: 'Request declined. No payment or room allocation was created.', partnerDeclineUncertain: 'The result could not be verified. Reload the inbox before another decision.', partnerRequestAccepted: 'Stay confirmed after a fresh availability check.', partnerRequestAwaitingFee: 'Dates accepted. Awaiting the guest’s verified reservation fee payment.', partnerRequestInboxUnavailable: 'Partner request inbox is unavailable. Refresh before proceeding.', partnerAcceptanceUncertain: 'Confirmation could have succeeded. The inbox was refreshed. Check the reservation status; never click Confirm again without verifying.', partnerAcceptanceReview: 'Accept these dates after reviewing guests and the total? Availability will be checked again. The new reservation fee must be verified before confirmation.',
       totalBookings: 'Visible bookings', upcomingBookings: 'Upcoming', currentRecentBookings: 'Current / recent',
       noBookings: 'No matching bookings are currently available.', noPayments: 'No authorized payment summaries are currently available.',
       bookingDates: 'Stay', bookingStatus: 'Booking status', guestCount: 'Guests', roomAllocation: 'Room allocation',
@@ -174,9 +174,9 @@
       calendarProviderNote: 'Wszystkie opcje dostawcy używają adresu eksportu ICS. Dostawca jest zapisywany niezależnie od kodu źródła.',
       wizardTitle: "Połącz kalendarz — prosty kreator",
       wizardIntro: "Najpierw wyślij zgłoszenie do administratora. Po zatwierdzeniu dodasz prywatny link eksportu. To nie włącza automatycznie synchronizacji ani rezerwacji.",
-      wizardIntroDirect: "Dodaj kalendarz bezpośrednio do przypisanego hotelu, bez indywidualnej zgody administratora. Następnie ustaw prywatny URL, włącz źródło i wykonaj synchronizację. Rezerwacje pozostają wyłączone.",
+      wizardIntroDirect: "Dodaj kalendarz bezpośrednio do przypisanego hotelu, bez indywidualnej zgody administratora. Następnie ustaw prywatny URL, włącz źródło i wykonaj synchronizację. Automatyczna rezerwacja wymaga potwierdzonego zakresu dostępności; bez niego pobyty pozostają na zapytanie.",
       wizardAirbnbDirect: "Airbnb: Kalendarz → Twoja oferta → Dostępność → Połącz kalendarze → Połącz z inną stroną → skopiuj link eksportu. Ustaw go po zapisaniu źródła.",
-      wizardNextDirect: "Po zapisaniu: Ustaw URL → Włącz → Uruchom ręczną synchronizację. Połączenie potwierdza dopiero udany import i blokady terminów.",
+      wizardNextDirect: "Po zapisaniu: Ustaw URL → Włącz → Uruchom ręczną synchronizację. Udany import potwierdza połączenie. Dla automatycznej dostępności użyj interwału 15 minut; wymagane jest również potwierdzenie zakresu dat.",
       wizardSubmitDirect: "3. Sprawdź i zapisz źródło",
       directSaved: "Zmiana kalendarza została zapisana. Połączenie będzie potwierdzone dopiero po udanym imporcie dostępności.",
       wizardProvider: "1. Wybierz platformę",
@@ -215,7 +215,7 @@
       commissionReadOnly: 'Prowizja jest wyliczana przez serwer i tylko do odczytu.', noPricingChanges: 'Przed podglądem zmień co najmniej jeden dokładny próg pokoju.',
       pricingProposalHistory: 'Propozycje cen do weryfikacji', pricingControlUnavailable: 'Dokładna kontrola cen do weryfikacji jest niedostępna. Nie można przygotować propozycji.',
       acceptedProposal: 'Zaakceptowana', rejectedProposal: 'Odrzucona', consumed: 'Rozpatrzona', expires: 'Wygasa',
-      pendingContactPrivate: 'Dane kontaktowe klienta są ukryte na etapie zapytania.', pendingPartnerRequests: 'Zapytania czekające na Twoje potwierdzenie', acceptPartnerRequest: 'Potwierdź pobyt', declinePartnerRequest: 'Odrzuć zapytanie', declinePartnerReason: 'Powód odrzucenia zapytania (3–500 znaków)', partnerRequestDeclined: 'Zapytanie odrzucono. Nie utworzono płatności ani przydziału apartamentu.', partnerDeclineUncertain: 'Nie udało się potwierdzić wyniku. Odśwież listę przed kolejną decyzją.', partnerRequestAccepted: 'Pobyt potwierdzono po ponownej kontroli dostępności.', partnerRequestInboxUnavailable: 'Lista zapytań Partnera jest niedostępna. Odśwież przed kolejną operacją.', partnerAcceptanceUncertain: 'Potwierdzenie mogło się udać. Odświeżono listę. Sprawdź status rezerwacji — nie potwierdzaj ponownie bez weryfikacji.', partnerAcceptanceReview: 'Potwierdzić ten pobyt po sprawdzeniu dat, gości i końcowej ceny? Dostępność zostanie ponownie sprawdzona.',
+      pendingContactPrivate: 'Dane kontaktowe klienta są ukryte na etapie zapytania.', pendingPartnerRequests: 'Zapytania czekające na Twoje potwierdzenie', acceptPartnerRequest: 'Zaakceptuj termin', declinePartnerRequest: 'Odrzuć zapytanie', declinePartnerReason: 'Powód odrzucenia zapytania (3–500 znaków)', partnerRequestDeclined: 'Zapytanie odrzucono. Nie utworzono płatności ani przydziału apartamentu.', partnerDeclineUncertain: 'Nie udało się potwierdzić wyniku. Odśwież listę przed kolejną decyzją.', partnerRequestAccepted: 'Pobyt potwierdzono po ponownej kontroli dostępności.', partnerRequestAwaitingFee: 'Termin zaakceptowany. Oczekiwanie na zweryfikowaną opłatę rezerwacyjną klienta.', partnerRequestInboxUnavailable: 'Lista zapytań Partnera jest niedostępna. Odśwież przed kolejną operacją.', partnerAcceptanceUncertain: 'Potwierdzenie mogło się udać. Odświeżono listę. Sprawdź status rezerwacji — nie potwierdzaj ponownie bez weryfikacji.', partnerAcceptanceReview: 'Zaakceptować termin po sprawdzeniu gości i końcowej ceny? Dostępność zostanie ponownie sprawdzona. Potwierdzenie pobytu wymaga weryfikacji opłaty rezerwacyjnej.',
       totalBookings: 'Widoczne rezerwacje', upcomingBookings: 'Nadchodzące', currentRecentBookings: 'Bieżące / ostatnie',
       noBookings: 'Obecnie nie ma pasujących rezerwacji.', noPayments: 'Obecnie nie ma dostępnych podsumowań płatności w tym zakresie uprawnień.',
       bookingDates: 'Pobyt', bookingStatus: 'Status rezerwacji', guestCount: 'Goście', roomAllocation: 'Przydział pokoi',
@@ -287,9 +287,9 @@
       calendarProviderNote: 'כל אפשרויות הספק משתמשות בכתובת יצוא ICS. הספק נשמר בנפרד מקוד המקור.',
       wizardTitle: "חיבור יומן — אשף פשוט",
       wizardIntro: "ראשית שולחים בקשה לאישור מנהל. לאחר האישור מוסיפים קישור יצוא פרטי. הפעולה אינה מפעילה אוטומטית סנכרון או הזמנות.",
-      wizardIntroDirect: "מוסיפים מקור יומן ישירות למלון המשויך, ללא אישור מנהל נפרד. לאחר מכן מגדירים קישור פרטי, מפעילים ומסנכרנים. ההזמנות נשארות כבויות.",
+      wizardIntroDirect: "מוסיפים מקור יומן ישירות למלון המשויך, ללא אישור מנהל נפרד. לאחר מכן מגדירים קישור פרטי, מפעילים ומסנכרנים. הזמנה אוטומטית דורשת טווח זמינות מאומת; בלעדיו ההזמנות נשארות בבקשה.",
       wizardAirbnbDirect: "Airbnb: יומן → הנכס → זמינות → חיבור יומנים → חיבור לאתר אחר → העתקת קישור הייצוא. הגדירו את הקישור בכרטיס המקור לאחר השמירה.",
-      wizardNextDirect: "לאחר השמירה: הגדרת קישור → הפעלה → סנכרון ידני. החיבור מאושר רק אחרי ייבוא מוצלח ועדכון חסימות תאריכים.",
+      wizardNextDirect: "לאחר השמירה: הגדרת קישור → הפעלה → סנכרון ידני. ייבוא מוצלח מאמת את החיבור. לזמינות אוטומטית השתמשו במרווח של 15 דקות; נדרש גם טווח תאריכים מאומת.",
       wizardSubmitDirect: "3. בדיקה ושמירת מקור היומן",
       directSaved: "השינוי ביומן נשמר. החיבור יאושר רק לאחר ייבוא זמינות מוצלח.",
       wizardProvider: "1. בחרו פלטפורמה",
@@ -328,7 +328,7 @@
       commissionReadOnly: 'העמלה מחושבת בשרת ומוצגת לקריאה בלבד.', noPricingChanges: 'יש לשנות לפחות מדרגת חדר מדויקת אחת לפני התצוגה המקדימה.',
       pricingProposalHistory: 'הצעות תמחור לבדיקה', pricingControlUnavailable: 'בקרת התמחור המדויקת אינה זמינה. לא ניתן להכין הצעה.',
       acceptedProposal: 'אושרה', rejectedProposal: 'נדחתה', consumed: 'טופלה', expires: 'תפוגה',
-      pendingContactPrivate: 'פרטי הקשר של הלקוח מוסתרים בשלב הבקשה.', pendingPartnerRequests: 'בקשות שממתינות לאישור שלך', acceptPartnerRequest: 'אישור השהייה', declinePartnerRequest: 'דחיית הבקשה', declinePartnerReason: 'סיבת הדחייה (3–500 תווים)', partnerRequestDeclined: 'הבקשה נדחתה. לא נוצר תשלום או הקצאת חדר.', partnerDeclineUncertain: 'לא ניתן לאמת את התוצאה. יש לרענן את הרשימה לפני החלטה נוספת.', partnerRequestAccepted: 'השהייה אושרה לאחר בדיקת זמינות חוזרת.', partnerRequestInboxUnavailable: 'תיבת הבקשות אינה זמינה. יש לרענן לפני פעולה נוספת.', partnerAcceptanceUncertain: 'ייתכן שהאישור הצליח. הרשימה רועננה. יש לבדוק את מצב ההזמנה ולא לאשר שוב ללא אימות.', partnerAcceptanceReview: 'לאשר את השהייה לאחר בדיקת התאריכים, האורחים והמחיר? הזמינות תיבדק מחדש.',
+      pendingContactPrivate: 'פרטי הקשר של הלקוח מוסתרים בשלב הבקשה.', pendingPartnerRequests: 'בקשות שממתינות לאישור שלך', acceptPartnerRequest: 'אישור התאריכים', declinePartnerRequest: 'דחיית הבקשה', declinePartnerReason: 'סיבת הדחייה (3–500 תווים)', partnerRequestDeclined: 'הבקשה נדחתה. לא נוצר תשלום או הקצאת חדר.', partnerDeclineUncertain: 'לא ניתן לאמת את התוצאה. יש לרענן את הרשימה לפני החלטה נוספת.', partnerRequestAccepted: 'השהייה אושרה לאחר בדיקת זמינות חוזרת.', partnerRequestAwaitingFee: 'התאריכים אושרו. ממתינים לאימות תשלום דמי ההזמנה של האורח.', partnerRequestInboxUnavailable: 'תיבת הבקשות אינה זמינה. יש לרענן לפני פעולה נוספת.', partnerAcceptanceUncertain: 'ייתכן שהאישור הצליח. הרשימה רועננה. יש לבדוק את מצב ההזמנה ולא לאשר שוב ללא אימות.', partnerAcceptanceReview: 'לאשר את התאריכים לאחר בדיקת האורחים והמחיר? הזמינות תיבדק מחדש. אישור השהייה מחייב אימות תשלום דמי ההזמנה.',
       totalBookings: 'הזמנות מוצגות', upcomingBookings: 'קרובות', currentRecentBookings: 'נוכחיות / אחרונות',
       noBookings: 'אין כרגע הזמנות תואמות.', noPayments: 'אין כרגע סיכומי תשלום מורשים להצגה.',
       bookingDates: 'שהייה', bookingStatus: 'סטטוס הזמנה', guestCount: 'אורחים', roomAllocation: 'הקצאת חדרים',
@@ -1029,7 +1029,7 @@
           <summary>${html(text('wizardAdvanced'))}</summary>
           <div class="partner-hotel-workspace__form-grid">
             <label class="partner-hotel-workspace__field">${html(text('wizardCode'))}<input name="code" data-phw-wizard-code maxlength="80" pattern="[a-z0-9][a-z0-9_\\x2d]{0,79}" required></label>
-            <label class="partner-hotel-workspace__field">${html(text('intervalMinutes'))}<input name="sync_interval_minutes" type="number" min="15" max="1440" value="60" required></label>
+            <label class="partner-hotel-workspace__field">${html(text('intervalMinutes'))}<input name="sync_interval_minutes" type="number" min="15" max="1440" value="${directExternalCalendarEnabled() ? 15 : 60}" required></label>
             <label class="partner-hotel-workspace__field">${html(text('unitsPerEvent'))}<input name="units_per_event" type="number" min="1" max="100" value="1" required></label>
             <label class="partner-hotel-workspace__field">${html(text('priority'))}<input name="priority" type="number" min="-32768" max="32767" value="100" required></label>
           </div>
@@ -1766,7 +1766,7 @@
           let attempted=false;
           try {
             attempted=true;
-            await Repository.acceptRequest114497(
+            const receipt=await Repository.acceptRequest114497(
               state.partnerId,state.workspace.hotel_id,orderId
             );
             if(generation!==state.generation)return;
@@ -1774,7 +1774,7 @@
             const loading=load();
             const refreshGeneration=state.generation;
             await loading;
-            if(refreshGeneration===state.generation)setStatus(text('partnerRequestAccepted'),'success');
+            if(refreshGeneration===state.generation)setStatus(text(receipt.status==='payment_pending'?'partnerRequestAwaitingFee':'partnerRequestAccepted'),'success');
           } catch (_error) {
             // An ambiguous server response may already have confirmed inventory.
             // Refresh the authorized inbox only; never replay Confirm automatically.
