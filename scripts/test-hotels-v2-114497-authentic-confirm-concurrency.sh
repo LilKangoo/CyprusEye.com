@@ -301,7 +301,7 @@ auto_sql < "$MIG"
 auto_sql < "$ROOT/tests/integration/hotels-v2-paid-v1-native-fixture.sql"
 auto_sql < "$CORE"
 auto_sql < "$BEGIN_CORE"
-docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal < "$ROOT/supabase/manual/hotels_v2_stage42_auto_mode_b_candidate.sql"
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal < "$ROOT/supabase/migrations/20261208001633_hotels_v2_stage42_auto_mode_b.sql"
 auto_sql < "$ROOT/tests/integration/hotels-v2-stage42-auto-b-synthetic.sql"
 echo "STAGE42_AUTO_B_NO_PAYMENT_SYNTHETIC=PASS"
 
@@ -332,7 +332,7 @@ INSERT INTO public.partners VALUES('40000000-0000-4000-8000-000000000001','activ
 SQL
 auto_sql < "$ROOT/supabase/manual/hotels_v2_confirmed_cancellation_v1_candidate.sql"
 auto_sql < "$ROOT/supabase/manual/hotels_v2_stay_notice_v1_candidate.sql"
-docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal < "$ROOT/supabase/manual/hotels_v2_stage42_auto_mode_b_integration_candidate.sql"
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d hotels_stage42_auto_rehearsal < "$ROOT/supabase/migrations/20261208001640_hotels_v2_stage42_auto_mode_b_integration.sql"
 auto_sql < "$ROOT/tests/integration/hotels-v2-stage42-auto-b-lifecycle-synthetic.sql"
 echo "STAGE42_AUTO_B_LIFECYCLE_SYNTHETIC=PASS"
 
