@@ -475,6 +475,14 @@
     if (!Presentation?.unavailablePresentation) {
       throw new Error('Bookings and Payments presentation validator is unavailable.');
     }
+    if (settings.publishedRoomsV2 === true) {
+      try {
+        const data = await runRpc('hotel_v2_admin_get_bookings_payments_v1', { p_hotel_id: id, p_limit: boundedLimit }, 'Load published Hotel history');
+        return Presentation.validatePresentation(data, { hotelId: id, scope: 'admin' });
+      } catch (_) {
+        throw new Error('Booking and payment history could not be verified. Reload the property and try again.');
+      }
+    }
     const presentationOptions = {
       hotelId: id,
       scope: 'admin',
