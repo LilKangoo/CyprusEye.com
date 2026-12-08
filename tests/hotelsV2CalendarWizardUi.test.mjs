@@ -79,7 +79,7 @@ test('advanced technical defaults preserve existing reviewed payload keys', () =
   for (const key of ['code','sync_interval_minutes','units_per_event','priority','reason']) {
     assert.ok(page.includes('name="' + key + '"'), key);
   }
-  assert.match(page, /name="sync_interval_minutes"[^>]*value="60"/);
+  assert.match(page, /name="sync_interval_minutes"[^>]*value="\$\{directExternalCalendarEnabled\(\) \? 15 : 60\}"/);
   assert.match(page, /name="units_per_event"[^>]*value="1"/);
   assert.match(page, /name="priority"[^>]*value="100"/);
   assert.match(page, /class="phw-calendar-wizard__advanced"/);
