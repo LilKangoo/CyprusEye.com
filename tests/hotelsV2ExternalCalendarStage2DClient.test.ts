@@ -707,3 +707,18 @@ describe('Hotels V2 external calendar Stage 2D repository and static security', 
     expect(partner).not.toMatch(/ical_url[^\n]{0,120}(?:value=|textContent|innerHTML)/);
   });
 });
+
+test('Stage42 coverage reads exact source and burns reviewed version before one save',async()=>{
+ const calls:Array<{name:string;payload:any}>=[];const snapshot={contract_version:'hotel_calendar_coverage_stage42_v1',hotel_id:SEVEN_ARCHES,source_id:SOURCE,source_version:3,binding_version:2,version:0,coverage_from:null,coverage_until:null,revoked:false,current:false,can_approve:true,can_revoke:false};
+ const client={rpc:async(name:string,payload:any)=>{calls.push({name,payload});return {data:name==='hotel_v2_admin_calendar_coverage_stage42'?snapshot:{source_id:SOURCE,version:1,revoked:false},error:null};}};
+ const context:Record<string,any>={console,URL:globalThis.URL,TextEncoder,crypto:crypto.webcrypto,window:{getSupabase:()=>client}};
+ for(const relative of ['admin/hotels-v2-workspace-core.js','admin/hotels-v2-workspace-repository.js'])vm.runInNewContext(fs.readFileSync(path.join(process.cwd(),relative),'utf8'),context);
+ const Repository=context.HotelsV2WorkspaceRepository;
+ const reviewed=await Repository.getCalendarCoverageStage42(SOURCE);
+ await expect(Repository.saveCalendarCoverageStage42({...reviewed},'2027-01-01','2027-02-01','Verified export')).rejects.toThrow('Review');
+ await expect(Repository.saveCalendarCoverageStage42(reviewed,'2027-02-01','2027-01-01','Verified export')).rejects.toThrow('Review');
+ await Repository.saveCalendarCoverageStage42(reviewed,'2027-01-01','2027-02-01','Verified export');
+ expect(calls.at(-1)).toEqual({name:'hotel_v2_admin_save_calendar_coverage_stage42',payload:{p_source:SOURCE,p_version:0,p_source_version:3,p_binding_version:2,p_from:'2027-01-01',p_until:'2027-02-01',p_basis:'Verified export',p_revoke:false}});
+ await expect(Repository.saveCalendarCoverageStage42(reviewed,'2027-01-01','2027-02-01','Verified export')).rejects.toThrow('Review');
+ expect(calls).toHaveLength(2);
+});
