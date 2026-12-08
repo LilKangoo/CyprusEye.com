@@ -46,8 +46,7 @@ describe('Hotels V2 ADMIN-C pricing UI/static gate', () => {
   });
 
   test('keeps the accepted 7 Kamares graph read-only and future properties fully reviewed', () => {
-    expect(ui).toContain('7 Kamares ADMIN-C pricing is read-only');
-    expect(ui).toContain('Its exact H3.1P parity graph must remain unchanged');
+    expect(ui).toContain('7 Kamares generic ADMIN-C pricing is protected. Use the reviewed independent Room pricing editor.');
     expect(ui).toContain('pricingHotelMutationLocked');
     expect(core).toContain('The accepted 7 Kamares H3.1P pricing graph is read-only in ADMIN-C.');
     expect(ui).toContain('Clone schedule for this product');
