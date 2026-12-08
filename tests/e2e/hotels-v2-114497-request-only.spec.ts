@@ -54,7 +54,8 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
     await expect(inbox).toContainText('Partner request inbox is unavailable.');
     await expect(page.locator('[data-phw-request-accept]')).toHaveCount(0);
   }else{
-    await expect(inbox).toContainText(ORDER); await expect(inbox).toContainText('guest@example.invalid');
+    await expect(inbox).toContainText(ORDER); await expect(inbox).toContainText('Customer contact is private at the request stage.');
+    await expect(inbox).not.toContainText('guest@example.invalid'); await expect(inbox).not.toContainText('Local Guest');
     if(scenario.startsWith('decline')){
       page.once('dialog',dialog=>dialog.accept('No availability'));
       await inbox.locator('[data-phw-request-decline]').click();

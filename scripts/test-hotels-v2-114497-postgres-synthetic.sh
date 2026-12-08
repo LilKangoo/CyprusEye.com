@@ -96,6 +96,8 @@ echo "MISSING_PREDECESSOR_DENIED_WITH_ZERO_CATALOG_CHANGES=PASS"
 docker exec -u postgres "$CTR" psql -X -qAt -v ON_ERROR_STOP=1   -U postgres -d postgres   -c "INSERT INTO supabase_migrations.schema_migrations(version) VALUES('20260811449400');" >/dev/null
 
 run_sql "EXACT TRACKED 114497 MIGRATION" "$MIGRATION"
+# The exact candidate must be applied before the current inbox assertions.
+docker exec -i -u postgres "$CTR" psql -X -1 -v ON_ERROR_STOP=1 -q -P pager=off -U postgres -d postgres < "$ROOT/supabase/migrations/20261207235258_hotels_v2_stage42_pending_contact_privacy.sql"
 run_sql "AUTH, ACL AND A-ONLY ROUTE ASSERTIONS" "$ASSERT"
 run_sql "SCOPED DECLINE, LEGACY INTERLOCK AND TERMINAL STATUS" "$ROOT/tests/integration/hotels-v2-114497-decline-synthetic.sql"
 

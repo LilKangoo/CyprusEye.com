@@ -93,8 +93,8 @@ describe('Partner hotel redesign presentation boundaries', () => {
     for (const file of ['partners.html', 'partners/index.html']) {
       const html = read(file);
       expect(html).toContain('hotels-v2-workspace.css?v=20261123_calendar_wizard');
-      expect(html).toContain('hotels-v2-partner-workspace.js?v=20261207_stage41_removal_decision');
-      expect(html).toContain('hotels-v2-partner-workspace-repository.js?v=20261207_stage41_removal_decision');
+      expect(html).toContain('hotels-v2-partner-workspace.js?v=20261208_stage42_contact_privacy');
+      expect(html).toContain('hotels-v2-partner-workspace-repository.js?v=20261208_stage42_contact_privacy');
     }
   });
 });
