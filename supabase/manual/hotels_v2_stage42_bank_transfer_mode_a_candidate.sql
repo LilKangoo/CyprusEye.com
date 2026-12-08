@@ -192,6 +192,8 @@ BEGIN
  UPDATE public.hotel_bookings SET deposit_paid_at=observed,deposit_amount=t.amount,deposit_currency='EUR'
  WHERE id=o.booking_id AND hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid AND status='pending';
  IF NOT FOUND THEN RAISE EXCEPTION 'stage42_bank_booking_scope'; END IF;
+ SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology,
+ public.hotel_booking_room_allocations_admin_d_topology, public.hotel_inventory_commitments_admin_d_allocation_topology DEFERRED;
  PERFORM hotels_public_booking_114494_private.confirm_core(p_order_id);
  UPDATE public.partner_service_fulfillments SET status='accepted',contact_revealed_at=observed WHERE id=f.id AND status='awaiting_payment';
  IF NOT FOUND THEN RAISE EXCEPTION 'stage42_bank_contact_transition'; END IF;
@@ -206,6 +208,7 @@ BEGIN
  IF t.state<>'awaiting_payment' OR t.deadline>clock_timestamp() OR o.status<>'request_pending' OR o.hold_id IS DISTINCT FROM t.hold_id
  OR o.paid_at IS NOT NULL THEN RETURN false; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.hotel_inventory_holds WHERE id=t.hold_id AND hotel_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid AND status='active') THEN RAISE EXCEPTION 'stage42_bank_hold_scope'; END IF;
+ SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology DEFERRED;
  PERFORM hotels_public_booking_114494_private.release_hold(t.hold_id,'expired');
  UPDATE hotels_stage42_bank_private.transfers SET state='expired' WHERE order_id=p_order_id;
  UPDATE hotels_public_booking_114494_private.orders SET status='expired' WHERE id=p_order_id;
@@ -214,6 +217,7 @@ BEGIN
  UPDATE public.partner_service_fulfillments SET status='expired' WHERE resource_type='hotels' AND booking_id=o.booking_id
  AND resource_id='9b6d99a0-923a-4fbc-be54-c066e856e6ca'::uuid AND partner_id=t.partner_id AND status='awaiting_payment' AND contact_revealed_at IS NULL;
  IF NOT FOUND THEN RAISE EXCEPTION 'stage42_bank_expiry_fulfillment'; END IF;
+ SET CONSTRAINTS public.hotel_inventory_holds_admin_d_topology, public.hotel_inventory_commitments_admin_d_hold_topology IMMEDIATE;
  RETURN true;
 END $f$;
 CREATE FUNCTION public.hotel_v2_service_expire_bank_payments_stage42(p_limit integer DEFAULT 20) RETURNS integer
