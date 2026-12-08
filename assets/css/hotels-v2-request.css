@@ -1,0 +1,31 @@
+/* Hotels V2 request card only. Do not change legacy/paid form controls. */
+.hotels-v2-request-only { --request-accent:#1559d6; --request-border:#e1e8f2; color:#15243b; }
+.hotels-v2-request-only [hidden] { display:none!important; }
+.hotels-v2-request-only > h2 { font-size:clamp(1.3rem,3vw,1.55rem); margin:0 0 .45rem; }
+.hotels-v2-request-only > p { font-size:.88rem; color:#56657a; line-height:1.55; margin:0 0 1.1rem; }
+.hotels-v2-request-only .ce-request-fields { gap:.8rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.hotels-v2-request-only .ce-request-fields label { min-width:0; font-size:.78rem; font-weight:600; }
+.hotels-v2-request-only .ce-request-fields input:not([type=checkbox]),.hotels-v2-request-only .ce-request-fields select { width:100%; min-width:0; box-sizing:border-box; border:1px solid var(--request-border); border-radius:12px; min-height:44px; padding:.7rem; font-size:.88rem; background:#f7f9fc; }
+.hotels-v2-request-only .ce-request-fields input:focus,.hotels-v2-request-only .ce-request-fields select:focus { border-color:var(--request-accent); outline:2px solid #dce8ff; outline-offset:1px; }
+.hotels-v2-request-only .ce-request-hint { color:#64748b; font-size:.75rem; line-height:1.5; margin:0; }
+.hotels-v2-request-only .ce-request-age-grid,.hotels-v2-request-only .ce-request-code-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.hotels-v2-request-only .ce-request-age-grid:empty,.hotels-v2-request-only [data-request-extras]:empty,.hotels-v2-request-only [data-referral-feedback]:empty { display:none; }
+.hotels-v2-request-only .ce-request-extra { display:flex; align-items:center; gap:.45rem; }
+.hotels-v2-request-only .ce-request-extra input { width:auto; }
+.hotels-v2-request-only .ce-request-contact { border-top:1px solid var(--request-border); padding-top:.9rem; font-size:.86rem; font-weight:700; }
+.hotels-v2-request-only .ce-request-codes { border:1px solid var(--request-border); border-radius:12px; padding:.8rem; background:#fff; }
+.hotels-v2-request-only .ce-request-codes summary { font-size:.82rem; cursor:pointer; font-weight:600; color:var(--request-accent); }
+.hotels-v2-request-only .ce-request-code-grid { padding-top:.8rem; }
+.hotels-v2-request-only .ce-request-summary { border:1px solid #dbe7fd; background:linear-gradient(145deg,#f8fbff,#edf4ff); border-radius:15px; padding:1rem; margin:.9rem 0 .65rem; }
+.hotels-v2-request-only .ce-request-total { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; margin:.35rem 0 .6rem; font-size:.85rem; }
+.hotels-v2-request-only .ce-request-total strong { font-size:1.55rem; font-weight:700; color:#102a60; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.hotels-v2-request-only .ce-request-detail { font-size:.8rem; line-height:1.5; color:#455873; }
+.hotels-v2-request-only [data-request-discount] { color:#067647; font-weight:600; }
+.hotels-v2-request-only .ce-request-feedback { font-size:.8rem; line-height:1.5; overflow-wrap:anywhere; color:#475569; margin:.65rem 0; }
+.hotels-v2-request-only .ce-request-feedback:empty { display:none; }
+.hotels-v2-request-only .ce-request-submit { width:100%; display:block; min-height:46px; border:0; border-radius:12px; font-size:.9rem; font-weight:650; color:#fff; background:linear-gradient(115deg,#2448c3,#1275da); box-shadow:0 6px 16px #2563eb26; white-space:normal; }
+.hotels-v2-request-only .ce-request-submit:disabled { background:#e2e8f0; box-shadow:none; color:#62748a; opacity:1; cursor:not-allowed; }
+.hotels-v2-request-only .ce-request-recovery { display:flex; flex-wrap:wrap; align-items:center; gap:.8rem; margin-top:.75rem; }
+.hotels-v2-request-only .ce-request-recovery p { flex:1 0 100%; }
+.hotels-v2-request-only .ce-request-link { background:none!important; border:0!important; padding:0!important; box-shadow:none!important; color:var(--request-accent); text-decoration:underline; text-underline-offset:3px; cursor:pointer; font-size:.8rem; font-weight:600; text-align:start; }
+@media(max-width:380px){.hotels-v2-request-only .ce-request-fields input:not([type=checkbox]),.hotels-v2-request-only .ce-request-fields select{padding:.5rem;font-size:.8rem;}.hotels-v2-request-only .ce-request-code-grid{grid-template-columns:1fr;}}

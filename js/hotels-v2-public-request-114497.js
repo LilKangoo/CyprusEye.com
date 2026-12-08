@@ -73,6 +73,11 @@
     }
   });
 
+  const UX = {
+    pl:{dates:'Wybierz daty pobytu',checking:'Sprawdzamy cenę i dostępność…',codes:'Mam kod promocyjny lub polecający',coupon:'Kod promocyjny',referral:'Kod polecający',emailForCoupon:'Uzupełnij e-mail, aby sprawdzić kod promocyjny.',invalidCoupon:'Kod promocyjny jest nieprawidłowy lub nie dotyczy tego pobytu.',invalidReferral:'Kod polecający jest nieprawidłowy.',discount:'Rabat',fee:'Opłata po akceptacji',partnerBalance:'Pozostała kwota u partnera',nights:'Liczba nocy',submit:'Wyślij zapytanie o rezerwację',available:'Termin dostępny do zapytania',contact:'Dane kontaktowe',status:'Sprawdź status',receipt:'Zapisz prywatne potwierdzenie'},
+    en:{dates:'Select your stay dates',checking:'Checking price and availability…',codes:'I have a promo or referral code',coupon:'Promo code',referral:'Referral code',emailForCoupon:'Enter your email to check the promo code.',invalidCoupon:'This promo code is invalid or does not apply to this stay.',invalidReferral:'Invalid referral code.',discount:'Discount',fee:'Fee after acceptance',partnerBalance:'Remaining amount to partner',nights:'Nights',submit:'Send booking request',available:'Dates available to request',contact:'Contact details',status:'Check status',receipt:'Save private receipt'},
+    he:{dates:'בחרו תאריכי שהייה',checking:'בודקים מחיר וזמינות…',codes:'יש לי קוד מבצע או הפניה',coupon:'קוד מבצע',referral:'קוד הפניה',emailForCoupon:'הזינו דוא״ל כדי לבדוק את קוד המבצע.',invalidCoupon:'קוד המבצע אינו תקף לשהייה זו.',invalidReferral:'קוד הפניה לא תקף.',discount:'הנחה',fee:'דמי הזמנה לאחר אישור',partnerBalance:'יתרה לתשלום לשותף',nights:'לילות',submit:'שליחת בקשת הזמנה',available:'ניתן לבקש את התאריכים',contact:'פרטי קשר',status:'בדיקת סטטוס',receipt:'שמירת אישור פרטי'}
+  };
   function language(value) {
     const key = String(value || 'en').slice(0,2).toLowerCase();
     return COPY[key] ? key : 'en';
@@ -98,6 +103,9 @@
     if (error) {
       const e = new Error('Booking service rejected the request.');
       e.code = String(error.code || '');
+      // Only fixed booking error classifications, never provider text or personal data.
+      e.bookingIssue=/hotels_v2_(?:invalid_coupon_input|coupon_not_applicable|coupon_customer_changed|coupon_snapshot_changed|coupon_mode_unsupported)/.test(String(error.message||''))?'coupon':
+        /hotels_v2_invalid_referral/.test(String(error.message||''))?'referral':null;
       e.isNetworkAmbiguous = /fetch|network|timeout|gateway|abort/i.test(
         String(error.message || '')
       );
@@ -171,10 +179,20 @@
     if (selectedExtras.some(id=>!context.extras.some(extra=>extra.id===id))) {
       throw new Error('INVALID_EXTRAS');
     }
-    return {
+    const request={
       hotel_id:PILOT,arrival_date:arrival,departure_date:departure,
       adults,child_ages:ages,room_type_id:room,selected_extra_ids:selectedExtras
     };
+    if(context.booking_codes_version==='hotels_v2_mode_a_codes_v1'){
+      const code=String(data.get('coupon_code')||'').trim().toUpperCase();
+      if(code){
+        const email=String(data.get('email')||'').trim().toLowerCase();
+        if(code.length>64||/[\x00-\x1f\x7f]/.test(code))throw new Error('INVALID_COUPON');
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error('COUPON_EMAIL');
+        request.coupon_code=code;request.coupon_email=email;
+      }
+    }
+    return request;
   }
 
   // Compare the entire public server snapshot, not only its displayed total.
@@ -197,6 +215,10 @@
           || r.units!==1 || !Number.isInteger(r.allocated_guests) || r.allocated_guests<1 || r.allocated_guests>4)
       || q.allocation.reduce((n,r)=>n+r.allocated_guests,0)!==request.adults+request.child_ages.length)
       throw new Error('INVALID_QUOTE');
+    if(request.coupon_code && (q.coupon_code!==request.coupon_code||!Number.isFinite(q.discount_amount)||q.discount_amount<0
+      ||!Number.isFinite(q.pre_discount_total)||Math.round((q.pre_discount_total-q.discount_amount)*100)!==Math.round(q.gross*100)))
+      throw new Error('INVALID_QUOTE');
+    if(!request.coupon_code&&(q.coupon_code!=null||q.discount_amount!=null||q.pre_discount_total!=null))throw new Error('INVALID_QUOTE');
     return canonical(q);
   }
 
@@ -267,6 +289,8 @@
     }
     const locale=language(lang);
     const copy=COPY[locale];
+    const ux=UX[locale];
+    const codesEnabled=context.booking_codes_version==='hotels_v2_mode_a_codes_v1';
     // Read existing receipts independently of the gate for new submissions.
     if (!context.can_submit) return mountPriorRequestLookup(target,client,locale,copy);
     const section=document.createElement('section');
@@ -276,29 +300,41 @@
     section.innerHTML=`
       <h2>${safeHtml(copy.heading)}</h2><p>${safeHtml(copy.notice)}</p>
       <form data-request-form>
-        <div class="offer-form">
-          <label>${safeHtml(copy.name)}<input name="name" required maxlength="160" autocomplete="name"></label>
-          <label>${safeHtml(copy.email)}<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <div class="offer-form ce-request-fields" data-request-fields>
           <label>${safeHtml(copy.arrival)}<input name="arrival_date" type="date" required></label>
           <label>${safeHtml(copy.departure)}<input name="departure_date" type="date" required></label>
           <label>${safeHtml(copy.adults)}<input name="adults" type="number" min="1" max="8" value="2" required></label>
           <label>${safeHtml(copy.children)}<input name="children" type="number" min="0" max="7" value="0" required></label>
-          ${context.children_policy==='minimum_age' ? `<p>${safeHtml(copy.childMinimum.replace('{age}',String(context.minimum_child_age)))}</p>` : ''}
-          <div data-children-ages></div>
-          <label data-request-room-wrap>${safeHtml(copy.room)}
+          ${context.children_policy==='minimum_age' ? `<p class="offer-span-full ce-request-hint">${safeHtml(copy.childMinimum.replace('{age}',String(context.minimum_child_age)))}</p>` : ''}
+          <div class="offer-span-full ce-request-age-grid" data-children-ages></div>
+          <label class="offer-span-full" data-request-room-wrap>${safeHtml(copy.room)}
             <select name="room_type_id">${context.rooms.map(room=>`<option value="${safeHtml(room.id)}">${safeHtml(room.name_i18n?.[locale]||room.name_i18n?.en||room.code)}</option>`).join('')}</select>
           </label>
-          <div data-request-extras>${context.extras.filter(x=>x.is_mandatory!==true)
-            .map(x=>`<label><input type="checkbox" data-request-extra value="${safeHtml(x.id)}"> ${safeHtml(x.name_i18n?.[locale]||x.name_i18n?.en||x.code||x.id)}</label>`).join('')}</div>
-          <div role="status" aria-live="polite" data-request-feedback></div>
-          <button type="button" class="btn-primary" data-request-preview>${safeHtml(copy.preview)}</button>
-          <button type="submit" class="btn-primary" data-request-submit disabled>${safeHtml(copy.submit)}</button>
-          <button type="button" class="btn-primary" data-request-status hidden>${safeHtml(copy.checkStatus)}</button>
-          <div data-private-receipt hidden>
-            <p>${safeHtml(copy.privateHint)}</p>
-            <button type="button" class="btn-primary" data-save-private-receipt>${safeHtml(copy.saveReceipt)}</button>
-            <span role="status" aria-live="polite" data-private-receipt-feedback></span>
-          </div>
+          <div class="offer-span-full ce-request-hint" data-request-bundle hidden>${safeHtml(copy.bundle)}</div>
+          <div class="offer-span-full" data-request-extras>${context.extras.filter(x=>x.is_mandatory!==true)
+            .map(x=>`<label class="ce-request-extra"><input type="checkbox" data-request-extra value="${safeHtml(x.id)}"> ${safeHtml(x.name_i18n?.[locale]||x.name_i18n?.en||x.code||x.id)}</label>`).join('')}</div>
+          <div class="offer-span-full ce-request-contact">${safeHtml(ux.contact)}</div>
+          <label>${safeHtml(copy.name)}<input name="name" required maxlength="160" autocomplete="name"></label>
+          <label>${safeHtml(copy.email)}<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+          ${codesEnabled?`<details class="offer-span-full ce-request-codes" data-request-codes><summary>${safeHtml(ux.codes)}</summary>
+            <div class="ce-request-code-grid"><label>${safeHtml(ux.coupon)}<input name="coupon_code" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+            <label>${safeHtml(ux.referral)}<input name="referral_code" maxlength="64" autocomplete="off" spellcheck="false"></label></div>
+            <p class="ce-request-hint" data-referral-feedback role="status" aria-live="polite"></p></details>`:''}
+        </div>
+        <div class="ce-request-summary" data-request-summary hidden>
+          <p class="ce-request-hint" data-request-available></p>
+          <div class="ce-request-total"><span>${safeHtml(copy.price)}</span><strong data-request-total></strong></div>
+          <div class="ce-request-detail" data-request-discount hidden></div>
+          <div class="ce-request-detail" data-request-fee></div>
+          <div class="ce-request-detail" data-request-balance></div>
+        </div>
+        <div class="ce-request-feedback" role="status" aria-live="polite" data-request-feedback></div>
+        <button type="submit" class="btn-primary ce-request-submit" data-request-submit disabled>${safeHtml(ux.submit)}</button>
+        <div class="ce-request-recovery" data-private-receipt hidden>
+          <button type="button" class="ce-request-link" data-request-status hidden>${safeHtml(ux.status)}</button>
+          <button type="button" class="ce-request-link" data-save-private-receipt>${safeHtml(ux.receipt)}</button>
+          <p class="ce-request-hint">${safeHtml(copy.privateHint)}</p>
+          <span role="status" aria-live="polite" data-private-receipt-feedback></span>
         </div>
       </form>
     `;
@@ -306,7 +342,25 @@
     mountPriorRequestLookup(target,client,locale,copy);
     const form=section.querySelector('[data-request-form]');
     const feedback=section.querySelector('[data-request-feedback]');
-    const previewButton=section.querySelector('[data-request-preview]');
+    const fields=section.querySelector('[data-request-fields]');
+    const summary=section.querySelector('[data-request-summary]');
+    const totalEl=section.querySelector('[data-request-total]');
+    const discountEl=section.querySelector('[data-request-discount]');
+    const feeEl=section.querySelector('[data-request-fee]');
+    const balanceEl=section.querySelector('[data-request-balance]');
+    const referralField=form.elements.referral_code;
+    const referralFeedback=section.querySelector('[data-referral-feedback]');
+    let referralSource='manual';
+    if(referralField){
+      const stored=root.CE_REFERRAL_BOOTSTRAP?.getStoredData?.();
+      if(!root.CE_STATE?.profile?.referred_by&&stored?.code&&/^[A-Za-z0-9_]{1,64}$/.test(stored.code)){
+        referralField.value=stored.code;referralSource=['url','stored'].includes(stored.source)?stored.source:'stored';
+        section.querySelector('[data-request-codes]').open=true;
+      }
+      if(root.CE_STATE?.profile?.referred_by){referralField.closest('label').hidden=true;}
+    }
+    let timer=null;
+    const money=value=>new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(value);
     const submitButton=section.querySelector('[data-request-submit]');
     const statusButton=section.querySelector('[data-request-status]');
     const receiptArea=section.querySelector('[data-private-receipt]');
@@ -354,51 +408,80 @@
       }catch(_){message(copy.statusUnavailable+' '+copy.reference+': '+receiptLookup.id);}
       finally{statusButton.disabled=false;}
     });
-    function invalidate(){if(finalized)return;revision++;verified=null;verifiedQuote=null;submitButton.disabled=true;message('');}
+    function invalidate(){
+      if(finalized)return;
+      revision++;verified=null;verifiedQuote=null;submitButton.disabled=true;summary.hidden=true;message('');
+      if(timer!==null){root.clearTimeout(timer);timer=null;}
+    }
     function refresh() {
-      invalidate();
       const children=Math.min(7,Math.max(0,Number(form.elements.children.value)||0));
+      const prior=Array.from(agesWrap.querySelectorAll('input'),node=>node.value);
       agesWrap.replaceChildren();
       for(let i=0;i<children;i++) {
         const label=document.createElement('label');
         label.textContent=copy.age+' '+(i+1);
         const age=document.createElement('input');
         age.type='number';age.min=context.children_policy==='minimum_age'?String(context.minimum_child_age):'0';age.max='17';age.required=true;
-        age.setAttribute('data-request-child-age','');
-        age.addEventListener('input',invalidate);
+        age.value=prior[i]||'';age.setAttribute('data-request-child-age','');
         label.appendChild(age);agesWrap.appendChild(label);
       }
       const guests=(Number(form.elements.adults.value)||0)+children;
       const rule=context.allocation_rules.find(r=>r.min_guest_count<=guests&&r.max_guest_count>=guests);
       roomWrap.hidden=rule?.allocation_mode!=='customer_choice';
+      section.querySelector('[data-request-bundle]').hidden=!roomWrap.hidden;
       form.elements.room_type_id.required=!roomWrap.hidden;
-      if (roomWrap.hidden) message(copy.bundle);
     }
-    form.addEventListener('input',e=>{
-      if (e.target.name==='children' || e.target.name==='adults') refresh();
-      else invalidate();
-    });
-    previewButton.addEventListener('click',async()=>{
+    function schedulePreview(prefix=''){
       if(submitting||finalized)return;
-      previewButton.disabled=true;invalidate();
-      const previewRevision=revision;
+      invalidate();
+      const seq=revision;
+      let request;
+      try{request=prepareRequest(form,context);}
+      catch(error){
+        message(error?.message==='COUPON_EMAIL'?ux.emailForCoupon:
+          error?.message==='INVALID_COUPON'?ux.invalidCoupon:
+          error?.message==='INVALID_CHILD_POLICY'?copy.childPolicyError:
+          error?.message==='INVALID_GUESTS'?copy.guestError:ux.dates);
+        return;
+      }
+      message(prefix||ux.checking);
+      timer=root.setTimeout(()=>{timer=null;void preview(request,seq,prefix);},280);
+    }
+    async function preview(request,previewRevision,prefix){
+      if(submitting||finalized||revision!==previewRevision)return;
       try {
-        const request=prepareRequest(form,context);
         const options=await call(client,RPC.options,{p_request:request});
-        if (revision!==previewRevision) return;
+        if (revision!==previewRevision||submitting||finalized) return;
         if (options?.request_only!==true || options?.can_submit!==true || options?.available!==true) {
           message(copy.unavailable);return;
         }
         const {request_only,can_submit,...quote}=options;
-        verifiedQuote=boundQuote(quote,request,context);
-        verified=JSON.stringify(request);
-        const total=quote.gross;
-        message(copy.price+': '+(Number.isFinite(total)
-          ? new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(total)
-          : '—')+' · '+copy.notice);
-        submitButton.disabled=false;
-      } catch(error){message(error?.message==='INVALID_GUESTS'?copy.guestError:error?.message==='INVALID_CHILD_POLICY'?copy.childPolicyError:copy.error);}
-      finally{previewButton.disabled=finalized;}
+        const fingerprint=boundQuote(quote,request,context);
+        const nights=(Date.parse(request.departure_date+'T12:00:00Z')-Date.parse(request.arrival_date+'T12:00:00Z'))/86400000;
+        const fee=10*quote.allocation.length*nights;
+        if(!Number.isFinite(fee)||fee>quote.gross)throw new Error('INVALID_QUOTE');
+        totalEl.textContent=money(quote.gross);
+        discountEl.hidden=!request.coupon_code;
+        discountEl.textContent=request.coupon_code?ux.discount+': −'+money(quote.discount_amount):'';
+        feeEl.textContent=ux.fee+': '+money(fee);
+        balanceEl.textContent=ux.partnerBalance+': '+money(quote.gross-fee);
+        section.querySelector('[data-request-available]').textContent=ux.available+' · '+ux.nights+': '+nights;
+        summary.hidden=false;
+        message((prefix?prefix+' ':'')+copy.price+': '+money(quote.gross));
+        verifiedQuote=fingerprint;verified=JSON.stringify(request);submitButton.disabled=false;
+      } catch(error){
+        if(revision!==previewRevision||submitting||finalized)return;
+        message(error?.bookingIssue==='coupon'?ux.invalidCoupon:
+          error?.message==='INVALID_GUESTS'?copy.guestError:error?.message==='INVALID_CHILD_POLICY'?copy.childPolicyError:copy.error);
+      }
+    }
+    form.addEventListener('input',e=>{
+      if(submitting||finalized)return;
+      if(e.target===referralField){referralSource='manual';if(referralFeedback)referralFeedback.textContent='';return;}
+      if(e.target.name==='name')return;
+      if(e.target.name==='email'&&!String(form.elements.coupon_code?.value||'').trim())return;
+      if(e.target.name==='children'||e.target.name==='adults')refresh();
+      schedulePreview();
     });
     form.addEventListener('submit',async(event)=>{
       event.preventDefault();
@@ -407,12 +490,20 @@
       try{request=prepareRequest(form,context);}
       catch(error){invalidate();message(error?.message==='INVALID_CHILD_POLICY'?copy.childPolicyError:copy.guestError);return;}
       if(JSON.stringify(request)!==verified){invalidate();message(copy.needPreview);return;}
-      submitting=true;submitButton.disabled=true;previewButton.disabled=true;
+      let refCode=String(referralField?.value||'').trim();
+      if(refCode&&(!/^[A-Za-z0-9_]{1,64}$/.test(refCode)||!codesEnabled)){message(ux.invalidReferral);return;}
+      if(timer!==null){root.clearTimeout(timer);timer=null;}
+      submitting=true;submitButton.disabled=true;
       const inputs=form.querySelectorAll('input,select');
       inputs.forEach(input=>{input.disabled=true;});
       let issued=null;
       let beginAttempted=false;
       try{
+        if(refCode){
+          const validated=await call(client,'validate_referral_code_public',{p_code:refCode});
+          if(validated?.ok!==true||! /^[A-Za-z0-9_]{1,64}$/.test(String(validated.referral_code||'')))throw new Error('INVALID_REFERRAL');
+          refCode=validated.referral_code;
+        }
         issued=await call(client,RPC.quote,{p_request:request});
         if(!exactUUID(issued?.quote_id)||typeof issued.lookup_token!=='string'
           ||!/^[0-9a-f]{64}$/.test(issued.lookup_token)
@@ -422,6 +513,7 @@
           email:String(form.elements.email.value||'').trim(),
           lang:locale
         };
+        if(refCode){customer.referral_code=refCode;customer.referral_source=referralSource;}
         receiptLookup={id:issued.quote_id,token:issued.lookup_token};
         beginAttempted=true;
         const status=await call(client,RPC.begin,{
@@ -450,18 +542,22 @@
             : copy.network+' '+copy.reference+': '+issued.quote_id);
         } else {
           // No begin mutation was attempted, so a fresh Preview is safe.
-          message(error?.isNetworkAmbiguous?copy.network:copy.quoteChanged);
+          message(error?.message==='INVALID_REFERRAL'||error?.bookingIssue==='referral'?ux.invalidReferral:error?.bookingIssue==='coupon'?ux.invalidCoupon:error?.isNetworkAmbiguous?copy.network:copy.quoteChanged);
         }
       }finally{
         submitting=false;
         verified=null;verifiedQuote=null;
-        previewButton.disabled=finalized;
         inputs.forEach(input=>{input.disabled=finalized;});
+        fields.hidden=finalized;submitButton.hidden=finalized;
+        if(finalized){summary.hidden=true;}
+        else if(!beginAttempted){const priorMessage=feedback.textContent;schedulePreview(priorMessage);}
+
         statusButton.hidden=!finalized||!receiptLookup;
         receiptArea.hidden=!finalized||!receiptLookup;
       }
     });
     refresh();
+    schedulePreview();
     return section;
   }
 

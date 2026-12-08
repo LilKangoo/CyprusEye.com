@@ -90,6 +90,8 @@ async function mountMock(page: import('@playwright/test').Page, options: {
   statusAfterSubmit?: 'declined'|'confirmed'|'payment_pending'|'expired';
   gateOff?: boolean;
   foreignLookup?: boolean;
+  codesEnabled?: boolean;
+  couponInvalid?: boolean;
 } = {}) {
   await page.setContent('<!doctype html><html><body><main id="mount"></main></body></html>');
   await page.addScriptTag({ path: 'js/hotels-v2-public-request-114497.js' });
@@ -116,26 +118,31 @@ async function mountMock(page: import('@playwright/test').Page, options: {
       allocation_rules:[
         {min_guest_count:1,max_guest_count:4,allocation_mode:'customer_choice'},
         {min_guest_count:5,max_guest_count:8,allocation_mode:'required_bundle'}
-      ],extras:[]
+      ],extras:[],...(params.codesEnabled?{booking_codes_version:'hotels_v2_mode_a_codes_v1'}:{})
     };
     const client = {
       rpc: async (name: string, args: {p_request?: {room_type_id:string|null;adults:number;child_ages:number[];arrival_date:string;departure_date:string}}) => {
-        const req=args.p_request;
+        const req=args.p_request as (typeof args.p_request & {coupon_code?:string;coupon_email?:string});
         const quote=req && {contract_version:'hotels_public_booking_114494_v1',hotel_id:hotelId,mode:'A',
           available:params.available !== false,adults:req.adults,child_ages:req.child_ages,arrival_date:req.arrival_date,
-          departure_date:req.departure_date,currency:'EUR',gross:200,due_now:0,
+          departure_date:req.departure_date,currency:'EUR',gross:req.coupon_code?197:200,due_now:0,
+          ...(req.coupon_code?{coupon_code:req.coupon_code,discount_amount:3,pre_discount_total:200}:{}),
           allocation:req.room_type_id?[{room_type_id:req.room_type_id,units:1,allocated_guests:req.adults+req.child_ages.length}]
             :[{room_type_id:roomA,units:1,allocated_guests:3},{room_type_id:roomB,units:1,allocated_guests:2}]};
         win.__rpcCalls!.push(name);
         switch(name) {
           case 'hotel_v2_public_request_context_114497':
             return { data: context, error: null };
+          case 'validate_referral_code_public':
+            return {data:{ok:true,referral_code:'FriendCode'},error:null};
           case 'hotel_v2_public_get_request_options_114497':
+            if(req?.coupon_code&&params.couponInvalid)return {data:null,error:{code:'22023',message:'hotels_v2_coupon_not_applicable'}};
             return { data: {...quote,request_only:true,can_submit:true}, error: null };
           case 'hotel_v2_public_create_request_quote_114497':
             return { data: { quote_id:order,lookup_token:'a'.repeat(64),
               quote:params.drift?{...quote,rate_revision:2}:quote }, error:null };
           case 'hotel_v2_public_begin_request_114497':
+            (win as any).__customer=(args as any).p_customer;
             if (params.beginFails) return { data:null,error:{code:'PGRST_ERROR',message:'network timeout'} };
             return { data:{ order_id:params.wrongReceipt?roomB:order, mode:'A',status:'request_pending',
               payment_required:false,quote:{hotel_id:hotelId,mode:'A'} }, error:null };
@@ -166,7 +173,7 @@ async function enterDates(page: import('@playwright/test').Page) {
 
 test('same-price quote drift blocks begin; inputs can be reviewed again',async({page})=>{
   await mountMock(page,{drift:true,lang:'en'}); await enterDates(page);
-  await page.locator('[data-request-preview]').click(); await page.locator('[data-request-submit]').click();
+  await expect(page.locator('[data-request-submit]')).toBeEnabled(); await page.locator('[data-request-submit]').click();
   await expect(page.locator('[data-request-feedback]')).toContainText('changed');
   await expect(page.locator('[name="arrival_date"]')).toBeEnabled();
   expect(await page.evaluate(()=>(window as any).__rpcCalls)).not.toContain('hotel_v2_public_begin_request_114497');
@@ -176,7 +183,7 @@ test('mobile group request binds both rooms and reconciles a foreign receipt onl
   await page.setViewportSize({width:375,height:812}); await mountMock(page,{wrongReceipt:true,lang:'en'});
   await enterDates(page); await page.locator('[name="adults"]').fill('5');
   await expect(page.locator('[data-request-room-wrap]')).toBeHidden();
-  await page.locator('[data-request-preview]').click(); await page.locator('[data-request-submit]').click();
+  await expect(page.locator('[data-request-submit]')).toBeEnabled(); await page.locator('[data-request-submit]').click();
   await expect(page.locator('[data-request-feedback]')).toContainText(ORDER);
   const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
   expect(calls.filter(s=>s==='hotel_v2_public_begin_request_114497')).toHaveLength(1);
@@ -186,7 +193,7 @@ test('mobile group request binds both rooms and reconciles a foreign receipt onl
 test('7 Kamares A-only quote, submit, reference and duplicate-submit protection', async ({ page }) => {
   await mountMock(page);
   await enterDates(page);
-  await page.locator('[data-request-preview]').click();
+  await expect(page.locator('[data-request-submit]')).toBeEnabled();
   await expect(page.locator('[data-request-feedback]')).toContainText('200');
   await page.locator('[data-request-submit]').click();
   await expect(page.locator('[data-request-feedback]')).toContainText(ORDER);
@@ -198,7 +205,7 @@ test('7 Kamares A-only quote, submit, reference and duplicate-submit protection'
 test('unavailable stay blocks quote issuance and begin', async ({ page }) => {
   await mountMock(page,{available:false});
   await enterDates(page);
-  await page.locator('[data-request-preview]').click();
+  await expect(page.locator('[data-request-feedback]')).toContainText('Te terminy nie są obecnie dostępne');
   await expect(page.locator('[data-request-submit]')).toBeDisabled();
   const names = await page.evaluate(() => (window as any).__rpcCalls as string[]);
   expect(names).not.toContain('hotel_v2_public_create_request_quote_114497');
@@ -208,7 +215,7 @@ test('unavailable stay blocks quote issuance and begin', async ({ page }) => {
 test('ambiguous request result uses read-only status and never replays begin', async ({ page }) => {
   await mountMock(page,{beginFails:true});
   await enterDates(page);
-  await page.locator('[data-request-preview]').click();
+  await expect(page.locator('[data-request-submit]')).toBeEnabled();
   await page.locator('[data-request-submit]').click();
   await expect(page.locator('[data-request-feedback]')).toContainText(ORDER);
   const names = await page.evaluate(() => (window as any).__rpcCalls as string[]);
@@ -224,14 +231,14 @@ test('Hebrew view is RTL and child minimum age follows server policy', async ({ 
   await expect(page.locator('[data-request-child-age]')).toHaveAttribute('min','15');
   await page.locator('[data-request-child-age]').fill('14');
   await enterDates(page);
-  await page.locator('[data-request-preview]').click();
+  await expect(page.locator('[data-request-feedback]')).toContainText('גילי הילדים אינם עומדים');
   await expect(page.locator('[data-request-submit]')).toBeDisabled();
 });
 
 test('guest refreshes current request status without replay or exposed lookup token',async({page})=>{
   await mountMock(page,{lang:'pl',statusAfterSubmit:'declined'});
   await enterDates(page);
-  await page.locator('[data-request-preview]').click();
+  await expect(page.locator('[data-request-submit]')).toBeEnabled();
   await page.locator('[data-request-submit]').click();
   await expect(page.locator('[data-request-status]')).toBeVisible();
   await page.locator('[data-request-status]').click();
@@ -246,7 +253,7 @@ test('guest refreshes current request status without replay or exposed lookup to
 test('guest downloads private receipt and recovers status after reopening with submission gate off',async({page})=>{
   await mountMock(page,{lang:'pl'});
   await enterDates(page);
-  await page.locator('[data-request-preview]').click();
+  await expect(page.locator('[data-request-submit]')).toBeEnabled();
   await page.locator('[data-request-submit]').click();
   const receipt=page.locator('[data-save-private-receipt]');
   await expect(receipt).toBeVisible();
@@ -546,4 +553,41 @@ for(const status of ['payment_pending','expired'] as const) test('Guest private 
   await expect(page.locator('[data-prior-request-feedback]')).not.toContainText('Twój pobyt został potwierdzony');
   const calls:string[]=await page.evaluate(()=>(window as any).__rpcCalls);
   expect(calls).toEqual(['hotel_v2_public_request_context_114497','hotel_v2_public_booking_status_114494']);
+});
+
+test('dates automatically produce a price before contact details, one submission control',async({page})=>{
+  await mountMock(page);
+  await page.locator('[name="arrival_date"]').fill('2027-04-10');
+  await page.locator('[name="departure_date"]').fill('2027-04-12');
+  await expect(page.locator('[data-request-total]')).toContainText('200');
+  await expect(page.locator('[data-request-fee]')).toContainText('20');
+  await expect(page.locator('[data-request-preview]')).toHaveCount(0);
+  await expect(page.locator('[data-request-status]')).toBeHidden();
+  await expect(page.locator('[data-save-private-receipt]')).toBeHidden();
+  await expect(page.locator('[data-request-form] button:visible')).toHaveCount(1);
+});
+test('codes are capability gated, server coupon preview and canonical referral are bound',async({page})=>{
+  await mountMock(page,{codesEnabled:true});
+  await enterDates(page);
+  await expect(page.locator('[data-request-total]')).toContainText('200');
+  await page.locator('[data-request-codes] summary').click();
+  await page.locator('[name="coupon_code"]').fill('promo');
+  await page.locator('[name="referral_code"]').fill('friendcode');
+  await expect(page.locator('[data-request-total]')).toContainText('197');
+  await expect(page.locator('[data-request-discount]')).toContainText('3');
+  await expect(page.locator('[data-request-fee]')).toContainText('20');
+  await expect(page.locator('[data-request-submit]')).toBeEnabled();
+  await page.locator('[data-request-submit]').click();
+  await expect(page.locator('[data-request-feedback]')).toContainText(ORDER);
+  expect(await page.evaluate(()=>(window as any).__customer)).toMatchObject({referral_code:'FriendCode',referral_source:'manual'});
+  await expect(page.locator('[data-request-fields]')).toBeHidden();
+});
+test('invalid promo blocks begin rather than silently dropping discount',async({page})=>{
+  await mountMock(page,{codesEnabled:true,couponInvalid:true});
+  await enterDates(page);
+  await page.locator('[data-request-codes] summary').click();
+  await page.locator('[name="coupon_code"]').fill('bad');
+  await expect(page.locator('[data-request-feedback]')).toContainText('Kod promocyjny jest nieprawidłowy');
+  await expect(page.locator('[data-request-submit]')).toBeDisabled();
+  expect(await page.evaluate(()=>(window as any).__rpcCalls)).not.toContain('hotel_v2_public_begin_request_114497');
 });

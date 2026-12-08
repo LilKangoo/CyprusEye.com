@@ -183,7 +183,9 @@ test('request UI pins authoritative quotes and never silently replays an ambiguo
   assert.match(clientSrc,/finalized=true/);
   assert.match(clientSrc,/RPC\.status/);
   assert.match(clientSrc,/p_order_id:issued\.quote_id/);
-  assert.match(clientSrc,/previewButton\.disabled=finalized/);
+  assert.match(clientSrc,/fields\.hidden=finalized/);
+  assert.match(clientSrc,/schedulePreview\(\)/);
+  assert.doesNotMatch(clientSrc,/data-request-preview/);
   assert.match(clientSrc,/if\(submitting\|\|finalized\|\|!verified\)return/);
   assert.doesNotMatch(clientSrc,/retry.*RPC\.begin/);
 });
