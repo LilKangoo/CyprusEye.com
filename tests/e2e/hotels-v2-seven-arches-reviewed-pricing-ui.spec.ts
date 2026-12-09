@@ -1462,3 +1462,38 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     expect(evidence.bookings).toHaveLength(0);
   });
 });
+
+
+test('published Admin navigates all eleven workspace sections without legacy booking actions or writes', async ({page}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await installAdminHarness(page, true, true);
+  // This focused harness intentionally lacks optional integrations. A missing
+  // validated permission snapshot is an explicit unavailable state, not {}.
+  await page.evaluate(() => {
+    const w = window as any;
+    const state = w.HotelsV2Workspace.state;
+    state.partnerPermissions = null;
+    state.partnerPermissionsError = new Error('Synthetic secure permission read unavailable');
+  });
+  const sections = [
+    ['overview','Overview'], ['rooms','Rooms & Rates'], ['pricing','Rates & Pricing'],
+    ['calendar','Calendar & Availability'], ['booking_setup','Booking setup'],
+    ['bookings','Bookings'], ['payments','Payments'], ['content','Content & Media'],
+    ['partner','Partner & Access'], ['distribution','Distribution & Sync'], ['activity','Activity'],
+  ];
+  await expect(page.locator('[data-hotel-workspace-tab]')).toHaveCount(11);
+  for (const [tab, title] of sections) {
+    const button = page.locator('[data-hotel-workspace-tab="' + tab + '"]');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-selected','true');
+    const panel = page.locator('#hotelWorkspaceActivePanel');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.hotel-workspace-panel-header h3').first()).toHaveText(title);
+    if (tab === 'bookings') await expect(panel.locator('[data-open-current-hotel-bookings]')).toHaveCount(0);
+    if (tab === 'payments') await expect(panel.locator('[data-open-hotel-deposit]')).toHaveCount(0);
+  }
+  expect(pageErrors).toEqual([]);
+  const calls = await page.evaluate(() => (window as any).__reviewedAdmin.rpcCalls);
+  expect(calls.filter((c:any) => /_(apply|set|save|submit|preview|convert)_/.test(c.name))).toEqual([]);
+});
