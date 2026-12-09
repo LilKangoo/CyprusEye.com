@@ -186,6 +186,12 @@ jobs:
       - name: Run type checks
         run: python3 .github/runtime-typecheck/typecheck.py
 
+      - name: Check shared navigation
+        run: bash .github/runtime-typecheck/offline.sh npm run navigation:check
+
+      - name: Verify generated startup assets
+        run: bash .github/runtime-typecheck/offline.sh node scripts/render-startup-assets.mjs --check
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
@@ -194,9 +200,6 @@ jobs:
 
       - name: Hotels V2 paid booking browser acceptance (offline mocked RPC)
         run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --config=playwright.hotels-paid-v1.config.ts
-
-      - name: Check shared navigation
-        run: bash .github/runtime-typecheck/offline.sh npm run navigation:check
 
       - name: Run lint
         run: bash .github/runtime-typecheck/offline.sh npm run lint

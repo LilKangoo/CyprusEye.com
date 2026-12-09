@@ -205,6 +205,16 @@
     }
 
     selectLanguage(code) {
+      // Preserve very early selections until the existing i18n controller is ready.
+      if (this.pendingLanguage) return;
+      if (typeof window.appI18n?.setLanguage !== 'function' && document.readyState === 'loading') {
+        this.pendingLanguage = code;
+        document.addEventListener('DOMContentLoaded', () => {
+          this.pendingLanguage = null;
+          this.selectLanguage(code);
+        }, { once: true });
+        return;
+      }
       this.selectedLanguage = code;
       markLanguageAsSelected();
 
@@ -298,8 +308,10 @@
     }
     window[BOOT_FLAG] = true;
 
-    // Wait for DOM to be ready
-    if (document.readyState === 'loading') {
+    // The fixed homepage chooser needs only the already parsed body.
+    if (document.body && isHomePage()) {
+      initSelector();
+    } else if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
         initSelector();
       });

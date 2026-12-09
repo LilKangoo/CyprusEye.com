@@ -37,7 +37,8 @@ test.describe('Packing planner regressions', () => {
     await page.evaluate(() => (window as any).appI18n.setLanguage('en'));
     await page.waitForFunction(() => (window as any).__packingLanguageReady === 'en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(universalList.locator('h4')).not.toContainText('Uniwersalne');
+    await expect(universalList.locator('h4')).toHaveText('Universal essentials');
+    await expect(firstItem).toBeChecked();
     await expect(page.locator(`[id="${targetId}"]`)).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#openAdventureFromPacking')).toHaveAttribute('href', /lang=en/);
   });

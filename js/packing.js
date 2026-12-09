@@ -45,7 +45,8 @@
       if (i18n && i18n.translations) {
         const lang = i18n.language || 'pl';
         const translations = i18n.translations[lang] || {};
-        const entry = getTranslationEntry(translations, key);
+        const entry = getTranslationEntry(translations, key)
+          ?? getTranslationEntry(window.CE_PACKING_STARTUP?.[lang], key);
         if (typeof entry === 'string') return entry;
         if (entry && typeof entry === 'object') {
           if (typeof entry.text === 'string') return entry.text;
@@ -172,6 +173,7 @@
       return;
     }
 
+    const checkedIds = new Set(Array.from(panel.querySelectorAll('input[type="checkbox"]:checked'), input => input.id));
     panel.innerHTML = '';
 
     const header = document.createElement('div');
@@ -207,6 +209,9 @@
     listsWrapper.appendChild(seasonalSection);
 
     panel.appendChild(listsWrapper);
+    for (const input of panel.querySelectorAll('input[type="checkbox"]')) {
+      input.checked = checkedIds.has(input.id);
+    }
 
     const buttons = toggle.querySelectorAll('button');
     buttons.forEach((button) => {
@@ -237,6 +242,16 @@
 
     if (view && view.hasAttribute('hidden')) view.removeAttribute('hidden');
     if (!toggle || !panel) return;
+
+    // Match the initial packing view to the actual selected language, without
+    // waiting for the two full dictionaries. Full i18n remains authoritative.
+    const language = window.appI18n?.language;
+    if (view && window.CE_PACKING_STARTUP?.[language]) {
+      for (const el of view.querySelectorAll('[data-i18n]')) {
+        const value = translate(el.dataset.i18n, '');
+        if (value && el.textContent !== value) el.textContent = value;
+      }
+    }
 
     toggle.innerHTML = '';
     toggle.setAttribute('aria-label', translate('packing.season.toggleLabel', 'Wybierz sezon podróży'));
