@@ -663,7 +663,9 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       (window as any).__formSubmits = 0;
       form.addEventListener('submit', () => { (window as any).__formSubmits += 1; }, true);
     });
-    await page.getByRole('button', { name: 'Build server Review', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Build server Review', exact: true })).toBeDisabled();
+    // Programmatic submission still exercises the defensive no-op handler.
+    await page.locator('#sevenArchesReviewedPricingAdminForm').evaluate((form: HTMLFormElement) => form.requestSubmit());
     const proof = await page.evaluate(() => ({ submits: (window as any).__formSubmits,
       calls: (window as any).__reviewedAdmin.rpcCalls.filter((c: any) => c.name.includes('preview')),
       toasts: (window as any).__reviewedAdmin.toasts }));
@@ -760,20 +762,22 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     const reason = page.locator('#sevenArchesReviewedPricingAdminForm [name="reason"]');
     const feedback = page.locator('[data-reviewed-pricing-feedback]');
     const button = page.getByRole('button', { name: 'Build server Review', exact: true });
-    await reason.fill('Test'); await button.click();
+    await reason.fill('Test'); await expect(button).toBeDisabled();
     await expect(feedback).toHaveText('Select at least one price.');
     const row = page.locator('[data-reviewed-pricing-tier]').first();
     await row.locator('[data-reviewed-pricing-select]').check();
     await row.locator('[data-reviewed-pricing-price]').fill('101');
     for (const value of ['', 'ab', '   ', 'Line\nbreak']) {
-      await reason.fill(value); await button.click();
+      await reason.fill(value); await expect(button).toBeDisabled();
       await expect(feedback).toHaveText('Enter a reason of 3–500 characters on one line.');
     }
     await reason.fill('Test');
     for (const value of ['', '9', '100.001', '10000000000']) {
-      await row.locator('[data-reviewed-pricing-price]').fill(value); await button.click();
+      await row.locator('[data-reviewed-pricing-price]').fill(value); await expect(button).toBeDisabled();
       await expect(feedback).toContainText('Enter valid selected prices');
     }
+    await row.locator('[data-reviewed-pricing-price]').fill(String(Number(await row.getAttribute('data-before-price')) + 1));
+    await expect(button).toBeEnabled();
     await expect(button).toHaveAttribute('aria-describedby', 'sevenArchesReviewedPricingEditorFeedback');
     expect(await page.evaluate(() => (window as any).__reviewedAdmin.rpcCalls.filter((c: any) => /preview|apply/.test(c.name)))).toEqual([]);
   });
@@ -788,7 +792,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       await page.locator('[data-start-reviewed-pricing]').click();
       await page.locator('#sevenArchesReviewedPricingAdminForm [name="reason"]').fill('Test');
       await page.getByRole('button', { name: selectAll, exact: true }).click();
-      await page.locator('button[form="sevenArchesReviewedPricingAdminForm"]').click();
+      await expect(page.locator('button[form="sevenArchesReviewedPricingAdminForm"]')).toBeDisabled();
       await expect(page.locator('[data-reviewed-pricing-feedback]')).toHaveText(message);
     });
   }

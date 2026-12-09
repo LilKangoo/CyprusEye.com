@@ -41,3 +41,17 @@
   #hotelPropertyWorkspace .hotel-workspace-tab-group:last-child { border-bottom:0; }
   #hotelPropertyWorkspace .hotel-workspace-tab-group > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Pricing editor: readable numeric controls and an unmistakable inactive Review button. */
+.hotel-reviewed-pricing-editor-modal [data-reviewed-pricing-price] {
+  min-height:36px;
+  padding:7px 9px;
+  font-size:14px;
+  box-sizing:border-box;
+}
+.hotel-reviewed-pricing-editor-modal [data-reviewed-pricing-price]:disabled { opacity:.62; }
+.hotel-reviewed-pricing-editor-modal button[form="sevenArchesReviewedPricingAdminForm"]:disabled {
+  opacity:.46;
+  cursor:not-allowed;
+  filter:none;
+}

@@ -28,7 +28,7 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       '/admin/admin.css?v=20261207_blog_mobile_gutter',
       '/admin/hotels-v2-workspace-core.js?v=20260922_2',
       '/admin/hotels-v2-workspace-repository.js?v=20261209_published_runtime_admin_history',
-      '/admin/hotels-v2-workspace.js?v=20261209_admin_daily_workspace',
+      '/admin/hotels-v2-workspace.js?v=20261209_admin_fast_directory',
       '/admin/admin.js?v=20261209_hotels_mode_a_24h',
     ]) expect(dashboard).toContain(asset);
   });
