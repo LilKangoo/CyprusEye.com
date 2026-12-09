@@ -4494,6 +4494,8 @@
       legacy_safety: clone(asObject(source.legacy_safety)),
       ...(Object.prototype.hasOwnProperty.call(source, 'capability_lifecycle')
         ? { capability_lifecycle: clone(source.capability_lifecycle) } : {}),
+      ...(Object.prototype.hasOwnProperty.call(source, 'published_pricing_evidence')
+        ? { published_pricing_evidence: clone(source.published_pricing_evidence) } : {}),
       snapshot_token: asText(source.snapshot_token),
       rate_plans: ratePlans,
       room_types: roomTypes,
@@ -4519,6 +4521,8 @@
       exactTopLevelKeys.push('capability_lifecycle');
       validateCapabilityLifecycle(raw.capability_lifecycle, raw.feature_flags);
     }
+    const hasPublishedPricingEvidence = Object.prototype.hasOwnProperty.call(raw, 'published_pricing_evidence');
+    if (hasPublishedPricingEvidence) exactTopLevelKeys.push('published_pricing_evidence');
     if (!hasExactKeys(raw, exactTopLevelKeys)) throw new Error('The pricing control response has an unexpected field envelope.');
     for (const key of ['rate_plans', 'room_types', 'room_rates', 'pricing_schedules', 'rate_rules', 'exact_date_prices', 'allocation_rules', 'recent_activity']) {
       if (!Array.isArray(raw[key])) throw new Error(`The pricing control ${key.replaceAll('_', ' ')} collection is invalid.`);
@@ -4998,9 +5002,28 @@
           && !lifecycleBackedRoomsV2)) {
       throw new Error('Pricing control requires a supported inert Hotel architecture, public Hotels V2 flags OFF, an exact External Calendar flag and the exact 7 Kamares legacy lock.');
     }
+    // Only the exact published successor can attest an evolved historical
+    // fingerprint, after its server RPC verifies the complete receipt chain.
+    const evidence = raw.published_pricing_evidence;
+    const evolvedPricingVerified = hasPublishedPricingEvidence && postConversionSevenKamares
+      && hasExactKeys(evidence, ['contract_version', 'hotel_id', 'snapshot_token',
+        'legacy_pricing_fingerprint', 'legacy_sha256', 'receipt_count', 'receipt_hash', 'chain_verified'])
+      && evidence.contract_version === 'hotels_v2_published_pricing_evidence_v1'
+      && evidence.hotel_id === normalized.hotel_id
+      && evidence.snapshot_token === raw.snapshot_token
+      && evidence.legacy_pricing_fingerprint === raw.legacy_safety.legacy_pricing_fingerprint
+      && /^[0-9a-f]{32}$/.test(evidence.legacy_pricing_fingerprint)
+      && exactReviewedPricingHash(evidence.legacy_sha256)
+      && exactReviewedPricingHash(evidence.receipt_hash)
+      && isExactInteger(evidence.receipt_count, 1, Number.MAX_SAFE_INTEGER)
+      && evidence.chain_verified === true;
+    if (hasPublishedPricingEvidence && !evolvedPricingVerified) {
+      throw new Error('Published pricing receipt evidence is invalid or does not match the snapshot.');
+    }
     if (normalized.hotel_id === SEVEN_ARCHES_PROPERTY_ID
         && (raw.legacy_safety.legacy_pricing_rule_count !== 63
-          || raw.legacy_safety.legacy_pricing_fingerprint !== SEVEN_KAMARES_LEGACY_PRICING_FINGERPRINT
+          || (raw.legacy_safety.legacy_pricing_fingerprint !== SEVEN_KAMARES_LEGACY_PRICING_FINGERPRINT
+            && !evolvedPricingVerified)
           || raw.legacy_safety.legacy_pricing_authoritative !== true)) {
       throw new Error('The accepted 7 Kamares legacy pricing fingerprint is not intact.');
     }
