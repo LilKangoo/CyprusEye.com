@@ -232,6 +232,40 @@ test('Partner renders exactly one section help trigger per main section and one 
   await expect(page.locator('[data-phw-status]')).toHaveText('');
 });
 
+test('a queued native close event cannot clear the reopened partner help controller', async ({ page }) => {
+  await installPartnerHarness(page, { emptyBookings: true });
+  const overview = page.locator('[data-hv2-help-topic="section.overview"]');
+  await overview.click();
+  const dialog = page.locator('#hotels-v2-workspace-help-dialog');
+  await expect(dialog).toBeVisible();
+
+  // Close and reopen synchronously within one browser task. Native close()
+  // queues its close event, so the first event arrives after the reopen.
+  await page.evaluate(async () => {
+    const trigger = document.querySelector<HTMLElement>('[data-hv2-help-topic="section.overview"]')!;
+    const modal = document.querySelector<HTMLDialogElement>('#hotels-v2-workspace-help-dialog')!;
+    const delivered = new Promise<void>(resolve => modal.addEventListener('close', () => resolve(), { once: true }));
+    modal.querySelector<HTMLElement>('[data-hv2-help-close]')!.click();
+    trigger.click();
+    if (!modal.open) throw new Error('Expected reopened modal before queued close');
+    await delivered;
+  });
+
+  await expect(dialog).toBeVisible();
+  await expect(overview).toHaveAttribute('aria-expanded', 'true');
+  await expect(dialog.locator('[data-hv2-help-close]')).toBeFocused();
+  await page.mouse.click(4, 4);
+  await expect(dialog).toBeHidden();
+  await expect(overview).toHaveAttribute('aria-expanded', 'false');
+  await expect(overview).toBeFocused();
+  // Native closure not initiated by the controller must still restore focus.
+  await overview.click();
+  await dialog.evaluate((node: HTMLDialogElement) => node.close());
+  await expect(dialog).toBeHidden();
+  await expect(overview).toHaveAttribute('aria-expanded', 'false');
+  await expect(overview).toBeFocused();
+});
+
 test('mobile Hebrew help is RTL, scrollable, closable and restores focus', async ({ page }) => {
   await installPartnerHarness(page, { language: 'he', viewport: { width: 390, height: 520 } });
   await expect(page.locator('#partnerHotelWorkspaceView')).toHaveAttribute('dir', 'rtl');

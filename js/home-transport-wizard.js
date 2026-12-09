@@ -418,8 +418,9 @@
       button.classList.toggle('is-active', isActive);
       button.classList.toggle('is-complete', isComplete);
       button.classList.toggle('is-locked', isLocked);
-      button.setAttribute('aria-selected', isActive ? 'true' : 'false');
-      button.tabIndex = isActive ? 0 : -1;
+      if (isActive) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+      button.tabIndex = isLocked ? -1 : 0;
     }
   }
 

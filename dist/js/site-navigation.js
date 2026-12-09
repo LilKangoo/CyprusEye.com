@@ -86,7 +86,7 @@
     });
     shell
       .querySelector(".nav-modern__brand-link")
-      ?.setAttribute("aria-label", t("homeLabel"));
+      ?.setAttribute("aria-label", t("homeLabel").replace(/^CyprusEye\b/, "CyprusEye Save & Travel"));
     shell
       .querySelectorAll("#headerUserAvatar,[data-compact-user-avatar]")
       .forEach((el) => (el.alt = t("avatar")));

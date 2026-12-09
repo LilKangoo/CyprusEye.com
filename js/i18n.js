@@ -1305,7 +1305,8 @@
     if (!originalContent.has(element)) {
       return;
     }
-    element.innerHTML = originalContent.get(element);
+    const original = originalContent.get(element);
+    if (element.innerHTML !== original) element.innerHTML = original;
   }
 
   function restoreOriginalAttribute(element, attribute) {
@@ -1315,9 +1316,9 @@
     }
     const value = stored[attribute];
     if (value === null || typeof value === 'undefined') {
-      element.removeAttribute(attribute);
+      if (element.hasAttribute(attribute)) element.removeAttribute(attribute);
     } else {
-      element.setAttribute(attribute, value);
+      if (element.getAttribute(attribute) !== value) element.setAttribute(attribute, value);
     }
   }
 
@@ -1366,8 +1367,8 @@
     return null;
   }
 
-  function getTranslationEntryWithFallback(key, language = appI18n.language) {
-    for (const code of getLanguageFallbackChain(language)) {
+  function getTranslationEntryFromChain(key, chain) {
+    for (const code of chain) {
       const entry = getTranslationEntry(appI18n.translations[code], key);
       if (entry !== null && typeof entry !== 'undefined') {
         return entry;
@@ -1376,26 +1377,39 @@
     return null;
   }
 
+  function getTranslationEntryWithFallback(key, language = appI18n.language) {
+    return getTranslationEntryFromChain(key, getLanguageFallbackChain(language));
+  }
+
   function getTranslationStringWithFallback(key, language = appI18n.language) {
     return getTranslationString({ __entry: getTranslationEntryWithFallback(key, language) }, '__entry');
   }
 
-  function applyTranslationToElement(element, language) {
+  function setTextIfChanged(element, value) {
+    // Avoid replacing already-correct text nodes, but keep the existing behavior
+    // for elements containing markup rather than plain text.
+    if (element.childNodes.length === 1 && element.firstChild.nodeType === 3
+        && element.firstChild.nodeValue === value) return;
+    if (element.childNodes.length === 0 && value === '') return;
+    element.textContent = value;
+  }
+
+  function applyTranslationToElement(element, getEntry) {
     const key = element.dataset.i18n;
     const attrMap = parseAttributeSpec(element.dataset.i18nAttrs, key);
 
     captureOriginal(element, attrMap);
 
     let applied = false;
-    const entry = getTranslationEntryWithFallback(key, language);
+    const entry = getEntry(key);
     if (typeof entry === 'string') {
-      element.textContent = entry;
+      setTextIfChanged(element, entry);
       applied = true;
     } else if (entry && typeof entry === 'object' && typeof entry.html === 'string') {
-      element.innerHTML = entry.html;
+      if (element.innerHTML !== entry.html) element.innerHTML = entry.html;
       applied = true;
     } else if (entry && typeof entry === 'object' && typeof entry.text === 'string') {
-      element.textContent = entry.text;
+      setTextIfChanged(element, entry.text);
       applied = true;
     } else if (!key) {
       applied = true;
@@ -1407,16 +1421,9 @@
 
     if (attrMap.size) {
       attrMap.forEach((attributeKey, attribute) => {
-        const value = getTranslationStringWithFallback(attributeKey, language);
+        const value = getTranslationString({ __entry: getEntry(attributeKey) }, '__entry');
         if (typeof value === 'string') {
-          element.setAttribute(attribute, value);
-        } else if (attributeKey === key) {
-          const fallback = getTranslationStringWithFallback(key, language);
-          if (typeof fallback === 'string') {
-            element.setAttribute(attribute, fallback);
-          } else {
-            restoreOriginalAttribute(element, attribute);
-          }
+          if (element.getAttribute(attribute) !== value) element.setAttribute(attribute, value);
         } else {
           restoreOriginalAttribute(element, attribute);
         }
@@ -1432,9 +1439,18 @@
     document.documentElement.lang = language;
     document.documentElement.dir = languageInfo.dir;
 
+    // Resolve each translation key once per synchronous application pass.
+    // Keep the memo local to this pass so switching languages and dynamic
+    // translation loading cannot return a stale result.
+    const chain = getLanguageFallbackChain(language);
+    const entries = new Map();
+    const getEntry = (key) => {
+      if (!entries.has(key)) entries.set(key, getTranslationEntryFromChain(key, chain));
+      return entries.get(key);
+    };
     const elements = document.querySelectorAll('[data-i18n], [data-i18n-attrs]');
     elements.forEach((element) => {
-      applyTranslationToElement(element, language);
+      applyTranslationToElement(element, getEntry);
     });
 
     updateInternalLinks(language);
@@ -1445,11 +1461,19 @@
       })
     );
 
-    window.setTimeout(() => updateInternalLinks(language), 0);
-    window.setTimeout(() => updateInternalLinks(language), 250);
+    const refreshCurrentLanguageLinks = () => {
+      if (appI18n.language === language) updateInternalLinks(language);
+    };
+    window.setTimeout(refreshCurrentLanguageLinks, 0);
+    window.setTimeout(refreshCurrentLanguageLinks, 250);
   }
 
   function updateInternalLinks(language) {
+    const localizedUrls = new Map();
+    const localize = (url) => {
+      if (!localizedUrls.has(url)) localizedUrls.set(url, buildLocalizedUrl(url, language));
+      return localizedUrls.get(url);
+    };
     const anchors = document.querySelectorAll('a[href]');
     anchors.forEach((anchor) => {
       const href = anchor.getAttribute('href');
@@ -1457,7 +1481,7 @@
         return;
       }
       try {
-        const localized = buildLocalizedUrl(href, language);
+        const localized = localize(href);
         if (localized && localized !== href) {
           anchor.setAttribute('href', localized);
         }
@@ -1473,7 +1497,7 @@
         return;
       }
       try {
-        const localized = buildLocalizedUrl(target, language);
+        const localized = localize(target);
         if (localized && localized !== target) {
           element.setAttribute('data-page-url', localized);
         }

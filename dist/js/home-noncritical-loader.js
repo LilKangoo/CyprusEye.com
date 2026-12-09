@@ -19,7 +19,8 @@
       return;
     }
 
-    if (document.querySelector(`script[data-home-noncritical-src="${src}"]`)) {
+    const resolved = new URL(src, document.baseURI).href;
+    if (Array.from(document.scripts).some(script => script.src === resolved)) {
       loadSequential(index + 1);
       return;
     }

@@ -186,6 +186,12 @@ jobs:
       - name: Run type checks
         run: python3 .github/runtime-typecheck/typecheck.py
 
+      - name: Check shared navigation
+        run: bash .github/runtime-typecheck/offline.sh npm run navigation:check
+
+      - name: Verify generated startup assets
+        run: bash .github/runtime-typecheck/offline.sh node scripts/render-startup-assets.mjs --check
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
@@ -195,11 +201,11 @@ jobs:
       - name: Hotels V2 paid booking browser acceptance (offline mocked RPC)
         run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/playwright test --config=playwright.hotels-paid-v1.config.ts
 
-      - name: Check shared navigation
-        run: bash .github/runtime-typecheck/offline.sh npm run navigation:check
-
       - name: Run lint
         run: bash .github/runtime-typecheck/offline.sh npm run lint
+
+      - name: Verify static HTTP compression and negotiation
+        run: bash .github/runtime-typecheck/offline.sh node --test tests/integration/static-http-compression.test.mjs
 
       - name: Run unit tests
         run: bash .github/runtime-typecheck/offline.sh npm test -- --watch=false
@@ -207,8 +213,8 @@ jobs:
       - name: Run Playwright tests
         run: bash .github/runtime-typecheck/offline.sh npm run test:e2e
 
+  # Performance and functional checks are independent; both must pass.
   lighthouse:
-    needs: tests
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -226,18 +232,36 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci --ignore-scripts --include=dev
 
+      # LHCI 0.14 embeds Lighthouse 12.1.0, whose trace diagnostics fail with
+      # the hosted Chrome 158. Use the same exact modern collector verified in
+      # the isolated comparison; keep LHCI's existing assertion engine/config.
+      - name: Install pinned Lighthouse collector
+        run: npm install --prefix "$RUNNER_TEMP/ce-lighthouse-tools" --no-save --ignore-scripts --no-audit --no-fund lighthouse@13.6.0
+
+      - name: Collect Lighthouse reports on loopback only
+        run: bash .github/runtime-typecheck/offline.sh node scripts/collect-lighthouse-modern.mjs ${{ matrix.form-factor }} "$RUNNER_TEMP/ce-lighthouse-tools/node_modules/lighthouse/cli/index.js"
+
       - name: Run Lighthouse CI
-        run: |
-          if [ "${{ matrix.form-factor }}" = "desktop" ]; then
-            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun \
-              --collect.settings.emulatedFormFactor=desktop \
-              --collect.settings.screenEmulation.disabled=true;
-          else
-            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun;
-          fi
+        run: bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci assert --config=./lighthouserc.json --includePassedAssertions
+
+      - name: Verify Lighthouse report profile and completeness
+        if: always()
+        run: node scripts/verify-lighthouse-reports.mjs ${{ matrix.form-factor }}
+
+      # Preserve reports even if a quality assertion fails. Collection remains
+      # loopback-only; no external credentials or public-site requests are added.
+      - name: Upload Lighthouse diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ matrix.form-factor }}
+          path: .lighthouseci/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

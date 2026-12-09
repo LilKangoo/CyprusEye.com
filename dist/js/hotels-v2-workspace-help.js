@@ -988,7 +988,10 @@
     }
 
     function dialogClose() {
-      if (shared.activeController !== controller) return;
+      // The native close event is queued. A rapid reopen can precede delivery
+      // of the previous close event; that stale event must not clear the new
+      // modal's controller, expanded trigger or focus.
+      if (shared.dialog.open || shared.activeController !== controller) return;
       shared.activeController = null;
       restoreFocus();
     }

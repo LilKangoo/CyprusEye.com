@@ -45,7 +45,8 @@
       if (i18n && i18n.translations) {
         const lang = i18n.language || 'pl';
         const translations = i18n.translations[lang] || {};
-        const entry = getTranslationEntry(translations, key);
+        const entry = getTranslationEntry(translations, key)
+          ?? getTranslationEntry(window.CE_PACKING_STARTUP?.[lang], key);
         if (typeof entry === 'string') return entry;
         if (entry && typeof entry === 'object') {
           if (typeof entry.text === 'string') return entry.text;
@@ -75,7 +76,8 @@
   function renderSeasonButtonLabel(button, season) {
     if (!button || !season) return;
     const label = getPackingSeasonLabel(season);
-    button.innerHTML = `<span class="packing-season-icon">${season.emoji || ''}</span>${label}`;
+    const markup = `<span class="packing-season-icon">${season.emoji || ''}</span>${label}`;
+    if (button.innerHTML !== markup) button.innerHTML = markup;
     button.setAttribute('aria-label', `${label}`.trim());
   }
 
@@ -172,7 +174,7 @@
       return;
     }
 
-    panel.innerHTML = '';
+    const next = document.createDocumentFragment();
 
     const header = document.createElement('div');
     header.className = 'packing-season-header';
@@ -181,7 +183,7 @@
     const summary = document.createElement('p');
     summary.textContent = getPackingSeasonSummary(season);
     header.append(heading, summary);
-    panel.appendChild(header);
+    next.appendChild(header);
 
     const listsWrapper = document.createElement('div');
     listsWrapper.className = 'packing-lists';
@@ -206,7 +208,17 @@
     );
     listsWrapper.appendChild(seasonalSection);
 
-    panel.appendChild(listsWrapper);
+    next.appendChild(listsWrapper);
+    // Compare the actual rendered markup before replacing live nodes. Identical
+    // startup and full-dictionary translations must not reset focus or repaint
+    // the checklist. A real language/season change still replaces its content.
+    const unchanged = panel.childNodes.length === next.childNodes.length &&
+      Array.from(panel.childNodes).every((node, index) => node.isEqualNode(next.childNodes[index]));
+    if (!unchanged) {
+      const checkedIds = new Set(Array.from(panel.querySelectorAll('input[type="checkbox"]:checked'), input => input.id));
+      for (const input of next.querySelectorAll('input[type="checkbox"]')) input.checked = checkedIds.has(input.id);
+      panel.replaceChildren(next);
+    }
 
     const buttons = toggle.querySelectorAll('button');
     buttons.forEach((button) => {
@@ -237,6 +249,16 @@
 
     if (view && view.hasAttribute('hidden')) view.removeAttribute('hidden');
     if (!toggle || !panel) return;
+
+    // Match the initial packing view to the actual selected language, without
+    // waiting for the two full dictionaries. Full i18n remains authoritative.
+    const language = window.appI18n?.language;
+    if (view && window.CE_PACKING_STARTUP?.[language]) {
+      for (const el of view.querySelectorAll('[data-i18n]')) {
+        const value = translate(el.dataset.i18n, '');
+        if (value && el.textContent !== value) el.textContent = value;
+      }
+    }
 
     toggle.innerHTML = '';
     toggle.setAttribute('aria-label', translate('packing.season.toggleLabel', 'Wybierz sezon podróży'));
@@ -286,7 +308,9 @@
     document.addEventListener('wakacjecypr:languagechange', updatePackingPlannerLanguage);
   }
 
-  if (document.readyState === 'loading') {
+  if (document.getElementById('packingSeasonToggle') && document.getElementById('packingChecklist')) {
+    onReady();
+  } else if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', onReady, { once: true });
   } else {
     onReady();

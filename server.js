@@ -3,6 +3,8 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs/promises';
 import crypto from 'crypto';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import nodemailer from 'nodemailer';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_CONFIG } from './js/config.js';
@@ -1299,6 +1301,23 @@ function getMimeType(filePath) {
   }
 }
 
+const gzipStaticBody = promisify(gzip);
+
+// Only public static, compressible responses are eligible. Auth/API responses
+// and already-compressed binary assets keep their existing behavior.
+function acceptsStaticGzip(header) {
+  const qualities = new Map();
+  for (const entry of String(header || '').split(',')) {
+    const [encoding, ...parameters] = entry.trim().toLowerCase().split(';');
+    if (!encoding) continue;
+    const q = parameters.find(parameter => /^\s*q\s*=/.test(parameter));
+    const value = q === undefined ? '1' : q.split('=')[1].trim();
+    const quality = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(value) ? Number(value) : 0;
+    qualities.set(encoding.trim(), quality);
+  }
+  return (qualities.get('gzip') ?? qualities.get('*') ?? 0) > 0;
+}
+
 async function serveStaticAsset(req, res, filePath, stats = null) {
   const fileStats = stats ?? (await fs.stat(filePath));
   if (fileStats.isDirectory()) {
@@ -1324,6 +1343,22 @@ async function serveStaticAsset(req, res, filePath, stats = null) {
     'Content-Length': contentLength,
     'Cache-Control': shouldNoCache ? 'no-cache' : 'public, max-age=31536000, immutable',
   };
+
+  const compressible = contentLength >= 1024
+    && /^(?:text\/|application\/(?:javascript|json|manifest\+json)(?:;|$)|image\/svg\+xml(?:;|$))/.test(mimeType);
+  if (compressible) {
+    headers.Vary = 'Accept-Encoding';
+    if (acceptsStaticGzip(req.headers['accept-encoding'])) {
+      const original = body === null ? await fs.readFile(filePath) : Buffer.from(body, 'utf8');
+      body = await gzipStaticBody(original);
+      if (body.length < original.length) {
+        headers['Content-Encoding'] = 'gzip';
+        headers['Content-Length'] = body.length;
+      } else {
+        body = original;
+      }
+    }
+  }
 
   applySecurityHeaders(res);
   res.writeHead(200, headers);
