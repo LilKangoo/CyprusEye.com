@@ -10816,6 +10816,19 @@
       state.contentControlError = error;
     }
     const assignments = assignmentControl?.assignments || [];
+    // The verified content snapshot is authoritative for published Hotels,
+    // including after other content/assignment refreshes. Do not retain stale
+    // permissions or use the legacy read error to mask a valid current read.
+    if (isPublishedPilot(property)) {
+      try {
+        if (state.contentControlError) throw state.contentControlError;
+        state.partnerPermissions = publishedPartnerPermissionSnapshot(state.contentControl, property.id);
+        state.partnerPermissionsError = null;
+      } catch (error) {
+        state.partnerPermissions = null;
+        state.partnerPermissionsError = error;
+      }
+    }
     const permissionSnapshot = state.partnerPermissions;
     const permissionsError = state.partnerPermissionsError;
     let postStripePermissionsLocked = false;
