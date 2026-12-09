@@ -76,7 +76,8 @@
   function renderSeasonButtonLabel(button, season) {
     if (!button || !season) return;
     const label = getPackingSeasonLabel(season);
-    button.innerHTML = `<span class="packing-season-icon">${season.emoji || ''}</span>${label}`;
+    const markup = `<span class="packing-season-icon">${season.emoji || ''}</span>${label}`;
+    if (button.innerHTML !== markup) button.innerHTML = markup;
     button.setAttribute('aria-label', `${label}`.trim());
   }
 
@@ -173,8 +174,7 @@
       return;
     }
 
-    const checkedIds = new Set(Array.from(panel.querySelectorAll('input[type="checkbox"]:checked'), input => input.id));
-    panel.innerHTML = '';
+    const next = document.createDocumentFragment();
 
     const header = document.createElement('div');
     header.className = 'packing-season-header';
@@ -183,7 +183,7 @@
     const summary = document.createElement('p');
     summary.textContent = getPackingSeasonSummary(season);
     header.append(heading, summary);
-    panel.appendChild(header);
+    next.appendChild(header);
 
     const listsWrapper = document.createElement('div');
     listsWrapper.className = 'packing-lists';
@@ -208,9 +208,16 @@
     );
     listsWrapper.appendChild(seasonalSection);
 
-    panel.appendChild(listsWrapper);
-    for (const input of panel.querySelectorAll('input[type="checkbox"]')) {
-      input.checked = checkedIds.has(input.id);
+    next.appendChild(listsWrapper);
+    // Compare the actual rendered markup before replacing live nodes. Identical
+    // startup and full-dictionary translations must not reset focus or repaint
+    // the checklist. A real language/season change still replaces its content.
+    const unchanged = panel.childNodes.length === next.childNodes.length &&
+      Array.from(panel.childNodes).every((node, index) => node.isEqualNode(next.childNodes[index]));
+    if (!unchanged) {
+      const checkedIds = new Set(Array.from(panel.querySelectorAll('input[type="checkbox"]:checked'), input => input.id));
+      for (const input of next.querySelectorAll('input[type="checkbox"]')) input.checked = checkedIds.has(input.id);
+      panel.replaceChildren(next);
     }
 
     const buttons = toggle.querySelectorAll('button');
