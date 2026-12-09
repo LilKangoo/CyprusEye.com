@@ -14,7 +14,14 @@ for (const [page, { mode }] of Object.entries(pages))
       full ? 1 : 0,
     );
     if (!full) return;
-    if (mode !== "campaign") assert.match(html, html.includes('service-booking-controls.js') ? /i18n\.js\?v=20261003_services1/ : /i18n\.js\?v=20261001_navigation1/, `${page}: translation cache version`);
+    if (mode !== "campaign") {
+      const startupPage = page === "index.html" || page === "packing.html";
+      assert.match(html, startupPage ? /i18n\.js\?v=20261209_perf_pass1/ : html.includes('service-booking-controls.js') ? /i18n\.js\?v=20261003_services1/ : /i18n\.js\?v=20261001_navigation1/, `${page}: translation cache version`);
+      if (startupPage) {
+        assert.match(html, /site-navigation\.js\?v=20261209_accessibility/);
+        assert.match(html, /site-navigation\.css\?v=20261209_accessibility/);
+      }
+    }
     for (const id of [
       "ce-site-menu",
       "sosToggle",
@@ -82,13 +89,44 @@ test("Map implementation protected", async () => {
       file,
     );
 });
-test("Homepage content remains byte-for-byte unchanged", async () => {
+test("Homepage content remains byte-for-byte unchanged except for explicit audited accessibility attributes", async () => {
   const before = execFileSync("git", ["show", "a876023f:index.html"], {
     encoding: "utf8",
   });
   const after = await read("index.html");
   const main = (s) => s.match(/<main\b[\s\S]*?<\/main>/)[0];
-  assert.equal(main(after), main(before));
+  const auditedChanges = [
+  [
+    "<div id=\"map\" aria-label=",
+    "<div id=\"map\" role=\"region\" aria-label="
+  ],
+  [
+    "class=\"map-filter-inline-host\"\n              aria-label=",
+    "class=\"map-filter-inline-host\"\n              role=\"group\"\n              aria-label="
+  ],
+  [
+    "class=\"home-transport-wizard-progress\" role=\"tablist\"",
+    "class=\"home-transport-wizard-progress\" role=\"group\""
+  ],
+  [
+    "class=\"home-transport-wizard-progress__item is-active\" data-home-transport-progress=\"1\"",
+    "class=\"home-transport-wizard-progress__item is-active\" data-home-transport-progress=\"1\" aria-current=\"step\""
+  ],
+  [
+    "            data-i18n-attrs=\"aria-label:header.couponAria\"\n            aria-label=\"Open transport page\"",
+    "            aria-labelledby=\"homeTransportShortcutTitle\""
+  ],
+  [
+    "<h2 data-i18n=\"shortcuts.transport.title\">",
+    "<h2 id=\"homeTransportShortcutTitle\" data-i18n=\"shortcuts.transport.title\">"
+  ]
+];
+  let expected = main(before);
+  for (const [from, to] of auditedChanges) {
+    assert.equal(expected.split(from).length, 2, "Exact historical accessibility predecessor");
+    expected = expected.replace(from, to);
+  }
+  assert.equal(main(after), expected);
 });
 test("Generator is deterministic", () => {
   execFileSync(

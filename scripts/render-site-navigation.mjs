@@ -69,6 +69,7 @@ await output(
 for (const [name, { mode, active }] of Object.entries(pages)) {
   if (["workspace", "transaction", "redirect"].includes(mode)) continue;
   let html = await read(name);
+  const startupPage = name === "index.html" || name === "packing.html";
   let chunk = block;
   if (mode === "campaign")
     chunk = chunk
@@ -153,9 +154,9 @@ for (const [name, { mode, active }] of Object.entries(pages)) {
       );
   }
   html = html
-    .replace(/site-navigation\.js(?:\?v=[^"'\s<>]+)?(?=["'])/g, "site-navigation.js?v=20261003savedicons1")
-    .replace(/site-navigation\.css(?:\?v=[^"'\s<>]+)?(?=["'])/g, "site-navigation.css?v=20261003profile1")
-    .replace(/i18n\.js(?:\?v=[^"'\s<>]+)?(?=["'])/g, html.includes('service-booking-controls.js') ? "i18n.js?v=20261003_services1" : "i18n.js?v=20261001_navigation1")
+    .replace(/site-navigation\.js(?:\?v=[^"'\s<>]+)?(?=["'])/g, startupPage ? "site-navigation.js?v=20261209_accessibility" : "site-navigation.js?v=20261003savedicons1")
+    .replace(/site-navigation\.css(?:\?v=[^"'\s<>]+)?(?=["'])/g, startupPage ? "site-navigation.css?v=20261209_accessibility" : "site-navigation.css?v=20261003profile1")
+    .replace(/i18n\.js(?:\?v=[^"'\s<>]+)?(?=["'])/g, startupPage ? "i18n.js?v=20261209_perf_pass1" : html.includes('service-booking-controls.js') ? "i18n.js?v=20261003_services1" : "i18n.js?v=20261001_navigation1")
     .replace(/compact-header\.js\?v=[^"'\s<>]+/g, "compact-header.js?v=20261003profile1")
     .replace(/(header-dropdown\.js\?v=)2/g, "$13")
     .replace(/(mobile-nav\.js)(["'])/g, "$1?v=2$2");

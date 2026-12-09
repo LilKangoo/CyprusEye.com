@@ -145,7 +145,7 @@
     transportBootRequested = true;
 
     const transportModuleSrc = 'js/transport-booking.js?v=20260701_phone1';
-    const wizardSrc = 'js/home-transport-wizard.js?v=20260701_phone1';
+    const wizardSrc = 'js/home-transport-wizard.js?v=20261209_accessibility';
 
     if (document.querySelector(`script[data-home-lazy-src="${wizardSrc}"]`)) {
       return;
