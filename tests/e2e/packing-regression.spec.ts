@@ -29,6 +29,13 @@ test.describe('Packing planner regressions', () => {
     const firstItem = universalList.locator('input[type="checkbox"]').first();
     await firstItem.check();
     await expect(firstItem).toBeChecked();
+    // A repeated notification with unchanged translations must retain the actual
+    // checkbox node and its state, not just recreate an identical-looking list.
+    const unchangedNode = await firstItem.elementHandle();
+    await page.evaluate(() => window.dispatchEvent(new Event('i18n:updated')));
+    expect(await firstItem.evaluate((node, original) => node === original, unchangedNode)).toBe(true);
+    await expect(firstItem).toBeChecked();
+    await unchangedNode?.dispose();
     await expect(page.locator('script[src*="car-rental.js"]')).toHaveCount(0);
     expect(rentalRequests).toEqual([]);
 
