@@ -2681,7 +2681,7 @@
     }
     const pendingPricing = Core.asArray(state.reviewedPricingControl?.proposals).filter(proposal => proposal.status === 'pending_admin_review');
     if (pendingPricing.some(proposal => !isPublishedPilot(state.workspace?.property) || proposal.fresh === true)) messages.push(workspacePresentationText('pricingPending'));
-    else if (pendingPricing.length) messages.push('A previous pricing proposal is no longer actionable. Live prices are unchanged; start a fresh review in Rates & Pricing.');
+    // Expired published pricing proposals are audit history, not a task requiring action.
     const external = state.calendar?.external_calendar;
     if (state.calendar?.external_calendar_error) messages.push(workspacePresentationText('providerUnavailable'));
     else if (external) {
@@ -4384,7 +4384,7 @@
     const publishedHistory = isPublishedPilot(state.workspace?.property);
     const actionable = publishedHistory ? proposals.filter(proposal => proposal.fresh === true) : proposals;
     const staleProposals = publishedHistory ? proposals.filter(proposal => proposal.fresh !== true) : [];
-    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div><dl class="hotel-reviewed-pricing-summary"><div><dt>${publishedHistory ? 'Ready for review' : 'Pending proposals'}</dt><dd>${actionable.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${actionable.length ? `<div class="hotel-reviewed-pricing-proposals">${actionable.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}${staleProposals.length ? `<details class="hotel-workspace-card" data-stale-pricing-proposals><summary>Previous proposals (${staleProposals.length}) — history only</summary><div class="hotel-reviewed-pricing-proposals">${staleProposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div></details>` : ''}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
+    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><div class="hotel-workspace-panel-actions">${publishedHistory ? '<button class="btn-secondary" type="button" data-refresh-reviewed-pricing>Refresh prices</button>' : ''}<button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div></div><dl class="hotel-reviewed-pricing-summary"><div><dt>${publishedHistory ? 'Ready for review' : 'Pending proposals'}</dt><dd>${actionable.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${actionable.length ? `<div class="hotel-reviewed-pricing-proposals">${actionable.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}${staleProposals.length ? `<details class="hotel-workspace-card" data-stale-pricing-proposals><summary>Previous proposals (${staleProposals.length}) — history only</summary><div class="hotel-reviewed-pricing-proposals">${staleProposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div></details>` : ''}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
   }
 
   async function refreshSevenArchesReviewedPricing() {
@@ -4447,6 +4447,33 @@
     state.lastFocused = opener || state.lastFocused;
   }
 
+  // A conflict invalidates the displayed snapshot. Refresh only on explicit
+  // request; never replay a Review or Apply using old prices or identities.
+  function offerReviewedPricingConflictRefresh(overlay, submit, feedback) {
+    submit.disabled = true;
+    const message = 'Pricing changed or the review expired. No Apply was called. Refresh current pricing before starting a new review.';
+    if (feedback) feedback.textContent = message;
+    else {
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'alert');
+      notice.textContent = message;
+      overlay.querySelector('form')?.append(notice);
+    }
+    if (!overlay.querySelector('[data-refresh-pricing-conflict]')) {
+      const refresh = document.createElement('button');
+      refresh.type = 'button';
+      refresh.className = 'btn-secondary';
+      refresh.dataset.refreshPricingConflict = '';
+      refresh.textContent = 'Close and refresh prices';
+      submit.before(refresh);
+      refresh.addEventListener('click', () => {
+        if (!overlay.isConnected) return;
+        closeModal({ restoreFocus: false, skipCleanup: true, force: true });
+        void Promise.all([refreshSevenArchesReviewedPricing(), refreshPricingControl()]);
+      });
+    }
+  }
+
   function openSevenArchesReviewedPricingProposalAction(proposalId, action, opener) {
     const control = state.reviewedPricingControl;
     const proposal = Core.asArray(control?.proposals).find((row) => row.id === proposalId);
@@ -4463,6 +4490,7 @@
         form?.addEventListener('submit', async (event) => {
           event.preventDefault();
           const submit = overlay.querySelector('button[form="sevenArchesReviewedPricingReasonForm"]');
+          if (submit.disabled) return;
           submit.disabled = true;
           try {
             const preview = await Repository.previewSevenArchesReviewedPricing({
@@ -4476,6 +4504,10 @@
             closeModal({ restoreFocus: false, skipCleanup: true, force: true });
             openSevenArchesReviewedPricingFinalReview(preview, opener);
           } catch (error) {
+            if (isPublishedPilot(state.workspace?.property) && error?.isStale === true) {
+              offerReviewedPricingConflictRefresh(overlay, submit);
+              return;
+            }
             submit.disabled = false;
             toast(error.userMessage || error.message, error?.isStale ? 'warning' : 'error');
           }
@@ -4513,6 +4545,7 @@
         const feedback = form.querySelector('[data-reviewed-pricing-feedback]');
         submit.setAttribute('aria-describedby', feedback.id);
         let buildInFlight = false;
+        let reviewNeedsRefresh = false;
         // Use the editor's Number normalization, never rounding a changed price
         // into a valid one. Core and the server still validate the exact items.
         const priceInput = (row) => row.querySelector('[data-reviewed-pricing-price]');
@@ -4542,6 +4575,7 @@
             pricingUiText('{count} selected', { count: current.selected.length }),
             pricingUiText('{count} changed', { count: tierRows.filter(isChanged).length }),
           ].join(' · ');
+          if (reviewNeedsRefresh) return current;
           feedback.textContent = pricingUiText(buildInFlight ? 'Building the Review…'
             : current.message || 'Only changed selected prices will be sent for Review.');
           return current;
@@ -4591,7 +4625,7 @@
         showState();
         form?.addEventListener('submit', async (event) => {
           event.preventDefault();
-          if (buildInFlight) return;
+          if (buildInFlight || reviewNeedsRefresh) return;
           const current = showState();
           if (current.message) return;
           buildInFlight = true;
@@ -4623,6 +4657,11 @@
             openSevenArchesReviewedPricingFinalReview(preview, opener);
           } catch (error) {
             buildInFlight = false;
+            if (isPublishedPilot(state.workspace?.property) && error?.isStale === true) {
+              reviewNeedsRefresh = true;
+              offerReviewedPricingConflictRefresh(overlay, submit, feedback);
+              return;
+            }
             submit.disabled = false;
             // This editor owns its feedback; no newer Repository patch is
             // required. Unknown/transport outcomes must not imply no Review
@@ -4713,6 +4752,7 @@
         summary.textContent = 'Advanced pricing configuration & audit';
         products.before(advanced);
         advanced.append(summary);
+        if (state.pricingSelection.room_rate_id || ['#hotelPricingProducts', '#hotelPricingPlans', '#hotelPricingRules', '#hotelPricingAllocation', '#hotelPricingActivity'].includes(root.location?.hash)) advanced.open = true;
         if (safety) advanced.append(safety);
         if (jumpNav) advanced.append(jumpNav);
         for (const id of ['hotelPricingProducts', 'hotelPricingPlans', 'hotelPricingRules', 'hotelPricingAllocation', 'hotelPricingActivity']) {
@@ -4729,6 +4769,7 @@
         summary.textContent = 'Recent pricing activity (' + control.recent_activity.length + ')';
         activity.before(details);
         details.append(summary, activity);
+        if (root.location?.hash === '#hotelPricingActivity') details.open = true;
         panel.querySelector('a[href="#hotelPricingActivity"]')?.addEventListener('click', () => { details.open = true; });
       }
     }
@@ -4738,6 +4779,7 @@
 
   function bindPricingPanel(panel) {
     panel.querySelector('[data-retry-reviewed-pricing]')?.addEventListener('click', () => void refreshSevenArchesReviewedPricing());
+    panel.querySelector('[data-refresh-reviewed-pricing]')?.addEventListener('click', () => void Promise.all([refreshSevenArchesReviewedPricing(), refreshPricingControl()]));
     panel.querySelector('[data-start-reviewed-pricing]')?.addEventListener('click', (event) => openSevenArchesReviewedPricingEditor(event.currentTarget));
     panel.querySelectorAll('[data-reviewed-pricing-action]').forEach((button) => {
       button.addEventListener('click', () => openSevenArchesReviewedPricingProposalAction(
