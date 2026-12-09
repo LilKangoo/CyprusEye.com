@@ -18,7 +18,7 @@ async function setup(page: Page, options: {empty?: boolean; invalidAssignment?: 
   for (const file of ['admin/hotels-v2-workspace-core.js', 'admin/hotels-v2-workspace-repository.js', 'admin/hotels-v2-workspace.js']) {
     let code = fs.readFileSync(file, 'utf8');
     if (file.endsWith('/hotels-v2-workspace.js')) {
-      code = code.replace('  function renderPartnerPanel(panel) {', '  root.__114487RenderPartner = renderPartnerPanel;\n  function renderPartnerPanel(panel) {');
+      code = code.replace('  function renderPartnerPanel(panel) {', '  root.__114487RenderPartner = renderPartnerPanel; root.__114487PricingProposal = sevenArchesReviewedPricingProposalMarkup;\n  function renderPartnerPanel(panel) {');
     }
     await page.addScriptTag({content: code});
   }
@@ -145,4 +145,25 @@ test('published Rooms V2 shows saved access and separates Stripe status from aut
   await expect(page.locator('[data-stripe-authorization-state]')).toContainText('NOT_CONNECTED');
   await expect(page.locator('[data-stripe-authorization-decision]')).not.toBeVisible();
   expect(await page.evaluate(()=>(window as any).__calls.some((c:any)=>/_(apply|set)_/.test(c.name)))).toBe(false);
+});
+
+
+test('published Rooms V2 expired pricing proposals are audit-only, fresh reviews remain available', async ({page}) => {
+  await setup(page, {published: true});
+  await page.evaluate(() => {
+    const w = window as any;
+    const base = {id: '87000000-0000-4000-8000-000000000099', initiator_type: 'admin',
+      status: 'pending_admin_review', reason: 'Synthetic historical price review', items: [],
+      version: 1, expires_at: '2000-01-01T00:00:00Z', fresh: false};
+    document.getElementById('test')!.innerHTML = w.__114487PricingProposal(base) +
+      w.__114487PricingProposal({...base, id: '87000000-0000-4000-8000-000000000098', fresh: true,
+        expires_at: '2099-01-01T00:00:00Z'});
+  });
+  const historical = page.locator('[data-reviewed-pricing-proposal]').first();
+  const fresh = page.locator('[data-reviewed-pricing-proposal]').last();
+  await expect(historical).toContainText('Expired — history only');
+  await expect(historical.locator('[data-reviewed-pricing-action]')).toHaveCount(0);
+  await expect(fresh.locator('[data-reviewed-pricing-action="accept"]')).toBeEnabled();
+  await expect(fresh.locator('[data-reviewed-pricing-action="reject"]')).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).__calls.some((c: any) => /_(apply|set|preview|submit)_/.test(c.name)))).toBe(false);
 });

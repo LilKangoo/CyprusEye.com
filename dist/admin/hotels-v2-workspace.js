@@ -2509,6 +2509,12 @@
     state.lastFocused?.focus?.();
   }
 
+  const PUBLISHED_WORKSPACE_GROUPS = Object.freeze([
+    ['Daily operations', ['overview', 'bookings', 'payments', 'calendar']],
+    ['Property & prices', ['rooms', 'pricing', 'content', 'booking_setup']],
+    ['Connections & audit', ['partner', 'distribution', 'activity']],
+  ]);
+
   function renderWorkspace() {
     const container = byId('hotelPropertyWorkspace');
     if (!container || !state.workspace) return;
@@ -2517,6 +2523,13 @@
       ? getPropertyReadiness({ ...property, readiness: state.workspace.readiness, booking_runtime: state.bookingRuntime })
       : Core.deriveWorkspaceReadiness(state.workspace);
     const preparationLabel = readiness.preparation_label || readiness.preparation_state;
+    const published = isPublishedPilot(property);
+    const tabs = published
+      ? PUBLISHED_WORKSPACE_GROUPS.flatMap(([, keys]) => keys.map(key => WORKSPACE_TABS.find(([id]) => id === key)))
+      : WORKSPACE_TABS;
+    const tabMarkup = ([key, label]) => `
+          <button type="button" role="tab" id="hotelWorkspaceTab-${key}" data-hotel-workspace-tab="${key}" aria-controls="hotelWorkspaceActivePanel" aria-selected="${state.activeTab === key}" tabindex="${state.activeTab === key ? '0' : '-1'}" class="${state.activeTab === key ? 'is-active' : ''}">${escapeHtml(key === 'pricing' ? pricingUiText(label) : label)}</button>
+        `;
     container.innerHTML = `
       <header class="hotel-workspace-header">
         <button class="hotel-workspace-back" type="button" data-hotel-workspace-back aria-label="Back to property list">←</button>
@@ -2535,13 +2548,12 @@
         </div>
       </header>
       ${adminLifecycleBannerMarkup()}
-      ${capabilityLifecycleMarkup()}
-      <nav class="hotel-workspace-tabs" role="tablist" aria-label="Property Workspace sections">
-        ${WORKSPACE_TABS.map(([key, label]) => `
-          <button type="button" role="tab" id="hotelWorkspaceTab-${key}" data-hotel-workspace-tab="${key}" aria-controls="hotelWorkspaceActivePanel" aria-selected="${state.activeTab === key}" tabindex="${state.activeTab === key ? '0' : '-1'}" class="${state.activeTab === key ? 'is-active' : ''}">${escapeHtml(key === 'pricing' ? pricingUiText(label) : label)}</button>
-        `).join('')}
+      ${published ? '' : capabilityLifecycleMarkup()}
+      <nav class="hotel-workspace-tabs${published ? ' hotel-workspace-tabs--grouped' : ''}" role="tablist" aria-label="Property Workspace sections">
+        ${published ? PUBLISHED_WORKSPACE_GROUPS.map(([label, keys]) => `<div class="hotel-workspace-tab-group" role="group" aria-label="${escapeAttr(label)}"><span aria-hidden="true">${escapeHtml(label)}</span><div>${keys.map(key => tabMarkup(tabs.find(([id]) => id === key))).join('')}</div></div>`).join('') : tabs.map(tabMarkup).join('')}
       </nav>
-      <div class="hotel-workspace-panel" id="hotelWorkspaceActivePanel" role="tabpanel" aria-labelledby="hotelWorkspaceTab-${escapeAttr(state.activeTab)}" tabindex="0"></div>`;
+      <div class="hotel-workspace-panel" id="hotelWorkspaceActivePanel" role="tabpanel" aria-labelledby="hotelWorkspaceTab-${escapeAttr(state.activeTab)}" tabindex="0"></div>
+      ${published ? capabilityLifecycleMarkup() : ''}`;
     container.querySelector('[data-hotel-workspace-back]')?.addEventListener('click', closeWorkspace);
     bindCapabilityLifecycle(container);
     const activateTab = (key, options = {}) => {
@@ -2555,7 +2567,7 @@
       button.addEventListener('click', () => activateTab(button.dataset.hotelWorkspaceTab));
       button.addEventListener('keydown', (event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-        const keys = WORKSPACE_TABS.map(([key]) => key);
+        const keys = tabs.map(([key]) => key);
         const currentIndex = keys.indexOf(button.dataset.hotelWorkspaceTab);
         const rtl = document.documentElement?.dir === 'rtl' || button.closest('[dir="rtl"]');
         let nextIndex = currentIndex;
@@ -2669,7 +2681,7 @@
     }
     const pendingPricing = Core.asArray(state.reviewedPricingControl?.proposals).filter(proposal => proposal.status === 'pending_admin_review');
     if (pendingPricing.some(proposal => !isPublishedPilot(state.workspace?.property) || proposal.fresh === true)) messages.push(workspacePresentationText('pricingPending'));
-    else if (pendingPricing.length) messages.push('A stale pricing proposal can be rejected in Rates & Pricing. Live prices are unchanged.');
+    else if (pendingPricing.length) messages.push('A previous pricing proposal is no longer actionable. Live prices are unchanged; start a fresh review in Rates & Pricing.');
     const external = state.calendar?.external_calendar;
     if (state.calendar?.external_calendar_error) messages.push(workspacePresentationText('providerUnavailable'));
     else if (external) {
@@ -4353,7 +4365,9 @@
   function sevenArchesReviewedPricingProposalMarkup(proposal) {
     const partner = proposal.initiator_type === 'partner';
     const stale = proposal.fresh !== true;
-    return `<article class="hotel-reviewed-pricing-proposal" data-reviewed-pricing-proposal="${escapeAttr(proposal.id)}"><header><div><span class="hotel-workspace-eyebrow">${partner ? 'Partner proposal' : 'Admin-initiated proposal'}</span><h5>${stale ? 'Stale — acceptance disabled' : 'Pending Admin review'}</h5></div><span class="hotel-workspace-status hotel-workspace-status--${stale ? 'warning' : 'success'}">${escapeHtml(proposal.status.replaceAll('_', ' ').toUpperCase())}</span></header><p>${escapeHtml(proposal.reason)}</p><div class="hotel-review-table-wrap"><table class="hotel-review-table"><thead><tr><th>Room</th><th>Guests</th><th>Minimum nights</th><th>Requested nightly price</th></tr></thead><tbody>${proposal.items.map((item) => `<tr><th>${item.room_key === 'upper' ? 'Upper Floor Apartment' : 'Ground Floor Apartment'}</th><td>${escapeHtml(item.guest_count)}</td><td>${escapeHtml(item.minimum_nights)}+</td><td>${escapeHtml(formatMoney(item.before_price, item.currency))} → <strong>${escapeHtml(formatMoney(item.requested_price, item.currency))}</strong></td></tr>`).join('')}</tbody></table></div><div class="hotel-workspace-panel-actions"><button class="${stale ? 'btn-secondary' : 'btn-primary'}" type="button" data-reviewed-pricing-action="accept" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}" ${stale ? 'disabled aria-disabled="true" title="Reject this stale proposal and start a fresh review"' : ''}>Review Accept</button><button class="btn-secondary" type="button" data-reviewed-pricing-action="reject" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}">Review Reject</button></div><details class="hotel-review-diagnostics"><summary>Technical diagnostics</summary><code>${escapeHtml(proposal.id)}</code>${proposal.partner_id ? `<code>${escapeHtml(proposal.partner_id)}</code>` : ''}${proposal.assignment_id ? `<code>${escapeHtml(proposal.assignment_id)}</code>` : ''}<span>Version ${escapeHtml(proposal.version)} · expires ${escapeHtml(proposal.expires_at)}</span></details></article>`;
+    const historical = stale && isPublishedPilot(state.workspace?.property);
+    const expired = historical && Number.isFinite(Date.parse(proposal.expires_at)) && Date.parse(proposal.expires_at) <= Date.now();
+    return `<article class="hotel-reviewed-pricing-proposal" data-reviewed-pricing-proposal="${escapeAttr(proposal.id)}"><header><div><span class="hotel-workspace-eyebrow">${partner ? 'Partner proposal' : 'Admin-initiated proposal'}</span><h5>${historical ? (expired ? 'Expired — history only' : 'Stale — history only') : stale ? 'Stale — acceptance disabled' : 'Pending Admin review'}</h5></div><span class="hotel-workspace-status hotel-workspace-status--${stale ? 'warning' : 'success'}">${historical ? (expired ? 'EXPIRED' : 'STALE') : escapeHtml(proposal.status.replaceAll('_', ' ').toUpperCase())}</span></header><p>${escapeHtml(proposal.reason)}</p><div class="hotel-review-table-wrap"><table class="hotel-review-table"><thead><tr><th>Room</th><th>Guests</th><th>Minimum nights</th><th>Requested nightly price</th></tr></thead><tbody>${proposal.items.map((item) => `<tr><th>${item.room_key === 'upper' ? 'Upper Floor Apartment' : 'Ground Floor Apartment'}</th><td>${escapeHtml(item.guest_count)}</td><td>${escapeHtml(item.minimum_nights)}+</td><td>${escapeHtml(formatMoney(item.before_price, item.currency))} → <strong>${escapeHtml(formatMoney(item.requested_price, item.currency))}</strong></td></tr>`).join('')}</tbody></table></div><div class="hotel-workspace-panel-actions">${historical ? '<p>No longer actionable under the current reviewed pricing contract. Start a new review using current prices.</p>' : `<button class="${stale ? 'btn-secondary' : 'btn-primary'}" type="button" data-reviewed-pricing-action="accept" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}" ${stale ? 'disabled aria-disabled="true" title="Reject this stale proposal and start a fresh review"' : ''}>Review Accept</button><button class="btn-secondary" type="button" data-reviewed-pricing-action="reject" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}">Review Reject</button>`}</div><details class="hotel-review-diagnostics"><summary>Technical diagnostics</summary><code>${escapeHtml(proposal.id)}</code>${proposal.partner_id ? `<code>${escapeHtml(proposal.partner_id)}</code>` : ''}${proposal.assignment_id ? `<code>${escapeHtml(proposal.assignment_id)}</code>` : ''}<span>Version ${escapeHtml(proposal.version)} · expires ${escapeHtml(proposal.expires_at)}</span></details></article>`;
   }
 
   function renderSevenArchesReviewedPricingPanel() {
@@ -4370,7 +4384,7 @@
     const publishedHistory = isPublishedPilot(state.workspace?.property);
     const actionable = publishedHistory ? proposals.filter(proposal => proposal.fresh === true) : proposals;
     const staleProposals = publishedHistory ? proposals.filter(proposal => proposal.fresh !== true) : [];
-    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div><dl class="hotel-reviewed-pricing-summary"><div><dt>${publishedHistory ? 'Ready for review' : 'Pending proposals'}</dt><dd>${actionable.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${actionable.length ? `<div class="hotel-reviewed-pricing-proposals">${actionable.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}${staleProposals.length ? `<details class="hotel-workspace-card" data-stale-pricing-proposals><summary>Stale proposals (${staleProposals.length}) — reject or start a fresh review</summary><div class="hotel-reviewed-pricing-proposals">${staleProposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div></details>` : ''}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
+    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div><dl class="hotel-reviewed-pricing-summary"><div><dt>${publishedHistory ? 'Ready for review' : 'Pending proposals'}</dt><dd>${actionable.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${actionable.length ? `<div class="hotel-reviewed-pricing-proposals">${actionable.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}${staleProposals.length ? `<details class="hotel-workspace-card" data-stale-pricing-proposals><summary>Previous proposals (${staleProposals.length}) — history only</summary><div class="hotel-reviewed-pricing-proposals">${staleProposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div></details>` : ''}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
   }
 
   async function refreshSevenArchesReviewedPricing() {
@@ -4436,8 +4450,8 @@
   function openSevenArchesReviewedPricingProposalAction(proposalId, action, opener) {
     const control = state.reviewedPricingControl;
     const proposal = Core.asArray(control?.proposals).find((row) => row.id === proposalId);
-    if (!proposal || !['accept', 'reject'].includes(action)) {
-      toast('The exact reviewed pricing proposal is no longer available.', 'error');
+    if (!proposal || !['accept', 'reject'].includes(action) || (proposal.fresh !== true && (action === 'accept' || isPublishedPilot(state.workspace?.property)))) {
+      toast('This proposal is no longer actionable. Refresh current pricing and prepare a fresh review.', 'warning');
       return;
     }
     openPricingModal({
@@ -4687,7 +4701,25 @@
     if (publishedPilot) {
       const schedules = panel.querySelector('#hotelPricingSchedules');
       const products = panel.querySelector('#hotelPricingProducts');
-      if (schedules && products) products.before(schedules);
+      const review = panel.querySelector('.hotel-reviewed-pricing-control');
+      const safety = panel.querySelector('.hotel-pricing-activation-blockers');
+      const jumpNav = panel.querySelector('.hotel-pricing-jump-nav');
+      if (review && schedules) review.after(schedules);
+      if (products) {
+        const advanced = document.createElement('details');
+        advanced.className = 'hotel-workspace-card hotel-published-pricing-advanced';
+        advanced.id = 'hotelPublishedPricingAdvanced';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Advanced pricing configuration & audit';
+        products.before(advanced);
+        advanced.append(summary);
+        if (safety) advanced.append(safety);
+        if (jumpNav) advanced.append(jumpNav);
+        for (const id of ['hotelPricingProducts', 'hotelPricingPlans', 'hotelPricingRules', 'hotelPricingAllocation', 'hotelPricingActivity']) {
+          const section = panel.querySelector('#' + id);
+          if (section) advanced.append(section);
+        }
+      }
       const activity = panel.querySelector('#hotelPricingActivity');
       if (activity) {
         const details = document.createElement('details');

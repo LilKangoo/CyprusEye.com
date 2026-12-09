@@ -1,0 +1,43 @@
+/* Hotels V2 — published property navigation and progressive disclosure.
+ * This stylesheet is intentionally scoped to the Hotels workspace. */
+#hotelPropertyWorkspace .hotel-workspace-tabs--grouped {
+  display:flex;
+  align-items:stretch;
+  gap:12px;
+  flex-wrap:wrap;
+  overflow:visible;
+  position:relative;
+  top:auto;
+  padding:12px;
+  border-radius:0 0 14px 14px;
+}
+#hotelPropertyWorkspace .hotel-workspace-tab-group {
+  flex:1 1 235px;
+  min-width:0;
+  display:grid;
+  align-content:start;
+  gap:6px;
+  padding:6px 8px;
+  border-inline-end:1px solid var(--admin-border);
+}
+#hotelPropertyWorkspace .hotel-workspace-tab-group:last-child { border-inline-end:0; }
+#hotelPropertyWorkspace .hotel-workspace-tab-group > span {
+  color:var(--admin-text-muted);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.04em;
+  padding-inline:6px;
+}
+#hotelPropertyWorkspace .hotel-workspace-tab-group > div { display:flex; flex-wrap:wrap; gap:4px; }
+#hotelPropertyWorkspace .hotel-workspace-tabs--grouped button { padding:9px 10px; white-space:normal; text-align:start; min-height:40px; }
+#hotelPropertyWorkspace .hotel-published-pricing-advanced { margin-top:16px; }
+#hotelPropertyWorkspace .hotel-published-pricing-advanced > summary { cursor:pointer; font-weight:700; color:var(--admin-text); }
+#hotelPropertyWorkspace .hotel-published-pricing-advanced[open] > summary { margin-bottom:16px; }
+#hotelPropertyWorkspace .hotel-published-pricing-advanced .hotel-pricing-jump-nav { position:static; }
+#hotelPropertyWorkspace .hotel-published-pricing-advanced .hotel-pricing-section { margin-top:16px; }
+@media (max-width:680px) {
+  #hotelPropertyWorkspace .hotel-workspace-tabs--grouped { gap:8px; padding:8px; }
+  #hotelPropertyWorkspace .hotel-workspace-tab-group { flex-basis:100%; border-inline-end:0; padding:4px; border-bottom:1px solid var(--admin-border); }
+  #hotelPropertyWorkspace .hotel-workspace-tab-group:last-child { border-bottom:0; }
+  #hotelPropertyWorkspace .hotel-workspace-tab-group > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
