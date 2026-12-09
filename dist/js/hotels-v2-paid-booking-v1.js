@@ -327,7 +327,9 @@
       submitting=true;submit.disabled=true;if(preview)preview.disabled=true;const inputs=[...form.querySelectorAll('input,select')];inputs.forEach(n=>n.disabled=true);feedback.textContent=copy.processing;
       try{const out=await session.submit(request,customerFromForm());if(out.uncertain){feedback.textContent=copy.uncertain;showLink(checkout,null);}else{displayResult(out.result);schedule(out.result);}}
       catch(error){feedback.textContent=errorText(error);}
-      finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);if(preview)preview.disabled=done;}
+      finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);if(preview)preview.disabled=done;
+        if(!done&&experience){const reason=feedback.textContent;queuePreview();if(reason)feedback.textContent=reason;}
+      }
     });
     statusButton.addEventListener('click',()=>void refreshStatus());
     section.querySelector('[data-paid-download]').addEventListener('click',()=>{

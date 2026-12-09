@@ -1,18 +1,20 @@
 import {test,expect} from '@playwright/test';
 const P='9b6d99a0-923a-4fbc-be54-c066e856e6ca',ROOM='10000000-0000-4000-8000-000000000001',RATE='10000000-0000-4000-8000-000000000002',PLAN='10000000-0000-4000-8000-000000000003',ORDER='10000000-0000-4000-8000-000000000004';
 const checkout='https://checkout.stripe.com/c/pay/cs_Synthetic';
-async function mount(page:any,mode='B',enabled=true,available=true){
+async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false){
  await page.setContent('<section id="fixture"></section>');
+ if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20261209_booking_experience';document.head.append(l);});}
  await page.addScriptTag({path:'js/hotels-v2-public-request-114497.js'});
  await page.addScriptTag({path:'js/hotels-v2-paid-booking-v1.js'});
- await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout}:any)=>{
+ await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface}:any)=>{
   const w=window as any,A=w.HotelsV2PublicRequest114497,api=w.HotelsV2PaidBookingV1,R=api.RPC;
   const q={contract_version:'hotels_public_booking_114494_v1',hotel_id:P,arrival_date:'2027-10-10',departure_date:'2027-10-12',adults:2,child_ages:[],allocation:[{room_type_id:ROOM,room_rate_id:RATE,rate_plan_id:PLAN,units:1,allocated_guests:2,pricing_guests:2,room_version:1,rate_version:1,stay_total:200,nightly_breakdown:[]}],mode,calendar_ready:mode!=='A',available,currency:'EUR',base_total:200,extras_total:0,extras:[],gross:200,due_now:mode==='C'?200:0,due_to_partner:mode==='C'?0:mode==='B'?200:180};
-  const context={contract_version:'hotels_v2_public_request_context_114497_v1',hotel_id:P,can_submit:true,minimum_stay_nights:2,maximum_stay_nights:365,currency:'EUR',children_policy:'minimum_age',minimum_child_age:15,rooms:[{id:ROOM,code:'ground',name_i18n:{en:'Ground'},max_occupancy:4,children_policy_override:null,minimum_child_age_override:null}],allocation_rules:[{min_guest_count:1,max_guest_count:4,allocation_mode:'customer_choice'},{min_guest_count:5,max_guest_count:8,allocation_mode:'required_bundle'}],extras:[],booking_codes_version:'hotels_v2_mode_a_codes_v1'};
-  w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||mode==='B'?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C',hold_expires_at:mode!=='C'?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:q});
-  const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);if(name==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};if(name===R.capability)return {data:{contract_version:'hotels_v2_paid_capability_v1',hotel_id:P,enabled}};if(name===R.autoCapability)return {data:{contract_version:'hotels_stage42_auto_capability_v1',hotel_id:P,enabled:mode==='B'&&enabled}};if(name===A.RPC.context)return {data:context};if(name===R.options)return {data:{contract_version:'hotels_v2_paid_options_v1',quote:q,route:available?(mode==='A'?'request':mode==='B'?'auto':'paid'):null,can_submit:available}};if(name===(mode==='A'?R.quoteA:mode==='B'?R.quoteAuto:R.quotePaid))return {data:{quote_id:ORDER,lookup_token:'a'.repeat(64),quote:q}};if(name===(mode==='A'?R.beginA:mode==='B'?R.beginAuto:R.beginPaid)){w.__paidCustomer=args.p_customer;return {data:receipt()};}if(name===R.status)return {data:mode==='A'?{...receipt(),status:'payment_pending',payment_required:true,hold_expires_at:new Date(Date.now()+60000).toISOString(),checkout_url:checkout,quote:{...q,due_now:20}}:receipt(true)};throw Error('unexpected RPC '+name);}};
-  w.__paidMounted=!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
- },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout});
+  const context={contract_version:'hotels_v2_public_request_context_114497_v1',hotel_id:P,can_submit:true,minimum_stay_nights:2,maximum_stay_nights:365,currency:'EUR',children_policy:'minimum_age',minimum_child_age:15,rooms:[{id:ROOM,code:'ground',name_i18n:{en:'Ground'},max_occupancy:4,children_policy_override:null,minimum_child_age_override:null}],allocation_rules:[{min_guest_count:1,max_guest_count:4,allocation_mode:'customer_choice'},{min_guest_count:5,max_guest_count:8,allocation_mode:'required_bundle'}],extras:[],booking_codes_version:'hotels_v2_mode_a_codes_v1',booking_gate_snapshot_version:'hotels_v2_gate_snapshot_v1',paid_enabled:enabled,auto_enabled:mode==='B'&&enabled};
+  let activeQuote=q;const withCoupon=(request:any)=>request?.coupon_code?{...q,coupon_code:request.coupon_code,discount_amount:20,pre_discount_total:200,gross:180,due_to_partner:160}:q;
+  w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||mode==='B'?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C',hold_expires_at:mode!=='C'?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:activeQuote});
+  const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);if(name==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};if(name===R.capability)return {data:{contract_version:'hotels_v2_paid_capability_v1',hotel_id:P,enabled}};if(name===R.autoCapability)return {data:{contract_version:'hotels_stage42_auto_capability_v1',hotel_id:P,enabled:mode==='B'&&enabled}};if(name===A.RPC.context)return {data:context};if(name===R.options){activeQuote=withCoupon(args.p_request);return {data:{contract_version:'hotels_v2_paid_options_v1',quote:activeQuote,route:available?(mode==='A'?'request':mode==='B'?'auto':'paid'):null,can_submit:available}};}if(name===(mode==='A'?R.quoteA:mode==='B'?R.quoteAuto:R.quotePaid))return {data:{quote_id:ORDER,lookup_token:'a'.repeat(64),quote:withCoupon(args.p_request)}};if(name===(mode==='A'?R.beginA:mode==='B'?R.beginAuto:R.beginPaid)){w.__paidCustomer=args.p_customer;return {data:receipt()};}if(name===R.status)return {data:mode==='A'?{...receipt(),status:'payment_pending',payment_required:true,hold_expires_at:new Date(Date.now()+60000).toISOString(),checkout_url:checkout,quote:{...q,due_now:20}}:receipt(true)};throw Error('unexpected RPC '+name);}};
+  w.__paidMounted=publicSurface?(await w.CE_HOTEL_BOOKING_UI.mountPublicPilotBooking({hotel:{id:P},target:document.querySelector('#fixture'),supabase:client,lang:'en'}))==='paid':!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
+ },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface});
 }
 async function fill(page:any){const f=page.locator('[data-paid-form]');await f.locator('[name=name]').fill('Synthetic Guest');await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=arrival_date]').fill('2027-10-10');await f.locator('[name=departure_date]').fill('2027-10-12');await page.locator('[data-paid-preview]').click();return f;}
 for(const mode of ['A','B','C'])test('paid widget routes '+mode+' and uses exact amounts',async({page})=>{
@@ -61,4 +63,28 @@ test('combined form retains entered child ages when guest counts change',async({
  await f.locator('[name=children]').fill('2');
  await expect(f.locator('[data-request-child-age]').first()).toHaveValue('16');
  await expect(f.locator('[data-request-child-age]').last()).toHaveValue('');
+});
+
+
+test('public combined form uses one automatic action, inline independent codes and no old lookup',async({page})=>{
+ await mount(page,'A',true,true,true);
+ const f=page.locator('[data-paid-form]');
+ await expect(f).toHaveAttribute('data-modern-booking','true');
+ await expect(page.locator('[data-paid-preview],[data-paid-lookup],[data-hotel-paid-lookup-v1]')).toHaveCount(0);
+ await expect(f.locator('button[type=submit]')).toHaveCount(1);
+ await expect(f.locator('[name=coupon_code]')).toBeVisible();
+ await expect(f.locator('[name=referral_code]')).toBeVisible();
+ await f.locator('[name=name]').fill('Synthetic Guest');
+ await f.locator('[name=email]').fill('guest@example.invalid');
+ await f.locator('[name=arrival_date]').fill('2027-10-10');
+ await f.locator('[name=departure_date]').fill('2027-10-12');
+ await expect(f.locator('[data-paid-total]')).toContainText('200.00');
+ await f.locator('[name=coupon_code]').fill('PROMO');
+ await expect(f.locator('[data-paid-total]')).toContainText('180.00');
+ await f.locator('[name=referral_code]').fill('SAVE');
+ await expect(f.locator('[data-paid-submit]')).toBeEnabled();
+ await f.locator('[data-paid-submit]').click();
+ await expect(page.locator('[data-paid-receipt]')).toBeVisible();
+ expect(await page.evaluate(()=>(window as any).__paidCustomer)).toMatchObject({email:'guest@example.invalid',referral_code:'CANONICAL',referral_source:'manual'});
+ expect((await page.evaluate(()=>(window as any).__paidCalls)).filter((name:string)=>name.includes('begin_'))).toEqual(['hotel_v2_public_begin_request_114497']);
 });

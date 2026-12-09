@@ -1358,7 +1358,8 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
           stub.setRpcHandler('hotel_v2_public_paid_capability_v1', () => ({ data: {
             contract_version: 'hotels_v2_paid_capability_v1', hotel_id: hotel.id, enabled: false,
           }, error: null }));
-          stub.setRpcHandler('hotel_v2_public_request_context_114497', () => ({ data: {
+          stub.setRpcHandler('hotel_v2_public_request_context_114497', () => new Promise(resolve => {
+            (window as any).__releaseHotelBookingContext = () => resolve({ data: {
             contract_version: 'hotels_v2_public_request_context_114497_v1', hotel_id: hotel.id, can_submit: true,
             booking_gate_snapshot_version: 'hotels_v2_gate_snapshot_v1', paid_enabled: false, auto_enabled: false,
             minimum_stay_nights: 2, maximum_stay_nights: 365, currency: 'EUR', children_policy: 'minimum_age',
@@ -1371,7 +1372,8 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
               { min_guest_count: 1, max_guest_count: 4, allocation_mode: 'customer_choice' },
               { min_guest_count: 5, max_guest_count: 8, allocation_mode: 'required_bundle' },
             ],
-          }, error: null }));
+          }, error: null });
+          }));
           function quote(request: any) {
             const guests = request.adults + request.child_ages.length;
             const selectedRooms = request.room_type_id ? [request.room_type_id] : [upperRoom, groundRoom];
@@ -1408,8 +1410,18 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       await card.click();
       await expect(page.locator('#hotelModal')).toBeVisible();
     }
+    const draft=page.locator('[data-v2-draft-form]');
+    await expect(draft).toBeVisible({timeout:15000});
+    await expect(draft.locator('button[type=submit]')).toBeDisabled();
+    await draft.locator('[name="name"]').fill('Ada Lovelace');
+    await draft.locator('[name="arrival_date"]').fill('2027-04-10');
+    await page.waitForFunction(()=>typeof (window as any).__releaseHotelBookingContext==='function');
+    await page.evaluate(()=>(window as any).__releaseHotelBookingContext());
     const request=page.locator('[data-request-form]');
     await expect(request).toBeVisible({timeout:15000});
+    await expect(draft).toHaveCount(0);
+    await expect(request.locator('[name="name"]')).toHaveValue('Ada Lovelace');
+    await expect(request.locator('[name="arrival_date"]')).toHaveValue('2027-04-10');
     const target=page.locator(surface==='detail'?'#bookingSection':'[data-hotel-v2-modal-booking]');
     await expect(target).toHaveAttribute('data-booking-state','request');
     await expect(page.locator('[data-seven-arches-public-display]')).toHaveCount(0);

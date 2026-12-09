@@ -86,7 +86,7 @@
         nav.append(prev,monthLabel,next);
         const week=make('div','ce-v2-calendar-week'),days=make('div','ce-v2-calendar-days');
         for(let i=0;i<7;i++)week.append(make('span','',new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i,12)))));
-        const lower=input.min||today,upper=input.max||addDays(today,730);
+        const lower=input.min||today,upper=input.max||'9999-12-31';
         let month=new Date((input.value&&input.value>=lower?input.value:lower)+'T12:00:00Z');
         month.setUTCDate(1);
         function draw() {
@@ -152,12 +152,19 @@
           to.value=from.value;
         }
         const codes=real.querySelector('[data-paid-codes],[data-request-codes]');
-        if(codes){codes.open=true;codes.classList.add('ce-v2-code-panel');codes.querySelector('summary')?.setAttribute('hidden','');}
+        if(codes){
+          const panel=document.createElement('div');panel.className=codes.className+' ce-v2-code-panel';
+          for(const attribute of codes.attributes){if(attribute.name.startsWith('data-'))panel.setAttribute(attribute.name,attribute.value);}
+          const title=document.createElement('strong');title.textContent=copy.codes;panel.append(title);
+          for(const child of [...codes.children])if(child.tagName!=='SUMMARY')panel.append(child);
+          codes.replaceWith(panel);
+        }
         if(widget){const h=widget.querySelector('h2');if(h)h.textContent=copy.title;const intro=h?.nextElementSibling;if(intro?.tagName==='P')intro.textContent=copy.intro;}
         enhanceModernBookingForm(real,context,lang);
         const account=makeAccountNote(copy.account);real.append(account);
         draft.querySelector('dialog[open]')?.close();
         draft.remove();
+        if(touched.has('referral_code')&&real.elements.referral_code)real.elements.referral_code.dispatchEvent(new Event('input',{bubbles:true}));
         if(focused)real.elements[focused]?.focus({preventScroll:true});
       },
       remove(){draft.querySelector('dialog[open]')?.close();draft.remove();},
@@ -176,8 +183,8 @@
     try { await ensureModalAssets(); }
     catch (_) { experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
     if(!isCurrent()){experience.remove();return 'unavailable';}
-    const A=globalScope.HotelsV2PublicRequest114497;
-    const P=globalScope.HotelsV2PaidBookingV1;
+    const A = globalScope.HotelsV2PublicRequest114497;
+    const P = globalScope.HotelsV2PaidBookingV1;
     if(!A||!P){experience.setFailure(modalCopy(lang).unavailable);return 'unavailable';}
     const contextName=A.RPC.context;
     let booting = true;
@@ -204,7 +211,7 @@
     try {
       const result = await contextPromise;
       if(!isCurrent()){experience.remove();return 'unavailable';}
-      if(result?.error){experience.setFailure(modalCopy(lang).unavailable);return 'unavailable';}
+      if(result?.error){bookingContexts.delete(supabase);experience.setFailure(modalCopy(lang).unavailable);return 'unavailable';}
       const context = A.validateContext(result?.data);
       const options = {hotelId:hotel.id,target,client,lang,experience};
       const paidWidget = await P.mount(options);
@@ -215,8 +222,9 @@
       if (paidWidget?.querySelector('[data-paid-form]')) return 'paid';
       if (requestWidget?.matches('[data-hotel-request-only-114497]')) return 'request';
       const state=context.can_submit===false&&!paidWidget?'disabled':'unavailable';
+      if(state==='unavailable')bookingContexts.delete(supabase);
       experience.setFailure(modalCopy(lang)[state]);return state;
-    } catch (_) { experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
+    } catch (_) { bookingContexts.delete(supabase);experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
     finally { booting = false; }
   }
 
@@ -310,7 +318,10 @@
         retry.textContent=copy.retry;
         retry.addEventListener('click',()=>{
           if(!isCurrent()) return;
-          resetPublicModalBooking(form);
+          record.pending=null;
+          retry.remove();
+          target.dataset.bookingState='loading';
+          target.__ceBookingExperience?.setFailure(modalCopy(lang).loading);
           void mountPublicModalBooking(hotel,form,suppliedClient);
         },{once:true});
         target.append(retry);
