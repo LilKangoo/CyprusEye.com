@@ -241,7 +241,8 @@
     return ['CyprusEye.com — 7 Kamares',copy.privateHint,copy.lookupHint,
       copy.reference+': '+reference,copy.privateCode+': '+token].join('\n\n')+'\n';
   }
-  function mountPriorRequestLookup(target,client,locale,copy) {
+  function mountPriorRequestLookup(target,client,locale,copy,experience=null) {
+    if(experience)return null;
     const section=document.createElement('section');
     section.className='offer-card offer-section hotels-v2-request-lookup';
     section.setAttribute('data-hotel-request-lookup-114497','');
@@ -278,7 +279,7 @@
     return section;
   }
 
-  async function mount({ hotelId, target, client, lang='en' }={}) {
+  async function mount({ hotelId, target, client, lang='en', experience=null }={}) {
     if (hotelId !== PILOT || !target || !client) return null;
     let context;
     try {
@@ -292,7 +293,7 @@
     const ux=UX[locale];
     const codesEnabled=context.booking_codes_version==='hotels_v2_mode_a_codes_v1';
     // Read existing receipts independently of the gate for new submissions.
-    if (!context.can_submit) return mountPriorRequestLookup(target,client,locale,copy);
+    if (!context.can_submit) return mountPriorRequestLookup(target,client,locale,copy,experience);
     const section=document.createElement('section');
     section.className='offer-card offer-section hotels-v2-request-only';
     section.setAttribute('data-hotel-request-only-114497','');
@@ -339,7 +340,7 @@
       </form>
     `;
     target.appendChild(section);
-    mountPriorRequestLookup(target,client,locale,copy);
+    mountPriorRequestLookup(target,client,locale,copy,experience);
     const form=section.querySelector('[data-request-form]');
     const feedback=section.querySelector('[data-request-feedback]');
     const fields=section.querySelector('[data-request-fields]');
@@ -556,6 +557,7 @@
         receiptArea.hidden=!finalized||!receiptLookup;
       }
     });
+    experience?.hydrate(form,context,locale);
     refresh();
     schedulePreview();
     return section;

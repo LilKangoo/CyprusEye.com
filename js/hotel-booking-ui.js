@@ -10,15 +10,176 @@
     return String(hotel?.id || '') === '9b6d99a0-923a-4fbc-be54-c066e856e6ca';
   }
 
+
+  // The editable draft is synchronous and contains no invented prices, room IDs
+  // or availability. Only the validated server response activates a booking.
+  const bookingContexts = new WeakMap();
+  function getPublicBookingContext(supabase) {
+    const prior=bookingContexts.get(supabase);
+    if(prior && (prior.pending || Date.now()-prior.completedAt<15000))return prior.promise;
+    const record={pending:true,completedAt:0,promise:null};
+    record.promise=Promise.resolve().then(()=>supabase.rpc('hotel_v2_public_request_context_114497',{}))
+      .catch(()=>({data:null,error:{code:'CONTEXT_UNAVAILABLE'}}))
+      .then(result=>{
+        record.pending=false;record.completedAt=Date.now();
+        if(result?.error||!result?.data) {
+          if(bookingContexts.get(supabase)===record)bookingContexts.delete(supabase);
+        }
+        return result;
+      });
+    bookingContexts.set(supabase,record);
+    return record.promise;
+  }
+  function prefetchPublicBooking(hotel,supabase) {
+    if(!isPublicDisplayOnly(hotel)||!supabase?.rpc)return;
+    void ensureModalAssets().catch(()=>{});
+    void getPublicBookingContext(supabase);
+  }
+  const modernCopy={
+    en:{title:'Plan your stay',intro:'Select your dates and guests to see the verified price automatically.',arrival:'Check-in',departure:'Check-out',adults:'Adults',children:'Children',name:'Full name',email:'Email',room:'Apartment',roomLoading:'Loading apartments…',codes:'Discounts & referrals',promo:'Promo code',referral:'Referral code',optional:'Optional',total:'Stay total',waiting:'Checking booking options…',submit:'Send stay request',calendar:'Choose date',prev:'Previous month',next:'Next month',close:'Close calendar',add:'Increase',minus:'Decrease',account:'Find your bookings in your account using the same email address.'},
+    pl:{title:'Zaplanuj swój pobyt',intro:'Wybierz daty i liczbę gości, a system automatycznie sprawdzi cenę.',arrival:'Przyjazd',departure:'Wyjazd',adults:'Dorośli',children:'Dzieci',name:'Imię i nazwisko',email:'E-mail',room:'Apartament',roomLoading:'Ładowanie apartamentów…',codes:'Rabaty i polecenia',promo:'Kod promocyjny',referral:'Kod polecający',optional:'Opcjonalnie',total:'Cena pobytu',waiting:'Sprawdzamy opcje rezerwacji…',submit:'Wyślij zapytanie o pobyt',calendar:'Wybierz datę',prev:'Poprzedni miesiąc',next:'Następny miesiąc',close:'Zamknij kalendarz',add:'Zwiększ',minus:'Zmniejsz',account:'Swoje rezerwacje znajdziesz na koncie z tym samym adresem e-mail.'},
+    he:{title:'תכנון השהייה',intro:'בחרו תאריכים ואורחים והמחיר המאומת יתעדכן אוטומטית.',arrival:'כניסה',departure:'יציאה',adults:'מבוגרים',children:'ילדים',name:'שם מלא',email:'דוא״ל',room:'דירה',roomLoading:'טוענים דירות…',codes:'הנחות והפניות',promo:'קוד מבצע',referral:'קוד הפניה',optional:'אופציונלי',total:'מחיר כולל',waiting:'בודקים אפשרויות הזמנה…',submit:'שליחת בקשת שהייה',calendar:'בחירת תאריך',prev:'החודש הקודם',next:'החודש הבא',close:'סגירת לוח השנה',add:'הגדלה',minus:'הקטנה',account:'ההזמנות מופיעות בחשבון עם אותה כתובת דוא״ל.'}
+  };
+  function addDays(iso,days) {
+    const d=new Date(iso+'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate()+days);
+    return d.toISOString().slice(0,10);
+  }
+  function enhanceModernBookingForm(form,context,locale) {
+    if(form.dataset.modernBooking==='true')return;
+    form.dataset.modernBooking='true';
+    const copy=modernCopy[locale]||modernCopy.en, today=new Date().toISOString().slice(0,10);
+    const arrival=form.elements.arrival_date, departure=form.elements.departure_date;
+    const minNights=context?.minimum_stay_nights||1,maxNights=context?.maximum_stay_nights||365;
+    function syncDates(changed) {
+      arrival.min=today;
+      departure.min=addDays(arrival.value||today,minNights);
+      departure.max=addDays(arrival.value||today,maxNights);
+      if(changed===arrival && departure.value && (departure.value<departure.min||departure.value>departure.max))departure.value='';
+    }
+    syncDates();
+    form.addEventListener('input',e=>{if(e.target===arrival||e.target===departure)syncDates(e.target);},true);
+    function make(tag,cls,value) {
+      const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=value;return n;
+    }
+    function button(cls,value,label) {
+      const b=make('button',cls,value);b.type='button';b.setAttribute('aria-label',label);return b;
+    }
+    for(const input of [arrival,departure]) {
+      const label=input.closest('label');if(!label)continue;
+      label.classList.add('ce-v2-date-label');
+      const wrap=make('span','ce-v2-date-field');
+      input.before(wrap);wrap.append(input);
+      const trigger=button('ce-v2-calendar-trigger','',copy.calendar+': '+(input===arrival?copy.arrival:copy.departure));
+      trigger.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M8 14h2m4 0h2m-8 3h2"/></svg>';
+      trigger.setAttribute('aria-haspopup','dialog');wrap.append(trigger);
+      trigger.addEventListener('click',()=>{
+        if(input.disabled)return;
+        syncDates();
+        const dialog=make('dialog','ce-v2-calendar');dialog.dir=locale==='he'?'rtl':'ltr';
+        if(typeof dialog.showModal!=='function'){try{input.showPicker();}catch(_){input.focus();}return;}
+        const heading=input===arrival?copy.arrival:copy.departure;
+        dialog.setAttribute('aria-label',copy.calendar+': '+heading);
+        const top=make('header','ce-v2-calendar-top'),title=make('strong','',heading),close=button('ce-v2-calendar-close','×',copy.close);
+        top.append(title,close);close.onclick=()=>dialog.close();
+        const nav=make('div','ce-v2-calendar-nav'),prev=button('',locale==='he'?'›':'‹',copy.prev),next=button('',locale==='he'?'‹':'›',copy.next),monthLabel=make('strong');
+        nav.append(prev,monthLabel,next);
+        const week=make('div','ce-v2-calendar-week'),days=make('div','ce-v2-calendar-days');
+        for(let i=0;i<7;i++)week.append(make('span','',new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i,12)))));
+        const lower=input.min||today,upper=input.max||addDays(today,730);
+        let month=new Date((input.value&&input.value>=lower?input.value:lower)+'T12:00:00Z');
+        month.setUTCDate(1);
+        function draw() {
+          monthLabel.textContent=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(month);
+          const y=month.getUTCFullYear(),m=month.getUTCMonth();
+          prev.disabled=new Date(Date.UTC(y,m,0,12)).toISOString().slice(0,10)<lower;
+          next.disabled=new Date(Date.UTC(y,m+1,1,12)).toISOString().slice(0,10)>upper;
+          days.replaceChildren();
+          for(let i=0;i<(month.getUTCDay()+6)%7;i++)days.append(make('span'));
+          const count=new Date(Date.UTC(y,m+1,0,12)).getUTCDate();
+          for(let day=1;day<=count;day++){
+            const date=new Date(Date.UTC(y,m,day,12)),iso=date.toISOString().slice(0,10);
+            const cell=button('ce-v2-calendar-day',String(day),new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'UTC'}).format(date));
+            cell.disabled=iso<lower||iso>upper;
+            cell.setAttribute('aria-pressed',String(iso===input.value));
+            if(arrival.value&&departure.value&&iso>arrival.value&&iso<departure.value)cell.dataset.inStay='true';
+            if(iso===today)cell.dataset.today='true';
+            cell.onclick=()=>{if(cell.disabled)return;input.value=iso;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();};
+            days.append(cell);
+          }
+        }
+        prev.onclick=()=>{month.setUTCMonth(month.getUTCMonth()-1);draw();};
+        next.onclick=()=>{month.setUTCMonth(month.getUTCMonth()+1);draw();};
+        dialog.append(top,nav,week,days);form.append(dialog);
+        dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+        draw();dialog.showModal();
+      });
+    }
+    for(const name of ['adults','children']){
+      const input=form.elements[name],label=input?.closest('label');if(!label)continue;
+      const wrap=make('span','ce-v2-stepper'),minus=button('','−',copy.minus+' '+(name==='adults'?copy.adults:copy.children)),plus=button('','+',copy.add+' '+(name==='adults'?copy.adults:copy.children));
+      input.before(wrap);wrap.append(minus,input,plus);
+      function step(direction){if(input.disabled)return;const value=Math.max(Number(input.min),Math.min(Number(input.max),Number(input.value||input.min)+direction));if(String(value)===input.value)return;input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));}
+      minus.onclick=()=>step(-1);plus.onclick=()=>step(1);
+    }
+  }
+  function createBookingExperience(target,lang) {
+    const locale=normalizeBookingLanguage(lang),copy=modernCopy[locale]||modernCopy.en;
+    const draft=document.createElement('section');draft.className='ce-hotel-booking-modern ce-v2-booking-draft';draft.dataset.hotelV2BookingDraft='';draft.dir=locale==='he'?'rtl':'ltr';
+    // Copy comes only from the fixed dictionary above. All room and price data
+    // are intentionally omitted until the server returns a verified context.
+    draft.innerHTML='<h2>'+copy.title+'</h2><p>'+copy.intro+'</p><form data-v2-draft-form><div class="offer-form ce-request-fields">'+
+      '<label>'+copy.arrival+'<input name="arrival_date" type="date"></label><label>'+copy.departure+'<input name="departure_date" type="date"></label>'+
+      '<label>'+copy.adults+'<input name="adults" type="number" min="1" max="8" value="2"></label><label>'+copy.children+'<input name="children" type="number" min="0" max="7" value="0"></label>'+
+      '<label class="offer-span-full">'+copy.room+'<select disabled><option>'+copy.roomLoading+'</option></select></label>'+
+      '<label>'+copy.name+'<input name="name" autocomplete="name" maxlength="160"></label><label>'+copy.email+'<input name="email" type="email" autocomplete="email" maxlength="254"></label>'+
+      '<div class="offer-span-full ce-v2-code-panel"><strong>'+copy.codes+'</strong><div class="ce-request-code-grid"><label>'+copy.promo+'<input name="coupon_code" maxlength="64" autocomplete="off"></label><label>'+copy.referral+'<input name="referral_code" maxlength="64" autocomplete="off"></label></div></div>'+
+      '<div class="offer-span-full ce-v2-quote"><div class="ce-v2-price"><span>'+copy.total+'</span><strong>—</strong></div><p role="status">'+copy.waiting+'</p></div>'+
+      '<button class="ce-v2-primary offer-span-full" type="submit" disabled>'+copy.submit+'</button></div></form>';
+    target.appendChild(draft);
+    const form=draft.querySelector('form'), touched=new Set();
+    form.addEventListener('submit',e=>e.preventDefault());
+    form.addEventListener('input',e=>{if(e.target.name)touched.add(e.target.name);});
+    enhanceModernBookingForm(form,null,locale);
+    return {
+      hydrate(real,context,lang) {
+        const active=document.activeElement,focused=active&&form.contains(active)?active.name:null;
+        const widget=real.closest('[data-hotel-paid-booking-v1],[data-hotel-request-only-114497]');
+        widget?.classList.add('ce-hotel-booking-modern');
+        for(const name of ['arrival_date','departure_date','adults','children','name','email','coupon_code','referral_code']){
+          const from=form.elements[name],to=real.elements[name];if(!from||!to||to.closest('label')?.hidden)continue;
+          if(name==='referral_code'&&!touched.has(name))continue;
+          to.value=from.value;
+        }
+        const codes=real.querySelector('[data-paid-codes],[data-request-codes]');
+        if(codes){codes.open=true;codes.classList.add('ce-v2-code-panel');codes.querySelector('summary')?.setAttribute('hidden','');}
+        if(widget){const h=widget.querySelector('h2');if(h)h.textContent=copy.title;const intro=h?.nextElementSibling;if(intro?.tagName==='P')intro.textContent=copy.intro;}
+        enhanceModernBookingForm(real,context,lang);
+        const account=makeAccountNote(copy.account);real.append(account);
+        draft.querySelector('dialog[open]')?.close();
+        draft.remove();
+        if(focused)real.elements[focused]?.focus({preventScroll:true});
+      },
+      remove(){draft.querySelector('dialog[open]')?.close();draft.remove();},
+      setFailure(message){const status=draft.querySelector('[role="status"]');if(status)status.textContent=message;}
+    };
+  }
+  function makeAccountNote(value){const p=document.createElement('p');p.className='ce-v2-account-note';p.textContent=value;return p;}
+
   // All three public entry points use this server-gated V2 mount. No legacy
   // quote, client price, or raw hotel_bookings insert can authorize the pilot.
   async function mountPublicPilotBooking({ hotel, target, supabase, lang, isCurrent = () => true }) {
-    const A = globalScope.HotelsV2PublicRequest114497;
-    const P = globalScope.HotelsV2PaidBookingV1;
-    if (!isPublicDisplayOnly(hotel) || !A || !P || !target || !supabase?.rpc) return 'unavailable';
-    const contextName = A.RPC.context;
-    const contextPromise = Promise.resolve().then(() => supabase.rpc(contextName, {}))
-      .catch(() => ({ data:null, error:{code:'CONTEXT_UNAVAILABLE'} }));
+    if (!isPublicDisplayOnly(hotel) || !target || !supabase?.rpc) return 'unavailable';
+    const experience=target.__ceBookingExperience || createBookingExperience(target,lang);
+    target.__ceBookingExperience=experience;
+    const contextPromise=getPublicBookingContext(supabase);
+    try { await ensureModalAssets(); }
+    catch (_) { experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
+    if(!isCurrent()){experience.remove();return 'unavailable';}
+    const A=globalScope.HotelsV2PublicRequest114497;
+    const P=globalScope.HotelsV2PaidBookingV1;
+    if(!A||!P){experience.setFailure(modalCopy(lang).unavailable);return 'unavailable';}
+    const contextName=A.RPC.context;
     let booting = true;
     const gateContracts = {
       hotel_v2_public_paid_capability_v1: ['paid_enabled','hotels_v2_paid_capability_v1'],
@@ -42,19 +203,20 @@
     }};
     try {
       const result = await contextPromise;
-      if (!isCurrent() || result?.error) return 'unavailable';
+      if(!isCurrent()){experience.remove();return 'unavailable';}
+      if(result?.error){experience.setFailure(modalCopy(lang).unavailable);return 'unavailable';}
       const context = A.validateContext(result?.data);
-      const options = {hotelId:hotel.id,target,client,lang};
+      const options = {hotelId:hotel.id,target,client,lang,experience};
       const paidWidget = await P.mount(options);
       if (!isCurrent()) return 'unavailable';
       const requestWidget = paidWidget || await A.mount(options);
       if (!isCurrent()) return 'unavailable';
-      const paidLookup = target.querySelector('[data-hotel-paid-lookup-v1]');
-      if (paidLookup) target.appendChild(paidLookup);
+      target.querySelectorAll('[data-hotel-paid-lookup-v1],[data-hotel-request-lookup-114497]').forEach(node=>node.remove());
       if (paidWidget?.querySelector('[data-paid-form]')) return 'paid';
       if (requestWidget?.matches('[data-hotel-request-only-114497]')) return 'request';
-      return context.can_submit === false && !paidWidget ? 'disabled' : 'unavailable';
-    } catch (_) { return 'unavailable'; }
+      const state=context.can_submit===false&&!paidWidget?'disabled':'unavailable';
+      experience.setFailure(modalCopy(lang)[state]);return state;
+    } catch (_) { experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
     finally { booting = false; }
   }
 
@@ -62,6 +224,7 @@
   let modalAssets;
   function resetPublicModalBooking(form) {
     if (!form) return;
+    modalTargets.get(form)?.target.__ceBookingExperience?.remove();
     modalTargets.get(form)?.target.remove();
     modalTargets.delete(form);
     form.parentElement?.querySelector('[data-seven-arches-public-display]')?.remove();
@@ -98,6 +261,8 @@
       notice.textContent = modalCopy(getLanguage()).loading;
       target.append(notice);
       form.before(target);
+      target.__ceBookingExperience=createBookingExperience(target,getLanguage());
+      notice.hidden=true;
       modalTargets.set(form,{target,notice,pending:null});
     }
     return true;
@@ -105,12 +270,12 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        import('/js/hotels-v2-public-request-114497.js?v=20261208_fast1'),
-        import('/js/hotels-v2-paid-booking-v1.js?v=20261208_stage42_final_parity'),
-        new Promise((resolve,reject) => {
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261209_booking_experience'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20261209_booking_experience'),
+        document.querySelector('link[href*="hotels-v2-request.css?v=20261209_booking_experience"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20261209_modal_booking';
+          link.href='/assets/css/hotels-v2-request.css?v=20261209_booking_experience';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);
@@ -129,16 +294,16 @@
     record.pending=(async()=>{
       let state='unavailable';
       try {
-        await ensureModalAssets();
-        if(!isCurrent()) return true;
+        // Render editable fields synchronously even while the client module loads.
         const supabase=suppliedClient || (await import('/js/supabaseClient.js')).supabase;
         if(!isCurrent()) return true;
         state=await mountPublicPilotBooking({hotel,target,supabase,lang,isCurrent});
       } catch (_) { /* Keep legacy submission closed on every failure. */ }
       if(!isCurrent()) return true;
       target.dataset.bookingState=state;
-      notice.hidden=state==='paid'||state==='request';
+      notice.hidden=state==='paid'||state==='request'||!!target.querySelector('[data-hotel-v2-booking-draft]');
       if(!notice.hidden) notice.textContent=state==='disabled'?copy.disabled:copy.unavailable;
+      if(state==='unavailable')target.__ceBookingExperience?.setFailure(copy.unavailable);
       if(state==='unavailable'){
         const retry=document.createElement('button');
         retry.type='button';
@@ -1314,6 +1479,7 @@
     guardLegacyBooking,
     mountPublicModalBooking,
     mountPublicPilotBooking,
+    prefetchPublicBooking,
     resetPublicModalBooking,
     // Safe compatibility for any previously cached controller.
     renderPublicDisplayOnly: guardLegacyBooking,

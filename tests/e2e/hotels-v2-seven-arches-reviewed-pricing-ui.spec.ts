@@ -1418,6 +1418,14 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       await expect(page.locator('#bookingSection > .offer-booking-head')).toBeHidden();
     }
     await expect(request.locator('[data-request-preview]')).toHaveCount(0);
+    await expect(page.locator('[data-hotel-request-lookup-114497],[data-hotel-paid-lookup-v1],[data-paid-lookup]')).toHaveCount(0);
+    await expect(request).toHaveAttribute('data-modern-booking','true');
+    await expect(request.locator('button[type=submit]')).toHaveCount(1);
+    await request.locator('.ce-v2-calendar-trigger').first().click();
+    await expect(request.locator('dialog[open]')).toBeVisible();
+    await expect(request.locator('dialog[open] .ce-v2-calendar-day').first()).toBeVisible();
+    await request.locator('.ce-v2-calendar-close').click();
+    await expect(request.locator('dialog')).toHaveCount(0);
     await expect(page.locator(surface==='detail'?'#bookForm':'#hotelBookingForm')).toBeHidden();
     await request.locator('[name="arrival_date"]').fill('2027-04-10');
     await request.locator('[name="departure_date"]').fill('2027-04-13');

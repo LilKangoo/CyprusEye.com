@@ -56,3 +56,55 @@
 [data-hotel-v2-modal-booking] .offer-span-full,[data-hotel-v2-modal-booking] .offer-form > button,[data-hotel-v2-modal-booking] .offer-form > [role=status]{grid-column:1/-1;}
 [data-hotel-v2-modal-booking] .offer-form button{min-height:44px;white-space:normal;}
 @media(max-width:380px){[data-hotel-v2-modal-booking] .offer-form{grid-template-columns:1fr;}}
+
+/* Unified public booking experience — isolated to the three V2 surfaces. */
+.ce-hotel-booking-modern{--ce-v2-accent:#075f69;--ce-v2-accent-dark:#064953;--ce-v2-ink:#172a3d;--ce-v2-border:#dce7eb;--ce-v2-muted:#596b7d;min-width:0;color:var(--ce-v2-ink);font-family:inherit}
+.ce-hotel-booking-modern [hidden]{display:none!important}
+.ce-hotel-booking-modern>h2{font-size:clamp(1.35rem,3vw,1.7rem);font-weight:750;line-height:1.2;letter-spacing:-.025em;margin:.4rem 0}
+.ce-hotel-booking-modern>p{margin:0 0 1.15rem;color:var(--ce-v2-muted);font-size:.87rem;line-height:1.5}
+.ce-hotel-booking-modern .offer-form{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;align-items:start}
+.ce-hotel-booking-modern .offer-form label{display:grid;gap:.4rem;min-width:0;font-size:.81rem;font-weight:650;color:var(--ce-v2-ink)}
+.ce-hotel-booking-modern .offer-form input:not([type=checkbox]),.ce-hotel-booking-modern .offer-form select{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-weight:500;min-height:48px;height:48px;padding:.65rem .8rem;border:1px solid var(--ce-v2-border);border-radius:13px;background:#f6fafb;color:var(--ce-v2-ink);box-shadow:none}
+.ce-hotel-booking-modern .offer-form input:focus,.ce-hotel-booking-modern .offer-form select:focus{outline:2px solid #8cc9ca;outline-offset:1px;border-color:var(--ce-v2-accent)}
+.ce-hotel-booking-modern .offer-span-full,.ce-hotel-booking-modern [data-paid-ages],.ce-hotel-booking-modern [data-paid-room],.ce-hotel-booking-modern .offer-form>p{grid-column:1/-1}
+.ce-hotel-booking-modern .offer-form>p,.ce-hotel-booking-modern .ce-request-hint{margin:0;font-size:.78rem;color:var(--ce-v2-muted)}
+.ce-hotel-booking-modern [data-paid-ages]:empty,.ce-hotel-booking-modern [data-paid-extras]:empty,.ce-hotel-booking-modern [data-children-ages]:empty{display:none}
+.ce-hotel-booking-modern .ce-v2-date-field,.ce-hotel-booking-modern .ce-v2-stepper{display:flex;align-items:center;min-width:0;border:1px solid var(--ce-v2-border);background:#f6fafb;border-radius:13px;overflow:hidden;height:49px;box-sizing:border-box}
+.ce-hotel-booking-modern .ce-v2-date-field:focus-within,.ce-hotel-booking-modern .ce-v2-stepper:focus-within{border-color:var(--ce-v2-accent);outline:2px solid #b9dfe0}
+.ce-hotel-booking-modern .ce-v2-date-field input,.ce-hotel-booking-modern .ce-v2-stepper input{flex:1;min-width:0;border:0!important;background:transparent!important;outline:none!important;box-shadow:none!important;padding:.65rem .65rem!important;height:46px}
+.ce-hotel-booking-modern .ce-v2-date-field input::-webkit-calendar-picker-indicator{display:none}
+.ce-hotel-booking-modern .ce-v2-stepper input{text-align:center;appearance:textfield;-moz-appearance:textfield}
+.ce-hotel-booking-modern .ce-v2-stepper input::-webkit-inner-spin-button,.ce-hotel-booking-modern .ce-v2-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ce-hotel-booking-modern .ce-v2-date-field button,.ce-hotel-booking-modern .ce-v2-stepper button{flex:0 0 44px;width:44px;height:44px;min-height:44px;border:0;border-radius:10px;display:grid;place-items:center;background:transparent;color:var(--ce-v2-accent);box-shadow:none;font-size:1.25rem;font-weight:650;padding:0;cursor:pointer}
+.ce-hotel-booking-modern .ce-v2-date-field button:hover,.ce-hotel-booking-modern .ce-v2-stepper button:hover{background:#e5f1f2}
+.ce-hotel-booking-modern .ce-v2-calendar-trigger svg{width:21px;height:21px}
+.ce-hotel-booking-modern .ce-v2-code-panel{padding:.85rem;border:1px solid var(--ce-v2-border);border-radius:15px;background:#fff;margin:0}
+.ce-hotel-booking-modern .ce-v2-code-panel>strong{font-size:.83rem;color:var(--ce-v2-ink)}
+.ce-hotel-booking-modern .ce-v2-code-panel>p{font-size:.73rem;line-height:1.4;color:var(--ce-v2-muted);margin:.35rem 0}
+.ce-hotel-booking-modern .ce-request-code-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;padding-top:.45rem}
+.ce-hotel-booking-modern .ce-v2-quote,.ce-hotel-booking-modern .ce-request-summary{padding:1rem;border:1px solid #cae0e1;border-radius:16px;background:#edf6f6;margin:0;color:var(--ce-v2-ink)}
+.ce-hotel-booking-modern .ce-v2-price,.ce-hotel-booking-modern .ce-request-total{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;font-size:.83rem;font-weight:600;margin:0 0 .4rem}
+.ce-hotel-booking-modern .ce-v2-price strong,.ce-hotel-booking-modern .ce-request-total strong{font-size:1.6rem;line-height:1.2;color:var(--ce-v2-accent-dark);letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ce-hotel-booking-modern [data-paid-feedback],.ce-hotel-booking-modern .ce-v2-quote p{font-size:.8rem;color:var(--ce-v2-muted);margin:0;line-height:1.45;overflow-wrap:anywhere}
+.ce-hotel-booking-modern .ce-v2-primary,.ce-hotel-booking-modern button[data-request-submit],.ce-hotel-booking-modern a[data-paid-checkout]{display:block!important;width:100%;min-height:50px;padding:.75rem 1rem;border:0!important;border-radius:999px!important;background:var(--ce-v2-accent)!important;color:white!important;font:inherit;font-size:.92rem;font-weight:700;text-align:center;box-shadow:0 5px 15px #075f6920!important;cursor:pointer}
+.ce-hotel-booking-modern .ce-v2-primary:not(:disabled):hover,.ce-hotel-booking-modern button[data-request-submit]:not(:disabled):hover{background:var(--ce-v2-accent-dark)!important}
+.ce-hotel-booking-modern .ce-v2-primary:disabled,.ce-hotel-booking-modern button[data-request-submit]:disabled{background:#e4ebee!important;color:#6b7b87!important;box-shadow:none!important;opacity:1;cursor:not-allowed}
+.ce-hotel-booking-modern [data-paid-receipt] .btn-primary{min-height:44px;border-radius:999px;background:var(--ce-v2-accent);color:#fff;border:0;padding:.6rem 1rem;margin:.25rem .25rem .25rem 0}
+.ce-hotel-booking-modern .ce-v2-account-note{font-size:.74rem;color:var(--ce-v2-muted);text-align:center;line-height:1.45;margin:.8rem 0 0}
+.ce-hotel-booking-modern .ce-v2-calendar{position:fixed;inset:0;margin:auto;box-sizing:border-box;max-width:calc(100vw - 24px);width:350px;max-height:calc(100dvh - 24px);padding:17px;border:1px solid var(--ce-v2-border);border-radius:22px;background:#fff;color:var(--ce-v2-ink);box-shadow:0 22px 65px #122b4240;overflow:auto;z-index:2147483640}
+.ce-hotel-booking-modern .ce-v2-calendar::backdrop{background:#10263866;backdrop-filter:blur(3px)}
+.ce-hotel-booking-modern .ce-v2-calendar-top,.ce-hotel-booking-modern .ce-v2-calendar-nav{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.6rem}
+.ce-hotel-booking-modern .ce-v2-calendar-top strong{font-size:1.05rem}
+.ce-hotel-booking-modern .ce-v2-calendar button{font:inherit;min-height:38px;border:0;border-radius:10px;color:var(--ce-v2-ink);background:#f0f5f6;cursor:pointer;padding:.3rem;box-shadow:none}
+.ce-hotel-booking-modern .ce-v2-calendar-nav button,.ce-hotel-booking-modern .ce-v2-calendar-close{width:40px;height:40px;font-size:1.25rem}
+.ce-hotel-booking-modern .ce-v2-calendar-week,.ce-hotel-booking-modern .ce-v2-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.ce-hotel-booking-modern .ce-v2-calendar-week{font-size:.67rem;color:var(--ce-v2-muted);margin:.8rem 0 .4rem}
+.ce-hotel-booking-modern .ce-v2-calendar-day{background:transparent!important;aspect-ratio:1;min-width:0;padding:0!important;font-size:.83rem!important}
+.ce-hotel-booking-modern .ce-v2-calendar-day:not(:disabled):hover,.ce-hotel-booking-modern .ce-v2-calendar-day[data-in-stay]{background:#e2f1f2!important}
+.ce-hotel-booking-modern .ce-v2-calendar-day[aria-pressed="true"]{background:var(--ce-v2-accent)!important;color:#fff!important;font-weight:700}
+.ce-hotel-booking-modern .ce-v2-calendar-day[data-today]{outline:1px solid #90c6c8;outline-offset:-2px}
+.ce-hotel-booking-modern .ce-v2-calendar button:disabled{opacity:.33;cursor:not-allowed}
+.ce-hotel-booking-modern .ce-v2-calendar button:focus-visible{outline:2px solid #0a7580;outline-offset:1px}
+.ce-hotel-booking-modern .ce-v2-date-field:has(input:disabled) button,.ce-hotel-booking-modern .ce-v2-stepper:has(input:disabled) button{opacity:.4;cursor:not-allowed}
+@media(max-width:420px){.ce-hotel-booking-modern .offer-form{gap:.65rem}.ce-hotel-booking-modern .offer-form input:not([type=checkbox]),.ce-hotel-booking-modern .offer-form select{font-size:.82rem;padding:.55rem}.ce-hotel-booking-modern .ce-v2-date-field button,.ce-hotel-booking-modern .ce-v2-stepper button{flex-basis:32px;width:32px}.ce-hotel-booking-modern .ce-v2-code-panel{padding:.65rem}}
+@media(max-width:350px){.ce-hotel-booking-modern .offer-form,.ce-hotel-booking-modern .ce-request-code-grid{grid-template-columns:1fr}}
