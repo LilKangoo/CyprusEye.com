@@ -2977,6 +2977,9 @@
 
   function propertyControlReviewOptions(currentWorkspace, currentContentControl, requestedProperty, options = {}) {
     const currentProperty = propertyControlViewFor(currentWorkspace, currentContentControl);
+    // Compare the same canonical business values used by the save plan.
+    // In particular, PostgreSQL returns HH:MM:SS while time inputs use HH:MM.
+    const currentState = Core.propertyControlBusinessState(currentProperty);
     const requestedState = Core.propertyControlBusinessState(requestedProperty);
     const validated = { ...Core.clone(currentProperty), ...requestedState };
     const profileVersion = Number(currentContentControl?.operational_profile?.version);
@@ -2986,8 +2989,7 @@
     });
     const correlationId = Core.newUuid();
     const reviewedPropertyFields = Core.PROPERTY_CONTROL_BUSINESS_FIELDS.filter((field) => (
-      JSON.stringify(Core.propertyControlBusinessState(currentProperty)[field])
-        !== JSON.stringify(Core.propertyControlBusinessState(validated)[field])
+      JSON.stringify(currentState[field]) !== JSON.stringify(requestedState[field])
     ));
     const reconcileFreshProperty = async ({ acceptMatchingTarget = false } = {}) => {
       const propertyId = currentWorkspace.property.id;
@@ -3040,7 +3042,7 @@
     return {
       title: options.afterStale ? 'Review fresh property changes' : (options.title || 'Review property changes'),
       entity: 'property',
-      before: currentProperty,
+      before: { ...currentProperty, ...currentState },
       after: validated,
       operation: Core.operationForEntity('property', validated, currentProperty),
       onCancel: options.onCancel || null,
@@ -6623,6 +6625,7 @@
         };
         overlay.querySelector('[data-hotel-review-confirm]')?.addEventListener('click', async (event) => {
           const button = event.currentTarget;
+          overlay.querySelector('[data-property-save-error]')?.remove();
           button.disabled = true;
           button.textContent = pricingUi
             ? pricingUiText(ambiguousPending ? 'Checking…' : 'Saving…')
@@ -6738,6 +6741,14 @@
                   ? 'The reviewed save was rejected safely. Refresh the workspace and review the current configuration; no partial save was kept.'
                   : (failure?.message || 'Reviewed save failed. No database changes were kept.'));
             toast(message, failure?.isAmbiguousOutcome ? 'warning' : 'error');
+            if (entity === 'property' && overlay.isConnected) {
+              const inlineError = document.createElement('p');
+              inlineError.dataset.propertySaveError = '';
+              inlineError.className = 'hotel-property-empty--error';
+              inlineError.setAttribute('role', 'alert');
+              inlineError.textContent = message;
+              button.parentElement?.prepend(inlineError);
+            }
             if (entity === 'seven_arches_shadow_package') {
               let inlineError = overlay.querySelector('[data-shadow-save-error]');
               if (!inlineError) {
