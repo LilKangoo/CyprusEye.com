@@ -276,8 +276,8 @@ describe('Hotels V2 H3.2A exact-assignment Partner permissions client', () => {
     // Match the approved source/build release, not the pre-redesign pins.
     expect(dashboard).toContain('/admin/admin.css?v=20261207_blog_mobile_gutter');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-core.js?v=20260922_2');
-    expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20261209_published_runtime');
-    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20261209_published_runtime');
+    expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20261209_published_runtime_admin_history');
+    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20261209_admin_integration_clarity');
     expect(fs.readFileSync(path.join(process.cwd(), 'dist/admin/dashboard.html'), 'utf8')).toBe(dashboard);
     expect(html).toContain('/js/hotels-v2-partner-workspace-core.js?v=20260922_114492');
     expect(html).toContain('/js/partners.js?v=20261208_stage42_paid_calendar');
