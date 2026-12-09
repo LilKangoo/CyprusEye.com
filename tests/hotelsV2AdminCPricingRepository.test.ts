@@ -50,6 +50,17 @@ function loadRepository(response: any, options: { trustPricingSnapshot?: boolean
 }
 
 describe('Hotels V2 ADMIN-C pricing repository boundary', () => {
+  test('a canceled SQL transaction has an explicit no-retry diagnostic', async () => {
+    const { Repository, calls } = loadRepository({
+      data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' },
+    });
+    await expect(Repository.getPricingControl(HOTEL_ID)).rejects.toMatchObject({
+      isDefinitiveFailure: true, isAmbiguousOutcome: false,
+      userMessage: expect.stringMatching(/database canceled.*No partial changes.*Refresh/),
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   test('evolved published pricing reads exact receipt evidence instead of trusting a changed legacy hash', async () => {
     const raw: any = postConversionPricingControl();
     raw.legacy_safety.legacy_pricing_fingerprint = '2bc859e8b4d6315e15cb4b287a018754';

@@ -342,9 +342,10 @@
     normalized.classification = normalized.isFutureStageNotInstalled
       ? 'FUTURE_STAGE_NOT_INSTALLED'
       : null;
-    normalized.userMessage = code === '57014'
-      ? 'The database stopped this operation because it exceeded its time limit. No partial changes were kept. Refresh the workspace before preparing a new Review.'
-      : reviewedShadowUserMessage(message);
+    normalized.userMessage = reviewedShadowUserMessage(message);
+    if (code === '57014') {
+      normalized.userMessage = 'The database canceled this operation. No partial changes were kept. Refresh the workspace before preparing a new Review.';
+    }
     normalized.diagnosticReason = /^(?:hotels_v2_admin_[cd]|hotels_v2_h2b(?:1|2)|hotels_v2_h3(?:_1|_2a|_pricing_promotion)|hotels_v2_seven_arches_(?:property_proposal|pricing_activation|reviewed_pricing))_[a-z0-9_]+$/i.test(message)
       ? message
       : null;
