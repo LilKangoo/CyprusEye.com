@@ -210,8 +210,8 @@ jobs:
       - name: Run Playwright tests
         run: bash .github/runtime-typecheck/offline.sh npm run test:e2e
 
+  # Performance and functional checks are independent; both must pass.
   lighthouse:
-    needs: tests
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -239,11 +239,14 @@ jobs:
         run: |
           if [ "${{ matrix.form-factor }}" = "desktop" ]; then
             bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun \
-              --collect.settings.emulatedFormFactor=desktop \
-              --collect.settings.screenEmulation.disabled=true;
+              --collect.settings.preset=desktop;
           else
             bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun;
           fi
+
+      - name: Verify Lighthouse report profile and completeness
+        if: always()
+        run: node scripts/verify-lighthouse-reports.mjs ${{ matrix.form-factor }}
 
       # Preserve reports even if a quality assertion fails. Collection remains
       # loopback-only; no external credentials or public-site requests are added.

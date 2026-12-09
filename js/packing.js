@@ -286,7 +286,9 @@
     document.addEventListener('wakacjecypr:languagechange', updatePackingPlannerLanguage);
   }
 
-  if (document.readyState === 'loading') {
+  if (document.getElementById('packingSeasonToggle') && document.getElementById('packingChecklist')) {
+    onReady();
+  } else if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', onReady, { once: true });
   } else {
     onReady();
