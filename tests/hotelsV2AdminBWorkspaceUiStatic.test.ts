@@ -28,8 +28,8 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       '/admin/admin.css?v=20261207_blog_mobile_gutter',
       '/admin/hotels-v2-workspace-core.js?v=20260922_2',
       '/admin/hotels-v2-workspace-repository.js?v=20261209_published_runtime_admin_history',
-      '/admin/hotels-v2-workspace.js?v=20261209_admin_v2_booking_routes',
-      '/admin/admin.js?v=20261209_hotels_v2_booking_routes',
+      '/admin/hotels-v2-workspace.js?v=20261209_admin_exact_history',
+      '/admin/admin.js?v=20261209_hotels_exact_history',
     ]) expect(dashboard).toContain(asset);
   });
 
@@ -41,7 +41,7 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       expect(source).toContain('renderHotelFeePreviewDetails');
       expect(source).toContain('{{payment_deadline}}');
     }
-    expect(fs.readFileSync('dist/admin/dashboard.html', 'utf8')).toContain('/admin/admin.js?v=20261209_hotels_v2_booking_routes');
+    expect(fs.readFileSync('dist/admin/dashboard.html', 'utf8')).toContain('/admin/admin.js?v=20261209_hotels_exact_history');
   });
 
   test('uses structured PL/EN/HE property and Room controls with private profile concurrency', () => {
