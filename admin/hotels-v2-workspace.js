@@ -2407,9 +2407,10 @@
         } catch (_error) {
           bookingAvailability = null;
         }
+        state.historyLimit = Core.normalizeUuid(options.bookingId) ? 200 : 100;
         state.presentation = await Repository.getBookingsPaymentsPresentation(id, {
           publishedRoomsV2: isPublishedPilot(state.workspace.property),
-          limit: 100,
+          limit: state.historyLimit,
           fullBookingManagement: true,
           fullPaymentManagement: true,
           upcomingBookings: Number.isInteger(state.workspace.counts?.upcoming_bookings)
@@ -9824,7 +9825,7 @@
       button.disabled = true;
       button.textContent = 'Refreshing…';
       try {
-        const next = await Repository.getBookingsPaymentsPresentation(hotelId, { publishedRoomsV2: true, limit: 100 });
+        const next = await Repository.getBookingsPaymentsPresentation(hotelId, { publishedRoomsV2: true, limit: state.historyLimit || 100 });
         if (state.workspace !== workspace) return;
         state.presentation = next;
         state.presentationError = null;
@@ -9865,7 +9866,7 @@
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('upcoming'))}</span><h4>${adminPresentationCount(presentation.summary.upcoming_bookings)}</h4></section>
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(isPublishedPilot(state.workspace.property) ? 'Current / last 30 days' : workspacePresentationText('recent'))}</span><h4>${adminPresentationCount(presentation.summary.current_recent_bookings)}</h4></section>
       </div>
-      ${isPublishedPilot(state.workspace.property) ? '<p class="hotel-workspace-intro">Latest 100 bookings, including historical and cancelled stays. Summary counts cover the entire property. Room allocation shows recorded, unreleased allocations only.</p>' : ''}
+      ${isPublishedPilot(state.workspace.property) ? '<p class="hotel-workspace-intro">Latest ' + (state.historyLimit || 100) + ' bookings, including historical and cancelled stays. Summary counts cover the entire property. Room allocation shows recorded, unreleased allocations only.</p>' : ''}
       <div class="hotel-workspace-presentation-grid">${presentation.bookings.length ? presentation.bookings.map((booking) => adminBookingPresentationCard(booking, false)).join('') : `<section class="hotel-workspace-card"><p>${escapeHtml(workspacePresentationText('noBookings'))}</p></section>`}</div>
       ${legacyBookingActions && presentation.capabilities.full_booking_management ? `<button class="btn-primary" type="button" data-open-current-hotel-bookings>${escapeHtml(workspacePresentationText('openBookings'))}</button>` : ''}`;
     panel.querySelector('[data-open-current-hotel-bookings]')?.addEventListener('click', () => {
