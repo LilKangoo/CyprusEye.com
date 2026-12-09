@@ -2509,6 +2509,12 @@
     state.lastFocused?.focus?.();
   }
 
+  const PUBLISHED_WORKSPACE_GROUPS = Object.freeze([
+    ['Daily operations', ['overview', 'bookings', 'payments', 'calendar']],
+    ['Property & prices', ['rooms', 'pricing', 'content', 'booking_setup']],
+    ['Connections & audit', ['partner', 'distribution', 'activity']],
+  ]);
+
   function renderWorkspace() {
     const container = byId('hotelPropertyWorkspace');
     if (!container || !state.workspace) return;
@@ -2517,6 +2523,13 @@
       ? getPropertyReadiness({ ...property, readiness: state.workspace.readiness, booking_runtime: state.bookingRuntime })
       : Core.deriveWorkspaceReadiness(state.workspace);
     const preparationLabel = readiness.preparation_label || readiness.preparation_state;
+    const published = isPublishedPilot(property);
+    const tabs = published
+      ? PUBLISHED_WORKSPACE_GROUPS.flatMap(([, keys]) => keys.map(key => WORKSPACE_TABS.find(([id]) => id === key)))
+      : WORKSPACE_TABS;
+    const tabMarkup = ([key, label]) => `
+          <button type="button" role="tab" id="hotelWorkspaceTab-${key}" data-hotel-workspace-tab="${key}" aria-controls="hotelWorkspaceActivePanel" aria-selected="${state.activeTab === key}" tabindex="${state.activeTab === key ? '0' : '-1'}" class="${state.activeTab === key ? 'is-active' : ''}">${escapeHtml(key === 'pricing' ? pricingUiText(label) : label)}</button>
+        `;
     container.innerHTML = `
       <header class="hotel-workspace-header">
         <button class="hotel-workspace-back" type="button" data-hotel-workspace-back aria-label="Back to property list">←</button>
@@ -2535,13 +2548,12 @@
         </div>
       </header>
       ${adminLifecycleBannerMarkup()}
-      ${capabilityLifecycleMarkup()}
-      <nav class="hotel-workspace-tabs" role="tablist" aria-label="Property Workspace sections">
-        ${WORKSPACE_TABS.map(([key, label]) => `
-          <button type="button" role="tab" id="hotelWorkspaceTab-${key}" data-hotel-workspace-tab="${key}" aria-controls="hotelWorkspaceActivePanel" aria-selected="${state.activeTab === key}" tabindex="${state.activeTab === key ? '0' : '-1'}" class="${state.activeTab === key ? 'is-active' : ''}">${escapeHtml(key === 'pricing' ? pricingUiText(label) : label)}</button>
-        `).join('')}
+      ${published ? '' : capabilityLifecycleMarkup()}
+      <nav class="hotel-workspace-tabs${published ? ' hotel-workspace-tabs--grouped' : ''}" role="tablist" aria-label="Property Workspace sections">
+        ${published ? PUBLISHED_WORKSPACE_GROUPS.map(([label, keys]) => `<div class="hotel-workspace-tab-group" role="group" aria-label="${escapeAttr(label)}"><span aria-hidden="true">${escapeHtml(label)}</span><div>${keys.map(key => tabMarkup(tabs.find(([id]) => id === key))).join('')}</div></div>`).join('') : tabs.map(tabMarkup).join('')}
       </nav>
-      <div class="hotel-workspace-panel" id="hotelWorkspaceActivePanel" role="tabpanel" aria-labelledby="hotelWorkspaceTab-${escapeAttr(state.activeTab)}" tabindex="0"></div>`;
+      <div class="hotel-workspace-panel" id="hotelWorkspaceActivePanel" role="tabpanel" aria-labelledby="hotelWorkspaceTab-${escapeAttr(state.activeTab)}" tabindex="0"></div>
+      ${published ? capabilityLifecycleMarkup() : ''}`;
     container.querySelector('[data-hotel-workspace-back]')?.addEventListener('click', closeWorkspace);
     bindCapabilityLifecycle(container);
     const activateTab = (key, options = {}) => {
@@ -2555,7 +2567,7 @@
       button.addEventListener('click', () => activateTab(button.dataset.hotelWorkspaceTab));
       button.addEventListener('keydown', (event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-        const keys = WORKSPACE_TABS.map(([key]) => key);
+        const keys = tabs.map(([key]) => key);
         const currentIndex = keys.indexOf(button.dataset.hotelWorkspaceTab);
         const rtl = document.documentElement?.dir === 'rtl' || button.closest('[dir="rtl"]');
         let nextIndex = currentIndex;
@@ -2669,7 +2681,7 @@
     }
     const pendingPricing = Core.asArray(state.reviewedPricingControl?.proposals).filter(proposal => proposal.status === 'pending_admin_review');
     if (pendingPricing.some(proposal => !isPublishedPilot(state.workspace?.property) || proposal.fresh === true)) messages.push(workspacePresentationText('pricingPending'));
-    else if (pendingPricing.length) messages.push('A stale pricing proposal can be rejected in Rates & Pricing. Live prices are unchanged.');
+    // Expired published pricing proposals are audit history, not a task requiring action.
     const external = state.calendar?.external_calendar;
     if (state.calendar?.external_calendar_error) messages.push(workspacePresentationText('providerUnavailable'));
     else if (external) {
@@ -4353,7 +4365,9 @@
   function sevenArchesReviewedPricingProposalMarkup(proposal) {
     const partner = proposal.initiator_type === 'partner';
     const stale = proposal.fresh !== true;
-    return `<article class="hotel-reviewed-pricing-proposal" data-reviewed-pricing-proposal="${escapeAttr(proposal.id)}"><header><div><span class="hotel-workspace-eyebrow">${partner ? 'Partner proposal' : 'Admin-initiated proposal'}</span><h5>${stale ? 'Stale — acceptance disabled' : 'Pending Admin review'}</h5></div><span class="hotel-workspace-status hotel-workspace-status--${stale ? 'warning' : 'success'}">${escapeHtml(proposal.status.replaceAll('_', ' ').toUpperCase())}</span></header><p>${escapeHtml(proposal.reason)}</p><div class="hotel-review-table-wrap"><table class="hotel-review-table"><thead><tr><th>Room</th><th>Guests</th><th>Minimum nights</th><th>Requested nightly price</th></tr></thead><tbody>${proposal.items.map((item) => `<tr><th>${item.room_key === 'upper' ? 'Upper Floor Apartment' : 'Ground Floor Apartment'}</th><td>${escapeHtml(item.guest_count)}</td><td>${escapeHtml(item.minimum_nights)}+</td><td>${escapeHtml(formatMoney(item.before_price, item.currency))} → <strong>${escapeHtml(formatMoney(item.requested_price, item.currency))}</strong></td></tr>`).join('')}</tbody></table></div><div class="hotel-workspace-panel-actions"><button class="${stale ? 'btn-secondary' : 'btn-primary'}" type="button" data-reviewed-pricing-action="accept" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}" ${stale ? 'disabled aria-disabled="true" title="Reject this stale proposal and start a fresh review"' : ''}>Review Accept</button><button class="btn-secondary" type="button" data-reviewed-pricing-action="reject" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}">Review Reject</button></div><details class="hotel-review-diagnostics"><summary>Technical diagnostics</summary><code>${escapeHtml(proposal.id)}</code>${proposal.partner_id ? `<code>${escapeHtml(proposal.partner_id)}</code>` : ''}${proposal.assignment_id ? `<code>${escapeHtml(proposal.assignment_id)}</code>` : ''}<span>Version ${escapeHtml(proposal.version)} · expires ${escapeHtml(proposal.expires_at)}</span></details></article>`;
+    const historical = stale && isPublishedPilot(state.workspace?.property);
+    const expired = historical && Number.isFinite(Date.parse(proposal.expires_at)) && Date.parse(proposal.expires_at) <= Date.now();
+    return `<article class="hotel-reviewed-pricing-proposal" data-reviewed-pricing-proposal="${escapeAttr(proposal.id)}"><header><div><span class="hotel-workspace-eyebrow">${partner ? 'Partner proposal' : 'Admin-initiated proposal'}</span><h5>${historical ? (expired ? 'Expired — history only' : 'Stale — history only') : stale ? 'Stale — acceptance disabled' : 'Pending Admin review'}</h5></div><span class="hotel-workspace-status hotel-workspace-status--${stale ? 'warning' : 'success'}">${historical ? (expired ? 'EXPIRED' : 'STALE') : escapeHtml(proposal.status.replaceAll('_', ' ').toUpperCase())}</span></header><p>${escapeHtml(proposal.reason)}</p><div class="hotel-review-table-wrap"><table class="hotel-review-table"><thead><tr><th>Room</th><th>Guests</th><th>Minimum nights</th><th>Requested nightly price</th></tr></thead><tbody>${proposal.items.map((item) => `<tr><th>${item.room_key === 'upper' ? 'Upper Floor Apartment' : 'Ground Floor Apartment'}</th><td>${escapeHtml(item.guest_count)}</td><td>${escapeHtml(item.minimum_nights)}+</td><td>${escapeHtml(formatMoney(item.before_price, item.currency))} → <strong>${escapeHtml(formatMoney(item.requested_price, item.currency))}</strong></td></tr>`).join('')}</tbody></table></div><div class="hotel-workspace-panel-actions">${historical ? '<p>No longer actionable under the current reviewed pricing contract. Start a new review using current prices.</p>' : `<button class="${stale ? 'btn-secondary' : 'btn-primary'}" type="button" data-reviewed-pricing-action="accept" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}" ${stale ? 'disabled aria-disabled="true" title="Reject this stale proposal and start a fresh review"' : ''}>Review Accept</button><button class="btn-secondary" type="button" data-reviewed-pricing-action="reject" data-reviewed-pricing-proposal-id="${escapeAttr(proposal.id)}">Review Reject</button>`}</div><details class="hotel-review-diagnostics"><summary>Technical diagnostics</summary><code>${escapeHtml(proposal.id)}</code>${proposal.partner_id ? `<code>${escapeHtml(proposal.partner_id)}</code>` : ''}${proposal.assignment_id ? `<code>${escapeHtml(proposal.assignment_id)}</code>` : ''}<span>Version ${escapeHtml(proposal.version)} · expires ${escapeHtml(proposal.expires_at)}</span></details></article>`;
   }
 
   function renderSevenArchesReviewedPricingPanel() {
@@ -4370,7 +4384,7 @@
     const publishedHistory = isPublishedPilot(state.workspace?.property);
     const actionable = publishedHistory ? proposals.filter(proposal => proposal.fresh === true) : proposals;
     const staleProposals = publishedHistory ? proposals.filter(proposal => proposal.fresh !== true) : [];
-    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div><dl class="hotel-reviewed-pricing-summary"><div><dt>${publishedHistory ? 'Ready for review' : 'Pending proposals'}</dt><dd>${actionable.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${actionable.length ? `<div class="hotel-reviewed-pricing-proposals">${actionable.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}${staleProposals.length ? `<details class="hotel-workspace-card" data-stale-pricing-proposals><summary>Stale proposals (${staleProposals.length}) — reject or start a fresh review</summary><div class="hotel-reviewed-pricing-proposals">${staleProposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div></details>` : ''}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
+    return `<section class="hotel-workspace-card hotel-reviewed-pricing-control"><div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Reviewed independent Room pricing</span><h4>Upper and Ground pricing changes</h4><p>Partner proposals and Admin-initiated changes use the same server planner. Only explicitly selected tiers change; commission and payment policy remain protected.</p></div><div class="hotel-workspace-panel-actions">${publishedHistory ? '<button class="btn-secondary" type="button" data-refresh-reviewed-pricing>Refresh prices</button>' : ''}<button class="btn-primary" type="button" data-start-reviewed-pricing>Start Admin pricing Review</button></div></div><dl class="hotel-reviewed-pricing-summary"><div><dt>${publishedHistory ? 'Ready for review' : 'Pending proposals'}</dt><dd>${actionable.length}</dd></div><div><dt>Receipt chain</dt><dd>${control.current_state.receipt_count}</dd></div><div><dt>Parity</dt><dd>${control.current_state.oracle.core_case_count} / ${control.current_state.oracle.core_mismatch_count} mismatches</dd></div><div><dt>Commission</dt><dd>${escapeHtml(formatMoney(control.commission_policy.amount, control.commission_policy.currency))} per allocated Room/night</dd></div></dl>${actionable.length ? `<div class="hotel-reviewed-pricing-proposals">${actionable.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div>` : '<div class="hotel-property-empty"><p>No Partner or Admin pricing proposal is awaiting review.</p></div>'}${staleProposals.length ? `<details class="hotel-workspace-card" data-stale-pricing-proposals><summary>Previous proposals (${staleProposals.length}) — history only</summary><div class="hotel-reviewed-pricing-proposals">${staleProposals.map(sevenArchesReviewedPricingProposalMarkup).join('')}</div></details>` : ''}<p class="hotel-workspace-safety-note">The generic ADMIN-C editor remains locked for this protected Hotel. This dedicated flow sends exact independent schedule-tier identities to the reviewed server contract for the current architecture.</p></section>`;
   }
 
   async function refreshSevenArchesReviewedPricing() {
@@ -4433,11 +4447,38 @@
     state.lastFocused = opener || state.lastFocused;
   }
 
+  // A conflict invalidates the displayed snapshot. Refresh only on explicit
+  // request; never replay a Review or Apply using old prices or identities.
+  function offerReviewedPricingConflictRefresh(overlay, submit, feedback) {
+    submit.disabled = true;
+    const message = 'Pricing changed or the review expired. No Apply was called. Refresh current pricing before starting a new review.';
+    if (feedback) feedback.textContent = message;
+    else {
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'alert');
+      notice.textContent = message;
+      overlay.querySelector('form')?.append(notice);
+    }
+    if (!overlay.querySelector('[data-refresh-pricing-conflict]')) {
+      const refresh = document.createElement('button');
+      refresh.type = 'button';
+      refresh.className = 'btn-secondary';
+      refresh.dataset.refreshPricingConflict = '';
+      refresh.textContent = 'Close and refresh prices';
+      submit.before(refresh);
+      refresh.addEventListener('click', () => {
+        if (!overlay.isConnected) return;
+        closeModal({ restoreFocus: false, skipCleanup: true, force: true });
+        void Promise.all([refreshSevenArchesReviewedPricing(), refreshPricingControl()]);
+      });
+    }
+  }
+
   function openSevenArchesReviewedPricingProposalAction(proposalId, action, opener) {
     const control = state.reviewedPricingControl;
     const proposal = Core.asArray(control?.proposals).find((row) => row.id === proposalId);
-    if (!proposal || !['accept', 'reject'].includes(action)) {
-      toast('The exact reviewed pricing proposal is no longer available.', 'error');
+    if (!proposal || !['accept', 'reject'].includes(action) || (proposal.fresh !== true && (action === 'accept' || isPublishedPilot(state.workspace?.property)))) {
+      toast('This proposal is no longer actionable. Refresh current pricing and prepare a fresh review.', 'warning');
       return;
     }
     openPricingModal({
@@ -4449,6 +4490,7 @@
         form?.addEventListener('submit', async (event) => {
           event.preventDefault();
           const submit = overlay.querySelector('button[form="sevenArchesReviewedPricingReasonForm"]');
+          if (submit.disabled) return;
           submit.disabled = true;
           try {
             const preview = await Repository.previewSevenArchesReviewedPricing({
@@ -4462,6 +4504,10 @@
             closeModal({ restoreFocus: false, skipCleanup: true, force: true });
             openSevenArchesReviewedPricingFinalReview(preview, opener);
           } catch (error) {
+            if (isPublishedPilot(state.workspace?.property) && error?.isStale === true) {
+              offerReviewedPricingConflictRefresh(overlay, submit);
+              return;
+            }
             submit.disabled = false;
             toast(error.userMessage || error.message, error?.isStale ? 'warning' : 'error');
           }
@@ -4499,6 +4545,7 @@
         const feedback = form.querySelector('[data-reviewed-pricing-feedback]');
         submit.setAttribute('aria-describedby', feedback.id);
         let buildInFlight = false;
+        let reviewNeedsRefresh = false;
         // Use the editor's Number normalization, never rounding a changed price
         // into a valid one. Core and the server still validate the exact items.
         const priceInput = (row) => row.querySelector('[data-reviewed-pricing-price]');
@@ -4528,6 +4575,7 @@
             pricingUiText('{count} selected', { count: current.selected.length }),
             pricingUiText('{count} changed', { count: tierRows.filter(isChanged).length }),
           ].join(' · ');
+          if (reviewNeedsRefresh) return current;
           feedback.textContent = pricingUiText(buildInFlight ? 'Building the Review…'
             : current.message || 'Only changed selected prices will be sent for Review.');
           return current;
@@ -4577,7 +4625,7 @@
         showState();
         form?.addEventListener('submit', async (event) => {
           event.preventDefault();
-          if (buildInFlight) return;
+          if (buildInFlight || reviewNeedsRefresh) return;
           const current = showState();
           if (current.message) return;
           buildInFlight = true;
@@ -4609,6 +4657,11 @@
             openSevenArchesReviewedPricingFinalReview(preview, opener);
           } catch (error) {
             buildInFlight = false;
+            if (isPublishedPilot(state.workspace?.property) && error?.isStale === true) {
+              reviewNeedsRefresh = true;
+              offerReviewedPricingConflictRefresh(overlay, submit, feedback);
+              return;
+            }
             submit.disabled = false;
             // This editor owns its feedback; no newer Repository patch is
             // required. Unknown/transport outcomes must not imply no Review
@@ -4687,7 +4740,26 @@
     if (publishedPilot) {
       const schedules = panel.querySelector('#hotelPricingSchedules');
       const products = panel.querySelector('#hotelPricingProducts');
-      if (schedules && products) products.before(schedules);
+      const review = panel.querySelector('.hotel-reviewed-pricing-control');
+      const safety = panel.querySelector('.hotel-pricing-activation-blockers');
+      const jumpNav = panel.querySelector('.hotel-pricing-jump-nav');
+      if (review && schedules) review.after(schedules);
+      if (products) {
+        const advanced = document.createElement('details');
+        advanced.className = 'hotel-workspace-card hotel-published-pricing-advanced';
+        advanced.id = 'hotelPublishedPricingAdvanced';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Advanced pricing configuration & audit';
+        products.before(advanced);
+        advanced.append(summary);
+        if (state.pricingSelection.room_rate_id || ['#hotelPricingProducts', '#hotelPricingPlans', '#hotelPricingRules', '#hotelPricingAllocation', '#hotelPricingActivity'].includes(root.location?.hash)) advanced.open = true;
+        if (safety) advanced.append(safety);
+        if (jumpNav) advanced.append(jumpNav);
+        for (const id of ['hotelPricingProducts', 'hotelPricingPlans', 'hotelPricingRules', 'hotelPricingAllocation', 'hotelPricingActivity']) {
+          const section = panel.querySelector('#' + id);
+          if (section) advanced.append(section);
+        }
+      }
       const activity = panel.querySelector('#hotelPricingActivity');
       if (activity) {
         const details = document.createElement('details');
@@ -4697,6 +4769,7 @@
         summary.textContent = 'Recent pricing activity (' + control.recent_activity.length + ')';
         activity.before(details);
         details.append(summary, activity);
+        if (root.location?.hash === '#hotelPricingActivity') details.open = true;
         panel.querySelector('a[href="#hotelPricingActivity"]')?.addEventListener('click', () => { details.open = true; });
       }
     }
@@ -4706,6 +4779,7 @@
 
   function bindPricingPanel(panel) {
     panel.querySelector('[data-retry-reviewed-pricing]')?.addEventListener('click', () => void refreshSevenArchesReviewedPricing());
+    panel.querySelector('[data-refresh-reviewed-pricing]')?.addEventListener('click', () => void Promise.all([refreshSevenArchesReviewedPricing(), refreshPricingControl()]));
     panel.querySelector('[data-start-reviewed-pricing]')?.addEventListener('click', (event) => openSevenArchesReviewedPricingEditor(event.currentTarget));
     panel.querySelectorAll('[data-reviewed-pricing-action]').forEach((button) => {
       button.addEventListener('click', () => openSevenArchesReviewedPricingProposalAction(
@@ -9051,7 +9125,7 @@
       <div class="hotel-calendar-layout"><section class="hotel-workspace-card"><h4>${availabilityUiHtml('Exact-date operational overrides')}</h4>${control.operational_overrides.length ? control.operational_overrides.map((row) => { const rate = control.room_rates.find((entry) => entry.id === row.room_rate_id); return `<article class="hotel-availability-row"><span><strong>${escapeHtml(row.stay_date)} · ${escapeHtml(rate ? availabilityRateLabel(control, rate) : row.room_rate_id)}</strong><small>${row.closed ? `${availabilityUiHtml('Closed')} · ` : ''}${row.closed_to_arrival ? 'CTA · ' : ''}${row.closed_to_departure ? 'CTD · ' : ''}${availabilityUiHtml(row.availability_active ? 'active' : 'inactive')}</small></span>${row.availability_active ? `<button class="btn-secondary" type="button" data-availability-disable-override="${escapeAttr(row.id)}">${availabilityUiHtml('Disable availability fields')}</button>` : ''}</article>`; }).join('') : `<p>${availabilityUiHtml('No exact operational override rows in this range.')}</p>`}</section><section class="hotel-workspace-card"><h4>${availabilityUiHtml('Shared Rate Rule restrictions')}</h4><p>${availabilityUiHtml('Only CTA / CTD availability fields are editable here. Pricing, dates, weekdays and row lifecycle remain ADMIN-C-owned.')}</p>${control.rate_rule_operational_restrictions.length ? control.rate_rule_operational_restrictions.map((row) => { const rate = control.room_rates.find((entry) => entry.id === row.room_rate_id); return `<article class="hotel-availability-row"><span><strong>${escapeHtml(rate ? availabilityRateLabel(control, rate) : row.room_rate_id)}</strong><small>${escapeHtml(row.valid_from)} → ${escapeHtml(row.valid_to)} · ${row.closed_to_arrival ? 'CTA · ' : ''}${row.closed_to_departure ? 'CTD · ' : ''}v${row.availability_version}</small></span><span><button class="btn-secondary" type="button" data-availability-edit-rule="${escapeAttr(row.id)}">${availabilityUiHtml('Edit CTA / CTD')}</button><button class="btn-secondary" type="button" data-availability-clear-rule="${escapeAttr(row.id)}">${availabilityUiHtml('Clear')}</button></span></article>`; }).join('') : `<p>${availabilityUiHtml('No shared Rate Rule availability fields in this range.')}</p>`}</section></div>
       <div class="hotel-calendar-layout"><section class="hotel-workspace-card"><h4>${availabilityUiHtml('Active booking allocations')}</h4>${availabilityActiveBookingMarkup(control)}<h4>${availabilityUiHtml('Bookings requiring mapping')}</h4>${control.unmapped_booking_blockers.length ? control.unmapped_booking_blockers.map((blocker) => `<article class="hotel-availability-row"><span><strong>${escapeHtml(blocker.arrival_date)} → ${escapeHtml(blocker.departure_date)}</strong><small>${blocker.num_adults} ${availabilityUiHtml('adults')} · ${blocker.num_children} ${availabilityUiHtml('children')} · ${escapeHtml(availabilityCodeText(blocker.status))} · ${escapeHtml(availabilityCodeText(blocker.reason))}</small></span><button class="btn-primary" type="button" data-availability-map-booking="${escapeAttr(blocker.booking_id)}">${availabilityUiHtml('Map booking')}</button></article>`).join('') : `<p>${availabilityUiHtml('No booking mapping blockers.')}</p>`}</section><section class="hotel-workspace-card"><h4>${availabilityUiHtml('Active holds')}</h4>${control.holds.filter((hold) => hold.status === 'active').length ? control.holds.filter((hold) => hold.status === 'active').map((hold) => `<article class="hotel-availability-row"><span><strong>${hold.commitments.length} ${availabilityUiHtml(hold.commitments.length === 1 ? 'commitment' : 'commitments')}</strong><small>${availabilityUiHtml('Expires')} ${escapeHtml(new Date(hold.expires_at).toLocaleString(document.documentElement.lang || 'en'))}</small></span><button class="btn-secondary" type="button" data-availability-release-hold="${escapeAttr(hold.id)}">${availabilityUiHtml('Release hold')}</button></article>`).join('') : `<p>${availabilityUiHtml('No active holds in this range.')}</p>`}</section></div>
       ${availabilityStayPreviewMarkup(control, range)}
-      ${renderExternalCalendarControl()}
+      ${isPublishedPilot(state.workspace.property) ? '<section class="hotel-workspace-card"><h4>External calendars</h4><p>Connect or review provider feeds in Distribution & Sync.</p><button class="btn-secondary" type="button" data-calendar-open-distribution>Manage external calendars</button></section>' : renderExternalCalendarControl()}
       <section class="hotel-workspace-card"><h4>${availabilityUiHtml('Recent activity')}</h4>${control.recent_activity.length ? `<ul>${control.recent_activity.map((activity) => `<li><strong>${availabilityUiHtml(activity.action)}</strong> · ${availabilityUiHtml(activity.entity_type.replaceAll('_', ' '))} <small>${escapeHtml(new Date(activity.created_at).toLocaleString(document.documentElement.lang || 'en'))}</small></li>`).join('')}</ul>` : `<p>${availabilityUiHtml('No availability activity yet.')}</p>`}<details class="hotel-review-diagnostics"><summary>${availabilityUiHtml('Technical diagnostics')}</summary><code>${escapeHtml(control.snapshot_token)}</code><code>${escapeHtml(control.snapshot_as_of)}</code></details></section>`;
     bindCalendarPanel(panel, control.room_rates, range);
   }
@@ -9081,6 +9155,11 @@
     panel.querySelectorAll('[data-availability-edit-rule]').forEach((button) => button.addEventListener('click', () => openAvailabilityRateRule(button.dataset.availabilityEditRule, false)));
     panel.querySelectorAll('[data-availability-clear-rule]').forEach((button) => button.addEventListener('click', () => openAvailabilityRateRule(button.dataset.availabilityClearRule, true)));
     panel.querySelector('[data-availability-stay-form]')?.addEventListener('submit', previewAvailabilityStayFromForm);
+    panel.querySelector('[data-calendar-open-distribution]')?.addEventListener('click', () => { state.activeTab = 'distribution'; renderWorkspace(); });
+    bindExternalCalendarControls(panel);
+  }
+
+  function bindExternalCalendarControls(panel) {
     panel.querySelector('[data-external-calendar-create]')?.addEventListener('click', () => openExternalCalendarEditor());
     panel.querySelector('[data-external-calendar-refresh-reviews]')?.addEventListener('click', async (event) => {
       const hotelId = state.workspace?.property?.id;
@@ -10205,6 +10284,23 @@
   async function refreshPartnerPermissions(options = {}) {
     const hotelId = state.workspace?.property?.id;
     if (!hotelId) return null;
+    if (isPublishedPilot(state.workspace?.property)) {
+      const workspace = state.workspace;
+      try {
+        const fresh = await Repository.getContentControl(hotelId);
+        if (state.workspace !== workspace) return null;
+        state.contentControl = fresh;
+        state.contentControlError = null;
+        if (options.render !== false && state.activeTab === 'partner') renderWorkspace();
+        return fresh.assignment_snapshot;
+      } catch (error) {
+        if (state.workspace === workspace) {
+          state.contentControlError = error;
+          if (options.render !== false && state.activeTab === 'partner') renderWorkspace();
+        }
+        throw error;
+      }
+    }
     try {
       state.partnerPermissions = await Repository.getPartnerHotelPermissions(hotelId);
       state.partnerPermissionsError = null;
@@ -10362,7 +10458,7 @@
 
   function operationalAssignmentPartner(partnerId, assignment = null) {
     const exactId = Core.normalizeUuid(partnerId);
-    const workspacePartner = state.workspace.partners.find((partner) => Core.normalizeUuid(partner.id) === exactId);
+    const workspacePartner = Core.asArray(state.workspace?.partners).find((partner) => Core.normalizeUuid(partner.id) === exactId);
     const embedded = Core.asObject(assignment?.partner);
     return {
       id: exactId,
@@ -10600,8 +10696,9 @@
   }
 
   function stripePartnerCards(assignments) {
-    const ids = [...new Set(assignments.map((entry) => entry.partner_id).filter((id) => Core.normalizeUuid(id) === id))];
-    return `<section class="hotel-workspace-card hotel-workspace-card--wide" data-stripe-authorization><h4>Audited Partner Stripe authorization</h4><p>Separate from Hotel permissions, platform activation, server readiness and account connection. One Partner-owned Standard account serves all assigned Hotels. No grant is automatic.</p>${ids.map((id) => `<article class="hotel-workspace-card" data-stripe-partner="${escapeAttr(id)}"><strong>Partner ${escapeHtml(id)}</strong><p><button type="button" class="btn-secondary" data-stripe-authorization-load>Load current Stripe authorization</button></p><div data-stripe-authorization-state aria-live="polite"></div></article>`).join('') || '<p>No verified Partner assignment is available.</p>'}</section>`;
+    const published = isPublishedPilot(state.workspace?.property);
+    const entries = [...new Map(assignments.filter(entry => Core.normalizeUuid(entry.partner_id) === entry.partner_id).map(entry => [entry.partner_id, entry])).values()];
+    return `<section class="hotel-workspace-card hotel-workspace-card--wide" data-stripe-authorization><h4>Partner Stripe connection</h4><p>Check permission to connect, account status and platform readiness separately. One Partner-owned account serves its assigned Hotels.</p>${entries.map((entry) => `<article class="hotel-workspace-card" data-stripe-partner="${escapeAttr(entry.partner_id)}"><strong>${escapeHtml(operationalAssignmentPartner(entry.partner_id, entry).name || 'Assigned partner')}</strong><details class="hotel-review-diagnostics"><summary>Partner identifier</summary><code>${escapeHtml(entry.partner_id)}</code></details><p><button type="button" class="btn-secondary" data-stripe-authorization-load>${published ? 'Check Stripe connection' : 'Load current Stripe authorization'}</button></p><div data-stripe-authorization-state aria-live="polite"></div></article>`).join('') || '<p>No verified Partner assignment is available.</p>'}</section>`;
   }
 
   function bindStripePartnerCards(panel) {
@@ -10620,7 +10717,7 @@
         if (authorization.platform_enabled !== lifecycle.feature_flags.hotel_stripe_connect_enabled) throw new Error('Platform state changed during load. Reload read-only state.');
         const stripe = lifecycle.capabilities.find((entry) => entry.key === 'stripe');
         const ready = stripe.blocked_reasons.length === 0;
-        slot.innerHTML = `<dl class="hotel-workspace-key-values"><div><dt>Partner onboarding authorization</dt><dd>${authorization.enabled ? 'AUTHORIZED' : 'NOT AUTHORIZED'}</dd></div><div><dt>Authorization version</dt><dd>${authorization.version}</dd></div><div><dt>Global Stripe capability</dt><dd>${authorization.platform_enabled ? 'ON' : 'OFF'}</dd></div><div><dt>Platform readiness at this read</dt><dd>${ready ? 'Server attestation accepted' : 'Not ready / fresh server verification required'}</dd></div><div><dt>Connected account exists</dt><dd>${typeof authorization.account_exists === 'boolean' ? (authorization.account_exists ? 'YES' : 'NO') : 'UNKNOWN — DTO extension unavailable'}</dd></div><div><dt>Account status</dt><dd>${escapeHtml(authorization.account_status || 'UNKNOWN')}</dd></div></dl><p>Readiness can expire. This decision changes only this Partner’s onboarding authorization. It does not connect an account, enable Stripe/public booking, change prices, EUR10 commission or payment routing.</p><form data-stripe-authorization-decision><p>Target: ${authorization.enabled ? 'REVOKE' : 'GRANT'} onboarding authorization for Partner ${escapeHtml(partnerId)} across its assigned Hotels.</p><label>Reason<textarea name="reason" required minlength="10" maxlength="1000"></textarea></label><label><input type="checkbox" name="confirmation" required> I explicitly confirm this separate Partner authorization decision.</label><button class="btn-primary" type="submit">Confirm ${authorization.enabled ? 'revocation' : 'authorization'}</button></form>`;
+        slot.innerHTML = `<dl class="hotel-workspace-key-values"><div><dt>Partner onboarding authorization</dt><dd>${authorization.enabled ? 'AUTHORIZED' : 'NOT AUTHORIZED'}</dd></div><div><dt>Authorization version</dt><dd>${authorization.version}</dd></div><div><dt>Global Stripe capability</dt><dd>${authorization.platform_enabled ? 'ON' : 'OFF'}</dd></div><div><dt>Platform readiness at this read</dt><dd>${ready ? 'Server attestation accepted' : 'Not ready / fresh server verification required'}</dd></div><div><dt>Connected account exists</dt><dd>${typeof authorization.account_exists === 'boolean' ? (authorization.account_exists ? 'YES' : 'NO') : 'UNKNOWN — DTO extension unavailable'}</dd></div><div><dt>Account status</dt><dd>${escapeHtml(authorization.account_status || 'UNKNOWN')}</dd></div></dl><p>Readiness can expire. This decision changes only this Partner’s onboarding authorization. It does not connect an account, enable Stripe/public booking, change prices, EUR10 commission or payment routing.</p>${isPublishedPilot(state.workspace?.property) ? '<details class="hotel-review-diagnostics"><summary>Change onboarding authorization</summary>' : ''}<form data-stripe-authorization-decision><p>Target: ${authorization.enabled ? 'REVOKE' : 'GRANT'} onboarding authorization for Partner ${escapeHtml(partnerId)} across its assigned Hotels.</p><label>Reason<textarea name="reason" required minlength="10" maxlength="1000"></textarea></label><label><input type="checkbox" name="confirmation" required> I explicitly confirm this separate Partner authorization decision.</label><button class="btn-primary" type="submit">Confirm ${authorization.enabled ? 'revocation' : 'authorization'}</button></form>${isPublishedPilot(state.workspace?.property) ? '</details>' : ''}`;
         slot.querySelector('form').addEventListener('submit', async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
@@ -10642,6 +10739,18 @@
         if (card.isConnected) slot.textContent = 'Stripe authorization unavailable or inconsistent. No grant form is available. Reload verified state; no mutation was attempted.';
       } finally { button.disabled = false; }
     }));
+  }
+
+  function lockedPartnerPermissionsMarkup(snapshot, error) {
+    const rows = Core.asArray(snapshot?.assignments);
+    return `<section class="hotel-workspace-card hotel-workspace-card--wide" data-partner-permissions-locked>
+      <div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Partner access</span><h4>Current Hotel permissions</h4></div><button class="btn-secondary" type="button" data-retry-partner-permissions>Refresh access</button></div>
+      <p>These are the saved permissions for each assignment. Changes through the legacy editor are locked after Stripe platform activation.</p>
+      ${error || !snapshot ? '<p class="hotel-property-empty--error">Verified permission snapshot unavailable. Refresh access before relying on it.</p>' : rows.length ? rows.map(assignment => {
+        const enabled = enabledPartnerCapabilities(assignment.permission.capabilities);
+        return `<article class="hotel-partner-permission-card" data-saved-partner-permissions><div><strong>${escapeHtml(assignment.partner.name || 'Assigned partner')}</strong><small>${assignment.assignment_active ? 'Active assignment' : 'Inactive assignment — no active access'} · ${enabled.length}/${Core.HOTEL_PARTNER_CAPABILITIES.length} saved permissions</small></div><ul class="hotel-simple-list">${Core.HOTEL_PARTNER_CAPABILITIES.map(key => `<li><span>${escapeHtml(partnerCapabilityLabel(key))}</span><strong>${enabled.includes(key) ? 'ON' : 'OFF'}</strong></li>`).join('')}</ul></article>`;
+      }).join('') : '<p>No verified assignments.</p>'}
+    </section>`;
   }
 
   function renderPartnerPanel(panel) {
@@ -10668,14 +10777,14 @@
       }
     } catch (_) { /* Unverified lifecycle evidence must not hide a load error. */ }
     const permissionSection = postStripePermissionsLocked
-      ? '<section class="hotel-workspace-card" data-partner-permissions-locked><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Partner capabilities locked after Stripe platform activation.</h4><p>Existing permissions remain unchanged. This legacy permission editor is not available in the active Stripe lifecycle.</p></section>'
+      ? (isPublishedPilot(property) ? lockedPartnerPermissionsMarkup(state.contentControl?.assignment_snapshot, state.contentControlError) : '<section class="hotel-workspace-card" data-partner-permissions-locked><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Partner capabilities locked after Stripe platform activation.</h4><p>Existing permissions remain unchanged. This legacy permission editor is not available in the active Stripe lifecycle.</p></section>')
       : permissionsError
       ? `<section class="hotel-workspace-card hotel-placeholder-card hotel-property-empty--error"><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Secure permission snapshot unavailable</h4><p>${escapeHtml(permissionsError.userMessage || permissionsError.message || 'Partner permissions could not be loaded.')}</p><button class="btn-secondary" type="button" data-retry-partner-permissions>Retry secure load</button></section>`
       : permissionSnapshot
         ? `<section class="hotel-workspace-card hotel-workspace-card--wide"><span class="hotel-workspace-eyebrow">Reviewed exact-assignment capabilities</span><h4>${permissionSnapshot.assignments.length} exact assignment${permissionSnapshot.assignments.length === 1 ? '' : 's'}</h4><p>Capabilities are denied by default and attach only to the selected existing assignment. They never create or reroute an assignment.</p>${permissionSnapshot.assignments.length ? `<div class="hotel-partner-permission-list">${permissionSnapshot.assignments.map((assignment) => {
           const enabled = enabledPartnerCapabilities(assignment.permission.capabilities);
           return `<article class="hotel-partner-permission-card"><div><strong>${escapeHtml(assignment.partner.name || 'Assigned partner')}</strong><small>${escapeHtml(assignment.partner.status)} · ${assignment.assignment_active ? 'Active assignment' : 'Inactive assignment'} · Permission v${assignment.permission.version}</small></div><div class="hotel-partner-capability-chips">${enabled.length ? enabled.map((key) => `<span>${escapeHtml(partnerCapabilityLabel(key))}</span>`).join('') : '<span class="is-empty">All capabilities OFF</span>'}</div><button class="btn-secondary" type="button" data-edit-partner-permission="${escapeAttr(assignment.assignment_id)}">Review access</button><details class="hotel-review-diagnostics"><summary>Assignment diagnostics</summary><code>${escapeHtml(assignment.assignment_id)}</code><code>${escapeHtml(assignment.partner_id)}</code></details></article>`;
-        }).join('')}</div>` : '<div class="hotel-property-empty"><p>No active exact Hotel assignment is available for capability review.</p></div>'}<p class="hotel-workspace-safety-note">Partner access remains foundation-only. Public Hotels V2 and all four capability flags remain OFF.</p></section>`
+        }).join('')}</div>` : '<div class="hotel-property-empty"><p>No active exact Hotel assignment is available for capability review.</p></div>'}<p class="hotel-workspace-safety-note">Saved permissions apply to this assignment. Booking routes and Stripe account readiness are verified separately.</p></section>`
         : '<section class="hotel-workspace-card hotel-placeholder-card"><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Loading secure snapshot…</h4><p>No capability editor is available until the exact assignment snapshot is verified.</p></section>';
     panel.innerHTML = `${workspacePanelHeader('Partner & Access', 'Commercial ownership, operational routing and reviewed exact-assignment capabilities remain separate.')}
       <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Commercial owner</span><h4>${escapeHtml(owner.name || 'Not assigned')}</h4><p>${owner.id ? `Status: ${escapeHtml(owner.status || 'unknown')}` : 'Assign an active commercial owner from Overview if required.'}</p>${owner.id ? `<details class="hotel-review-diagnostics"><summary>Technical diagnostics</summary><code>${escapeHtml(owner.id)}</code></details>` : ''}</section>
@@ -10726,11 +10835,32 @@
             ? workspacePresentationText('providerReady')
             : configured < sources.length ? workspacePresentationText('providerUrlMissing')
               : 'Sources are disabled. Activation still requires current server readiness and a separate Review.';
-    panel.innerHTML = `${workspacePanelHeader('Distribution & Sync', 'Connect and review Room calendar sources. Published booking routes are separate from historical global switches.')}
+    const published = isPublishedPilot(state.workspace.property);
+    panel.innerHTML = `${workspacePanelHeader('Distribution & Sync', 'Connect and review Room calendar sources. Published booking routes are separate from historical global switches.', published ? '<button class="btn-secondary" type="button" data-refresh-distribution-control>Refresh calendar status</button>' : '')}
       ${isPublishedPilot(state.workspace.property) ? renderPublishedRuntimeCard() : ''}
-      <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card" data-distribution-providers><span class="hotel-workspace-eyebrow">External calendars</span><h4>${escapeHtml(providerMessage)}</h4>${providerAvailable ? `<p>Source rows: ${sources.length} · Private URL bindings configured: ${configured} · Enabled sources: ${enabled}</p>` : ''}<p>Each source maps to one Room. Create source → Review / Save → Set private URL → Review / Save → Enable → Review / Save. URLs are never displayed here.</p><button class="btn-secondary" type="button" data-open-distribution-calendar>Open Calendar provider controls</button></section>
-      <section class="hotel-workspace-card" data-distribution-capabilities><span class="hotel-workspace-eyebrow">${lifecycle ? 'Audited global capabilities' : 'Observed workspace flags · audited lifecycle unavailable'}</span><ul class="hotel-simple-list">${flagRows.map(([key, label]) => `<li><span>${escapeHtml(label)}</span><strong>${status(lifecycle?.feature_flags[key] ?? flags[key])}</strong></li>`).join('')}<li><span>${isPublishedPilot(state.workspace.property) ? 'Historical global public switch' : 'Public booking'}</span><strong>${status(lifecycle?.public_booking_enabled)}</strong></li></ul><p>Rooms and External Calendar being ON does not publish public booking or configure a provider feed.</p></section></div>`;
-    if (isPublishedPilot(state.workspace.property)) {
+      <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card" data-distribution-providers><span class="hotel-workspace-eyebrow">External calendars</span><h4>${escapeHtml(providerMessage)}</h4>${providerAvailable ? `<p>Source rows: ${sources.length} · Private URL bindings configured: ${configured} · Enabled sources: ${enabled}</p>` : ''}<p>1. Add one source per Room. 2. Set its private export URL. 3. Enable and sync. 4. Review booking coverage. Every change requires Review / Save. URLs are never displayed.</p>${published ? '<button class="btn-secondary" type="button" data-open-distribution-calendar>View room availability</button>' : '<button class="btn-secondary" type="button" data-open-distribution-calendar>Open Calendar provider controls</button>'}</section>
+      <section class="hotel-workspace-card" data-distribution-capabilities><span class="hotel-workspace-eyebrow">${lifecycle ? 'Audited global capabilities' : 'Observed workspace flags · audited lifecycle unavailable'}</span><ul class="hotel-simple-list">${flagRows.map(([key, label]) => `<li><span>${escapeHtml(label)}</span><strong>${status(lifecycle?.feature_flags[key] ?? flags[key])}</strong></li>`).join('')}<li><span>${isPublishedPilot(state.workspace.property) ? 'Historical global public switch' : 'Public booking'}</span><strong>${status(lifecycle?.public_booking_enabled)}</strong></li></ul><p>Rooms and External Calendar being ON does not publish public booking or configure a provider feed.</p></section></div>
+      ${published ? renderExternalCalendarControl() || '<section class="hotel-workspace-card"><p>Calendar source data unavailable. Refresh calendar status to load it.</p></section>' : ''}`;
+    if (published) {
+      bindExternalCalendarControls(panel);
+      panel.querySelector('[data-refresh-distribution-control]')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        const workspace = state.workspace;
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const control = await Repository.getExternalCalendarControl(workspace.property.id);
+          if (state.workspace !== workspace) return;
+          state.calendar.external_calendar = control;
+          state.calendar.external_calendar_error = null;
+        } catch (error) {
+          if (state.workspace !== workspace) return;
+          state.calendar.external_calendar = null;
+          state.calendar.external_calendar_error = error;
+        } finally {
+          if (state.workspace === workspace && state.activeTab === 'distribution') renderActivePanel();
+        }
+      });
       const capabilities = panel.querySelector('[data-distribution-capabilities]');
       if (capabilities) {
         const details = document.createElement('details');
