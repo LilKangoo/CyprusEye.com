@@ -2091,22 +2091,40 @@
     if (state.workspace) closeWorkspace();
   }
 
+  let directoryLoadGeneration = 0;
   async function loadPropertyList() {
     init();
     if (state.loading) return;
+    const generation = ++directoryLoadGeneration;
     state.loading = true;
     const list = byId('hotelPropertyList');
     if (list) list.innerHTML = '<div class="hotel-property-empty"><span class="hotel-workspace-spinner" aria-hidden="true"></span> Loading properties…</div>';
     try {
       const properties = await Repository.listProperties();
-      state.properties = await Promise.all(properties.map(async property => {
-        if (!isPublishedPilot(property)) return property;
-        let runtime = null;
-        try { runtime = await Repository.getPublishedBookingRuntime(property.id); } catch (_) { /* Unknown, never infer LIVE. */ }
-        return { ...property, booking_runtime: runtime };
-      }));
+      // Directory metadata is independently authorized. Do not block its
+      // display on the much more expensive public booking-context proof.
+      const snapshot = properties.map(property => isPublishedPilot(property)
+        ? { ...property, booking_runtime: null } : property);
+      state.properties = snapshot;
       renderPropertyList();
       updateDirectoryStats();
+      // Until the separate exact-property read succeeds, readiness remains
+      // UNVERIFIED (or BLOCKED). Publication alone never implies LIVE.
+      if (snapshot.some(isPublishedPilot)) {
+        void Promise.all(snapshot.map(async property => {
+          if (!isPublishedPilot(property)) return property;
+          try {
+            const runtime = await Repository.getPublishedBookingRuntime(property.id);
+            return { ...property, booking_runtime: runtime };
+          } catch (_) { return property; }
+        })).then(enriched => {
+          // A newer refresh supersedes this snapshot, even if an old RPC
+          // finishes later. Never overwrite the newer directory.
+          if (generation !== directoryLoadGeneration || state.properties !== snapshot) return;
+          state.properties = enriched;
+          renderPropertyList();
+        }).catch(() => { /* Keep the already rendered, unverified directory. */ });
+      }
       await openReviewFromLocation();
     } catch (error) {
       const message = error?.isFoundationMissing
@@ -4525,8 +4543,8 @@
     openPricingModal({
       title: 'Start Admin independent pricing Review',
       className: 'hotel-workspace-modal--wide hotel-reviewed-pricing-editor-modal',
-      body: `<form id="sevenArchesReviewedPricingAdminForm" class="hotel-workspace-form"><p class="hotel-workspace-safety-note">Select only tiers that should change. Upper and Ground remain independently selectable. Customer totals, commission and Partner net are calculated by the server.</p><label class="admin-form-field"><span>Reason</span><textarea name="reason" minlength="3" maxlength="500" rows="3" required></textarea></label>${[["upper","Upper Floor Apartment"],["ground","Ground Floor Apartment"]].map(([roomKey,label]) => `<section class="hotel-workspace-card" data-reviewed-pricing-room="${roomKey}"><div class="hotel-workspace-card-heading"><h4>${escapeHtml(label)}</h4><div class="hotel-workspace-panel-actions"><button type="button" class="btn-secondary" data-reviewed-room-select="${roomKey}">Select room</button><button type="button" class="btn-secondary" data-reviewed-room-clear="${roomKey}">Clear room</button></div></div><div class="hotel-review-table-wrap"><table class="hotel-review-table hotel-reviewed-pricing-tier-editor" aria-label="${escapeAttr(label)}"><thead><tr><th>Change</th><th>Guests</th><th>Minimum nights</th><th>Current</th><th>New nightly price</th></tr></thead><tbody>${rows.filter(row => row.room_key === roomKey).map((row) => `<tr data-reviewed-pricing-tier="${escapeAttr(row.schedule_tier_id)}" data-room-key="${escapeAttr(row.room_key)}" data-room-type-id="${escapeAttr(row.room_type_id)}" data-room-rate-id="${escapeAttr(row.room_rate_id)}" data-schedule-id="${escapeAttr(row.pricing_schedule_id)}" data-guest-count="${escapeAttr(row.guest_count)}" data-minimum-nights="${escapeAttr(row.minimum_nights)}" data-currency="${escapeAttr(row.currency)}" data-before-price="${escapeAttr(row.before_price)}"><td><input type="checkbox" data-reviewed-pricing-select aria-label="Change ${escapeAttr(row.label)}, ${escapeAttr(row.guest_count)} guests, ${escapeAttr(row.minimum_nights)} nights" /></td><td>${escapeHtml(row.guest_count)}</td><td>${escapeHtml(row.minimum_nights)}+</td><td>${escapeHtml(formatMoney(row.before_price, row.currency))}</td><td><input type="number" min="10" max="9999999999.99" step="0.01" value="${escapeAttr(row.before_price)}" data-reviewed-pricing-price disabled /></td></tr>`).join('')}</tbody></table></div></section>`).join('')}</form>`,
-      footer: '<button class="btn-secondary" type="button" data-hotel-modal-close>Cancel</button><button class="btn-primary" type="submit" form="sevenArchesReviewedPricingAdminForm">Build server Review</button>',
+      body: `<form id="sevenArchesReviewedPricingAdminForm" class="hotel-workspace-form"><p class="hotel-workspace-safety-note">1. Select the prices you want to edit. 2. Enter a different amount in New nightly price. 3. Enter a reason and build the Review. Only selected, changed prices are sent. Review and Save remain separate.</p><label class="admin-form-field"><span>Reason</span><textarea name="reason" minlength="3" maxlength="500" rows="3" required></textarea></label>${[["upper","Upper Floor Apartment"],["ground","Ground Floor Apartment"]].map(([roomKey,label]) => `<section class="hotel-workspace-card" data-reviewed-pricing-room="${roomKey}"><div class="hotel-workspace-card-heading"><h4>${escapeHtml(label)}</h4><div class="hotel-workspace-panel-actions"><button type="button" class="btn-secondary" data-reviewed-room-select="${roomKey}">Select room</button><button type="button" class="btn-secondary" data-reviewed-room-clear="${roomKey}">Clear room</button></div></div><div class="hotel-review-table-wrap"><table class="hotel-review-table hotel-reviewed-pricing-tier-editor" aria-label="${escapeAttr(label)}"><thead><tr><th>Change</th><th>Guests</th><th>Minimum nights</th><th>Current</th><th>New nightly price</th></tr></thead><tbody>${rows.filter(row => row.room_key === roomKey).map((row) => `<tr data-reviewed-pricing-tier="${escapeAttr(row.schedule_tier_id)}" data-room-key="${escapeAttr(row.room_key)}" data-room-type-id="${escapeAttr(row.room_type_id)}" data-room-rate-id="${escapeAttr(row.room_rate_id)}" data-schedule-id="${escapeAttr(row.pricing_schedule_id)}" data-guest-count="${escapeAttr(row.guest_count)}" data-minimum-nights="${escapeAttr(row.minimum_nights)}" data-currency="${escapeAttr(row.currency)}" data-before-price="${escapeAttr(row.before_price)}"><td><input type="checkbox" data-reviewed-pricing-select aria-label="Change ${escapeAttr(row.label)}, ${escapeAttr(row.guest_count)} guests, ${escapeAttr(row.minimum_nights)} nights" /></td><td>${escapeHtml(row.guest_count)}</td><td>${escapeHtml(row.minimum_nights)}+</td><td>${escapeHtml(formatMoney(row.before_price, row.currency))}</td><td><input type="number" min="10" max="9999999999.99" step="0.01" value="${escapeAttr(row.before_price)}" data-reviewed-pricing-price disabled /></td></tr>`).join('')}</tbody></table></div></section>`).join('')}</form>`,
+      footer: '<button class="btn-secondary" type="button" data-hotel-modal-close>Cancel</button><button class="btn-primary" type="submit" form="sevenArchesReviewedPricingAdminForm" disabled>Build server Review</button>',
       onReady(overlay) {
         const form = overlay.querySelector('#sevenArchesReviewedPricingAdminForm');
         const tierRows = Array.from(form.querySelectorAll('[data-reviewed-pricing-tier]'));
@@ -4575,6 +4593,7 @@
             pricingUiText('{count} selected', { count: current.selected.length }),
             pricingUiText('{count} changed', { count: tierRows.filter(isChanged).length }),
           ].join(' · ');
+          submit.disabled = buildInFlight || reviewNeedsRefresh || Boolean(current.message);
           if (reviewNeedsRefresh) return current;
           feedback.textContent = pricingUiText(buildInFlight ? 'Building the Review…'
             : current.message || 'Only changed selected prices will be sent for Review.');
@@ -4662,7 +4681,7 @@
               offerReviewedPricingConflictRefresh(overlay, submit, feedback);
               return;
             }
-            submit.disabled = false;
+            showState();
             // This editor owns its feedback; no newer Repository patch is
             // required. Unknown/transport outcomes must not imply no Review
             // was stored or reveal a raw exception behind the modal.

@@ -24,3 +24,53 @@ describe('Hotels V2 published Admin integration clarity',()=>{
    expect(refresh).toContain('state.workspace !== workspace');
  });
 });
+
+describe('Hotels directory does not wait for public booking proof',()=>{
+  const deferred=()=>{let resolve!:(value:any)=>void;let reject!:(error:any)=>void;const promise=new Promise<any>((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+  const flush=()=>new Promise<void>(resolve=>setImmediate(resolve));
+  function harness(){
+    const requests:any[]=[];
+    const state:any={loading:false,properties:[]};
+    const renders:any[]=[];
+    let revision=0;
+    const context:any={
+      state, init:()=>{}, byId:()=>null,
+      Repository:{
+        listProperties:async()=>[{id:'pilot',is_published:true,title:'Pilot '+(++revision)},{id:'legacy'}],
+        getPublishedBookingRuntime:()=>{const request=deferred();requests.push(request);return request.promise;},
+      },
+      isPublishedPilot:(row:any)=>row.id==='pilot',
+      renderPropertyList:()=>renders.push(JSON.parse(JSON.stringify(state.properties))),
+      updateDirectoryStats:()=>{},openReviewFromLocation:async()=>{},toast:()=>{},escapeHtml:String,
+    };
+    vm.runInNewContext(take('  let directoryLoadGeneration = 0;', '  // Both the notification handler'),context);
+    return {context,state,requests,renders};
+  }
+  test('shows directory before runtime is available and enriches only after it succeeds',async()=>{
+    const {context,state,requests,renders}=harness();
+    await context.loadPropertyList();
+    expect(state.loading).toBe(false);
+    expect(renders).toHaveLength(1);
+    expect(state.properties).toHaveLength(2);
+    expect(state.properties[0].booking_runtime).toBeNull();
+    requests[0].resolve({hotel_id:'pilot',request_enabled:true,auto_enabled:false,paid_enabled:false});
+    await flush();
+    expect(state.properties[0].booking_runtime.request_enabled).toBe(true);
+    expect(renders).toHaveLength(2);
+  });
+  test('older runtime cannot overwrite a refreshed directory, and failure stays unverified',async()=>{
+    const {context,state,requests,renders}=harness();
+    await context.loadPropertyList();
+    await context.loadPropertyList();
+    expect(state.properties[0].title).toBe('Pilot 2');
+    requests[0].resolve({hotel_id:'pilot',request_enabled:true,auto_enabled:true,paid_enabled:true});
+    await flush();
+    expect(state.properties[0].booking_runtime).toBeNull();
+    expect(renders).toHaveLength(2);
+    requests[1].reject(new Error('unavailable'));
+    await flush();
+    expect(state.properties[0].title).toBe('Pilot 2');
+    expect(state.properties[0].booking_runtime).toBeNull();
+    expect(state.loading).toBe(false);
+  });
+});

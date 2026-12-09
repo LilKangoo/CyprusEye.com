@@ -153,6 +153,7 @@ describe('7 Arches reviewed independent pricing Admin client', () => {
     expect(ui).toContain('if (buildInFlight || reviewNeedsRefresh) return;');
     expect(ui).toContain('let reviewNeedsRefresh = false;');
     expect(ui).toContain('reviewNeedsRefresh = true;');
+    expect(ui).toContain('submit.disabled = buildInFlight || reviewNeedsRefresh || Boolean(current.message);');
     expect(ui).toContain('offerReviewedPricingConflictRefresh(overlay, submit, feedback);');
   });
 
