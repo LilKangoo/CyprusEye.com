@@ -218,7 +218,7 @@
 
   <meta name="ce-auth" content="on" />
   <script src="/js/hotel-pricing.js?v=20260403_1"></script>
-  <script src="/js/hotel-booking-ui.js?v=20260509_lang1"></script>
+  <script src="/js/hotel-booking-ui.js?v=20261209_modal_booking"></script>
   <script src="/js/hotels-v2-seven-arches-public-pricing.js?v=20260913_114489"></script>
   <script type="module" src="/js/supabaseClient.js"></script>
   <script type="module" src="/js/toast.js"></script>
@@ -573,7 +573,6 @@
     let currentHotel = null;
     let hotelAmenitiesMap = {};
     let hotelCouponState = { applied: null };
-    let sevenArchesQuoteSession = null;
     const hotelPricing = window.CE_HOTEL_PRICING || null;
 
     // Load amenities for display
@@ -889,7 +888,7 @@
 
     function priceSummary(h){
       const p = isHotelPublicDisplayOnly(h)
-        ? window.HotelsV2SevenArchesPublicPricing?.getDisplay(h)?.min_nightly_rate
+        ? null
         : hotelPricing?.getHotelMinPricePerNight
         ? hotelPricing.getHotelMinPricePerNight(h, { preferredPersons: 2 })
         : null;
@@ -905,8 +904,8 @@
       if (!isHotelPublicDisplayOnly()) return false;
       const form = document.getElementById('hotelBookingForm');
       if (form) form.hidden = true;
-      hotelBookingUi?.renderPublicDisplayOnly?.(currentHotel, form);
-      document.getElementById('modalHotelPrice').textContent = 'Online booking is not enabled.';
+      hotelBookingUi?.guardLegacyBooking?.(currentHotel, form);
+      document.getElementById('modalHotelPrice').textContent = '—';
       return true;
     }
 
@@ -1056,7 +1055,7 @@
         ? options.selectedExtraIds
         : hotelBookingUi.getSelectedExtraIds(form, 'hotel_extra_ids');
       hotelBookingUi.renderLocationSummary(document.getElementById('hotelLocationSummary'), currentHotel, { form });
-      if (hotelBookingUi.renderPublicDisplayOnly?.(currentHotel, form)) return;
+      if (hotelBookingUi.guardLegacyBooking?.(currentHotel, form)) return;
       hotelBookingUi.renderRoomTypeOptions(document.getElementById('hotelRoomTypeOptions'), currentHotel, {
         form,
         roomInputName: 'hotel_room_type_id',
@@ -1296,10 +1295,6 @@
       const adults = Number(document.getElementById('bookingAdults').value||0);
       const children = Number(document.getElementById('bookingChildren').value||0);
       let persons = adults + children;
-      if (window.HotelsV2SevenArchesPublicPricing?.isSevenArches?.(currentHotel)) {
-        void updateSevenArchesAuthoritativeQuote();
-        return;
-      }
       const maxPersons = hotelBookingUi?.getRoomCapacity
         ? hotelBookingUi.getRoomCapacity(currentHotel, {
           form: document.getElementById('hotelBookingForm'),
@@ -1360,37 +1355,6 @@
       syncHotelCouponButtons();
     }
 
-    async function updateSevenArchesAuthoritativeQuote(){
-      if (renderHotelPublicDisplayOnly()) return null;
-      const bridge = window.HotelsV2SevenArchesPublicPricing;
-      const form = document.getElementById('hotelBookingForm');
-      if (!bridge?.isSevenArches?.(currentHotel) || !form) return null;
-      const guests = Number(form.elements.adults?.value || 0) + Number(form.elements.children?.value || 0);
-      bridge.syncRoomSelectionUi(currentHotel, form, guests);
-      const note = document.getElementById('hotelPriceNote');
-      try {
-        if (!sevenArchesQuoteSession) sevenArchesQuoteSession = bridge.createQuoteSession(supabase);
-        const quote = await sevenArchesQuoteSession.refresh(currentHotel, form);
-        if (sevenArchesQuoteSession.current !== quote) return null;
-        const coupon = getHotelCouponContext(quote.customer_total);
-        document.getElementById('modalHotelPrice').textContent = formatHotelPrice(coupon.finalTotal);
-        note.style.display = 'block';
-        note.className = 'booking-message';
-        note.textContent = `${bridge.quoteSummary(quote, getHotelsPageBookingLanguage())}. ${t('hotels.price.serverAuthority', 'Server-derived Room pricing')}.`;
-        return quote;
-      } catch (error) {
-        document.getElementById('modalHotelPrice').textContent = formatHotelPrice(0);
-        note.style.display = 'block';
-        note.className = 'booking-message error';
-        note.textContent = /Room selection|required/i.test(String(error?.message || ''))
-          ? t('hotels.price.roomRequired', 'Select Upper Floor Apartment or Ground Floor Apartment for an authoritative quote.')
-          : String(error?.message || t('hotels.price.serverUnavailable', 'The authoritative quote is temporarily unavailable.'));
-        return null;
-      } finally {
-        syncHotelCouponButtons();
-      }
-    }
-
     // Prefill form with user data if logged in
     async function prefillUserData() {
       try {
@@ -1433,8 +1397,8 @@
       const list = currentCity==='all'? allHotels : allHotels.filter(h=> (h.city===currentCity));
       const h = list[idx];
       if(!h) return;
+      hotelBookingUi?.resetPublicModalBooking?.(document.getElementById('hotelBookingForm'));
       currentHotel = h;
-      sevenArchesQuoteSession = null;
       const title = window.getHotelName ? window.getHotelName(h) : (h.title?.pl || h.title?.en || h.slug);
       const image = mediaDisplayUrl(h.cover_image_url || (Array.isArray(h.photos)&&h.photos[0]) || '/assets/cyprus_logo-1000x1054.png');
       const imgEl = document.getElementById('modalHotelImage');
@@ -1467,7 +1431,7 @@
       ensureHotelCouponUi();
       clearHotelCouponState({ clearInput: true });
       renderHotelBookingUiSections({ selectedExtraIds: [] });
-      void hotelBookingUi?.loadPublicDisplayOnly?.(h, document.getElementById('hotelBookingForm'), supabase).then(() => {
+      void hotelBookingUi?.mountPublicModalBooking?.(h, document.getElementById('hotelBookingForm'), supabase).then(() => {
         if (currentHotel === h) renderHotelPublicDisplayOnly();
       });
       hotelBookingUi?.refreshLocationSummaryMap?.(document.getElementById('hotelLocationSummary'));
@@ -1513,6 +1477,7 @@
         modalEl.hidden = true;
         document.body.classList.remove('modal-open');
       }
+      hotelBookingUi?.resetPublicModalBooking?.(document.getElementById('hotelBookingForm'));
       currentHotel = null;
     }
 
@@ -1626,28 +1591,6 @@
             ratePlanInputName: 'hotel_rate_plan_id',
           }));
         }
-        const publicPricing = window.HotelsV2SevenArchesPublicPricing;
-        if (publicPricing?.isSevenArches?.(currentHotel)) {
-          const referralController = await ensureHotelReferralUi();
-          if (referralController && !(await referralController.ensureReadyForSubmit())) {
-            throw new Error(t('referral.invalid', 'This referral code is not valid.'));
-          }
-          if (!sevenArchesQuoteSession) sevenArchesQuoteSession = publicPricing.createQuoteSession(supabase);
-          const result = await sevenArchesQuoteSession.submit(currentHotel, e.target, {
-            language: getHotelsPageBookingLanguage(),
-            referral: referralController?.getPayload?.() || null,
-          });
-          msg.className='booking-message success';
-          msg.textContent=t('hotels.booking.successTotal', `Booking received. Total: ${formatHotelPrice(result.customer_total)}.`, { total: formatHotelPrice(result.customer_total) });
-          msg.style.display='block';
-          e.target.reset();
-          sevenArchesQuoteSession.clear();
-          syncHotelsBookingPhoneInput();
-          clearHotelCouponState({ clearInput: true });
-          renderHotelBookingUiSections({ selectedExtraIds: [] });
-          updateLivePrice();
-          return;
-        }
         let insertPayload = { ...payload };
         let insertError = null;
         for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -1685,11 +1628,6 @@
         .order('created_at', { ascending: false });
       if(error){ console.error(error); return; }
       allHotels = data || [];
-      const displayHotel = allHotels.find(isHotelPublicDisplayOnly);
-      if (displayHotel) {
-        try { await window.HotelsV2SevenArchesPublicPricing?.loadDisplay(displayHotel, supabase); }
-        catch (_) { /* Preserve the published listing on read failure. */ }
-      }
       await loadHotelAmenitiesForDisplay();
       renderTabs();
       renderHotels();

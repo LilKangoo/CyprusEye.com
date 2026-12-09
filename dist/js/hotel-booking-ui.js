@@ -10,38 +10,149 @@
     return String(hotel?.id || '') === '9b6d99a0-923a-4fbc-be54-c066e856e6ca';
   }
 
-  function renderPublicDisplayOnly(hotel, form) {
-    if (!form) return false;
+  // All three public entry points use this server-gated V2 mount. No legacy
+  // quote, client price, or raw hotel_bookings insert can authorize the pilot.
+  async function mountPublicPilotBooking({ hotel, target, supabase, lang, isCurrent = () => true }) {
+    const A = globalScope.HotelsV2PublicRequest114497;
+    const P = globalScope.HotelsV2PaidBookingV1;
+    if (!isPublicDisplayOnly(hotel) || !A || !P || !target || !supabase?.rpc) return 'unavailable';
+    const contextName = A.RPC.context;
+    const contextPromise = Promise.resolve().then(() => supabase.rpc(contextName, {}))
+      .catch(() => ({ data:null, error:{code:'CONTEXT_UNAVAILABLE'} }));
+    let booting = true;
+    const gateContracts = {
+      hotel_v2_public_paid_capability_v1: ['paid_enabled','hotels_v2_paid_capability_v1'],
+      hotel_v2_public_auto_capability_stage42: ['auto_enabled','hotels_stage42_auto_capability_v1'],
+    };
+    const client = { rpc(name,args) {
+      if (!booting) return supabase.rpc(name,args);
+      if (name === contextName) return contextPromise;
+      const gate = Object.hasOwn(gateContracts,name) ? gateContracts[name] : null;
+      if (!gate) return supabase.rpc(name,args);
+      return contextPromise.then(result => {
+        if (result?.error) return result;
+        let context;
+        try { context = A.validateContext(result?.data); }
+        catch (_) { return {data:null,error:{code:'CONTEXT_UNAVAILABLE'}}; }
+        if (context.booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1') return supabase.rpc(name,args);
+        if (typeof context.paid_enabled !== 'boolean' || typeof context.auto_enabled !== 'boolean')
+          return {data:null,error:{code:'INVALID_GATE_SNAPSHOT'}};
+        return {data:{contract_version:gate[1],hotel_id:context.hotel_id,enabled:context[gate[0]]},error:null};
+      });
+    }};
+    try {
+      const result = await contextPromise;
+      if (!isCurrent() || result?.error) return 'unavailable';
+      const context = A.validateContext(result?.data);
+      const options = {hotelId:hotel.id,target,client,lang};
+      const paidWidget = await P.mount(options);
+      if (!isCurrent()) return 'unavailable';
+      const requestWidget = paidWidget || await A.mount(options);
+      if (!isCurrent()) return 'unavailable';
+      const paidLookup = target.querySelector('[data-hotel-paid-lookup-v1]');
+      if (paidLookup) target.appendChild(paidLookup);
+      if (paidWidget?.querySelector('[data-paid-form]')) return 'paid';
+      if (requestWidget?.matches('[data-hotel-request-only-114497]')) return 'request';
+      return context.can_submit === false && !paidWidget ? 'disabled' : 'unavailable';
+    } catch (_) { return 'unavailable'; }
+    finally { booting = false; }
+  }
+
+  const modalTargets = new WeakMap();
+  let modalAssets;
+  function resetPublicModalBooking(form) {
+    if (!form) return;
+    modalTargets.get(form)?.target.remove();
+    modalTargets.delete(form);
+    form.parentElement?.querySelector('[data-seven-arches-public-display]')?.remove();
+  }
+  function modalCopy(lang) {
+    return ({
+      pl:{loading:'Sprawdzamy możliwość rezerwacji…',disabled:'Rezerwacja online nie jest włączona.',unavailable:'Nie udało się sprawdzić rezerwacji. Spróbuj ponownie.',retry:'Spróbuj ponownie'},
+      en:{loading:'Checking booking availability…',disabled:'Online booking is not enabled.',unavailable:'Could not verify booking. Please try again.',retry:'Try again'},
+      he:{loading:'בודקים אפשרות להזמנה…',disabled:'הזמנה מקוונת אינה מופעלת.',unavailable:'לא ניתן לבדוק הזמנה. נסו שוב.',retry:'נסו שוב'},
+    })[normalizeBookingLanguage(lang)];
+  }
+  // Protect legacy forms by exact property identity even if a cached row is stale.
+  function guardLegacyBooking(hotel, form) {
+    if (!form) return isPublicDisplayOnly(hotel);
     if (!isPublicDisplayOnly(hotel)) {
       if (form.dataset.publicDisplayOnly === 'true') {
+        resetPublicModalBooking(form);
         delete form.dataset.publicDisplayOnly;
         form.hidden = false;
-        form.querySelectorAll('[type="submit"]').forEach((button) => { button.disabled = false; });
-        form.parentElement.querySelector('[data-seven-arches-public-display]')?.remove();
+        form.querySelectorAll('[type="submit"]').forEach(button => { button.disabled = false; });
       }
       return false;
     }
     form.dataset.publicDisplayOnly = 'true';
-    const bridge = globalScope.HotelsV2SevenArchesPublicPricing;
-    if (bridge?.renderDisplayOnly) return bridge.renderDisplayOnly(hotel, form, { language: getLanguage() });
     form.hidden = true;
-    form.querySelectorAll('[type="submit"]').forEach((button) => { button.disabled = true; });
-    if (!form.parentElement.querySelector('[data-seven-arches-public-display]')) {
+    form.querySelectorAll('[type="submit"]').forEach(button => { button.disabled = true; });
+    if (!modalTargets.has(form)) {
+      resetPublicModalBooking(form);
+      const target = document.createElement('section');
+      target.dataset.hotelV2ModalBooking = '';
+      target.dataset.bookingState = 'loading';
       const notice = document.createElement('p');
-      notice.dataset.sevenArchesPublicDisplay = '';
-      notice.setAttribute('role', 'status');
-      notice.textContent = 'Accommodation details are temporarily unavailable. Online booking is not enabled.';
-      form.before(notice);
+      notice.setAttribute('role','status');
+      notice.textContent = modalCopy(getLanguage()).loading;
+      target.append(notice);
+      form.before(target);
+      modalTargets.set(form,{target,notice,pending:null});
     }
     return true;
   }
-
-  async function loadPublicDisplayOnly(hotel, form, suppliedClient) {
-    if (!renderPublicDisplayOnly(hotel, form)) return false;
-    try { await globalScope.HotelsV2SevenArchesPublicPricing?.loadDisplay(hotel, suppliedClient); }
-    catch (_) { /* Keep the read failure visible; never fall back to booking. */ }
-    if (form.dataset.publicDisplayOnly === 'true') renderPublicDisplayOnly(hotel, form);
-    return true;
+  function ensureModalAssets() {
+    if (!modalAssets) {
+      modalAssets = Promise.all([
+        import('/js/hotels-v2-public-request-114497.js?v=20261208_fast1'),
+        import('/js/hotels-v2-paid-booking-v1.js?v=20261208_stage42_final_parity'),
+        new Promise((resolve,reject) => {
+          const link=document.createElement('link');
+          link.rel='stylesheet';
+          link.href='/assets/css/hotels-v2-request.css?v=20261209_modal_booking';
+          link.onload=resolve;
+          link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
+          document.head.append(link);
+        }),
+      ]).catch(error=>{modalAssets=null;throw error;});
+    }
+    return modalAssets;
+  }
+  async function mountPublicModalBooking(hotel,form,suppliedClient) {
+    if (!guardLegacyBooking(hotel,form) || !form) return false;
+    const record=modalTargets.get(form);
+    if(record.pending) return record.pending;
+    const {target,notice}=record;
+    const lang=normalizeBookingLanguage(getLanguage()), copy=modalCopy(lang);
+    const isCurrent=()=>modalTargets.get(form)===record && target.isConnected;
+    record.pending=(async()=>{
+      let state='unavailable';
+      try {
+        await ensureModalAssets();
+        if(!isCurrent()) return true;
+        const supabase=suppliedClient || (await import('/js/supabaseClient.js')).supabase;
+        if(!isCurrent()) return true;
+        state=await mountPublicPilotBooking({hotel,target,supabase,lang,isCurrent});
+      } catch (_) { /* Keep legacy submission closed on every failure. */ }
+      if(!isCurrent()) return true;
+      target.dataset.bookingState=state;
+      notice.hidden=state==='paid'||state==='request';
+      if(!notice.hidden) notice.textContent=state==='disabled'?copy.disabled:copy.unavailable;
+      if(state==='unavailable'){
+        const retry=document.createElement('button');
+        retry.type='button';
+        retry.textContent=copy.retry;
+        retry.addEventListener('click',()=>{
+          if(!isCurrent()) return;
+          resetPublicModalBooking(form);
+          void mountPublicModalBooking(hotel,form,suppliedClient);
+        },{once:true});
+        target.append(retry);
+      }
+      return true;
+    })();
+    return record.pending;
   }
 
   function isFormElement(value) {
@@ -1200,8 +1311,13 @@
 
   globalScope.CE_HOTEL_BOOKING_UI = {
     isPublicDisplayOnly,
-    renderPublicDisplayOnly,
-    loadPublicDisplayOnly,
+    guardLegacyBooking,
+    mountPublicModalBooking,
+    mountPublicPilotBooking,
+    resetPublicModalBooking,
+    // Safe compatibility for any previously cached controller.
+    renderPublicDisplayOnly: guardLegacyBooking,
+    loadPublicDisplayOnly: mountPublicModalBooking,
     getLanguage,
     formatMoney,
     localizeText,

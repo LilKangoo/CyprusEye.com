@@ -44,3 +44,15 @@
 #bookingSection > [data-hotel-request-lookup-114497],#bookingSection > [data-hotel-paid-lookup-v1] {padding:.7rem 0!important;margin:.6rem 0 0!important;border:0!important;border-top:1px solid #e1e8f2!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;font-size:.78rem;color:#52637b;}
 #bookingSection > [data-hotel-request-lookup-114497] summary,#bookingSection > [data-hotel-paid-lookup-v1] summary {cursor:pointer;}
 .hotels-v2-request-only [data-request-feedback][data-quote-ready="true"] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0;}
+
+/* Scoped V2 booking modal; keep legacy controls hidden, not just disabled. */
+#hotelBookingForm[data-public-display-only="true"][hidden]{display:none!important;}
+[data-hotel-v2-modal-booking]{min-width:0;color:#15243b;}
+[data-hotel-v2-modal-booking] [hidden]{display:none!important;}
+[data-hotel-v2-modal-booking] > .offer-card{margin:.75rem 0;padding:0;background:transparent;border:0;box-shadow:none;}
+[data-hotel-v2-modal-booking] .offer-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;}
+[data-hotel-v2-modal-booking] .offer-form label{display:grid;gap:.3rem;min-width:0;font-size:.82rem;}
+[data-hotel-v2-modal-booking] .offer-form input:not([type=checkbox]),[data-hotel-v2-modal-booking] .offer-form select{min-width:0;width:100%;box-sizing:border-box;min-height:44px;border:1px solid #e1e8f2;border-radius:12px;padding:.65rem;background:#f7f9fc;}
+[data-hotel-v2-modal-booking] .offer-span-full,[data-hotel-v2-modal-booking] .offer-form > button,[data-hotel-v2-modal-booking] .offer-form > [role=status]{grid-column:1/-1;}
+[data-hotel-v2-modal-booking] .offer-form button{min-height:44px;white-space:normal;}
+@media(max-width:380px){[data-hotel-v2-modal-booking] .offer-form{grid-template-columns:1fr;}}
