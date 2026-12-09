@@ -1,13 +1,13 @@
-name: Isolated Lighthouse render evidence
+name: Isolated Lighthouse modern diagnostics and CSS coverage
 on:
   push:
     branches: [diagnostic/lighthouse-render-evidence-21d5c4ec]
 permissions:
   contents: read
 jobs:
-  quality:
+  modern:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -16,36 +16,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts --include=dev
-      - name: Run original Lighthouse CI gate
-        run: |
-          if [ "${{ matrix.profile }}" = "desktop" ]; then
-            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun --collect.settings.preset=desktop
-          else
-            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun
-          fi
-      - name: Verify original report contract
-        if: always()
-        run: node scripts/verify-lighthouse-reports.mjs ${{ matrix.profile }}
+      - name: Install pinned diagnostic-only Lighthouse
+        run: npm install --prefix "$RUNNER_TEMP/ce-diagnostic-tools" --no-save --ignore-scripts --no-audit --no-fund lighthouse@13.6.0
+      - name: Measure baseline and candidate with modern Lighthouse, loopback only
+        run: bash .github/runtime-typecheck/offline.sh bash scripts/diagnostic-modern-lighthouse.sh ${{ matrix.profile }} "$RUNNER_TEMP/ce-diagnostic-tools/node_modules/lighthouse/cli/index.js"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: quality-${{ matrix.profile }}
-          path: .lighthouseci/
+          name: modern-${{ matrix.profile }}
+          path: .modern-evidence/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
-  trace:
+  css-coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [mobile, desktop]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,14 +46,13 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts --include=dev
-      - name: Capture raw traces on loopback only
-        run: bash .github/runtime-typecheck/offline.sh bash scripts/diagnostic-lighthouse-render.sh ${{ matrix.profile }}
-      - name: Preserve isolated diagnostic artifacts
+      - name: Measure actual stylesheet rule use on loopback only
+        run: bash .github/runtime-typecheck/offline.sh bash scripts/diagnostic-css-coverage.sh
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: render-evidence-${{ matrix.profile }}
-          path: .render-evidence/
+          name: css-coverage
+          path: .css-evidence/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
