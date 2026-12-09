@@ -94,7 +94,10 @@ test('Partner inbox is scoped by exact assignment and process_bookings; no token
 });
 test('new public pilot UI does not reuse legacy raw hotel_bookings.insert',()=>{
   assert.match(page,/\/js\/hotels-v2-public-request-114497\.js/);
-  assert.match(page,/HotelsV2PublicRequest114497\?\.mount/);
+  const sharedUi=readFileSync('js/hotel-booking-ui.js','utf8');
+  assert.match(page,/hotelPageBookingUi\.mountPublicPilotBooking\(/);
+  assert.match(sharedUi,/const A = globalScope\.HotelsV2PublicRequest114497/);
+  assert.match(sharedUi,/paidWidget \|\| await A\.mount\(options\)/);
   assert.match(page,/const pilot = isHotelPageDisplayOnly\(\)/);
   assert.match(page,/if \(pilot\) \{\s*await pilotMount;\s*return;/);
   assert.match(page,/async function submitBooking\(e\)\{\s*e\.preventDefault\(\);\s*if \(renderHotelPageDisplayOnly\(\)\) return;/);
