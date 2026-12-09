@@ -201,6 +201,9 @@ jobs:
       - name: Run lint
         run: bash .github/runtime-typecheck/offline.sh npm run lint
 
+      - name: Verify static HTTP compression and negotiation
+        run: bash .github/runtime-typecheck/offline.sh node --test tests/integration/static-http-compression.test.mjs
+
       - name: Run unit tests
         run: bash .github/runtime-typecheck/offline.sh npm test -- --watch=false
 
@@ -241,3 +244,15 @@ jobs:
           else
             bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun;
           fi
+
+      # Preserve reports even if a quality assertion fails. Collection remains
+      # loopback-only; no external credentials or public-site requests are added.
+      - name: Upload Lighthouse diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ matrix.form-factor }}
+          path: .lighthouseci/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
