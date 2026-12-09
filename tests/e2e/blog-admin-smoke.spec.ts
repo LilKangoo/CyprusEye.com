@@ -354,9 +354,20 @@ test.describe('Blog smoke', () => {
     await expect(page.locator('#blogRelatedSection')).toBeVisible();
     await expect(page.locator('#blogRelatedGrid .blog-card')).toHaveCount(3);
 
-    await page.evaluate(() => {
-      window.dispatchEvent(new CustomEvent('languageChanged', { detail: { language: 'pl' } }));
-    });
+    // languageChanged is a notification, not the command that changes
+    // appI18n, storage and navigation. Exercise the real user-facing switch
+    // after its initial setup instead of dispatching an inconsistent event.
+    const languageGroup = page.locator('[data-language-toggle][data-language-init="true"]');
+    const english = languageGroup.locator('[data-language-pill="en"]');
+    const polish = languageGroup.locator('[data-language-pill="pl"]');
+    await expect(english).toHaveAttribute('aria-pressed', 'true');
+    await polish.click();
+    await expect(polish).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+    await expect.poll(() => page.evaluate(() => ({
+      applied: (window as any).appI18n?.language,
+      stored: window.localStorage.getItem('ce_lang'),
+    }))).toEqual({ applied: 'pl', stored: 'pl' });
 
     await expect(page.locator('#blogPostTitle')).toContainText('Przewodnik Cypr 1');
     await expect(page).toHaveURL(/lang=pl/);
