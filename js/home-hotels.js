@@ -462,6 +462,7 @@ async function loadHomeHotels(){
       .order('created_at', { ascending: false });
     if(error) throw error;
     homeHotelsData = data || [];
+    getHomeHotelBookingUiApi()?.prefetchPublicBooking?.(homeHotelsData.find(isHomeHotelDisplayOnly),supabase);
     writeHomeHotelsCache(homeHotelsData);
     dispatchHomeHotelsDataRefreshed();
     

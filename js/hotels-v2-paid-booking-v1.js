@@ -196,12 +196,12 @@
       catch(_){note.textContent=base.statusUnavailable;}finally{b.disabled=false;}});
     target.appendChild(section);
   }
-  async function mount({hotelId,target,client,lang='en'}={}){
+  async function mount({hotelId,target,client,lang='en',experience=null}={}){
     const A=root.HotelsV2PublicRequest114497;
     if(hotelId!==PILOT||!target||!client||!A)return null;
     const locale=A.language(lang),copy=UI[locale],base=A.COPY[locale],h=escapeHtml;
     // Gate OFF stops new writes, not access to earlier paid bookings.
-    try{const [paid,auto]=await Promise.all([capability(client),autoCapability(client).catch(()=>false)]);if(!paid&&!auto){mountDisabledLookup(target,client,locale,base,copy);return null;}}catch(_){return null;}
+    try{const [paid,auto]=await Promise.all([capability(client),autoCapability(client).catch(()=>false)]);if(!paid&&!auto){if(!experience)mountDisabledLookup(target,client,locale,base,copy);return null;}}catch(_){return null;}
     const section=document.createElement('section');section.className='offer-card offer-section';section.setAttribute('data-hotel-paid-booking-v1','');section.dir=locale==='he'?'rtl':'ltr';
     section.innerHTML='<h2>'+h(copy.title)+'</h2><p>'+h(copy.intro)+'</p><p data-paid-load role="status">'+h(copy.processing)+'</p>';target.appendChild(section);
     let context;
@@ -220,24 +220,24 @@
     const money=v=>new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(v);
     section.innerHTML=`<h2>${h(copy.title)}</h2><p>${h(copy.intro)}</p>
       <form data-paid-form><div class="offer-form">
-        <label>${h(base.name)}<input name="name" required maxlength="160" autocomplete="name"></label>
-        <label>${h(base.email)}<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
         <label>${h(base.arrival)}<input name="arrival_date" type="date" required></label>
         <label>${h(base.departure)}<input name="departure_date" type="date" required></label>
         <label>${h(base.adults)}<input name="adults" type="number" min="1" max="8" value="2" required></label>
         <label>${h(base.children)}<input name="children" type="number" min="0" max="7" value="0" required></label>
         ${context.children_policy==='minimum_age'?'<p>'+h(base.childMinimum.replace('{age}',String(context.minimum_child_age)))+'</p>':''}
-        <div data-paid-ages></div><label data-paid-room>${h(base.room)}<select name="room_type_id">${context.rooms.map(r=>`<option value="${h(r.id)}">${h(r.name_i18n?.[locale]||r.name_i18n?.en||r.code)}</option>`).join('')}</select></label>
-        <div>${context.extras.filter(x=>x.is_mandatory!==true).map(x=>`<label><input type="checkbox" data-request-extra value="${h(x.id)}"> ${h(x.name_i18n?.[locale]||x.name_i18n?.en||x.code||x.id)}</label>`).join('')}</div>
+        <div class="offer-span-full ce-request-age-grid" data-paid-ages></div><label class="offer-span-full" data-paid-room>${h(base.room)}<select name="room_type_id">${context.rooms.map(r=>`<option value="${h(r.id)}">${h(r.name_i18n?.[locale]||r.name_i18n?.en||r.code)}</option>`).join('')}</select></label>
+        <div class="offer-span-full" data-paid-extras>${context.extras.filter(x=>x.is_mandatory!==true).map(x=>`<label><input type="checkbox" data-request-extra value="${h(x.id)}"> ${h(x.name_i18n?.[locale]||x.name_i18n?.en||x.code||x.id)}</label>`).join('')}</div>
+        <label>${h(base.name)}<input name="name" required maxlength="160" autocomplete="name"></label>
+        <label>${h(base.email)}<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
         ${codesEnabled?`<details class="offer-span-full ce-request-codes" data-paid-codes><summary>${h(codesCopy.heading)}</summary><p>${h(codesCopy.notice)}</p><div class="ce-request-code-grid"><label>${h(codesCopy.coupon)}<input name="coupon_code" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="characters"></label><label>${h(codesCopy.referral)}<input name="referral_code" maxlength="64" autocomplete="off" spellcheck="false"></label></div></details>`:''}
-        <div role="status" aria-live="polite" data-paid-feedback></div>
-        <button type="button" class="btn-primary" data-paid-preview>${h(base.preview)}</button>
-        <button type="submit" class="btn-primary" data-paid-submit disabled>${h(copy.request)}</button>
+        <div class="offer-span-full ce-v2-quote"><div class="ce-v2-price" ${experience?'':'hidden'}><span>${h(copy.total)}</span><strong data-paid-total>—</strong></div><div role="status" aria-live="polite" data-paid-feedback></div></div>
+        ${experience?'':`<button type="button" class="btn-primary" data-paid-preview>${h(base.preview)}</button>`}
+        <button type="submit" class="btn-primary ce-v2-primary offer-span-full" data-paid-submit disabled>${h(copy.request)}</button>
       </div></form>
       <div data-paid-receipt hidden><p>${h(copy.hint)}</p><button type="button" class="btn-primary" data-paid-download>${h(copy.receipt)}</button>
       <button type="button" class="btn-primary" data-paid-status>${h(base.checkStatus)}</button>
       <a class="btn-primary" data-paid-checkout hidden target="_blank" rel="noopener noreferrer">${h(copy.link)}</a><p role="status" data-paid-receipt-feedback></p></div>
-      <details><summary>${h(copy.lookup)}</summary><form data-paid-lookup autocomplete="off"><div class="offer-form"><label>${h(base.reference)}<input name="reference" required maxlength="36" autocomplete="off"></label><label>${h(base.privateCode)}<input name="code" type="password" required maxlength="64" autocomplete="off"></label><button class="btn-primary" type="submit">${h(base.checkStatus)}</button><p role="status" data-paid-lookup-feedback></p><a class="btn-primary" data-paid-lookup-checkout target="_blank" rel="noopener noreferrer" hidden>${h(copy.link)}</a></div></form></details>`;
+      ${experience?'':`      <details><summary>${h(copy.lookup)}</summary><form data-paid-lookup autocomplete="off"><div class="offer-form"><label>${h(base.reference)}<input name="reference" required maxlength="36" autocomplete="off"></label><label>${h(base.privateCode)}<input name="code" type="password" required maxlength="64" autocomplete="off"></label><button class="btn-primary" type="submit">${h(base.checkStatus)}</button><p role="status" data-paid-lookup-feedback></p><a class="btn-primary" data-paid-lookup-checkout target="_blank" rel="noopener noreferrer" hidden>${h(copy.link)}</a></div></form></details>`}`;
     const form=section.querySelector('[data-paid-form]'),feedback=section.querySelector('[data-paid-feedback]'),preview=section.querySelector('[data-paid-preview]'),submit=section.querySelector('[data-paid-submit]');
     const ages=section.querySelector('[data-paid-ages]'),room=section.querySelector('[data-paid-room]'),area=section.querySelector('[data-paid-receipt]'),checkout=section.querySelector('[data-paid-checkout]'),statusButton=section.querySelector('[data-paid-status]');
     let revision=0,submitting=false,checking=false,timer=null,polls=0,previewTimer=null,activePreview=null;
@@ -257,7 +257,8 @@
       if(referral){customer.referral_code=referral;customer.referral_source=referralSource;}
       return customer;
     }
-    function invalidate(){revision++;session.invalidate();submit.disabled=true;feedback.textContent='';if(previewTimer!==null){root.clearTimeout(previewTimer);previewTimer=null;}}
+    const totalDisplay=section.querySelector('[data-paid-total]');
+    function invalidate(){revision++;session.invalidate();submit.disabled=true;feedback.textContent='';totalDisplay.textContent='—';if(previewTimer!==null){root.clearTimeout(previewTimer);previewTimer=null;}}
     function guestFields(){
       const count=Math.min(7,Math.max(0,Number(form.elements.children.value)||0));const prior=Array.from(ages.querySelectorAll('input'),node=>node.value);ages.replaceChildren();
       for(let i=0;i<count;i++){const label=document.createElement('label'),input=document.createElement('input');label.textContent=base.age+' '+(i+1);input.type='number';input.min=context.children_policy==='minimum_age'?String(context.minimum_child_age):'0';input.max='17';input.required=true;input.value=prior[i]||'';input.setAttribute('data-request-child-age','');label.appendChild(input);ages.appendChild(label);}
@@ -306,12 +307,13 @@
       if(['adults','children'].includes(e.target.name))guestFields();
       queuePreview();
     });
-    preview.addEventListener('click',()=>queuePreview(true));
+    preview?.addEventListener('click',()=>queuePreview(true));
     async function runPreview(request,gen){
       if(submitting||session.isFinalized()||gen!==revision||!section.isConnected)return;
       activePreview=gen;
       try{const r=await session.preview(request);if(gen!==revision||submitting||session.isFinalized())return;
         const feeLabel={en:'Booking fee after acceptance',pl:'Opłata rezerwacyjna po akceptacji',he:'דמי הזמנה לאחר אישור'}[locale];
+        totalDisplay.textContent=money(r.quote.gross);
         feedback.textContent=copy.total+': '+money(r.quote.gross)+(r.quote.mode==='A'?' · '+base.notice+' · '+feeLabel+': '+money(r.quote.gross-r.quote.due_to_partner)+' · '+copy.later+': '+money(r.quote.due_to_partner):' · '+copy.now+': '+money(r.quote.due_now)+' · '+copy.later+': '+money(r.quote.due_to_partner));
         if(r.quote.coupon_code)feedback.textContent+=' · '+codesCopy.discount+': −'+money(r.quote.discount_amount);
         if(!r.canSubmit){feedback.textContent+=' · '+copy.unavailable;return;}
@@ -322,10 +324,12 @@
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(submitting||session.isFinalized()||submit.disabled)return;
       let request;try{request=A.prepareRequest(form,context);}catch(_){invalidate();feedback.textContent=copy.changed;return;}
-      submitting=true;submit.disabled=true;preview.disabled=true;const inputs=[...form.querySelectorAll('input,select')];inputs.forEach(n=>n.disabled=true);feedback.textContent=copy.processing;
+      submitting=true;submit.disabled=true;if(preview)preview.disabled=true;const inputs=[...form.querySelectorAll('input,select')];inputs.forEach(n=>n.disabled=true);feedback.textContent=copy.processing;
       try{const out=await session.submit(request,customerFromForm());if(out.uncertain){feedback.textContent=copy.uncertain;showLink(checkout,null);}else{displayResult(out.result);schedule(out.result);}}
       catch(error){feedback.textContent=errorText(error);}
-      finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);preview.disabled=done;}
+      finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);if(preview)preview.disabled=done;
+        if(!done&&experience){const reason=feedback.textContent;queuePreview();if(reason)feedback.textContent=reason;}
+      }
     });
     statusButton.addEventListener('click',()=>void refreshStatus());
     section.querySelector('[data-paid-download]').addEventListener('click',()=>{
@@ -333,8 +337,9 @@
       try{const r=session.privateReceipt();url=root.URL.createObjectURL(new Blob(['CyprusEye — 7 Kamares\n'+copy.hint+'\n'+base.reference+': '+r.reference+'\n'+base.privateCode+': '+r.code+'\n'],{type:'text/plain;charset=utf-8'}));a=document.createElement('a');a.href=url;a.download='CyprusEye-'+r.reference+'.txt';a.hidden=true;section.appendChild(a);a.click();}
       catch(_){note.textContent=base.receiptError;}finally{a?.remove();if(url)root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);}
     });
-    const prior=section.querySelector('[data-paid-lookup]'),priorFeedback=section.querySelector('[data-paid-lookup-feedback]'),priorLink=section.querySelector('[data-paid-lookup-checkout]'),priorButton=prior.querySelector('button');
-    prior.addEventListener('submit',async e=>{e.preventDefault();if(priorButton.disabled)return;priorButton.disabled=true;const id=prior.elements.reference.value.trim(),token=prior.elements.code.value.trim();prior.elements.code.value='';showLink(priorLink,null);priorFeedback.textContent='';try{const r=await lookup(client,id,token);priorFeedback.textContent=describe(r);showLink(priorLink,r);}catch(_){priorFeedback.textContent=base.statusUnavailable;}finally{priorButton.disabled=false;}});
+    const prior=section.querySelector('[data-paid-lookup]'),priorFeedback=section.querySelector('[data-paid-lookup-feedback]'),priorLink=section.querySelector('[data-paid-lookup-checkout]'),priorButton=prior?.querySelector('button');
+    prior?.addEventListener('submit',async e=>{e.preventDefault();if(priorButton.disabled)return;priorButton.disabled=true;const id=prior.elements.reference.value.trim(),token=prior.elements.code.value.trim();prior.elements.code.value='';showLink(priorLink,null);priorFeedback.textContent='';try{const r=await lookup(client,id,token);priorFeedback.textContent=describe(r);showLink(priorLink,r);}catch(_){priorFeedback.textContent=base.statusUnavailable;}finally{priorButton.disabled=false;}});
+    experience?.hydrate(form,context,locale);
     guestFields();queuePreview();return section;
   }
   return Object.freeze({PILOT,RPC,canonical,validateQuote,validateStatus,checkoutLink,capability,createSession,lookup,mount});

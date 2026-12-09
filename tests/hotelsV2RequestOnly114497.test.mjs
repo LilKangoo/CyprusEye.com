@@ -299,7 +299,8 @@ test('private receipt is local-only; recovery validates property, mode and order
  assert.match(lookup,/codeField\.value=''/);
  assert.doesNotMatch(lookup,/RPC\.begin|RPC\.quote/);
  assert.doesNotMatch(clientSrc,/localStorage|sessionStorage|document\.cookie/);
- assert.match(clientSrc,/if \(!context.can_submit\) return mountPriorRequestLookup/);
+ assert.match(clientSrc,/if \(!context.can_submit\) return mountPriorRequestLookup\(target,client,locale,copy,experience\)/);
+  assert.match(clientSrc,/if\(experience\)return null;/);
 });
 test('native release runner is syntactically valid and requires an explicit isolated authentic baseline',()=>{
  const file='scripts/rehearse-hotels-v2-114497-native-release.sh';
