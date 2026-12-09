@@ -94,7 +94,10 @@ test('Partner inbox is scoped by exact assignment and process_bookings; no token
 });
 test('new public pilot UI does not reuse legacy raw hotel_bookings.insert',()=>{
   assert.match(page,/\/js\/hotels-v2-public-request-114497\.js/);
-  assert.match(page,/HotelsV2PublicRequest114497\?\.mount/);
+  const sharedUi=readFileSync('js/hotel-booking-ui.js','utf8');
+  assert.match(page,/hotelPageBookingUi\.mountPublicPilotBooking\(/);
+  assert.match(sharedUi,/const A = globalScope\.HotelsV2PublicRequest114497/);
+  assert.match(sharedUi,/paidWidget \|\| await A\.mount\(options\)/);
   assert.match(page,/const pilot = isHotelPageDisplayOnly\(\)/);
   assert.match(page,/if \(pilot\) \{\s*await pilotMount;\s*return;/);
   assert.match(page,/async function submitBooking\(e\)\{\s*e\.preventDefault\(\);\s*if \(renderHotelPageDisplayOnly\(\)\) return;/);
@@ -193,7 +196,8 @@ test('request UI pins authoritative quotes and never silently replays an ambiguo
 });
 test('display-only view stays protected while server-gated A-only form can appear',()=>{
   assert.match(page,/form\.hidden = true/);
-  assert.match(page,/data-hotel-request-only-114497/);
+  const sharedUi=readFileSync('js/hotel-booking-ui.js','utf8');
+  assert.match(sharedUi,/data-hotel-request-only-114497/);
   assert.match(page,/data-booking-state="loading"/);
   assert.match(page,/form\.querySelectorAll\('\[type="submit"\]'\)\.forEach\(button => \{ button\.disabled = true; \}\)/);
   assert.match(page,/form\.parentElement\.querySelector\('\[data-seven-arches-public-display\]'\)\?\.remove\(\)/);
@@ -201,10 +205,10 @@ test('display-only view stays protected while server-gated A-only form can appea
   assert.match(page,/Termin potwierdza partner\. Teraz nie płacisz\./);
   assert.match(page,/השותף מאשר תאריכים\. אין תשלום כעת\./);
   assert.doesNotMatch(page,/await hotelPageBookingUi\?\.loadPublicDisplayOnly/);
-  assert.match(page,/if \(name === contextName\) return contextPromise/);
-  assert.match(page,/if \(!booting\) return supabase\.rpc\(name,args\)/);
-  assert.match(page,/booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1'/);
-  assert.match(page,/finally \{ booting = false; \}/);
+  assert.match(sharedUi,/if \(name === contextName\) return contextPromise/);
+  assert.match(sharedUi,/if \(!booting\) return supabase\.rpc\(name,args\)/);
+  assert.match(sharedUi,/booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1'/);
+  assert.match(sharedUi,/finally \{ booting = false; \}/);
 });
 
 test('live 7 Kamares child policy is server-derived, never invented',()=>{

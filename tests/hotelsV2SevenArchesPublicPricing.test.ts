@@ -252,12 +252,16 @@ describe('7 Arches public Room-aware pricing bridge', () => {
       expect(scripts.map((url) => url.origin)).toEqual(['https://fixture.example.invalid']);
       expect(scripts.map((url) => url.pathname + url.search)).toEqual([bridgeScript]);
     }
-    expect(detail).toContain('updateSevenArchesAuthoritativeQuote');
-    expect(detail).toContain('sevenArchesQuoteSession.submit(hotel, f');
-    expect(listing).toContain('updateSevenArchesAuthoritativeQuote');
-    expect(listing).toContain('sevenArchesQuoteSession.submit(currentHotel, e.target');
-    expect(homeController).toContain('updateHomeSevenArchesAuthoritativeQuote');
-    expect(homeController).toContain('homeSevenArchesQuoteSession.submit(homeCurrentHotel, form');
+    for (const controller of [detail, listing, homeController]) {
+      expect(controller).not.toContain('createQuoteSession(');
+      expect(controller).not.toContain('.loadDisplay(');
+    }
+    expect(detail).toContain('hotelPageBookingUi.mountPublicPilotBooking(');
+    expect(listing).toContain('hotelBookingUi?.mountPublicModalBooking?.(');
+    expect(homeController).toContain('homeHotelBookingUi?.mountPublicModalBooking?.(');
+    expect(bookingUi).toContain('async function mountPublicPilotBooking(');
+    expect(bookingUi).toContain('const paidWidget = await P.mount(options)');
+    expect(bookingUi).toContain('paidWidget || await A.mount(options)');
     expect(bookingUi).toContain('HotelsV2SevenArchesPublicPricing?.getGuestCapacity?.(hotel)');
     expect(bookingUi).toContain('exactRoomRequired');
   });

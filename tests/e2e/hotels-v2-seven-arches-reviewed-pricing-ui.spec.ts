@@ -1329,7 +1329,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     expect(partnerStore.genericCalls).toBe(0);await admin.close();
   });
 
-  test('public Hotel form selects an exact Room, switches to bundle capacity, and coalesces booking submit', async ({ page }) => {
+  for (const surface of ['detail','listing','home'] as const) test('public Hotel form selects an exact Room, switches to bundle capacity, and coalesces booking submit: '+surface, async ({ page }) => {
     const hotel = {
       id: HOTEL, slug: 'seven-arches-hotel', title: { en: '7 Arches Hotel' },
       description: { en: 'Two exact independent apartments' }, city: 'Paphos',
@@ -1396,18 +1396,29 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       };
     }, { hotel, upperRoom: UPPER_ROOM, groundRoom: GROUND_ROOM, booking: BOOKING, hash: HASH });
     await enableSupabaseStub(page);
-    await page.goto('/hotel.html?slug=seven-arches-hotel&lang=en');
+    await page.goto(surface==='detail'?'/hotel.html?slug=seven-arches-hotel&lang=en':surface==='listing'?'/hotels.html?lang=en':'/index.html?lang=en');
     await waitForSupabaseStub(page);
-    await expect(page.locator('#viewHotel')).toBeVisible({ timeout: 15_000 });
-
-    const request = page.locator('[data-request-form]');
-    await expect(request).toBeVisible();
-    await expect(page.locator('#bookingSection')).toHaveAttribute('data-booking-state','request');
+    if(surface==='detail'){
+      await expect(page.locator('#viewHotel')).toBeVisible({timeout:15000});
+    }else{
+      const grid=page.locator(surface==='home'?'#hotelsHomeGrid':'#cityGrid');
+      await grid.scrollIntoViewIfNeeded();
+      const card=grid.locator(surface==='home'?'.hotel-home-card':'.city-card').filter({hasText:'7 Arches Hotel'});
+      await expect(card).toBeVisible({timeout:15000});
+      await card.click();
+      await expect(page.locator('#hotelModal')).toBeVisible();
+    }
+    const request=page.locator('[data-request-form]');
+    await expect(request).toBeVisible({timeout:15000});
+    const target=page.locator(surface==='detail'?'#bookingSection':'[data-hotel-v2-modal-booking]');
+    await expect(target).toHaveAttribute('data-booking-state','request');
     await expect(page.locator('[data-seven-arches-public-display]')).toHaveCount(0);
-    await expect(page.locator('#hotelBookingLoad')).toBeHidden();
-    await expect(page.locator('#bookingSection > .offer-booking-head')).toBeHidden();
+    if(surface==='detail'){
+      await expect(page.locator('#hotelBookingLoad')).toBeHidden();
+      await expect(page.locator('#bookingSection > .offer-booking-head')).toBeHidden();
+    }
     await expect(request.locator('[data-request-preview]')).toHaveCount(0);
-    await expect(page.locator('#bookForm')).toBeHidden();
+    await expect(page.locator(surface==='detail'?'#bookForm':'#hotelBookingForm')).toBeHidden();
     await request.locator('[name="arrival_date"]').fill('2027-04-10');
     await request.locator('[name="departure_date"]').fill('2027-04-13');
     const room = request.locator('[name="room_type_id"]');
@@ -1458,7 +1469,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     const bookingCalls = evidence.calls.filter((call: any) => call.name === 'hotel_v2_public_begin_request_114497');
     expect(bookingCalls).toHaveLength(1);
     expect(bookingCalls[0].params.p_quote_id).toBe(BOOKING);
-    expect(evidence.calls.some((call: any) => call.name === 'hotel_v2_public_create_seven_arches_booking')).toBe(false);
+    expect(evidence.calls.some((call: any) => ['hotel_v2_public_create_seven_arches_booking','hotel_v2_public_get_seven_arches_display_114489','hotel_v2_public_quote_seven_arches'].includes(call.name))).toBe(false);
     expect(evidence.bookings).toHaveLength(0);
   });
 });

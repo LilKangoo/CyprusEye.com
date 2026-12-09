@@ -24,7 +24,7 @@
   <script type="module" src="/js/auth.js?v=8"></script>
   <script type="module" src="/js/authUi.js?v=4"></script>
   <script src="/js/hotel-pricing.js?v=20260403_1"></script>
-  <script src="/js/hotel-booking-ui.js?v=20260509_lang1"></script>
+  <script src="/js/hotel-booking-ui.js?v=20261209_modal_booking"></script>
   <link rel="stylesheet" href="/assets/css/hotels-v2-request.css?v=20261208_fast1" />
   <script src="/js/hotels-v2-public-request-114497.js?v=20261208_fast1"></script>
   <script src="/js/hotels-v2-paid-booking-v1.js?v=20261208_stage42_final_parity"></script>
@@ -404,7 +404,6 @@
     let hotelReferralController = null;
     let hotelReferralUiPromise = null;
     let hotelPhoneModulePromise = null;
-    let sevenArchesQuoteSession = null;
 
     function getHotelReferralUiModule() {
       if (!hotelReferralUiPromise) {
@@ -755,50 +754,9 @@
     }
 
     async function mountPilotBooking(supabase) {
-      const target = $('#bookingSection');
-      // Read the shared context, including the three authoritative booking gates.
-      // Share this response only during this initial mount; all quotes/writes
-      // still use the real RPC client and its existing server-side validation.
-      const contextName = 'hotel_v2_public_request_context_114497';
-      const contextPromise = Promise.resolve().then(() => supabase.rpc(contextName, {}))
-        .catch(() => ({ data:null, error:{code:'CONTEXT_UNAVAILABLE'} }));
-      let booting = true;
-      const gateContracts = {
-        hotel_v2_public_paid_capability_v1: ['paid_enabled','hotels_v2_paid_capability_v1'],
-        hotel_v2_public_auto_capability_stage42: ['auto_enabled','hotels_stage42_auto_capability_v1'],
-      };
-      const client = { rpc(name,args) {
-        if (!booting) return supabase.rpc(name,args);
-        if (name === contextName) return contextPromise;
-        const gate = Object.hasOwn(gateContracts,name) ? gateContracts[name] : null;
-        if (!gate) return supabase.rpc(name,args);
-        return contextPromise.then(result => {
-          if (result?.error) return result;
-          let context;
-          try { context = window.HotelsV2PublicRequest114497.validateContext(result?.data); }
-          catch (_) { return {data:null,error:{code:'CONTEXT_UNAVAILABLE'}}; }
-          // Older deployments can still use their two existing capability RPCs.
-          if (context.booking_gate_snapshot_version !== 'hotels_v2_gate_snapshot_v1') return supabase.rpc(name,args);
-          if (typeof context.paid_enabled !== 'boolean' || typeof context.auto_enabled !== 'boolean')
-            return {data:null,error:{code:'INVALID_GATE_SNAPSHOT'}};
-          return {data:{contract_version:gate[1],hotel_id:context.hotel_id,enabled:context[gate[0]]},error:null};
-        });
-      }};
-      const options = {hotelId:hotel.id,target,client,lang:getHotelPageLanguage()};
-      try {
-        const paidWidget = await window.HotelsV2PaidBookingV1?.mount?.(options);
-        const requestWidget = paidWidget || await window.HotelsV2PublicRequest114497?.mount?.(options);
-        if (paidWidget?.querySelector('[data-paid-form]')) pilotBookingState = 'paid';
-        else if (requestWidget?.matches('[data-hotel-request-only-114497]')) pilotBookingState = 'request';
-        else {
-          const result = await contextPromise;
-          const context = window.HotelsV2PublicRequest114497?.validateContext(result?.data);
-          pilotBookingState = !result?.error && context?.can_submit === false && !paidWidget ? 'disabled' : 'unavailable';
-        }
-      } catch (_) { pilotBookingState = 'unavailable'; }
-      finally { booting = false; }
-      const paidLookup = target.querySelector('[data-hotel-paid-lookup-v1]');
-      if (paidLookup) target.appendChild(paidLookup);
+      pilotBookingState = await hotelPageBookingUi.mountPublicPilotBooking({
+        hotel, target: $('#bookingSection'), supabase, lang: getHotelPageLanguage(),
+      });
       renderHotelPageDisplayOnly();
     }
 
@@ -1275,10 +1233,6 @@
       const adults=Number($('#adults').value||0), children=Number($('#children').value||0);
       let nights=0;
       const persons=adults+children;
-      if (window.HotelsV2SevenArchesPublicPricing?.isSevenArches?.(hotel)) {
-        void updateSevenArchesAuthoritativeQuote();
-        return;
-      }
       const maxPersons = hotelPageBookingUi?.getRoomCapacity
         ? hotelPageBookingUi.getRoomCapacity(hotel, {
           form: $('#bookForm'),
@@ -1338,34 +1292,6 @@
       syncCouponButtons();
     }
 
-    async function updateSevenArchesAuthoritativeQuote(){
-      if (renderHotelPageDisplayOnly()) return null;
-      const bridge = window.HotelsV2SevenArchesPublicPricing;
-      const form = $('#bookForm');
-      if (!bridge?.isSevenArches?.(hotel) || !form) return null;
-      const guests = Number(form.elements.adults?.value || 0) + Number(form.elements.children?.value || 0);
-      bridge.syncRoomSelectionUi(hotel, form, guests);
-      const note = $('#priceNote');
-      try {
-        const { supabase } = await import('/js/supabaseClient.js');
-        if (!sevenArchesQuoteSession) sevenArchesQuoteSession = bridge.createQuoteSession(supabase);
-        const quote = await sevenArchesQuoteSession.refresh(hotel, form);
-        if (sevenArchesQuoteSession.current !== quote) return null;
-        const coupon = getCouponContext(quote.customer_total);
-        $('#priceLive').textContent = formatMoney(coupon.finalTotal);
-        note.textContent = `${bridge.quoteSummary(quote, getHotelPageLanguage())}. ${pageText('Cena wyliczona przez serwer', 'Server-derived Room pricing')}.`;
-        return quote;
-      } catch (error) {
-        $('#priceLive').textContent = formatMoney(0);
-        note.textContent = /Room selection|required/i.test(String(error?.message || ''))
-          ? pageText('Wybierz dokładny apartament, aby otrzymać cenę.', 'Select an exact apartment to receive the authoritative quote.')
-          : String(error?.message || pageText('Cena serwerowa jest chwilowo niedostępna.', 'The server quote is temporarily unavailable.'));
-        return null;
-      } finally {
-        syncCouponButtons();
-      }
-    }
-
     async function loadHotel(){
       if(!slug){
         hotelLoadState = 'missing-slug';
@@ -1383,7 +1309,6 @@
         if(error) throw error;
         if(!data) throw new Error('Hotel not found');
       hotel = data;
-      sevenArchesQuoteSession = null;
       }catch(err){
         console.error('Failed to load hotel:', err);
         hotelLoadState = 'not-found';
@@ -1509,37 +1434,6 @@
         }
       }
       const referralPayload = referralController?.getPayload?.() || {};
-      const publicPricing = window.HotelsV2SevenArchesPublicPricing;
-      if (publicPricing?.isSevenArches?.(hotel)) {
-        const submitButton = f.querySelector('[type="submit"]');
-        if (submitButton) submitButton.disabled = true;
-        try {
-          if (!sevenArchesQuoteSession) sevenArchesQuoteSession = publicPricing.createQuoteSession(supabase);
-          const result = await sevenArchesQuoteSession.submit(hotel, f, {
-            language: getHotelBookingLanguage(),
-            referral: referralPayload,
-          });
-          $('#bookMsg').hidden = false;
-          $('#bookMsg').className = 'offer-form-message offer-span-full success';
-          $('#bookMsg').textContent = hotelT(
-            'hotels.booking.successTotal',
-            'Rezerwacja przyjęta. Suma: {{total}}. Sprawdź email i folder Spam w ciągu 24h.',
-            'Booking received. Total: {{total}}. Please check your email and Spam folder within 24 hours.',
-            { total: formatMoney(result.customer_total) },
-          );
-          f.reset();
-          sevenArchesQuoteSession.clear();
-          renderHotelPageBookingUi({ selectedExtraIds: [] });
-          void syncHotelPagePhoneInput();
-        } catch (error) {
-          $('#bookMsg').hidden = false;
-          $('#bookMsg').className = 'offer-form-message offer-span-full error';
-          $('#bookMsg').textContent = String(error?.message || error);
-        } finally {
-          if (submitButton) submitButton.disabled = false;
-        }
-        return;
-      }
       const insertPayload = {
         hotel_id: hotel.id,
         hotel_slug: hotel.slug,
