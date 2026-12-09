@@ -1,0 +1,34 @@
+name: Isolated Lighthouse render evidence
+on:
+  push:
+    branches: [diagnostic/lighthouse-render-evidence-21d5c4ec]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [mobile, desktop]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Capture raw traces on loopback only
+        run: bash .github/runtime-typecheck/offline.sh bash scripts/diagnostic-lighthouse-render.sh ${{ matrix.profile }}
+      - name: Preserve isolated diagnostic artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-evidence-${{ matrix.profile }}
+          path: .render-evidence/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
