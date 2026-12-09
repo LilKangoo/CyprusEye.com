@@ -364,6 +364,56 @@ test('ADMIN-B desktop property Review persists private content and tabs support 
   await expectNoUnexplainedBrowserErrors(page);
 });
 
+
+test('ADMIN-B property Review ignores equivalent time formats and reports rejected private-note saves inline', async ({ page }) => {
+  await installAdminBHarness(page, { width: 1366, height: 900 });
+  const form = page.locator('#hotelWorkspaceOverviewForm');
+  const review = page.locator('.hotel-workspace-modal--review');
+  const reviewButton = page.locator('button[form="hotelWorkspaceOverviewForm"]');
+  const note = form.locator('[name="internal_operational_notes"]');
+
+  await expect(form.locator('[name="check_in_from"]')).toHaveValue('14:00');
+  await expect(form.locator('[name="check_out_until"]')).toHaveValue('11:00');
+  await reviewButton.click();
+  await expect(review).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__adminB.propertyPlans.length)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__adminB.toasts.at(-1)?.message)).toBe('There are no changes to review.');
+
+  await note.fill('Private note — reviewed change');
+  await reviewButton.click();
+  await expect(review.locator('.hotel-review-table tbody tr')).toHaveCount(1);
+  await expect(review.locator('.hotel-review-table tbody th')).toHaveText('internal operational notes');
+  await expect(review).not.toContainText('check in from');
+  await expect(review).not.toContainText('check out until');
+
+  await page.evaluate(() => {
+    const repo = (window as any).HotelsV2WorkspaceRepository;
+    const original = repo.applyPropertyControlPlan;
+    repo.applyPropertyControlPlan = async () => {
+      repo.applyPropertyControlPlan = original;
+      throw new Error('Controlled property save rejection');
+    };
+  });
+  const save = review.locator('[data-hotel-review-confirm]');
+  await save.click();
+  await expect(review.locator('[data-property-save-error]')).toHaveText('Controlled property save rejection');
+  await expect(save).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).__adminB.propertyPlans.length)).toBe(0);
+  await save.click();
+  await expect(review).toHaveCount(0);
+  await expect(note).toHaveValue('Private note — reviewed change');
+  const result = await page.evaluate(async () => {
+    const root = window as any;
+    const store = root.__adminB;
+    const fresh = await root.HotelsV2WorkspaceRepository.getContentControl(store.workspace.property.id);
+    return { payload: store.propertyPlans[0].plan.payload, expected: store.propertyPlans[0].plan.expected_original,
+      note: fresh.operational_profile.internal_operational_notes, plans: store.propertyPlans.length };
+  });
+  expect(result).toEqual({ payload: { internal_operational_notes: 'Private note — reviewed change' },
+    expected: { internal_operational_notes: 'Private note' }, note: 'Private note — reviewed change', plans: 1 });
+  await expectNoUnexplainedBrowserErrors(page);
+});
+
 test('ADMIN-B mobile/RTL Room editor persists ordered gallery, duplicates inertly, disables and explicitly reactivates', async ({ page }) => {
   await installAdminBHarness(page, { width: 390, height: 844, rtl: true });
   await page.locator('[data-hotel-workspace-tab="rooms"]').click();
