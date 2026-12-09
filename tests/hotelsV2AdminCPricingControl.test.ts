@@ -296,6 +296,35 @@ describe('Hotels V2 ADMIN-C pricing client contracts', () => {
     expect(JSON.stringify(raw)).toBe(before);
   });
 
+
+  test('published evolved pricing requires exact server receipt evidence; the legacy genesis guard stays intact', () => {
+    const raw: any = postConversionPricingControl();
+    raw.legacy_safety.legacy_pricing_fingerprint = '2bc859e8b4d6315e15cb4b287a018754';
+    expect(() => Core.validatePricingControl(raw, raw.hotel_id)).toThrow(/fingerprint/);
+    raw.published_pricing_evidence = {
+      contract_version: 'hotels_v2_published_pricing_evidence_v1',
+      hotel_id: raw.hotel_id, snapshot_token: raw.snapshot_token,
+      legacy_pricing_fingerprint: raw.legacy_safety.legacy_pricing_fingerprint,
+      legacy_sha256: 'b'.repeat(64), receipt_count: 1, receipt_hash: 'c'.repeat(64), chain_verified: true,
+    };
+    const result = Core.validatePricingControl(raw, raw.hotel_id);
+    expect(result.published_pricing_evidence).toEqual(raw.published_pricing_evidence);
+    expect(result.pricing_schedules.map((s: any) => s.tiers.length)).toEqual([27, 27]);
+    for (const [field, value] of [
+      ['chain_verified', false], ['receipt_count', 0], ['receipt_hash', 'bad'],
+      ['legacy_sha256', 'bad'], ['legacy_pricing_fingerprint', 'a'.repeat(32)],
+      ['snapshot_token', 'd'.repeat(64)], ['hotel_id', HOTEL_ID],
+    ] as const) {
+      const bad = JSON.parse(JSON.stringify(raw));
+      bad.published_pricing_evidence[field] = value;
+      expect(() => Core.validatePricingControl(bad, bad.hotel_id)).toThrow();
+    }
+    const legacy: any = independentPricingControl();
+    legacy.legacy_safety.legacy_pricing_fingerprint = raw.legacy_safety.legacy_pricing_fingerprint;
+    legacy.published_pricing_evidence = { ...raw.published_pricing_evidence, snapshot_token: legacy.snapshot_token };
+    expect(() => Core.validatePricingControl(legacy, legacy.hotel_id)).toThrow();
+  });
+
   test.each([
     ['false authority', (d: any) => { d.legacy_safety.legacy_pricing_authoritative = false; }],
     ['nonboolean authority', (d: any) => { d.legacy_safety.legacy_pricing_authoritative = 'true'; }],

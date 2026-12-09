@@ -343,6 +343,9 @@
       ? 'FUTURE_STAGE_NOT_INSTALLED'
       : null;
     normalized.userMessage = reviewedShadowUserMessage(message);
+    if (code === '57014') {
+      normalized.userMessage = 'The database canceled this operation. No partial changes were kept. Refresh the workspace before preparing a new Review.';
+    }
     normalized.diagnosticReason = /^(?:hotels_v2_admin_[cd]|hotels_v2_h2b(?:1|2)|hotels_v2_h3(?:_1|_2a|_pricing_promotion)|hotels_v2_seven_arches_(?:property_proposal|pricing_activation|reviewed_pricing))_[a-z0-9_]+$/i.test(message)
       ? message
       : null;
@@ -1603,9 +1606,20 @@
   async function getPricingControl(hotelId) {
     const id = Core.normalizeUuid(hotelId);
     if (!id) throw new Error('A valid property ID is required.');
-    return Core.validatePricingControl(await runRpc(RPC.pricingControl, {
+    let snapshot = await runRpc(RPC.pricingControl, {
       p_hotel_id: id,
-    }, 'Load Admin pricing control'), id);
+    }, 'Load Admin pricing control');
+    // Never accept a changed historical hash without a new, server-verified
+    // exact published receipt projection. This is a read, not a save retry.
+    if (id === PUBLISHED_CONVERSION_HOTEL
+        && snapshot?.hotel_id === id && snapshot?.property?.id === id
+        && snapshot?.property?.architecture_version === 'rooms_v2'
+        && snapshot?.legacy_safety?.legacy_pricing_fingerprint !== Core.SEVEN_KAMARES_LEGACY_PRICING_FINGERPRINT) {
+      snapshot = await runRpc('hotel_v2_admin_get_published_pricing_control_v1', {
+        p_hotel_id: id,
+      }, 'Verify published pricing receipt and current prices');
+    }
+    return Core.validatePricingControl(snapshot, id);
   }
 
   async function getCapabilityLifecycle() {
