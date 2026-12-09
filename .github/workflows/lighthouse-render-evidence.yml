@@ -5,6 +5,40 @@ on:
 permissions:
   contents: read
 jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [mobile, desktop]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Run original Lighthouse CI gate
+        run: |
+          if [ "${{ matrix.profile }}" = "desktop" ]; then
+            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun --collect.settings.preset=desktop
+          else
+            bash .github/runtime-typecheck/offline.sh ./node_modules/.bin/lhci autorun
+          fi
+      - name: Verify original report contract
+        if: always()
+        run: node scripts/verify-lighthouse-reports.mjs ${{ matrix.profile }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-${{ matrix.profile }}
+          path: .lighthouseci/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
   trace:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
