@@ -9843,13 +9843,14 @@
 
   function renderBookingsPanel(panel) {
     const presentation = state.presentation;
+    const legacyBookingActions = state.workspace?.property?.architecture_version === 'legacy';
     if (!presentation?.capabilities.bookings_visible) {
       const exactUpcoming = Number.isInteger(state.workspace?.counts?.upcoming_bookings)
         ? `<section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('upcoming'))}</span><h4>${escapeHtml(state.workspace.counts.upcoming_bookings)}</h4></section>`
         : '';
       panel.innerHTML = `${workspacePanelHeader(workspacePresentationText('bookingsTitle'), workspacePresentationText('bookingsDescription'), publishedHistoryAction())}
         ${exactUpcoming}<section class="hotel-workspace-card hotel-placeholder-card"><p>${escapeHtml(state.presentationError?.message || workspacePresentationText('bookingUnavailable'))}</p></section>
-        <button class="btn-primary" type="button" data-open-current-hotel-bookings>${escapeHtml(workspacePresentationText('openBookings'))}</button>`;
+        ${legacyBookingActions ? `<button class="btn-primary" type="button" data-open-current-hotel-bookings>${escapeHtml(workspacePresentationText('openBookings'))}</button>` : ''}`;
       panel.querySelector('[data-open-current-hotel-bookings]')?.addEventListener('click', () => {
         closeWorkspace();
         document.querySelector('.hotels-tab-button[data-tab="bookings"]')?.click?.();
@@ -9866,7 +9867,7 @@
       </div>
       ${isPublishedPilot(state.workspace.property) ? '<p class="hotel-workspace-intro">Latest 100 bookings, including historical and cancelled stays. Summary counts cover the entire property. Room allocation shows recorded, unreleased allocations only.</p>' : ''}
       <div class="hotel-workspace-presentation-grid">${presentation.bookings.length ? presentation.bookings.map((booking) => adminBookingPresentationCard(booking, false)).join('') : `<section class="hotel-workspace-card"><p>${escapeHtml(workspacePresentationText('noBookings'))}</p></section>`}</div>
-      ${presentation.capabilities.full_booking_management ? `<button class="btn-primary" type="button" data-open-current-hotel-bookings>${escapeHtml(workspacePresentationText('openBookings'))}</button>` : ''}`;
+      ${legacyBookingActions && presentation.capabilities.full_booking_management ? `<button class="btn-primary" type="button" data-open-current-hotel-bookings>${escapeHtml(workspacePresentationText('openBookings'))}</button>` : ''}`;
     panel.querySelector('[data-open-current-hotel-bookings]')?.addEventListener('click', () => {
       closeWorkspace();
       document.querySelector('.hotels-tab-button[data-tab="bookings"]')?.click?.();
@@ -10145,13 +10146,13 @@
     panel.innerHTML = `${workspacePanelHeader(workspacePresentationText('paymentsTitle'), workspacePresentationText('paymentsDescription'), publishedHistoryAction())}
       ${isPublishedPilot(state.workspace.property) ? '<p class="hotel-workspace-intro">Recorded online amounts are historical payment evidence, not proof of current settlement. Outstanding balances and refunds are not inferred. Quoted commission and partner share are not transfers.</p>' : ''}
       ${presentation?.capabilities.payments_visible ? `<div class="hotel-workspace-presentation-grid">${paymentRows.length ? paymentRows.map((booking) => adminBookingPresentationCard(booking, true)).join('') : `<section class="hotel-workspace-card"><p>${escapeHtml(workspacePresentationText('noPayments'))}</p></section>`}</div>` : `<section class="hotel-workspace-card hotel-placeholder-card"><p>${escapeHtml(state.presentationError?.message || workspacePresentationText('paymentUnavailable'))}</p></section>`}
-      <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${isPublishedPilot(state.workspace.property) ? 'Legacy central rule · not the scoped booking charge' : escapeHtml(workspacePresentationText('legacyPaymentDue'))}</span><h4>${escapeHtml(depositRuleLabel(effective))}</h4><p>${escapeHtml(workspacePresentationText(Object.keys(exact).length ? 'exactPropertyOverrideSource' : 'defaultHotelRuleSource'))}</p><button class="btn-primary" type="button" data-open-hotel-deposit>${escapeHtml(workspacePresentationText('manageDepositSettings'))}</button></section>
+      <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card" data-legacy-payment-reference><span class="hotel-workspace-eyebrow">${isPublishedPilot(state.workspace.property) ? 'Legacy central rule · not the scoped booking charge' : escapeHtml(workspacePresentationText('legacyPaymentDue'))}</span><h4>${escapeHtml(depositRuleLabel(effective))}</h4><p>${escapeHtml(workspacePresentationText(Object.keys(exact).length ? 'exactPropertyOverrideSource' : 'defaultHotelRuleSource'))}</p>${state.workspace.property.architecture_version === 'legacy' ? `<button class="btn-primary" type="button" data-open-hotel-deposit>${escapeHtml(workspacePresentationText('manageDepositSettings'))}</button>` : '<p>Reference only — the Rooms V2 booking engine determines the charge.</p>'}</section>
       <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('shadowPaymentTerms'))}</span><h4>${h3Payment ? escapeHtml(workspacePresentationText(h3Payment.terms.length === 1 ? 'reviewedStep' : 'reviewedSteps', { count: h3Payment.terms.length })) : escapeHtml(workspacePresentationText('notConfigured'))}</h4><p>${isPublishedPilot(state.workspace.property) ? 'Stored commercial terms are shown for reference. The scoped booking engine determines actual online amounts and the payment route; see the verified runtime above.' : escapeHtml(workspacePresentationText('shadowTermsInert'))}</p><button class="btn-secondary" type="button" data-open-h3-payment-setup>${escapeHtml(workspacePresentationText('openBookingSetup'))}</button></section>
       <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('platformCommission'))}</span><h4>${escapeHtml(h3CommissionLabel(h3Commission))}</h4><p>${escapeHtml(workspacePresentationText('commissionSeparate'))}</p></section>
       ${stripePaymentsCard(stripeView)}</div>
       ${isPublishedPilot(state.workspace.property) ? `<details class="hotel-workspace-card"><summary>Booking payment routes</summary>${renderPublishedRuntimeCard()}</details>` : ''}`;
     if (isPublishedPilot(state.workspace.property)) {
-      const legacy = panel.querySelector('[data-open-hotel-deposit]')?.closest('section');
+      const legacy = panel.querySelector('[data-legacy-payment-reference]');
       const stored = panel.querySelector('[data-open-h3-payment-setup]')?.closest('section');
       if (legacy && stored) {
         const details = document.createElement('details');

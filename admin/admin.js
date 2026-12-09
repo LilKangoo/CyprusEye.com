@@ -14808,21 +14808,101 @@ async function openNewHotelModal() {
 // HOTEL BOOKINGS MODULE (mirrors Trip bookings)
 // =====================================================
 
+// Keep legacy booking mutations outside the normalized Rooms V2 workspace.
+// Architecture is read from the exact Admin property directory, not the slug,
+// cached UI state or the presence of a legacy booking row.
+async function readHotelBookingDirectory() {
+  const repository = window.HotelsV2WorkspaceRepository;
+  if (typeof repository?.listProperties !== 'function') throw new Error('Verified Hotels directory is unavailable.');
+  const rows = await repository.listProperties();
+  const validId = id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
+  if (!Array.isArray(rows) || rows.some(row => !validId(row?.id) || !['legacy', 'rooms_v2'].includes(row.architecture_version))
+      || new Set(rows.map(row => row.id)).size !== rows.length) {
+    throw new Error('Hotel architecture could not be verified.');
+  }
+  return rows;
+}
+
+function exactHotelBookingProperty(directory, booking) {
+  const property = directory.find(row => row.id === booking?.hotel_id);
+  if (!property) throw new Error('The exact Hotel for this booking could not be verified.');
+  return property;
+}
+
+async function readHotelBookingScope(client, bookingId) {
+  const { data: booking, error } = await client.from('hotel_bookings').select('id,hotel_id').eq('id', bookingId).maybeSingle();
+  if (error || !booking || booking.id !== bookingId) throw new Error('The exact booking could not be verified.');
+  return exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
+}
+
+async function openHotelV2AdminWorkspace(hotelId, tab = 'bookings') {
+  const workspace = window.HotelsV2Workspace;
+  if (typeof workspace?.openWorkspace !== 'function' || !['bookings','payments'].includes(tab)) {
+    showToast('Rooms V2 workspace is unavailable. Reconnect and refresh.', 'error');
+    return false;
+  }
+  const modal = document.getElementById('hotelBookingDetailsModal');
+  if (modal) modal.hidden = true;
+  if (adminState.currentView !== 'hotels') switchView('hotels');
+  document.querySelectorAll('.hotels-tab-button').forEach(button => button.classList.toggle('active', button.dataset.tab === 'hotels'));
+  const hotelTab = document.getElementById('hotelsTabHotels');
+  const bookingTab = document.getElementById('hotelsTabBookings');
+  if (hotelTab) hotelTab.hidden = false;
+  if (bookingTab) bookingTab.hidden = true;
+  return workspace.openWorkspace(hotelId, { tab });
+}
+
+function renderHotelV2BookingRoutes(directory) {
+  const container = document.getElementById('hotelV2BookingsDirectory');
+  if (!container) return;
+  const properties = directory.filter(row => row.architecture_version === 'rooms_v2');
+  container.innerHTML = '<header class="hotel-workspace-panel-header"><div><h3>Rooms V2 bookings & payments</h3><p>Open the exact property to manage its verified booking history, room allocations, cancellations and payment evidence.</p></div></header>'
+    + (properties.length ? '<div class="hotel-workspace-summary-grid">' + properties.map(row => {
+      const title = [row.name_i18n?.en, row.name_i18n?.pl, row.slug].find(value => typeof value === 'string' && value.trim()) || 'Hotel';
+      return '<section class="hotel-workspace-card"><h4>' + escapeHtml(title) + '</h4><p>' + (row.is_published === true ? 'Published Rooms V2' : 'Rooms V2 · not published') + '</p>'
+        + '<div class="hotel-workspace-panel-actions"><button type="button" class="btn-primary" data-hotel-v2-booking-route="' + row.id + '" data-hotel-v2-route-tab="bookings">Open bookings</button>'
+        + '<button type="button" class="btn-secondary" data-hotel-v2-booking-route="' + row.id + '" data-hotel-v2-route-tab="payments">Open payments</button></div></section>';
+    }).join('') + '</div>' : '<div class="hotel-property-empty">No Rooms V2 properties.</div>');
+  container.querySelectorAll('[data-hotel-v2-booking-route]').forEach(button => button.addEventListener('click', async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await openHotelV2AdminWorkspace(button.dataset.hotelV2BookingRoute, button.dataset.hotelV2RouteTab);
+    } catch (error) {
+      showToast(error?.message || 'Rooms V2 workspace could not be opened.', 'error');
+    } finally { button.disabled = false; }
+  }));
+}
+
 async function loadHotelBookingsData() {
+  const v2Directory = document.getElementById('hotelV2BookingsDirectory');
+  const legacyPanel = document.getElementById('hotelLegacyBookingsPanel');
+  let directoryVerified = false;
+  if (legacyPanel) legacyPanel.hidden = true;
+  if (v2Directory) v2Directory.innerHTML = '<div class="hotel-property-empty">Loading verified Hotel architecture…</div>';
   try {
     const client = ensureSupabase();
     if (!client) {
-      showToast('Database connection not available', 'error');
-      return;
+      throw new Error('Database connection not available');
     }
 
+    const directory = await readHotelBookingDirectory();
+    renderHotelV2BookingRoutes(directory);
+    directoryVerified = true;
+    const legacyIds = directory.filter(row => row.architecture_version === 'legacy').map(row => row.id);
+    if (!legacyIds.length) return;
     const { data: bookings, error } = await client
       .from('hotel_bookings')
       .select('*')
+      .in('hotel_id', legacyIds)
       .order('created_at', { ascending: false })
       .limit(100);
 
     if (error) throw error;
+    if ((bookings || []).some(booking => !legacyIds.includes(booking.hotel_id))) {
+      throw new Error('Legacy booking scope could not be verified.');
+    }
+    if (legacyPanel) legacyPanel.hidden = false;
 
     const totalBookings = bookings?.length || 0;
     const pendingBookings = bookings?.filter(b => b.status === 'pending').length || 0;
@@ -14916,6 +14996,12 @@ async function loadHotelBookingsData() {
 
   } catch (error) {
     console.error('Failed to load hotel bookings:', error);
+    if (legacyPanel) legacyPanel.hidden = !directoryVerified;
+    if (!directoryVerified && v2Directory) v2Directory.innerHTML = '<div class="hotel-property-empty hotel-property-empty--error">Verified booking directory could not be loaded. Use Refresh to try again.</div>';
+    if (directoryVerified) for (const id of ['statHotelBookingsTotal','statHotelBookingsPending','statHotelBookingsConfirmed','statHotelBookingsRevenue']) {
+      const stat = document.getElementById(id);
+      if (stat) stat.textContent = '—';
+    }
     showToast('Failed to load hotel bookings: ' + (error.message || 'Unknown error'), 'error');
     const tableBody = document.getElementById('hotelBookingsTableBody');
     if (tableBody) {
@@ -14950,6 +15036,12 @@ async function viewHotelBookingDetails(bookingId) {
     }
     if (!booking) {
       showToast('Booking not found', 'error');
+      return;
+    }
+
+    const property = exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
+    if (property.architecture_version === 'rooms_v2') {
+      await openHotelV2AdminWorkspace(property.id, 'bookings');
       return;
     }
 
@@ -15384,6 +15476,12 @@ async function updateHotelBookingStatus(bookingId, newStatus) {
       return;
     }
 
+    const property = await readHotelBookingScope(client, bookingId);
+    if (property.architecture_version !== 'legacy') {
+      showToast('Use the Rooms V2 booking workspace for reviewed booking actions.', 'info');
+      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      return;
+    }
     const updateData = { status: newStatus, updated_at: new Date().toISOString() };
     if (newStatus === 'confirmed') updateData.confirmed_at = new Date().toISOString();
     else if (newStatus === 'cancelled') updateData.cancelled_at = new Date().toISOString();
@@ -15391,7 +15489,8 @@ async function updateHotelBookingStatus(bookingId, newStatus) {
     const { error } = await client
       .from('hotel_bookings')
       .update(updateData)
-      .eq('id', bookingId);
+      .eq('id', bookingId)
+      .eq('hotel_id', property.id);
 
     if (error) throw error;
     showToast(`Status updated to: ${newStatus}`, 'success');
@@ -15410,26 +15509,33 @@ async function updateHotelBookingStatus(bookingId, newStatus) {
 }
 
 async function deleteHotelBooking(bookingId) {
-  if (!confirm('Are you sure you want to delete this booking? This action cannot be undone.')) {
-    return;
-  }
-  const typed = prompt('Type DELETE to confirm deletion:');
-  if (typed !== 'DELETE') {
-    showToast('Deletion cancelled', 'info');
-    return;
-  }
   try {
     const client = ensureSupabase();
     if (!client) {
       showToast('Database connection not available', 'error');
       return;
     }
-
+    const property = await readHotelBookingScope(client, bookingId);
+    if (property.architecture_version !== 'legacy') {
+      showToast('Rooms V2 booking history is not deleted through the legacy editor.', 'info');
+      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      return;
+    }
+    if (!confirm('Are you sure you want to delete this legacy booking? This action cannot be undone.')) return;
+    if (prompt('Type DELETE to confirm deletion:') !== 'DELETE') {
+      showToast('Deletion cancelled', 'info');
+      return;
+    }
+    const currentProperty = await readHotelBookingScope(client, bookingId);
+    if (currentProperty.id !== property.id || currentProperty.architecture_version !== 'legacy') {
+      throw new Error('The booking scope changed. Reload before continuing.');
+    }
     try {
       await client
         .from('partner_service_fulfillments')
         .delete()
         .eq('resource_type', 'hotels')
+        .eq('resource_id', property.id)
         .eq('booking_id', bookingId);
     } catch (_e) {
     }
@@ -15437,7 +15543,8 @@ async function deleteHotelBooking(bookingId) {
     const { error } = await client
       .from('hotel_bookings')
       .delete()
-      .eq('id', bookingId);
+      .eq('id', bookingId)
+      .eq('hotel_id', property.id);
     if (error) throw error;
     showToast('Booking deleted successfully', 'success');
     document.getElementById('hotelBookingDetailsModal').hidden = true;
