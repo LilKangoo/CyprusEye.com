@@ -66,8 +66,10 @@ async function setup(page: Page, options: {empty?: boolean; invalidAssignment?: 
     api.state.workspace = {property: {...property, owner_partner: {id: otherPartner, name: 'Never an assignment fallback'}}, partners: []};
     try { api.state.contentControl = await repo.getContentControl(hotel); }
     catch (error) { api.state.contentControlError = error; }
-    try { api.state.partnerPermissions = await repo.getPartnerHotelPermissions(hotel); }
-    catch (error) { api.state.partnerPermissionsError = error; }
+    if (!options.published) {
+      try { api.state.partnerPermissions = await repo.getPartnerHotelPermissions(hotel); }
+      catch (error) { api.state.partnerPermissionsError = error; }
+    }
     api.state.capabilityLifecycle = await repo.getCapabilityLifecycle();
     if (options.auditInvalid) api.state.capabilityLifecycle.audit_chain_exact = false;
     w.__114487RenderPartner(document.getElementById('test'));
@@ -135,8 +137,13 @@ test('published Rooms V2 shows saved access and separates Stripe status from aut
   await setup(page, {published: true});
   await expect(page.locator('[data-partner-permissions-locked]')).toContainText('Current Hotel permissions');
   await expect(page.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
-  // The legacy permission RPC rejects Stripe-ON; only the validated content snapshot may be shown read-only.
-  expect(await page.evaluate(() => (window as any).HotelsV2Workspace.state.partnerPermissions)).toBeNull();
+  // The published read-only snapshot is populated from the verified content
+  // contract, not the legacy permission RPC or an unverified assignment.
+  const snapshot = await page.evaluate(() => (window as any).HotelsV2Workspace.state.partnerPermissions);
+  expect(snapshot.property.id).toBe(hotel);
+  expect(snapshot.assignments[0].assignment_id).toBe(assignment);
+  expect(snapshot.assignments[0].permission.version).toBe(2);
+  expect(await page.evaluate(() => (window as any).__calls.some((c:any)=>c.name === 'hotel_v2_admin_get_partner_hotel_permissions'))).toBe(false);
   await page.getByRole('button', {name:'Refresh access'}).click();
   await expect.poll(async () => page.evaluate(() => (window as any).__calls.filter((c:any) => c.name === 'hotel_v2_admin_get_content_control_114490').length)).toBe(2);
   await expect(page.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');

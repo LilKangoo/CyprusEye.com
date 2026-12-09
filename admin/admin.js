@@ -14835,7 +14835,7 @@ async function readHotelBookingScope(client, bookingId) {
   return exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
 }
 
-async function openHotelV2AdminWorkspace(hotelId, tab = 'bookings') {
+async function openHotelV2AdminWorkspace(hotelId, tab = 'bookings', bookingId = null) {
   const workspace = window.HotelsV2Workspace;
   if (typeof workspace?.openWorkspace !== 'function' || !['bookings','payments'].includes(tab)) {
     showToast('Rooms V2 workspace is unavailable. Reconnect and refresh.', 'error');
@@ -14849,7 +14849,15 @@ async function openHotelV2AdminWorkspace(hotelId, tab = 'bookings') {
   const bookingTab = document.getElementById('hotelsTabBookings');
   if (hotelTab) hotelTab.hidden = false;
   if (bookingTab) bookingTab.hidden = true;
-  return workspace.openWorkspace(hotelId, { tab });
+  const opened = await workspace.openWorkspace(hotelId, bookingId ? { tab, bookingId } : { tab });
+  if (!bookingId || !opened) return opened;
+  const panel = document.getElementById('hotelWorkspaceActivePanel');
+  const card = Array.from(panel?.querySelectorAll('[data-booking-id]') || []).find(node => node.dataset.bookingId === bookingId);
+  if (!card) return false;
+  card.tabIndex = -1;
+  card.scrollIntoView?.({ block: 'center' });
+  card.focus?.({ preventScroll: true });
+  return true;
 }
 
 function renderHotelV2BookingRoutes(directory) {
@@ -14890,24 +14898,28 @@ async function loadHotelBookingsData() {
     renderHotelV2BookingRoutes(directory);
     directoryVerified = true;
     const legacyIds = directory.filter(row => row.architecture_version === 'legacy').map(row => row.id);
-    if (!legacyIds.length) return;
-    const { data: bookings, error } = await client
-      .from('hotel_bookings')
-      .select('*')
-      .in('hotel_id', legacyIds)
-      .order('created_at', { ascending: false })
-      .limit(100);
-
-    if (error) throw error;
-    if ((bookings || []).some(booking => !legacyIds.includes(booking.hotel_id))) {
-      throw new Error('Legacy booking scope could not be verified.');
+    const [legacyResult, unlinkedResult] = await Promise.all([
+      legacyIds.length
+        ? client.from('hotel_bookings').select('*').in('hotel_id', legacyIds).order('created_at', { ascending: false }).limit(100)
+        : Promise.resolve({ data: [], error: null }),
+      client.from('hotel_bookings').select('*').is('hotel_id', null).order('created_at', { ascending: false }).limit(100),
+    ]);
+    if (legacyResult.error) throw legacyResult.error;
+    if (unlinkedResult.error) throw unlinkedResult.error;
+    const legacyRows = legacyResult.data || [];
+    const unlinkedRows = unlinkedResult.data || [];
+    if (!Array.isArray(legacyRows) || !Array.isArray(unlinkedRows)
+        || legacyRows.some(booking => !legacyIds.includes(booking.hotel_id))
+        || unlinkedRows.some(booking => booking.hotel_id !== null)) {
+      throw new Error('Legacy or unlinked booking scope could not be verified.');
     }
+    const bookings = [...legacyRows, ...unlinkedRows].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     if (legacyPanel) legacyPanel.hidden = false;
 
-    const totalBookings = bookings?.length || 0;
-    const pendingBookings = bookings?.filter(b => b.status === 'pending').length || 0;
-    const confirmedBookings = bookings?.filter(b => b.status === 'confirmed').length || 0;
-    const totalRevenue = bookings
+    const totalBookings = legacyRows.length;
+    const pendingBookings = legacyRows.filter(b => b.status === 'pending').length;
+    const confirmedBookings = legacyRows.filter(b => b.status === 'confirmed').length;
+    const totalRevenue = legacyRows
       ?.filter(b => (b.status === 'confirmed' || b.status === 'completed') && b.total_price)
       .reduce((sum, b) => sum + parseFloat(b.total_price), 0) || 0;
 
@@ -14954,7 +14966,7 @@ async function loadHotelBookingsData() {
           <td>
             <div style="font-weight: 600;">#${booking.id.slice(0, 8).toUpperCase()}</div>
             <div style="font-size: 11px; color: var(--admin-text-muted); margin-top: 2px;">
-              ${escapeHtml(booking.hotel_slug || 'N/A')}
+              ${escapeHtml(booking.hotel_slug || 'N/A')}${booking.hotel_id === null ? '<br>Unlinked historical record · read-only' : ''}
             </div>
           </td>
           <td>
@@ -14982,7 +14994,7 @@ async function loadHotelBookingsData() {
             <button class="btn-secondary" onclick="viewHotelBookingDetails('${booking.id}')" title="View details">
               View
             </button>
-            ${adminState && adminState.isAdmin ? `
+            ${booking.hotel_id !== null && adminState && adminState.isAdmin ? `
             <button class="btn-danger" onclick="deleteHotelBooking('${booking.id}')" title="Delete booking" style="margin-left: 8px;">
               Delete
             </button>
@@ -15019,6 +15031,32 @@ async function loadHotelBookingsData() {
   }
 }
 
+
+function showReadOnlyHotelBooking(booking, reason) {
+  const modal = document.getElementById('hotelBookingDetailsModal');
+  const content = document.getElementById('hotelBookingDetailsContent');
+  if (!modal || !content) return;
+  const amount = booking.final_price ?? booking.total_price;
+  const storedAmount = amount === null || amount === undefined ? 'Unavailable' : String(amount);
+  const fields = [
+    ['Booking ID', booking.id],
+    ['Recorded property', booking.hotel_slug || 'Unlinked property'],
+    ['Status', booking.status],
+    ['Arrival', booking.arrival_date],
+    ['Departure', booking.departure_date],
+    ['Customer', booking.customer_name],
+    ['Email', booking.customer_email],
+    ['Phone', booking.customer_phone],
+    ['Stored booking amount (not payment evidence)', storedAmount],
+    ['Created', booking.created_at],
+  ];
+  content.innerHTML = '<section class="hotel-workspace-card" data-hotel-booking-read-only><h4>Read-only booking history</h4><p>'
+    + escapeHtml(reason) + '</p><dl class="hotel-workspace-key-values">'
+    + fields.map(([label, value]) => '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(String(value ?? 'Unavailable')) + '</dd></div>').join('')
+    + '</dl><p>No legacy booking or payment actions are available for this record.</p></section>';
+  modal.hidden = false;
+}
+
 async function viewHotelBookingDetails(bookingId) {
   try {
     const client = ensureSupabase();
@@ -15039,9 +15077,15 @@ async function viewHotelBookingDetails(bookingId) {
       return;
     }
 
+    if (booking.id !== bookingId) throw new Error('The exact booking could not be verified.');
+    if (booking.hotel_id === null) {
+      showReadOnlyHotelBooking(booking, 'This historical booking has no linked hotel. It cannot be edited or deleted from this history.');
+      return;
+    }
     const property = exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
     if (property.architecture_version === 'rooms_v2') {
-      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      const selectedVisible = await openHotelV2AdminWorkspace(property.id, 'bookings', booking.id);
+      if (!selectedVisible) showReadOnlyHotelBooking(booking, 'The exact selected booking is not in the currently verified workspace history. The stored record is shown without payment or booking mutation controls.');
       return;
     }
 

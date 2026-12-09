@@ -2393,7 +2393,11 @@
         }
       }
       try {
-        state.partnerPermissions = await Repository.getPartnerHotelPermissions(id);
+        // Published Rooms V2 already has a verified post-Stripe content read.
+        // Never feed that lifecycle into the legacy permission writer contract.
+        state.partnerPermissions = isPublishedPilot(state.workspace.property)
+          ? publishedPartnerPermissionSnapshot(state.contentControl, id)
+          : await Repository.getPartnerHotelPermissions(id);
       } catch (error) {
         state.partnerPermissionsError = error;
       }
@@ -2407,9 +2411,10 @@
         } catch (_error) {
           bookingAvailability = null;
         }
+        state.historyLimit = Core.normalizeUuid(options.bookingId) ? 200 : 100;
         state.presentation = await Repository.getBookingsPaymentsPresentation(id, {
           publishedRoomsV2: isPublishedPilot(state.workspace.property),
-          limit: 100,
+          limit: state.historyLimit,
           fullBookingManagement: true,
           fullPaymentManagement: true,
           upcomingBookings: Number.isInteger(state.workspace.counts?.upcoming_bookings)
@@ -9824,7 +9829,7 @@
       button.disabled = true;
       button.textContent = 'Refreshing…';
       try {
-        const next = await Repository.getBookingsPaymentsPresentation(hotelId, { publishedRoomsV2: true, limit: 100 });
+        const next = await Repository.getBookingsPaymentsPresentation(hotelId, { publishedRoomsV2: true, limit: state.historyLimit || 100 });
         if (state.workspace !== workspace) return;
         state.presentation = next;
         state.presentationError = null;
@@ -9865,7 +9870,7 @@
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(workspacePresentationText('upcoming'))}</span><h4>${adminPresentationCount(presentation.summary.upcoming_bookings)}</h4></section>
         <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">${escapeHtml(isPublishedPilot(state.workspace.property) ? 'Current / last 30 days' : workspacePresentationText('recent'))}</span><h4>${adminPresentationCount(presentation.summary.current_recent_bookings)}</h4></section>
       </div>
-      ${isPublishedPilot(state.workspace.property) ? '<p class="hotel-workspace-intro">Latest 100 bookings, including historical and cancelled stays. Summary counts cover the entire property. Room allocation shows recorded, unreleased allocations only.</p>' : ''}
+      ${isPublishedPilot(state.workspace.property) ? '<p class="hotel-workspace-intro">Latest ' + (state.historyLimit || 100) + ' bookings, including historical and cancelled stays. Summary counts cover the entire property. Room allocation shows recorded, unreleased allocations only.</p>' : ''}
       <div class="hotel-workspace-presentation-grid">${presentation.bookings.length ? presentation.bookings.map((booking) => adminBookingPresentationCard(booking, false)).join('') : `<section class="hotel-workspace-card"><p>${escapeHtml(workspacePresentationText('noBookings'))}</p></section>`}</div>
       ${legacyBookingActions && presentation.capabilities.full_booking_management ? `<button class="btn-primary" type="button" data-open-current-hotel-bookings>${escapeHtml(workspacePresentationText('openBookings'))}</button>` : ''}`;
     panel.querySelector('[data-open-current-hotel-bookings]')?.addEventListener('click', () => {
@@ -10301,6 +10306,21 @@
     };
   }
 
+  function publishedPartnerPermissionSnapshot(contentControl, hotelId) {
+    if (!contentControl || contentControl.hotel_id !== hotelId
+        || contentControl.architecture_version !== 'rooms_v2') {
+      throw new Error('Verified published Hotel permission snapshot unavailable.');
+    }
+    const snapshot = Core.validatePartnerHotelPermissions(contentControl.assignment_snapshot, hotelId,
+      { postStripeContentReadOnly: true });
+    if (snapshot.property.architecture_version !== 'rooms_v2' || snapshot.property.is_published !== true
+        || Object.keys(snapshot.feature_flags).some(key => snapshot.feature_flags[key] !== contentControl.feature_flags?.[key])) {
+      throw new Error('Published Hotel permission snapshot does not match the property or lifecycle.');
+    }
+    Core.normalizeOperationalAssignmentSnapshot(contentControl, hotelId);
+    return snapshot;
+  }
+
   async function refreshPartnerPermissions(options = {}) {
     const hotelId = state.workspace?.property?.id;
     if (!hotelId) return null;
@@ -10309,13 +10329,18 @@
       try {
         const fresh = await Repository.getContentControl(hotelId);
         if (state.workspace !== workspace) return null;
+        const snapshot = publishedPartnerPermissionSnapshot(fresh, hotelId);
         state.contentControl = fresh;
         state.contentControlError = null;
+        state.partnerPermissions = snapshot;
+        state.partnerPermissionsError = null;
         if (options.render !== false && state.activeTab === 'partner') renderWorkspace();
-        return fresh.assignment_snapshot;
+        return snapshot;
       } catch (error) {
         if (state.workspace === workspace) {
           state.contentControlError = error;
+          state.partnerPermissions = null;
+          state.partnerPermissionsError = error;
           if (options.render !== false && state.activeTab === 'partner') renderWorkspace();
         }
         throw error;
@@ -10395,6 +10420,10 @@
   }
 
   function openPartnerPermissionEditor(assignmentId) {
+    if (isPublishedPilot(state.workspace?.property)) {
+      toast('Published Hotel permissions are read-only in this legacy editor.', 'error');
+      return;
+    }
     const snapshot = state.partnerPermissions;
     const assignment = snapshot?.assignments?.find((entry) => entry.assignment_id === assignmentId);
     if (!assignment) {
@@ -10600,7 +10629,9 @@
         state.partnerPermissionsError = null;
         const refreshed = await Promise.allSettled([
           Repository.getWorkspace(state.workspace.property.id),
-          Repository.getPartnerHotelPermissions(state.workspace.property.id),
+          isPublishedPilot(state.workspace.property)
+            ? refreshPartnerPermissions({ render: false })
+            : Repository.getPartnerHotelPermissions(state.workspace.property.id),
         ]);
         if (refreshed[0].status === 'fulfilled') state.workspace = refreshed[0].value;
         else console.warn('Operational assignment saved; Property Workspace refresh will be retried when reopened.', refreshed[0].reason);
@@ -10785,6 +10816,19 @@
       state.contentControlError = error;
     }
     const assignments = assignmentControl?.assignments || [];
+    // The verified content snapshot is authoritative for published Hotels,
+    // including after other content/assignment refreshes. Do not retain stale
+    // permissions or use the legacy read error to mask a valid current read.
+    if (isPublishedPilot(property)) {
+      try {
+        if (state.contentControlError) throw state.contentControlError;
+        state.partnerPermissions = publishedPartnerPermissionSnapshot(state.contentControl, property.id);
+        state.partnerPermissionsError = null;
+      } catch (error) {
+        state.partnerPermissions = null;
+        state.partnerPermissionsError = error;
+      }
+    }
     const permissionSnapshot = state.partnerPermissions;
     const permissionsError = state.partnerPermissionsError;
     let postStripePermissionsLocked = false;
@@ -10796,8 +10840,12 @@
           && lifecycle.feature_flags.hotel_stripe_connect_enabled === true;
       }
     } catch (_) { /* Unverified lifecycle evidence must not hide a load error. */ }
-    const permissionSection = postStripePermissionsLocked
-      ? (isPublishedPilot(property) ? lockedPartnerPermissionsMarkup(state.contentControl?.assignment_snapshot, state.contentControlError) : '<section class="hotel-workspace-card" data-partner-permissions-locked><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Partner capabilities locked after Stripe platform activation.</h4><p>Existing permissions remain unchanged. This legacy permission editor is not available in the active Stripe lifecycle.</p></section>')
+    // Published permissions are read-only even when the optional lifecycle
+    // diagnostic is unavailable. Never fall through to the legacy editor.
+    const permissionSection = isPublishedPilot(property)
+      ? lockedPartnerPermissionsMarkup(permissionSnapshot, permissionsError || state.contentControlError)
+      : postStripePermissionsLocked
+      ? '<section class="hotel-workspace-card" data-partner-permissions-locked><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Partner capabilities locked after Stripe platform activation.</h4><p>Existing permissions remain unchanged. This legacy permission editor is not available in the active Stripe lifecycle.</p></section>'
       : permissionsError
       ? `<section class="hotel-workspace-card hotel-placeholder-card hotel-property-empty--error"><span class="hotel-workspace-eyebrow">Partner capabilities</span><h4>Secure permission snapshot unavailable</h4><p>${escapeHtml(permissionsError.userMessage || permissionsError.message || 'Partner permissions could not be loaded.')}</p><button class="btn-secondary" type="button" data-retry-partner-permissions>Retry secure load</button></section>`
       : permissionSnapshot

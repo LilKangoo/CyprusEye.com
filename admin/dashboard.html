@@ -57,9 +57,9 @@
   <script src="/js/hotels-v2-workspace-help.js?v=20260831_2"></script>
   <script src="/admin/hotels-v2-workspace-core.js?v=20260922_2"></script>
   <script src="/admin/hotels-v2-workspace-repository.js?v=20261209_published_runtime_admin_history"></script>
-  <script src="/admin/hotels-v2-workspace.js?v=20261209_admin_v2_booking_routes"></script>
+  <script src="/admin/hotels-v2-workspace.js?v=20261209_admin_partner_verified"></script>
   <script src="/admin/hotels-v2-dashboard-reviews.js?v=20261207_stage41_removal_decision" defer></script>
-  <script type="module" src="/admin/admin.js?v=20261209_hotels_v2_booking_routes"></script>
+  <script type="module" src="/admin/admin.js?v=20261209_hotels_exact_history"></script>
   <script src="/admin/admin-pwa.js?v=20260221_4" defer></script>
 </head>
 <body data-admin-panel="true">
@@ -648,8 +648,8 @@
         <!-- Bookings Tab Content -->
         <div id="hotelsTabBookings" class="hotels-tab-content" hidden>
           <section id="hotelV2BookingsDirectory" class="hotel-workspace-panel" aria-live="polite"></section>
-          <section id="hotelLegacyBookingsPanel" hidden aria-label="Legacy hotel bookings">
-          <header class="hotel-workspace-panel-header"><div><h3>Legacy bookings</h3><p>Only bookings for properties still using the legacy architecture.</p></div></header>
+          <section id="hotelLegacyBookingsPanel" hidden aria-label="Legacy and unlinked hotel booking history">
+          <header class="hotel-workspace-panel-header"><div><h3>Legacy bookings and unlinked history</h3><p>Legacy statistics cover the latest 100 bookings for legacy properties. Unlinked historical records are listed separately in the same table as read-only.</p></div></header>
           <!-- Hotel Bookings Stats -->
           <div class="admin-stats-grid hotels-stats-grid">
             <div class="admin-stat-card">
