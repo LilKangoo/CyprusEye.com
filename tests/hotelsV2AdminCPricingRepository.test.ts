@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { postConversionPricingControl } from './fixtures/hotels-v2-114415-client';
 
 const HOTEL_ID = '11111111-1111-4111-8111-111111111111';
 const DEFAULT_ID = '55555555-5555-4555-8555-555555555555';
@@ -49,6 +50,25 @@ function loadRepository(response: any, options: { trustPricingSnapshot?: boolean
 }
 
 describe('Hotels V2 ADMIN-C pricing repository boundary', () => {
+  test('evolved published pricing reads exact receipt evidence instead of trusting a changed legacy hash', async () => {
+    const raw: any = postConversionPricingControl();
+    raw.legacy_safety.legacy_pricing_fingerprint = '2bc859e8b4d6315e15cb4b287a018754';
+    const certified = { ...raw, published_pricing_evidence: {
+      contract_version: 'hotels_v2_published_pricing_evidence_v1',
+      hotel_id: raw.hotel_id, snapshot_token: raw.snapshot_token,
+      legacy_pricing_fingerprint: raw.legacy_safety.legacy_pricing_fingerprint,
+      legacy_sha256: 'b'.repeat(64), receipt_count: 1, receipt_hash: 'c'.repeat(64), chain_verified: true,
+    }};
+    const { Repository, calls } = loadRepository((name: string) => ({
+      data: name === 'hotel_v2_admin_get_published_pricing_control_v1' ? certified : raw, error: null,
+    }));
+    expect((await Repository.getPricingControl(raw.hotel_id)).published_pricing_evidence).toEqual(certified.published_pricing_evidence);
+    expect(calls.map(c => c.name)).toEqual(['hotel_v2_admin_get_pricing_control_114490','hotel_v2_admin_get_published_pricing_control_v1']);
+    expect(calls.every(c => c.payload.p_hotel_id === raw.hotel_id)).toBe(true);
+    const rejected = loadRepository({ data: raw, error: null });
+    await expect(rejected.Repository.getPricingControl(raw.hotel_id)).rejects.toThrow(/fingerprint/);
+  });
+
   test('never replaces explicitly malformed correlation or idempotency identities', async () => {
     const { Repository, calls } = loadRepository({ data: null, error: null });
     await expect(Repository.applyPricingControlPlan(reviewedPlan(), 'not-a-uuid', 'valid-key-123'))
