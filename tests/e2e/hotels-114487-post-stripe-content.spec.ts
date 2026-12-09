@@ -43,7 +43,7 @@ async function setup(page: Page, options: {empty?: boolean; invalidAssignment?: 
     if (options.invalidAssignment) snapshot.assignments[0].hotel_id = otherPartner;
     const mapping: any = {rooms: 'hotel_rooms_v2_enabled', external: 'hotel_external_sync_enabled', stripe: 'hotel_stripe_connect_enabled', instant: 'hotel_instant_booking_enabled', public_booking: null};
     const lifecycle = {contract_version: 'hotels_v2_capability_lifecycle_v1', version: 6, feature_flags: {...flags},
-      public_booking_enabled: false, architecture, expected_public_change: false, audit_chain_exact: true,
+      public_booking_enabled: false, architecture: 'legacy', expected_public_change: false, audit_chain_exact: true,
       capabilities: Object.keys(mapping).map(key => ({key, enabled: mapping[key] ? (flags as any)[mapping[key]] : false,
         requires_confirmation: true, blocked_reasons: ['external', 'instant', 'public_booking'].includes(key) ? ['separate_contract_required'] : []}))};
     w.__calls = [];
@@ -134,6 +134,11 @@ test('114487 separate explicit synthetic Stripe decision sends one Set and never
 test('published Rooms V2 shows saved access and separates Stripe status from authorization changes', async ({page}) => {
   await setup(page, {published: true});
   await expect(page.locator('[data-partner-permissions-locked]')).toContainText('Current Hotel permissions');
+  await expect(page.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
+  // The legacy permission RPC rejects Stripe-ON; only the validated content snapshot may be shown read-only.
+  expect(await page.evaluate(() => (window as any).HotelsV2Workspace.state.partnerPermissions)).toBeNull();
+  await page.getByRole('button', {name:'Refresh access'}).click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__calls.filter((c:any) => c.name === 'hotel_v2_admin_get_content_control_114490').length)).toBe(2);
   await expect(page.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
   await expect(page.locator('[data-edit-partner-permission]')).toHaveCount(0);
   await page.getByRole('button', {name:'Check Stripe connection'}).click();
