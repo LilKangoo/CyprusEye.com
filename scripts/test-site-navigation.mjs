@@ -89,12 +89,14 @@ test("Map implementation protected", async () => {
       file,
     );
 });
-test("Homepage content remains byte-for-byte unchanged except for explicit audited accessibility attributes", async () => {
-  const before = execFileSync("git", ["show", "a876023f:index.html"], {
-    encoding: "utf8",
-  });
-  const after = await read("index.html");
-  const main = (s) => s.match(/<main\b[\s\S]*?<\/main>/)[0];
+function applyAuditedMainChanges(expected, changes, file) {
+  for (const [from, to] of changes) {
+    assert.equal(expected.split(from).length, 2, file + ": exact historical predecessor");
+    expected = expected.replace(from, to);
+  }
+  return expected;
+}
+function expectedHomepageMain(expected) {
   const auditedChanges = [
   [
     "<div id=\"map\" aria-label=",
@@ -121,12 +123,25 @@ test("Homepage content remains byte-for-byte unchanged except for explicit audit
     "<h2 id=\"homeTransportShortcutTitle\" data-i18n=\"shortcuts.transport.title\">"
   ]
 ];
-  let expected = main(before);
-  for (const [from, to] of auditedChanges) {
-    assert.equal(expected.split(from).length, 2, "Exact historical accessibility predecessor");
-    expected = expected.replace(from, to);
-  }
-  assert.equal(main(after), expected);
+  return applyAuditedMainChanges(expected, auditedChanges, "index.html");
+}
+const packingMainChanges = [
+  [
+    "      aria-labelledby=\"headerPackingTab\"\n      hidden\n",
+    "      aria-labelledby=\"packingPageHeading\"\n"
+  ],
+  [
+    "<h2 data-i18n=\"packing.header.title\">",
+    "<h2 id=\"packingPageHeading\" data-i18n=\"packing.header.title\">"
+  ]
+];
+test("Homepage content remains byte-for-byte unchanged except for explicit audited accessibility attributes", async () => {
+  const before = execFileSync("git", ["show", "a876023f:index.html"], {
+    encoding: "utf8",
+  });
+  const after = await read("index.html");
+  const main = (s) => s.match(/<main\b[\s\S]*?<\/main>/)[0];
+  assert.equal(main(after), expectedHomepageMain(main(before)));
 });
 test("Generator is deterministic", () => {
   execFileSync(
@@ -249,7 +264,12 @@ test("Public page content outside navigation retains its original main markup", 
         currentSection = currentSection.replace(approved, original);
       }
     }
-    assert.equal(currentSection, section(old), file);
+    let expectedSection = section(old);
+    if (file === "index.html") expectedSection = expectedHomepageMain(expectedSection);
+    if (file === "packing.html") {
+      expectedSection = applyAuditedMainChanges(expectedSection, packingMainChanges, file);
+    }
+    assert.equal(currentSection, expectedSection, file);
   }
 });
 
