@@ -1497,3 +1497,55 @@ test('published Admin navigates all eleven workspace sections without legacy boo
   const calls = await page.evaluate(() => (window as any).__reviewedAdmin.rpcCalls);
   expect(calls.filter((c:any) => /_(apply|set|save|submit|preview|convert)_/.test(c.name))).toEqual([]);
 });
+
+
+test('published Admin reads verified post-Stripe Partner permissions and refreshes without legacy editor', async ({page}) => {
+  await installAdminHarness(page, true, true);
+  await page.evaluate(async (hotelId) => {
+    const root = window as any, repo = root.HotelsV2WorkspaceRepository;
+    const core = root.HotelsV2WorkspaceCore, store = root.__reviewedAdmin;
+    const assignmentId = '22222222-2222-4222-8222-222222222222';
+    const partnerId = '44444444-4444-4444-8444-444444444444';
+    const flags = {hotel_rooms_v2_enabled:true,hotel_external_sync_enabled:true,
+      hotel_instant_booking_enabled:false,hotel_stripe_connect_enabled:true};
+    const cap = Object.fromEntries(core.HOTEL_PARTNER_CAPABILITIES.map((key:string)=>[key,true]));
+    const raw = {contract_version:'hotels_v2_h3_2a_partner_permissions_v1',
+      property:{id:hotelId,architecture_version:'rooms_v2',is_published:true,status:'draft',updated_at:'2026-12-09T01:00:00Z'},
+      feature_flags:flags,capability_catalog:Object.keys(cap),
+      snapshot_token:'a'.repeat(32),assignment_fingerprint:'b'.repeat(32),permissions_fingerprint:'c'.repeat(32),
+      assignments:[{assignment_id:assignmentId,partner_id:partnerId,hotel_id:hotelId,assignment_active:true,
+        partner:{id:partnerId,name:'Verified partner',status:'active',can_manage_hotels:true},
+        staff_scope_ids:[],staff_scope_count:0,permission_exists:true,
+        permission:{exists:true,version:2,updated_at:'2026-09-07T00:25:50Z',capabilities:cap,has_mutation_capability:true}}]};
+    store.permissionReads = 0;
+    store.legacyPermissionReads = 0;
+    store.failPermissionRead = false;
+    repo.getContentControl = async () => {
+      store.permissionReads++;
+      if (store.failPermissionRead) throw Error('Secure content read unavailable');
+      return {contract_version:'hotels_v2_admin_b_content_control_v1',hotel_id:hotelId,
+        architecture_version:'rooms_v2',feature_flags:flags,operational_profile:{},
+        assignment_snapshot:core.validatePartnerHotelPermissions(raw,hotelId,{postStripeContentReadOnly:true})};
+    };
+    repo.getPartnerHotelPermissions = async () => {store.legacyPermissionReads++;throw Error('Legacy writer contract rejected');};
+    await root.HotelsV2Workspace.openWorkspace(hotelId,{tab:'partner'});
+  }, HOTEL);
+  const panel = page.locator('#hotelWorkspaceActivePanel');
+  await expect(panel.locator('[data-partner-permissions-locked]')).toBeVisible();
+  await expect(panel.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
+  await expect(panel.locator('[data-edit-partner-permission]')).toHaveCount(0);
+  expect(await page.evaluate(()=>!!(window as any).HotelsV2Workspace.state.partnerPermissions)).toBe(true);
+  await panel.getByRole('button',{name:'Refresh access'}).click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).__reviewedAdmin.permissionReads)).toBe(2);
+  await expect(panel.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
+  await page.evaluate(()=>{(window as any).__reviewedAdmin.failPermissionRead=true;});
+  await panel.getByRole('button',{name:'Refresh access'}).click();
+  await expect(panel.locator('[data-partner-permissions-locked] .hotel-property-empty--error')).toBeVisible();
+  await expect(panel.locator('[data-edit-partner-permission]')).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).HotelsV2Workspace.state.partnerPermissions)).toBeNull();
+  expect(await page.evaluate(()=>(window as any).__reviewedAdmin.legacyPermissionReads)).toBe(0);
+  await page.evaluate(()=>{(window as any).__reviewedAdmin.failPermissionRead=false;});
+  await panel.getByRole('button',{name:'Refresh access'}).click();
+  await expect(panel.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
+  expect(await page.evaluate(()=>!!(window as any).HotelsV2Workspace.state.partnerPermissions)).toBe(true);
+});
