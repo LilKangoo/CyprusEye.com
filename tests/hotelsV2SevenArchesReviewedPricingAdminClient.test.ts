@@ -150,7 +150,10 @@ describe('7 Arches reviewed independent pricing Admin client', () => {
     const ui = fs.readFileSync('admin/hotels-v2-workspace.js', 'utf8');
     expect(ui).toContain('const items = current.changed.map');
     expect(ui).toContain('if (current.message) return;');
-    expect(ui).toContain('if (buildInFlight) return;');
+    expect(ui).toContain('if (buildInFlight || reviewNeedsRefresh) return;');
+    expect(ui).toContain('let reviewNeedsRefresh = false;');
+    expect(ui).toContain('reviewNeedsRefresh = true;');
+    expect(ui).toContain('offerReviewedPricingConflictRefresh(overlay, submit, feedback);');
   });
 
   test('adapts exact 114415 GET items without a redundant Hotel, never a foreign or malformed Hotel', () => {
