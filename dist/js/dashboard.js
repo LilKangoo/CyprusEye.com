@@ -3,11 +3,16 @@ import { supabase } from './supabaseClient.js';
 import { getUserPhotos } from './community/photos.js';
 import { TASKS_DATA } from './tasks-data-module.js';
 import { buildReferralLink, getProfileReferralCode } from './referral-ui.js';
+import {receiptCopy,language as receiptLanguage,localized as hotelLocalized,orderPresentation,checkoutFromOrder,downloadHotelReceipt,formatMoney as hotelMoney,safePhoto} from './hotels-v2-customer-receipt.js?v=20261210_customer_flow';
 
 // --- State ---
 let currentUser = null;
 let currentProfile = null;
 let ordersData = [];
+let reservationFilter='all',reservationLoad=0,hotelRefreshBusy=false,focusedBooking=null;
+const hotelBookingReference=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const hotelCopy=()=>receiptCopy[receiptLanguage(window.getCurrentLanguage?.()||document.documentElement.lang)];
+const htmlSafe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let carPricingData = []; // Cache for car offers
 
 // --- Constants ---
@@ -34,7 +39,11 @@ async function initDashboard() {
     // Check Auth
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      window.location.href = '/index.html'; // Redirect if not logged in
+      const params=new URLSearchParams(location.search),ref=params.get('booking'),lang=receiptLanguage(params.get('lang'));
+      if(params.get('section')==='reservations'&&hotelBookingReference.test(ref||'')){
+        const redirect='/achievements.html?'+new URLSearchParams({section:'reservations',booking:ref,lang});
+        location.assign('/auth/?'+new URLSearchParams({tab:'login',redirect,lang}));
+      }else window.location.href = '/index.html'; // Redirect if not logged in
       return;
     }
     currentUser = session.user;
@@ -59,7 +68,8 @@ async function initDashboard() {
 
     // Load Section based on URL or default
     const urlParams = new URLSearchParams(window.location.search);
-    const section = urlParams.get('section') || 'overview';
+    const requestedSection=urlParams.get('section');
+    const section = SECTIONS.includes(requestedSection)?requestedSection:'overview';
     
     // Activate correct sidebar item
     const activeBtn = document.querySelector(`.nav-item[data-section="${section}"]`);
@@ -69,6 +79,8 @@ async function initDashboard() {
     }
     
     switchSection(section);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshHotelOrderStates();});
+    window.setInterval(()=>void refreshHotelOrderStates(),30000);
 
   } catch (err) {
     console.error('Init error:', err);
@@ -775,8 +787,18 @@ async function loadReservations() {
     const listEl = document.getElementById('reservationsList');
     listEl.innerHTML = '<div class="loading-state"><div class="spinner"></div><p>Loading...</p></div>';
     
-    ordersData = await fetchAllBookings(100);
-    renderReservations('all');
+    const generation=++reservationLoad;
+    const bookings=await fetchAllBookings(100);
+    if(generation!==reservationLoad)return;
+    ordersData=bookings;
+    reservationFilter='all';renderReservations('all');
+    const requested=new URLSearchParams(location.search).get('booking');
+    if(hotelBookingReference.test(requested||'')){
+      const target=ordersData.find(b=>b.type==='hotel'&&b.v2?.order_id===requested);
+      if(target)window.openBookingDetails(target.id,'hotel');
+    }
+    let refresh=document.querySelector('[data-hotel-account-refresh]');
+    if(!refresh){refresh=document.createElement('button');refresh.type='button';refresh.dataset.hotelAccountRefresh='';refresh.className='hotel-account-refresh';refresh.textContent=hotelCopy().refresh;refresh.addEventListener('click',()=>void loadReservations());listEl.before(refresh);}
     
     // Update Badge
     const count = ordersData.length;
@@ -815,6 +837,7 @@ async function fetchAllBookings(limit = 100) {
     console.warn('Hotel bookings table not found or error:', e);
   }
 
+  const hotelOrders=await fetchV2HotelOrders(hotelBookings.map(b=>b.id));
   // Fetch Car Bookings
   let carBookings = [];
   try {
@@ -855,7 +878,7 @@ async function fetchAllBookings(limit = 100) {
       if (hotelIds.length > 0) {
         const { data: hotelsData } = await supabase
           .from('hotels')
-          .select('id, title, slug')
+          .select('id, title, slug, cover_image_url')
           .in('id', hotelIds);
         if (hotelsData) {
           hotelsData.forEach(h => { hotelsMap[h.id] = h; });
@@ -965,7 +988,13 @@ async function fetchAllBookings(limit = 100) {
       status: h.status || 'pending',
       price: h.total_price,
       people: (h.num_adults || 0) + (h.num_children || 0),
-      nights: h.nights
+      nights: h.nights,
+      departure_date:h.departure_date,
+      guest_name:h.customer_name,guest_email:h.customer_email,
+      room_name:hotelLocalized(h.room_type_name,lang),
+      photo:hotelsMap[h.hotel_id]?.cover_image_url||null,
+      v2:hotelOrders?.[h.id]||null,
+      v2Unavailable:hotelOrders===null
     };
   });
 
@@ -1142,9 +1171,28 @@ async function fetchTransportFinancialSummaries(bookings) {
   return out;
 }
 
+async function fetchV2HotelOrders(ids){
+  if(!ids.length)return {};
+  try{const {data,error}=await supabase.rpc('customer_get_hotel_v2_orders',{p_booking_ids:ids.slice(0,100)});if(error)throw error;
+    return Object.fromEntries((Array.isArray(data)?data:[]).filter(row=>ids.includes(row.booking_id)&&hotelBookingReference.test(row.order_id||'')).map(row=>[row.booking_id,row]));
+  }catch(_){return null;}
+}
+async function refreshHotelOrderStates(){
+  if(hotelRefreshBusy||document.hidden||!document.getElementById('section-reservations')?.classList.contains('active')||!currentUser)return;
+  const hotels=ordersData.filter(b=>b.type==='hotel');if(!hotels.length)return;
+  const generation=reservationLoad;hotelRefreshBusy=true;
+  try{
+    const rows=await fetchV2HotelOrders(hotels.map(b=>b.id));
+    if(generation!==reservationLoad)return;
+    for(const b of hotels){if(rows){b.v2=rows[b.id]||null;b.v2Unavailable=false;}else if(b.v2){b.v2={...b.v2,checkout_url:null};b.v2Unavailable=true;}}
+    renderReservations(reservationFilter);
+    const modal=document.getElementById('bookingDetailsModal');if(modal&&!modal.hidden&&focusedBooking?.type==='hotel')window.openBookingDetails(focusedBooking.id,'hotel');
+  }finally{hotelRefreshBusy=false;}
+}
 function renderReservations(filter) {
+  reservationFilter=filter;
   const listEl = document.getElementById('reservationsList');
-  const filtered = filter === 'all' ? ordersData : ordersData.filter(o => o.status === filter);
+  const filtered = filter === 'all' ? ordersData : ordersData.filter(o => o.type==='hotel'&&o.v2?orderPresentation(o.v2,receiptLanguage(document.documentElement.lang)).filter===filter:o.status===filter);
 
   if (filtered.length === 0) {
     listEl.innerHTML = `<div class="empty-state"><p>No ${filter !== 'all' ? filter : ''} bookings found.</p></div>`;
@@ -1155,6 +1203,14 @@ function renderReservations(filter) {
 }
 
 function createBookingCard(booking, simple = false) {
+  if(booking.type==='hotel'&&booking.v2){
+    const lang=receiptLanguage(window.getCurrentLanguage?.()||document.documentElement.lang),p=orderPresentation(booking.v2,lang),c=receiptCopy[lang];
+    const photo=safePhoto(booking.photo),checkout=!booking.v2Unavailable&&checkoutFromOrder(booking.v2);
+    return '<div class="reservation-card hotel-v2-account-card" data-hotel-order="'+htmlSafe(booking.v2.order_id)+'" onclick="window.openBookingDetails(\''+htmlSafe(booking.id)+'\',\'hotel\')">'+
+      (photo?'<img class="hotel-v2-account-photo" src="'+htmlSafe(photo)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+
+      '<div class="res-info"><h4>'+htmlSafe(booking.title)+'</h4><div class="res-meta"><span>'+htmlSafe(booking.date)+' – '+htmlSafe(booking.departure_date)+'</span><span>'+htmlSafe(booking.people)+' · '+htmlSafe(hotelMoney(booking.price,lang))+'</span></div><small>'+htmlSafe(booking.v2.order_id)+'</small></div>'+
+      '<div class="hotel-v2-account-actions"><span class="res-status '+p.className+'">'+htmlSafe(p.label)+'</span>'+(checkout?'<button type="button" class="hotel-account-pay" data-hotel-pay="'+htmlSafe(booking.id)+'">'+htmlSafe(c.pay)+'</button>':'')+'</div></div>';
+  }
   const date = new Date(booking.date || booking.created_at).toLocaleDateString();
   const icon = booking.type === 'trip'
     ? '🚤'
@@ -1410,6 +1466,7 @@ function formatTransportTripType(tripType, labels) {
 window.openBookingDetails = function(id, type) {
   const booking = ordersData.find(o => o.id === id && o.type === type);
   if (!booking) return;
+  focusedBooking={id,type};
 
   const modal = document.getElementById('bookingDetailsModal');
   const title = document.getElementById('bookingDetailTitle');
@@ -1420,6 +1477,17 @@ window.openBookingDetails = function(id, type) {
   const locale = lang === 'he' ? 'he-IL' : `${lang}-${lang === 'el' ? 'GR' : lang.toUpperCase()}`;
 
   title.textContent = booking.title;
+  if(booking.type==='hotel'&&booking.v2){
+    const language=receiptLanguage(lang),c=receiptCopy[language],p=orderPresentation(booking.v2,language),o=booking.v2;
+    const rows=[[c.reference,o.order_id],[c.guest,booking.guest_name],[c.email,booking.guest_email],[c.checkin,booking.date],[c.checkout,booking.departure_date],[c.nights,booking.nights],[c.guests,booking.people],[c.rooms,booking.room_name],[c.total,hotelMoney(booking.price,language)],[c.due,hotelMoney(o.due_now,language)],[c.later,hotelMoney(o.due_to_partner,language)]];
+    const photo=safePhoto(booking.photo);
+    body.innerHTML=(photo?'<img class="hotel-v2-detail-photo" src="'+htmlSafe(photo)+'" alt="" referrerpolicy="no-referrer">':'')+
+      '<p class="res-status '+p.className+'">'+htmlSafe(p.label)+'</p>'+rows.map(([key,value])=>'<div class="detail-row"><span class="detail-label">'+htmlSafe(key)+'</span><span class="detail-value">'+htmlSafe(value??'—')+'</span></div>').join('')+
+      (booking.v2Unavailable?'<p class="detail-note">'+htmlSafe(c.unavailable)+'</p>':'')+
+      '<div class="hotel-v2-detail-actions">'+(!booking.v2Unavailable&&checkoutFromOrder(o)?'<button type="button" class="hotel-account-pay" data-hotel-pay="'+htmlSafe(id)+'">'+htmlSafe(c.pay)+'</button>':'')+
+      '<button type="button" class="hotel-account-refresh" data-hotel-download="'+htmlSafe(id)+'">'+htmlSafe(c.download)+'</button><button type="button" class="hotel-account-refresh" data-hotel-status-refresh>'+htmlSafe(c.refresh)+'</button><p role="status" data-hotel-account-note></p></div>';
+    modal.hidden=false;return;
+  }
   
   // Calculate duration for car rentals
   let durationText = '';
@@ -2031,3 +2099,22 @@ document.querySelectorAll('.tabs-line .tab-btn').forEach(btn => {
     if (btn.dataset.filter) renderReservations(btn.dataset.filter);
   });
 });
+
+document.addEventListener('click',async event=>{
+  const button=event.target.closest?.('[data-hotel-pay],[data-hotel-download],[data-hotel-status-refresh]');
+  if(!button)return;event.preventDefault();event.stopPropagation();
+  if(button.hasAttribute('data-hotel-status-refresh')){await refreshHotelOrderStates();return;}
+  const id=button.dataset.hotelPay||button.dataset.hotelDownload,booking=ordersData.find(b=>b.type==='hotel'&&b.id===id&&b.v2);
+  if(!booking)return;const lang=receiptLanguage(window.getCurrentLanguage?.()||document.documentElement.lang),c=receiptCopy[lang];
+  const note=document.querySelector('[data-hotel-account-note]');button.disabled=true;
+  try{
+    if(button.dataset.hotelPay){
+      // Never use a cached checkout link after clicking. The server rechecks ownership, status and hold.
+      const fresh=await fetchV2HotelOrders([id]),order=fresh?.[id],link=checkoutFromOrder(order);
+      if(!link){if(note)note.textContent=c.unavailable;await refreshHotelOrderStates();return;}
+      location.assign(link);return;
+    }
+    const o=booking.v2;
+    await downloadHotelReceipt({reference:o.order_id,hotelName:booking.title,photo:booking.photo,name:booking.guest_name,email:booking.guest_email,arrival:booking.date,departure:booking.departure_date,nights:booking.nights,guests:booking.people,rooms:booking.room_name,total:booking.price,dueNow:o.due_now,dueToPartner:o.due_to_partner,statusLabel:orderPresentation(o,lang).label},lang);
+  }catch(_){if(note)note.textContent=c.error;}finally{button.disabled=false;}
+},true);

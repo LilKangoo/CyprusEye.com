@@ -334,7 +334,7 @@
         <div class="ce-request-recovery" data-private-receipt hidden>
           <button type="button" class="ce-request-link" data-request-status hidden>${safeHtml(ux.status)}</button>
           <button type="button" class="ce-request-link" data-save-private-receipt>${safeHtml(ux.receipt)}</button>
-          <p class="ce-request-hint">${safeHtml(copy.privateHint)}</p>
+          <p class="ce-request-hint" data-v2-receipt-hint>${safeHtml(copy.privateHint)}</p>
           <span role="status" aria-live="polite" data-private-receipt-feedback></span>
         </div>
       </form>
@@ -372,17 +372,18 @@
     let verified=null;
     let verifiedQuote=null,revision=0;
     let submitting=false;
-    let finalized=false,receiptLookup=null;
+    let finalized=false,receiptLookup=null,lastReceipt=null;
     function message(text,quoteReady=false) { feedback.textContent=String(text); if(quoteReady)feedback.dataset.quoteReady='true';else delete feedback.dataset.quoteReady; }
     function validReceipt(value,id){
       return validLookupReceipt(value,id);
     }
     function statusMessage(value){return statusMessageFor(copy,value);}
-    saveReceiptButton.addEventListener('click',()=>{
+    saveReceiptButton.addEventListener('click',async()=>{
       if(!finalized||!receiptLookup||submitting)return;
       let objectUrl=null;
       let link=null;
       receiptFeedback.textContent='';
+      if(experience){await experience.downloadReceipt(receiptFeedback);return;}
       try{
         // Explicit local download only; the secret never enters URL parameters,
         // persistent web storage, a DOM attribute, analytics or a new RPC.
@@ -399,6 +400,7 @@
     });
     statusButton.addEventListener('click',async()=>{
       if(!finalized||!receiptLookup||submitting||statusButton.disabled)return;
+      if(experience){await experience.trackBooking(receiptFeedback);return;}
       statusButton.disabled=true;
       try{
         const result=await call(client,RPC.status,{
@@ -524,7 +526,7 @@
         });
         if(!validReceipt(status,issued.quote_id))
           throw new Error('INVALID_RECEIPT');
-        finalized=true;
+        finalized=true;lastReceipt=status;
         message(statusMessage(status));
       }catch(error){
         if (beginAttempted && issued?.quote_id) {
@@ -538,6 +540,7 @@
             });
             if(validReceipt(status,issued.quote_id)) resolved=status;
           } catch (_) { /* Preserve an uncertain result without replay. */ }
+          lastReceipt=resolved;
           message(resolved
             ? statusMessage(resolved)
             : copy.network+' '+copy.reference+': '+issued.quote_id);
@@ -555,6 +558,7 @@
 
         statusButton.hidden=!finalized||!receiptLookup;
         receiptArea.hidden=!finalized||!receiptLookup;
+        if(experience&&finalized&&receiptLookup)void experience.complete({form,context,result:lastReceipt,receipt:{reference:receiptLookup.id,code:receiptLookup.token},area:receiptArea,statusText:feedback.textContent});
       }
     });
     experience?.hydrate(form,context,locale);
