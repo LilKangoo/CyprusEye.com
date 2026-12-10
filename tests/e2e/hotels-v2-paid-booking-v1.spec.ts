@@ -112,3 +112,31 @@ for(const mode of ['A','B','C'])test('public guest submission keeps account opti
  const calls=await page.evaluate(()=>(window as any).__paidCalls);
  expect(calls.filter((n:string)=>n.includes('begin_'))).toHaveLength(1);
 });
+
+test('direct account receipt downloads an A4 PDF in PL, EN and HE',async({page})=>{
+ const fs=await import('node:fs/promises');
+ const origin='https://receipt.example.invalid';
+ const files:Record<string,string>={'/js/hotels-v2-customer-account.js':'js/hotels-v2-customer-account.js','/js/hotels-v2-customer-pdf.js':'js/hotels-v2-customer-pdf.js','/assets/cyprus_logo-128.png':'assets/cyprus_logo-128.png'};
+ await page.route(origin+'/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname;
+  if(pathname==='/'){await route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'});return;}
+  if(files[pathname]){await route.fulfill({contentType:pathname.endsWith('.png')?'image/png':'text/javascript',body:await fs.readFile(files[pathname])});return;}
+  await route.abort();
+ });
+ await page.goto(origin+'/');
+ for(const lang of ['pl','en','he']){
+  const result=await page.evaluate(async({lang,ORDER})=>{
+   const moduleUrl='/js/hotels-v2-customer-pdf.js';
+   const pdf=await import(moduleUrl);
+   const booking={hotel_v2:true,payment_verified:true,order_id:ORDER,status:'request_pending',title:'Synthetic property / מלון לדוגמה',date:'2027-01-01',departure_date:'2027-01-10',nights:9,people:2,rooms:'Apartament / דירה',customer_name:'Łukasz / אורח',customer_email:'guest@example.invalid',price:648,currency:'EUR',base_total:650,extras_total:20,discount_amount:22,coupon_code:'TEST',due_now:null,due_to_partner:null};
+   const blob=await pdf.makeHotelBookingPdf(booking,lang);
+   const data=new Uint8Array(await blob.arrayBuffer());const str=new TextDecoder('latin1').decode(data);
+   const link=document.createElement('a');link.textContent='download';link.href=URL.createObjectURL(blob);link.download='CyprusEye-'+lang+'.pdf';document.body.append(link);
+   return {type:blob.type,size:blob.size,header:str.slice(0,8),pageCount:Number(str.match(/\/Count (\d+)/)?.[1]),xref:str.slice(Number(str.match(/startxref\n(\d+)/)?.[1]),Number(str.match(/startxref\n(\d+)/)?.[1])+4)};
+  },{lang,ORDER});
+  expect(result.type).toBe('application/pdf');expect(result.size).toBeGreaterThan(10000);expect(result.header).toBe('%PDF-1.4');expect(result.pageCount).toBeGreaterThan(0);expect(result.xref).toBe('xref');
+  const pending=page.waitForEvent('download');await page.getByText('download',{exact:true}).click();
+  const download=await pending;expect(download.suggestedFilename()).toBe('CyprusEye-'+lang+'.pdf');
+  await page.evaluate(()=>{const a=document.querySelector('a');if(a){URL.revokeObjectURL(a.href);a.remove();}});
+ }
+});
