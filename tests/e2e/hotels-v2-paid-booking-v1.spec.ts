@@ -88,3 +88,27 @@ test('public combined form uses one automatic action, inline independent codes a
  expect(await page.evaluate(()=>(window as any).__paidCustomer)).toMatchObject({email:'guest@example.invalid',referral_code:'CANONICAL',referral_source:'manual'});
  expect((await page.evaluate(()=>(window as any).__paidCalls)).filter((name:string)=>name.includes('begin_'))).toEqual(['hotel_v2_public_begin_request_114497']);
 });
+
+for(const mode of ['A','B','C'])test('public guest submission keeps account optional and shows verified receipt '+mode,async({page})=>{
+ await mount(page,mode,true,true,true);
+ const f=page.locator('[data-paid-form]');
+ await f.locator('[name=name]').fill('Synthetic Guest');
+ await f.locator('[name=email]').fill('guest@example.invalid');
+ await f.locator('[name=arrival_date]').fill('2027-10-10');
+ await f.locator('[name=departure_date]').fill('2027-10-12');
+ await expect(f.locator('[data-paid-submit]')).toBeEnabled();
+ await f.locator('[data-paid-submit]').click();
+ const receipt=page.locator('[data-hotel-v2-account-receipt]');
+ await expect(receipt).toBeVisible();
+ await expect(receipt).toContainText(ORDER);
+ await expect(receipt).toContainText('200.00');
+ await expect(receipt).toContainText('Ground');
+ await expect(receipt.getByRole('link',{name:'My Orders & Bookings'})).toHaveAttribute('href','/achievements.html?section=reservations');
+ await expect(receipt.getByRole('button',{name:'Create account'})).toBeVisible();
+ await expect(page.locator('[data-paid-download]')).toBeHidden();
+ await expect(page.locator('[data-paid-lookup]')).toHaveCount(0);
+ if(mode==='C'){await expect(page.locator('[data-paid-checkout]')).toHaveAttribute('href',checkout);await expect(page.locator('[data-paid-status]')).toBeVisible();}
+ else{await expect(page.locator('[data-paid-checkout]')).toBeHidden();await expect(page.locator('[data-paid-status]')).toBeHidden();}
+ const calls=await page.evaluate(()=>(window as any).__paidCalls);
+ expect(calls.filter((n:string)=>n.includes('begin_'))).toHaveLength(1);
+});
