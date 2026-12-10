@@ -3596,7 +3596,7 @@ serve(async (req) => {
         status:403,headers:{...corsHeaders,"Content-Type":"application/json"}
       });
     }
-    const result=await deliverStayNotice({supabase,id:recordId,send:async (mail: {to:string;subject:string;text:string;html:string})=>{
+    const result=await deliverStayNotice({supabase,id:recordId,combined:true,send:async (mail: {to:string;subject:string;text:string;html:string})=>{
       const transport=buildMailTransport();
       if(!transport){
         const relayed=await tryRelayEmail({to:[mail.to],subject:mail.subject,text:mail.text,html:mail.html,secret:secretRequired});

@@ -3,11 +3,16 @@ import { supabase } from './supabaseClient.js';
 import { getUserPhotos } from './community/photos.js';
 import { TASKS_DATA } from './tasks-data-module.js';
 import { buildReferralLink, getProfileReferralCode } from './referral-ui.js';
+import { fetchHotelV2Orders, fetchHotelCheckout, hotelAccountCopy, hotelEscape, hotelFilterMatches, hotelStatusLabel, hotelDetailRows, hotelMoney } from './hotels-v2-customer-account.js';
 
 // --- State ---
 let currentUser = null;
 let currentProfile = null;
 let ordersData = [];
+let hotelAccountUnavailable = false;
+let bookingLoadGeneration = 0;
+let hotelRefreshAt = 0;
+const hotelLang = () => window.getCurrentLanguage?.() || document.documentElement.lang || 'en';
 let carPricingData = []; // Cache for car offers
 
 // --- Constants ---
@@ -34,7 +39,8 @@ async function initDashboard() {
     // Check Auth
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      window.location.href = '/index.html'; // Redirect if not logged in
+      const isOrders=new URLSearchParams(window.location.search).get('section')==='reservations';
+      window.location.href=isOrders?'/auth/?redirect=%2Fachievements.html%3Fsection%3Dreservations':'/index.html'; // Keep the intended booking return.
       return;
     }
     currentUser = session.user;
@@ -68,7 +74,19 @@ async function initDashboard() {
       activeBtn.classList.add('active');
     }
     
-    switchSection(section);
+    switchSection(SECTIONS.includes(section) ? section : 'overview');
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && document.getElementById('section-reservations')?.classList.contains('active') && Date.now()-hotelRefreshAt>15000) void loadReservations();
+    });
+    supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!nextSession || nextSession.user.id !== currentUser?.id || nextSession.user.email !== currentUser?.email) {
+        bookingLoadGeneration++;
+        ordersData=[];
+        for (const id of ['reservationsList','recentActivityList','bookingDetailBody']) document.getElementById(id)?.replaceChildren();
+        const modal=document.getElementById('bookingDetailsModal'); if(modal)modal.hidden=true;
+        window.location.replace(nextSession ? window.location.href : '/index.html');
+      }
+    });
 
   } catch (err) {
     console.error('Init error:', err);
@@ -720,7 +738,9 @@ function closeAllModals() {
 // --- Overview Logic ---
 async function loadOverviewStats() {
   try {
+    const generation=++bookingLoadGeneration;
     const orders = await fetchAllBookings(5);
+    if(generation!==bookingLoadGeneration)return;
     ordersData = orders;
 
     // --- XP & Level ---
@@ -746,7 +766,7 @@ async function loadOverviewStats() {
 
     // --- Active bookings ---
     const activeBookings = orders.filter(o =>
-      o.status === 'confirmed' || o.status === 'pending'
+      ['confirmed','pending','request_pending','payment_pending'].includes(o.status)
     ).length;
     const bookingsEl = document.getElementById('overviewActiveBookings');
     if (bookingsEl) bookingsEl.textContent = activeBookings;
@@ -775,8 +795,12 @@ async function loadReservations() {
     const listEl = document.getElementById('reservationsList');
     listEl.innerHTML = '<div class="loading-state"><div class="spinner"></div><p>Loading...</p></div>';
     
-    ordersData = await fetchAllBookings(100);
-    renderReservations('all');
+    const generation=++bookingLoadGeneration;
+    const nextOrders=await fetchAllBookings(100);
+    if(generation!==bookingLoadGeneration)return;
+    ordersData=nextOrders;
+    hotelRefreshAt=Date.now();
+    renderReservations(document.querySelector('[data-filter].active')?.dataset.filter || 'all');
     
     // Update Badge
     const count = ordersData.length;
@@ -785,11 +809,22 @@ async function loadReservations() {
       badge.textContent = count;
       badge.hidden = count === 0;
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    const listEl=document.getElementById('reservationsList');
+    if(listEl)listEl.textContent=hotelAccountCopy(hotelLang()).unavailable;
+  }
 }
 
 async function fetchAllBookings(limit = 100) {
-  console.log('📦 Fetching bookings for:', currentUser.email);
+  const requestedUser=currentUser?.id;
+  let hotelV2Orders=[];
+  let hotelV2Error=false;
+  try {
+    const result=await fetchHotelV2Orders(supabase,Math.min(limit,100),hotelLang());
+    hotelV2Orders=result.orders;
+    hotelV2Error=result.paymentUnavailable;
+  } catch (_e) { hotelV2Error=true; }
+
   
   // Fetch Trip Bookings
   const { data: tripBookings, error: tripError } = await supabase
@@ -935,7 +970,7 @@ async function fetchAllBookings(limit = 100) {
     people: (t.num_adults || 0) + (t.num_children || 0)
   }));
 
-  const hotels = hotelBookings.map(h => {
+  const hotels = hotelBookings.filter(h=>!hotelV2Orders.some(v=>v.id===h.id)).map(h => {
     // Get translated hotel name
     const lang = window.getCurrentLanguage ? window.getCurrentLanguage() : 'pl';
     let hotelName = h.hotel_slug || 'Hotel';
@@ -1034,7 +1069,9 @@ async function fetchAllBookings(limit = 100) {
     };
   });
 
-  return [...trips, ...hotels, ...cars, ...transports]
+  if(currentUser?.id!==requestedUser)return [];
+  hotelAccountUnavailable=hotelV2Error;
+  return [...trips, ...hotels, ...hotelV2Orders, ...cars, ...transports]
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .slice(0, limit);
 }
@@ -1144,14 +1181,16 @@ async function fetchTransportFinancialSummaries(bookings) {
 
 function renderReservations(filter) {
   const listEl = document.getElementById('reservationsList');
-  const filtered = filter === 'all' ? ordersData : ordersData.filter(o => o.status === filter);
+  const filtered=ordersData.filter(o=>hotelFilterMatches(o,filter));
+  const notice=hotelAccountUnavailable ? '<p class="detail-note" role="status">'+hotelEscape(hotelAccountCopy(hotelLang()).unavailable)+'</p>' : '';
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="empty-state"><p>No ${filter !== 'all' ? filter : ''} bookings found.</p></div>`;
+    listEl.innerHTML = notice || '<div class="empty-state"><p>No bookings found.</p></div>';
     return;
   }
 
-  listEl.innerHTML = filtered.map(b => createBookingCard(b)).join('');
+  listEl.innerHTML = notice + filtered.map(b => createBookingCard(b)).join('');
+  if(hotelAccountUnavailable){const retry=document.createElement('button');retry.type='button';retry.className='btn-primary';retry.textContent=hotelAccountCopy(hotelLang()).refresh;retry.addEventListener('click',()=>void loadReservations());listEl.prepend(retry);}
 }
 
 function createBookingCard(booking, simple = false) {
@@ -1161,7 +1200,7 @@ function createBookingCard(booking, simple = false) {
     : (booking.type === 'car' ? '🚗' : (booking.type === 'transport' ? '🚕' : '🏨'));
   const statusClass = booking.status.toLowerCase();
   
-  const statusText = {
+  const statusText = booking.hotel_v2 ? hotelStatusLabel(booking,hotelLang()) : {
     pending: 'Pending',
     confirmed: 'Confirmed',
     awaiting_payment: 'Awaiting Payment',
@@ -1169,12 +1208,13 @@ function createBookingCard(booking, simple = false) {
     cancelled: 'Cancelled'
   }[statusClass] || booking.status;
 
-  const priceDisplay = formatBookingPrice(booking);
+  const priceDisplay = booking.hotel_v2 ? hotelEscape(hotelMoney(booking.price,booking.currency,hotelLang())) : formatBookingPrice(booking);
 
   return `
     <div class="reservation-card" onclick="window.openBookingDetails('${booking.id}', '${booking.type}')">
       <div class="res-info">
-        <h4>${icon} ${booking.title}</h4>
+        <h4>${icon} ${hotelEscape(booking.title)}</h4>
+        ${booking.hotel_v2 && booking.rooms ? '<p class="res-meta">'+hotelEscape(booking.rooms)+'</p>' : ''}
         <div class="res-meta">
           <span>📅 ${date}</span>
           <span>👥 ${booking.people}</span>
@@ -1420,6 +1460,11 @@ window.openBookingDetails = function(id, type) {
   const locale = lang === 'he' ? 'he-IL' : `${lang}-${lang === 'el' ? 'GR' : lang.toUpperCase()}`;
 
   title.textContent = booking.title;
+  modal.classList.toggle('hotel-v2-customer-modal',Boolean(booking.hotel_v2));
+  if(booking.hotel_v2){
+    renderHotelV2Details(booking,body,modal,lang);
+    return;
+  }
   
   // Calculate duration for car rentals
   let durationText = '';
@@ -1603,6 +1648,72 @@ window.openBookingDetails = function(id, type) {
   body.innerHTML = detailsHtml;
   modal.hidden = false;
 };
+
+// Render the V2 receipt using text-only DOM nodes. Checkout is reauthorized at click time.
+function renderHotelV2Details(booking,body,modal,lang){
+  const copy=hotelAccountCopy(lang);
+  body.replaceChildren();
+  const copyExtra={pl:{stay:'Twój pobyt',details:'Dane rezerwacji',price:'Rozliczenie',actions:'Zarządzaj rezerwacją'},en:{stay:'Your stay',details:'Booking details',price:'Payment breakdown',actions:'Manage booking'},he:{stay:'השהייה שלכם',details:'פרטי הזמנה',price:'פירוט תשלום',actions:'ניהול הזמנה'}}[lang]||{stay:'Your stay',details:'Booking details',price:'Payment breakdown',actions:'Manage booking'};
+  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;};
+  const status=el('span','hotel-v2-status hotel-v2-status--'+booking.status,hotelStatusLabel(booking,lang));
+  const hero=el('section','hotel-v2-hero');hero.append(status,el('h3','hotel-v2-room',booking.rooms||booking.title));body.append(hero);
+  const stay=el('section','hotel-v2-summary');
+  for(const [label,value] of [[copy.arrival,booking.date],[copy.departure,booking.departure_date],[copy.guests,booking.people],[copy.nights,booking.nights]]){
+    const tile=el('div','hotel-v2-tile');tile.append(el('span','detail-label',label),el('strong','',value??'—'));stay.append(tile);
+  }
+  body.append(stay);
+  const details=el('section','hotel-v2-section'),finance=el('section','hotel-v2-section hotel-v2-finance');
+  details.append(el('h3','',copyExtra.details));finance.append(el('h3','',copyExtra.price));
+  const skip=new Set([copy.arrival,copy.departure,copy.rooms,copy.guests,copy.nights]);
+  for(const [label,value] of hotelDetailRows(booking,lang)){
+    if(skip.has(label))continue;
+    const financial=[copy.base,copy.extras,copy.discount,copy.coupon,copy.total,copy.online,copy.partner,''].includes(label);
+    const row=el('div','detail-row'+(label===copy.total?' hotel-v2-total':label===copy.online?' hotel-v2-online':''));
+    row.append(el('span','detail-label',label),el('span','detail-value',value??'—'));
+    (financial?finance:details).append(row);
+  }
+  body.append(details,finance);
+  const actions=el('div','hotel-v2-actions');actions.setAttribute('aria-label',copyExtra.actions);
+  const feedback=document.createElement('p');feedback.setAttribute('role','status');
+  if(booking.can_pay){
+    const button=document.createElement('button');button.type='button';button.className='hotel-v2-pill hotel-v2-pill--primary';button.textContent=copy.pay+(booking.due_now!==null?' — '+hotelMoney(booking.due_now,booking.currency,lang):'');
+    button.addEventListener('click',async()=>{
+      button.disabled=true;feedback.textContent='';
+      try{
+        const {data,error}=await supabase.auth.getUser();
+        if(error||data?.user?.id!==currentUser?.id)throw Error('AUTH_CHANGED');
+        const url=await fetchHotelCheckout(supabase,booking);
+        if(!url||modal.hidden||!body.contains(button))throw Error('CHECKOUT_UNAVAILABLE');
+        window.location.assign(url);
+      }catch{feedback.textContent=copy.paymentUnavailable;button.disabled=false;}
+    });
+    actions.append(button);
+  }
+  const print=document.createElement('button');print.type='button';print.className='hotel-v2-pill';print.textContent=copy.print;
+  print.addEventListener('click',async()=>{
+    print.disabled=true;feedback.textContent='';
+    try{
+      const generation=bookingLoadGeneration,userId=currentUser?.id;
+      const {data,error}=await supabase.auth.getUser();
+      if(error||data?.user?.id!==userId)throw Error('AUTH_CHANGED');
+      const result=await fetchHotelV2Orders(supabase,100,lang);
+      const fresh=result.orders.find(o=>o.id===booking.id&&o.order_id===booking.order_id);
+      if(!fresh||!fresh.payment_verified||!body.contains(print)||modal.hidden)throw Error('RECEIPT_UNAVAILABLE');
+      const {makeHotelBookingPdf}=await import('./hotels-v2-customer-pdf.js');
+      const pdf=await makeHotelBookingPdf(fresh,lang);
+      if(generation!==bookingLoadGeneration||currentUser?.id!==userId||modal.hidden||!body.contains(print))throw Error('AUTH_CHANGED');
+      const url=URL.createObjectURL(pdf),link=document.createElement('a');
+      link.href=url;link.download='CyprusEye-'+fresh.order_id+'.pdf';link.hidden=true;
+      body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch{feedback.textContent=copy.unavailable;}
+    finally{print.disabled=false;}
+  });
+  actions.append(print);
+  const refresh=document.createElement('button');refresh.type='button';refresh.className='hotel-v2-pill hotel-v2-pill--ghost';refresh.textContent=copy.refresh;
+  refresh.addEventListener('click',async()=>{modal.hidden=true;await loadReservations();});
+  actions.append(refresh);feedback.className='hotel-v2-feedback';body.append(actions,feedback);
+  modal.hidden=false;
+}
 
 // --- Modal Event Listeners ---
 function setupModalListeners() {

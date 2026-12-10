@@ -15083,9 +15083,9 @@ async function viewHotelBookingDetails(bookingId) {
       return;
     }
     const property = exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
+    document.querySelector('#hotelBookingDetailsModal .admin-modal-dialog')?.classList.remove('hv2-order-dialog');
     if (property.architecture_version === 'rooms_v2') {
-      const selectedVisible = await openHotelV2AdminWorkspace(property.id, 'bookings', booking.id);
-      if (!selectedVisible) showReadOnlyHotelBooking(booking, 'The exact selected booking is not in the currently verified workspace history. The stored record is shown without payment or booking mutation controls.');
+      await window.HotelV2OrderModal.open({booking,property,client,refresh:()=>loadAllOrders({silent:true})});
       return;
     }
 
@@ -15523,7 +15523,7 @@ async function updateHotelBookingStatus(bookingId, newStatus) {
     const property = await readHotelBookingScope(client, bookingId);
     if (property.architecture_version !== 'legacy') {
       showToast('Use the Rooms V2 booking workspace for reviewed booking actions.', 'info');
-      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      await viewHotelBookingDetails(bookingId);
       return;
     }
     const updateData = { status: newStatus, updated_at: new Date().toISOString() };
@@ -15562,7 +15562,7 @@ async function deleteHotelBooking(bookingId) {
     const property = await readHotelBookingScope(client, bookingId);
     if (property.architecture_version !== 'legacy') {
       showToast('Rooms V2 booking history is not deleted through the legacy editor.', 'info');
-      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      await viewHotelBookingDetails(bookingId);
       return;
     }
     if (!confirm('Are you sure you want to delete this legacy booking? This action cannot be undone.')) return;
@@ -44083,6 +44083,19 @@ async function loadAllOrders(opts = {}) {
     if (hotelsResult.error) throw hotelsResult.error;
     const hotelIds = (hotelsResult.data || []).map((b) => b && b.id).filter(Boolean);
     const hotelStatusMap = await getAllOrdersHotelStatuses(client, hotelIds);
+    let archivedHotelIds = new Set();
+    if (hotelIds.length) {
+      try {
+        const {data,error} = await client.rpc('hotel_v2_admin_archived_booking_ids_v1',{p_booking_ids:hotelIds});
+        if (error || !Array.isArray(data) || data.some(id=>!hotelIds.includes(id))) throw Error('Archive status unavailable');
+        archivedHotelIds = new Set(data);
+      } catch (_e) { console.warn('Hotel archives could not be verified; showing all orders.'); }
+    }
+    let hotelDirectory = new Map();
+    if (hotelIds.length) {
+      try { hotelDirectory = new Map((await readHotelBookingDirectory()).map(row=>[row.id,row])); }
+      catch (_e) { console.warn('Hotel names could not be verified.'); }
+    }
     const transportIds = (transportResult.data || []).map((b) => b && b.id).filter(Boolean);
     const serviceBookingIds = [...carIds, ...tripIds, ...hotelIds, ...transportIds];
     const carPaidDepositMap = await fetchCarsPaidDepositMap(client, carIds);
@@ -44178,10 +44191,11 @@ async function loadAllOrders(opts = {}) {
       ...booking,
       category: 'hotels',
       hotel_v2_status: hotelStatusMap.get(booking.id) || null,
+      hotel_v2_archived: archivedHotelIds.has(booking.id) && ['declined','expired','cancelled','compensated'].includes(hotelStatusMap.get(booking.id)?.status),
       categoryLabel: 'Hotel',
       categoryIcon: '🏨',
       categoryColor: '#8b5cf6',
-      displayName: booking.hotel_slug || 'N/A',
+      displayName: hotelDirectory.get(booking.hotel_id)?.name_i18n?.en || hotelDirectory.get(booking.hotel_id)?.name_i18n?.pl || booking.hotel_slug || hotelDirectory.get(booking.hotel_id)?.slug || 'N/A',
       viewFunction: 'viewHotelBookingDetails',
       fulfillment_id: f ? f.id : null,
       fulfillment_status: f ? f.status : null,
@@ -44435,6 +44449,8 @@ function applyOrderFilters() {
 
   filteredOrders = allOrdersCache.filter(order => {
     const matchCategory = categoryFilter === 'all' || order.category === categoryFilter;
+    if(statusFilter==='hotel_archived')return matchCategory&&order.category==='hotels'&&order.hotel_v2_archived===true;
+    if(order.hotel_v2_archived===true)return false;
     const matchStatus = statusFilter === 'all' || (statusFilter === 'hotel_payment_expired' ? order.category === 'hotels' && order.hotel_v2_status?.status === 'expired' : statusFilter === 'hotel_awaiting_payment' ? order.category === 'hotels' && order.hotel_v2_status?.status === 'payment_pending' : getAllOrdersNormalizedStatus(order) === statusFilter);
     return matchCategory && matchStatus;
   });
@@ -44562,6 +44578,7 @@ function renderAllOrdersTable() {
           </span>
           ${statusDetail}
           ${getAllOrdersHotelDeadline(order)}
+          ${order.hotel_v2_archived===true?'<div class="badge">Archived</div>':''}
         </td>
         <td style="font-weight: 600; color: var(--admin-success); font-size: 14px;">
           ${priceText}

@@ -82,10 +82,10 @@ async function loadHotelFeeTemplate(supabase){
  }catch(_){return null;}
 }
 
-export async function deliverStayNotice({supabase,id,send}){
+export async function deliverStayNotice({supabase,id,send,combined=false}){
  if(typeof id!=='string'||!uuid.test(id))return {ok:false,code:'invalid_delivery'};
  try{
-  const {data,error}=await supabase.rpc('hotel_v2_service_claim_stay_notice_v1',{p_delivery_id:id});
+  const {data,error}=await supabase.rpc(combined===true?'hotel_v2_service_claim_stay_or_reminder_v2':'hotel_v2_service_claim_stay_notice_v1',{p_delivery_id:id});
   if(error||!data)return {ok:false,code:'claim_failed'};
   if(data.state==='sent'||data.state==='superseded')return {ok:true,code:data.state};
   if(data.state==='review_required'||data.state==='recipient_unavailable')return {ok:false,code:data.state};
@@ -97,7 +97,7 @@ export async function deliverStayNotice({supabase,id,send}){
    if(!mail)return {ok:false,code:'invalid_claim'};
   }
   let sent=false;try{sent=(await send(mail))===true;}catch(_){sent=false;}
-  const finish=await supabase.rpc('hotel_v2_service_finish_stay_notice_v1',{p_delivery_id:id,p_attempt_id:data.attempt_id,p_sent:sent});
+  const finish=await supabase.rpc(combined===true?'hotel_v2_service_finish_stay_or_reminder_v2':'hotel_v2_service_finish_stay_notice_v1',{p_delivery_id:id,p_attempt_id:data.attempt_id,p_sent:sent});
   if(finish.error||finish.data!==true)return {ok:false,code:'review_required'};
   return sent?{ok:true,code:'sent'}:{ok:false,code:'review_required'};
  }catch(_){return {ok:false,code:'review_required'};}

@@ -140,3 +140,65 @@ test('direct account receipt downloads an A4 PDF in PL, EN and HE',async({page})
   await page.evaluate(()=>{const a=document.querySelector('a');if(a){URL.revokeObjectURL(a.href);a.remove();}});
  }
 });
+
+test('native hotel order popup remains visible outside hidden admin views and preserves verified status',async({page})=>{
+ const fs=await import('node:fs/promises');
+ const adminHtml=await fs.readFile('admin/dashboard.html','utf8');
+ const start=adminHtml.indexOf('<!-- Hotel Booking Details Modal -->');
+ const end=adminHtml.indexOf('<!-- Global Transport Pair Pricing Draft',start);
+ expect(start).toBeGreaterThan(adminHtml.indexOf('</main>'));
+ expect(end).toBeGreaterThan(start);
+ await page.setContent('<style>'+await fs.readFile('admin/admin.css','utf8')+'\n'+await fs.readFile('admin/hotels-v2-order-modal.css','utf8')+'</style><section id="viewDashboard" class="admin-view active">Dashboard</section>'+adminHtml.slice(start,end));
+ await page.addScriptTag({content:await fs.readFile('admin/hotels-v2-order-modal.js','utf8')});
+ const bid='50000000-0000-4000-8000-000000000001',oid='60000000-0000-4000-8000-000000000001',hid='9b6d99a0-923a-4fbc-be54-c066e856e6ca';
+ await page.evaluate(async({bid,oid,hid})=>{
+  const w=window as any;w.HotelsV2WorkspaceRepository={getBookingsPaymentsPresentation:async()=>({bookings:[{booking_id:bid,reference:oid,status:'pending',arrival_date:'2027-01-01',departure_date:'2027-01-10',guest_count:2,allocation:[],customer_total:648,currency:'EUR',payment:{state:'pending',paid:null,remaining:null,cypruseye_commission:90,partner_net:558,currency:'EUR'}}]})};
+  const client={rpc:async(name:string,args:any)=>{
+   if(name==='hotel_v2_admin_order_controls_v1')return {data:{booking_id:bid,order_id:oid,status:'payment_pending',mode:'A',fee_due:90,due_to_partner:558,original_notice_state:'sent',can_remind:true,archived:false,can_archive:false},error:null};
+   if(name==='hotel_v2_admin_queue_payment_reminder_v1'){w.reminderCalls=(w.reminderCalls||0)+1;return {data:{booking_id:bid,reminder_id:args.p_request_id,state:'queued'},error:null};}
+   return {data:[{booking_id:bid,status:'payment_pending',mode:'A',payment_deadline:'2099-01-01T00:00:00Z'}],error:null};
+  }};
+  w.crypto.randomUUID=()=> '10000000-0000-4000-8000-000000000001';
+  await w.HotelV2OrderModal.open({booking:{id:bid,hotel_id:hid,customer_name:'Synthetic guest',customer_email:'guest@example.invalid',room_type_name:{en:'Ground Floor Apartment'},updated_at:'2026-12-10T00:00:00Z'},property:{id:hid,architecture_version:'rooms_v2',name_i18n:{en:'Synthetic Hotel'}},client,refresh:async()=>{}});
+ },{bid,oid,hid});
+ const modal=page.locator('#hotelBookingDetailsModal');
+ await expect(modal).toBeVisible();await expect(modal).toContainText('Awaiting payment');await expect(modal).toContainText('€648.00');
+ await expect(modal.getByRole('button',{name:'Save customer details'})).toBeVisible();await expect(modal.getByRole('button',{name:'Copy payment reminder'})).toBeVisible();
+ await expect(modal).not.toContainText('Mark paid manually');await expect(modal).not.toContainText('checkout.stripe.com');
+ await expect(modal).toContainText('€90.00');await expect(modal).toContainText('€558.00');
+ page.once('dialog',d=>d.accept());
+ await modal.getByRole('button',{name:'Send payment reminder'}).click();
+ await expect(modal).toContainText('Payment reminder queued.');
+ expect(await page.evaluate(()=> (window as any).reminderCalls)).toBe(1);
+ await page.keyboard.press('Escape');await expect(modal).toBeHidden();
+});
+
+
+test('customer hotel receipt has responsive summary, finance and pill actions',async({page})=>{
+ const fs=await import('node:fs/promises');
+ const html=await fs.readFile('achievements.html','utf8');
+ const start=html.indexOf('<!-- Booking Details Modal -->'),end=html.indexOf('<!-- SOS Modal -->',start);
+ expect(start).toBeGreaterThan(0);expect(end).toBeGreaterThan(start);
+ const dashboard=await fs.readFile('js/dashboard.js','utf8');
+ const a=dashboard.indexOf('function renderHotelV2Details('),b=dashboard.indexOf('// --- Modal Event Listeners ---',a);
+ expect(a).toBeGreaterThan(0);expect(b).toBeGreaterThan(a);
+ const helpers=(await fs.readFile('js/hotels-v2-customer-account.js','utf8')).replace(/^export /gm,'');
+ await page.setContent('<style>'+await fs.readFile('assets/css/dashboard.css','utf8')+'</style>'+html.slice(start,end));
+ await page.addScriptTag({content:helpers+'\n'+dashboard.slice(a,b)+'\nwindow.__renderHotelV2=renderHotelV2Details;'});
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(({ORDER})=>{
+   const modal=document.getElementById('bookingDetailsModal')!;
+   modal.classList.add('hotel-v2-customer-modal');
+   (window as any).__renderHotelV2({hotel_v2:true,payment_verified:true,can_pay:true,order_id:ORDER,status:'payment_pending',title:'Synthetic hotel',date:'2027-01-01',departure_date:'2027-01-10',nights:9,people:2,rooms:'Ground Floor Apartment',customer_name:'Synthetic guest',customer_email:'guest@example.invalid',price:648,currency:'EUR',base_total:648,extras_total:0,discount_amount:0,due_now:90,due_to_partner:558},document.getElementById('bookingDetailBody'),modal,'en');
+  },{ORDER});
+  const modal=page.locator('#bookingDetailsModal');await expect(modal).toBeVisible();
+  await expect(modal.locator('.hotel-v2-tile')).toHaveCount(4);
+  await expect(modal.locator('.hotel-v2-finance')).toContainText('€648.00');
+  await expect(modal.locator('.hotel-v2-finance')).toContainText('€558.00');
+  const pay=modal.locator('.hotel-v2-pill--primary');await expect(pay).toContainText('€90.00');
+  expect(await pay.evaluate(n=>getComputedStyle(n).borderRadius)).toBe('999px');
+  expect(await modal.locator('.dashboard-modal').evaluate(n=>n.getBoundingClientRect().width)).toBeLessThanOrEqual(width);
+  expect(await modal.locator('.hotel-v2-summary').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length)).toBe(width<600?2:4);
+ }
+});
