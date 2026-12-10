@@ -269,4 +269,112 @@ END $$;
 RESET ROLE;
 SELECT 'HOTELS_V2_CUSTOMER_ACCOUNT_SYNTHETIC_CONTRACT=PASS' AS result;
 SQL
+# Verify guest transaction recovery against the exact replacement wrappers,
+# using synthetic core stubs. Authentic booking/payment cores are covered by
+# the existing independent CI jobs; no production writes or provider calls.
+sql <<'SQL'
+CREATE FUNCTION hotels_public_booking_114494_private.require_quote(p_id uuid,p_token text)
+RETURNS hotels_public_booking_114494_private.quotes LANGUAGE plpgsql STABLE SECURITY DEFINER AS $fixture$
+DECLARE q hotels_public_booking_114494_private.quotes%rowtype;
+BEGIN
+ SELECT * INTO q FROM hotels_public_booking_114494_private.quotes WHERE id=p_id AND p_token=repeat('a',64);
+ IF NOT FOUND THEN RAISE EXCEPTION USING errcode='42501',message='fixture_token_denied'; END IF;
+ RETURN q;
+END $fixture$;
+CREATE FUNCTION hotels_public_booking_114494_private.require_enabled() RETURNS void LANGUAGE plpgsql AS $fixture$ BEGIN RETURN; END; $fixture$;
+CREATE FUNCTION hotels_stage42_auto_private.require_enabled() RETURNS void LANGUAGE plpgsql AS $fixture$ BEGIN RETURN; END; $fixture$;
+CREATE SCHEMA hotels_paid_release_v1_private;
+CREATE TABLE hotels_paid_release_v1_private.quotes(quote_id uuid PRIMARY KEY);
+CREATE FUNCTION hotels_paid_release_v1_private.require_enabled() RETURNS void LANGUAGE plpgsql AS $fixture$ BEGIN RETURN; END; $fixture$;
+CREATE FUNCTION hotels_paid_release_v1_private.eligible(a jsonb) RETURNS boolean LANGUAGE sql AS $fixture$ SELECT true $fixture$;
+CREATE SCHEMA hotels_public_booking_114497_private;
+CREATE TABLE hotels_public_booking_114497_private.request_orders(order_id uuid PRIMARY KEY);
+CREATE FUNCTION hotels_public_booking_114497_private.require_request_only() RETURNS void LANGUAGE plpgsql AS $fixture$ BEGIN RETURN; END; $fixture$;
+CREATE OR REPLACE FUNCTION hotels_stage42_request_fee_private.status(p_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE AS $fixture$
+ SELECT jsonb_build_object('order_id',o.id,'mode',o.mode,'status',o.status,
+ 'payment_required',o.mode='C' OR (o.mode='A' AND o.status='payment_pending'),
+ 'checkout_url',CASE WHEN o.status='payment_pending' THEN o.checkout_url END,'quote',q.authority)
+ FROM hotels_public_booking_114494_private.orders o JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id
+ WHERE o.id=p_id
+$fixture$;
+CREATE FUNCTION hotels_public_booking_114494_private.begin_core(p_id uuid,p_token text,p_customer jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fixture$
+DECLARE q hotels_public_booking_114494_private.quotes%rowtype;
+BEGIN
+ q:=hotels_public_booking_114494_private.require_quote(p_id,p_token);
+ INSERT INTO hotels_public_booking_114494_private.orders(id,booking_id,mode,status,created_at,checkout_url)
+ VALUES(p_id,gen_random_uuid(),q.authority->>'mode',CASE q.authority->>'mode' WHEN 'A' THEN 'request_pending' WHEN 'B' THEN 'confirmed' ELSE 'payment_pending' END,clock_timestamp(),'https://checkout.stripe.com/c/pay/fixture')
+ ON CONFLICT(id) DO NOTHING;
+ RETURN hotels_stage42_request_fee_private.status(p_id);
+END $fixture$;
+CREATE FUNCTION hotels_stage42_auto_private.begin_b(p_id uuid,p_token text,p_customer jsonb)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER AS $fixture$
+ SELECT hotels_public_booking_114494_private.begin_core(p_id,p_token,p_customer)
+$fixture$;
+INSERT INTO hotels_public_booking_114494_private.quotes(id,authority,token_hash)
+SELECT ('70000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
+ jsonb_build_object('mode',CASE n WHEN 2 THEN 'B' WHEN 3 THEN 'C' ELSE 'A' END,'due_now',0,'available',true),'fixture'
+FROM generate_series(1,4) n;
+INSERT INTO hotels_stage42_auto_private.quotes VALUES('70000000-0000-4000-8000-000000000002');
+INSERT INTO hotels_paid_release_v1_private.quotes VALUES('70000000-0000-4000-8000-000000000003');
+-- Mock existing public endpoint ACLs, as CREATE OR REPLACE preserves them.
+CREATE FUNCTION public.hotel_v2_public_auto_status_stage42(p_order_id uuid,p_lookup_token text) RETURNS jsonb LANGUAGE sql AS $fixture$ SELECT NULL::jsonb $fixture$;
+CREATE FUNCTION public.hotel_v2_public_booking_status_114494(p_order_id uuid,p_lookup_token text) RETURNS jsonb LANGUAGE sql AS $fixture$ SELECT NULL::jsonb $fixture$;
+CREATE FUNCTION public.hotel_v2_public_begin_request_114497(p_quote_id uuid,p_lookup_token text,p_customer jsonb) RETURNS jsonb LANGUAGE sql AS $fixture$ SELECT NULL::jsonb $fixture$;
+CREATE FUNCTION public.hotel_v2_public_begin_paid_booking_v1(p_quote_id uuid,p_lookup_token text,p_customer jsonb) RETURNS jsonb LANGUAGE sql AS $fixture$ SELECT NULL::jsonb $fixture$;
+CREATE FUNCTION public.hotel_v2_public_begin_booking_114494(p_quote_id uuid,p_lookup_token text,p_customer jsonb) RETURNS jsonb LANGUAGE sql AS $fixture$ SELECT NULL::jsonb $fixture$;
+CREATE FUNCTION public.hotel_v2_public_begin_auto_booking_stage42(p_quote_id uuid,p_lookup_token text,p_customer jsonb) RETURNS jsonb LANGUAGE sql AS $fixture$ SELECT NULL::jsonb $fixture$;
+DO $fixture$ DECLARE f record; BEGIN
+ FOR f IN SELECT p.oid::regprocedure::text AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'hotel_v2_public_%'
+ LOOP
+ EXECUTE 'REVOKE ALL ON FUNCTION '||f.sig||' FROM PUBLIC';
+ EXECUTE 'GRANT EXECUTE ON FUNCTION '||f.sig||' TO anon, authenticated';
+ END LOOP;
+END $fixture$;
+SQL
+sql < "$ROOT/supabase/manual/hotels-v2-customer-account/stage2-guest-recovery-candidate.sql"
+sql <<'SQL'
+DO $fixture$ BEGIN
+ IF has_function_privilege('anon','hotels_public_booking_114494_private.require_guest_transaction_window(uuid,text,boolean)','EXECUTE') OR has_function_privilege('authenticated','hotels_public_booking_114494_private.require_guest_transaction_window(uuid,text,boolean)','EXECUTE') THEN RAISE EXCEPTION 'private helper exposed'; END IF;
+END $fixture$;
+SET ROLE anon;
+DO $fixture$
+DECLARE a uuid:='70000000-0000-4000-8000-000000000001'; b uuid:='70000000-0000-4000-8000-000000000002'; c uuid:='70000000-0000-4000-8000-000000000003'; d uuid:='70000000-0000-4000-8000-000000000004'; tok text:=repeat('a',64);
+BEGIN
+ IF public.hotel_v2_public_begin_request_114497(a,tok,'{}'::jsonb)->>'status'<>'request_pending' THEN RAISE EXCEPTION 'guest A submission blocked'; END IF;
+ IF public.hotel_v2_public_begin_auto_booking_stage42(b,tok,'{}'::jsonb)->>'status'<>'confirmed' THEN RAISE EXCEPTION 'guest B submission blocked'; END IF;
+ IF public.hotel_v2_public_begin_paid_booking_v1(c,tok,'{}'::jsonb)->>'checkout_url' IS NULL THEN RAISE EXCEPTION 'guest C initial checkout blocked'; END IF;
+ IF public.hotel_v2_public_begin_booking_114494(d,tok,'{}'::jsonb)->>'status'<>'request_pending' THEN RAISE EXCEPTION 'generic guest submission blocked'; END IF;
+ IF public.hotel_v2_public_booking_status_114494(a,tok)->>'status'<>'request_pending' THEN RAISE EXCEPTION 'immediate A recovery blocked'; END IF;
+ IF public.hotel_v2_public_auto_status_stage42(b,tok)->>'status'<>'confirmed' THEN RAISE EXCEPTION 'immediate B recovery blocked'; END IF;
+ IF public.hotel_v2_public_booking_status_114494(c,tok)->>'checkout_url' IS NULL THEN RAISE EXCEPTION 'initial C checkout recovery blocked'; END IF;
+ IF public.hotel_v2_public_begin_request_114497(a,tok,'{}'::jsonb)->>'status'<>'request_pending' THEN RAISE EXCEPTION 'idempotent A replay blocked'; END IF;
+ BEGIN
+  PERFORM public.hotel_v2_public_booking_status_114494(c,repeat('b',64));RAISE EXCEPTION 'bad token accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $fixture$;
+RESET ROLE;
+UPDATE hotels_public_booking_114494_private.orders SET status='payment_pending' WHERE id='70000000-0000-4000-8000-000000000001';
+UPDATE hotels_public_booking_114494_private.orders SET created_at=clock_timestamp()-interval '16 minutes' WHERE id IN ('70000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000003','70000000-0000-4000-8000-000000000004');
+SET ROLE anon;
+DO $fixture$
+DECLARE stmt text;
+BEGIN
+ FOREACH stmt IN ARRAY ARRAY[
+ 'SELECT public.hotel_v2_public_booking_status_114494(''70000000-0000-4000-8000-000000000001'',repeat(''a'',64))',
+ 'SELECT public.hotel_v2_public_begin_request_114497(''70000000-0000-4000-8000-000000000001'',repeat(''a'',64),''{}''::jsonb)',
+ 'SELECT public.hotel_v2_public_begin_booking_114494(''70000000-0000-4000-8000-000000000001'',repeat(''a'',64),''{}''::jsonb)',
+ 'SELECT public.hotel_v2_public_auto_status_stage42(''70000000-0000-4000-8000-000000000002'',repeat(''a'',64))',
+ 'SELECT public.hotel_v2_public_begin_auto_booking_stage42(''70000000-0000-4000-8000-000000000002'',repeat(''a'',64),''{}''::jsonb)',
+ 'SELECT public.hotel_v2_public_booking_status_114494(''70000000-0000-4000-8000-000000000003'',repeat(''a'',64))',
+ 'SELECT public.hotel_v2_public_begin_paid_booking_v1(''70000000-0000-4000-8000-000000000003'',repeat(''a'',64),''{}''::jsonb)',
+ 'SELECT public.hotel_v2_public_begin_booking_114494(''70000000-0000-4000-8000-000000000004'',repeat(''a'',64),''{}''::jsonb)'
+ ] LOOP
+  BEGIN EXECUTE stmt;RAISE EXCEPTION 'persistent guest status/replay accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ END LOOP;
+END $fixture$;
+RESET ROLE;
+SELECT 'HOTELS_V2_GUEST_SUBMISSION_RECOVERY_CONTRACT=PASS' AS result;
+SQL
 echo 'PRODUCTION_CONNECTIONS=NONE'
