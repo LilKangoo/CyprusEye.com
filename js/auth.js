@@ -2619,7 +2619,9 @@ $('#form-login')?.addEventListener('submit', async (event) => {
       const outcome = await handleAuth(
         { data, error },
         t('Signed in.', 'Zalogowano.'),
-        submitButton?.dataset?.authRedirect || form.dataset?.authRedirect || '/account/',
+        normalizeRedirectTarget(new URLSearchParams(window.location.search).get('redirect')) === '/achievements.html?section=reservations'
+          ? '/achievements.html?section=reservations'
+          : submitButton?.dataset?.authRedirect || form.dataset?.authRedirect || '/account/',
       );
       if (!outcome?.success && error?.message === 'Email not confirmed') {
         showResendVerification(loginEmail);

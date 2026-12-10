@@ -39,7 +39,8 @@ async function initDashboard() {
     // Check Auth
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      window.location.href = '/index.html'; // Redirect if not logged in
+      const isOrders=new URLSearchParams(window.location.search).get('section')==='reservations';
+      window.location.href=isOrders?'/auth/?redirect=%2Fachievements.html%3Fsection%3Dreservations':'/index.html'; // Keep the intended booking return.
       return;
     }
     currentUser = session.user;
