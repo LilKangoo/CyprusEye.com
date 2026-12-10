@@ -2378,19 +2378,6 @@
         </div>
       </div>
 
-      <!-- Hotel Booking Details Modal -->
-      <div class="admin-modal" id="hotelBookingDetailsModal" hidden>
-        <div class="admin-modal-dialog hotel-booking-modal-dialog">
-          <header class="admin-modal-header">
-            <h3>Hotel Booking Details</h3>
-            <button type="button" class="admin-modal-close" onclick="document.getElementById('hotelBookingDetailsModal').hidden=true">✕</button>
-          </header>
-          <div class="admin-modal-content" id="hotelBookingDetailsContent">
-            <div class="table-loading">Loading...</div>
-          </div>
-        </div>
-      </div>
-
       <!-- Edit Hotel Modal -->
       <div class="admin-modal" id="editHotelModal" hidden>
         <div class="admin-modal-overlay" onclick="document.getElementById('editHotelModal').hidden=true"></div>
@@ -7453,6 +7440,21 @@
 
     </main>
   </div>
+
+      <!-- Hotel Booking Details Modal -->
+      <div class="admin-modal" id="hotelBookingDetailsModal" role="dialog" aria-modal="true" aria-labelledby="hotelBookingModalTitle" hidden>
+        <div class="admin-modal-overlay" onclick="document.getElementById('hotelBookingDetailsModal').hidden=true"></div>
+        <div class="admin-modal-dialog hotel-booking-modal-dialog">
+          <header class="admin-modal-header">
+            <h3 id="hotelBookingModalTitle">Hotel Booking Details</h3>
+            <button type="button" class="admin-modal-close" onclick="document.getElementById('hotelBookingDetailsModal').hidden=true">✕</button>
+          </header>
+          <div class="admin-modal-content" id="hotelBookingDetailsContent">
+            <div class="table-loading">Loading...</div>
+          </div>
+        </div>
+      </div>
+
 
   <!-- Global Transport Pair Pricing Draft, Review, and Controlled Save Modal -->
   <div

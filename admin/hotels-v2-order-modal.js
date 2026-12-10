@@ -11,7 +11,7 @@
  async function open({booking,property,client,refresh}){
   const modal=document.getElementById('hotelBookingDetailsModal'),content=document.getElementById('hotelBookingDetailsContent');
   if(!modal||!content||!UUID.test(booking?.id||'')||property?.id!==booking.hotel_id||property.architecture_version!=='rooms_v2')throw Error('Invalid booking scope');
-  const seq=++generation;modal.hidden=false;content.replaceChildren(el('div','table-loading','Loading verified order…'));
+  const seq=++generation;content.closest('.admin-modal-dialog')?.classList.add('hv2-order-dialog');modal.hidden=false;content.replaceChildren(el('div','table-loading','Loading verified order…'));
   const active=()=>seq===generation&&!modal.hidden;
   const repo=root.HotelsV2WorkspaceRepository;
   try{
@@ -100,8 +100,9 @@
     copy.onclick=async()=>{try{await navigator.clipboard.writeText('Your hotel booking '+row.reference+' is awaiting payment. Sign in with the email used for your booking and open My Orders & Bookings: https://cypruseye.com/achievements.html?section=reservations');if(active())feedback.textContent='Reminder copied. Send it to the customer through your usual communication channel.';}catch{if(active())feedback.textContent='Could not copy reminder.';}};
    }
    controls.append(actions,feedback);grid.append(controls);wrap.append(grid);
-   content.replaceChildren(wrap);content.closest('.admin-modal-dialog')?.classList.add('hv2-order-dialog');
+   content.replaceChildren(wrap);
   }catch(error){if(active())content.replaceChildren(el('p','hv2-admin-note',error?.message||'Could not verify order. Refresh and retry.'));}
  }
+ document.addEventListener('keydown',e=>{const m=document.getElementById('hotelBookingDetailsModal');if(e.key==='Escape'&&m&&!m.hidden){m.hidden=true;generation++;}});
  root.HotelV2OrderModal=Object.freeze({open});
 })(window);
