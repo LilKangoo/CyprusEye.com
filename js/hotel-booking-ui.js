@@ -123,7 +123,65 @@
       minus.onclick=()=>step(-1);plus.onclick=()=>step(1);
     }
   }
-  function createBookingExperience(target,lang) {
+  const accountReceiptCopy={
+    en:{heading:'Booking received',uncertain:'Booking result not yet verified',reference:'Booking reference',guests:'Guests',total:'Total stay price',stay:'Stay dates',room:'Accommodation',manage:'My Orders & Bookings',signIn:'Sign in',register:'Create account',hint:'Use the email address from your booking. Account creation is not required to make a booking.',pending:'The property is reviewing your request.',pay:'Continue with the initial payment below.',confirmed:'Your stay is confirmed.',other:'See the current booking status below.',unverified:'Do not submit another booking. Sign in with the booking email to check whether it was saved.'},
+    pl:{heading:'Rezerwacja przyjęta',uncertain:'Wynik rezerwacji nie został jeszcze zweryfikowany',reference:'Numer rezerwacji',guests:'Goście',total:'Całkowita cena pobytu',stay:'Termin pobytu',room:'Zakwaterowanie',manage:'Moje zamówienia i rezerwacje',signIn:'Zaloguj się',register:'Utwórz konto',hint:'Użyj adresu e-mail podanego podczas rezerwacji. Konto nie jest wymagane do złożenia zamówienia.',pending:'Obiekt rozpatruje Twoje zapytanie.',pay:'Kontynuuj początkową płatność poniżej.',confirmed:'Twój pobyt został potwierdzony.',other:'Aktualny status rezerwacji znajduje się poniżej.',unverified:'Nie składaj kolejnej rezerwacji. Zaloguj się adresem e-mail rezerwacji, aby sprawdzić, czy została zapisana.'},
+    he:{heading:'ההזמנה התקבלה',uncertain:'תוצאת ההזמנה טרם אומתה',reference:'מספר הזמנה',guests:'אורחים',total:'מחיר כולל לשהייה',stay:'תאריכי השהייה',room:'מקום האירוח',manage:'ההזמנות שלי',signIn:'התחברות',register:'יצירת חשבון',hint:'השתמשו בכתובת הדוא״ל של ההזמנה. אין צורך בחשבון כדי לבצע הזמנה.',pending:'מקום האירוח בודק את הבקשה.',pay:'המשיכו לתשלום הראשוני למטה.',confirmed:'השהייה אושרה.',other:'מצב ההזמנה מוצג למטה.',unverified:'אל תבצעו הזמנה נוספת. התחברו עם כתובת הדוא״ל של ההזמנה כדי לבדוק אם נשמרה.'}
+  };
+  const customerOrdersPath='/achievements.html?section=reservations';
+  function openBookingAccount(tab) {
+    // Only the fixed local route is retained; no order token or email in URL/storage.
+    globalScope.CE_AUTH?.setReturnTo?.(customerOrdersPath);
+    const modal=document.getElementById('auth-modal');
+    for(const id of ['form-login','form-register']){
+      const form=document.getElementById(id);
+      if(!form)continue;
+      const previous=form.getAttribute('data-auth-redirect');
+      form.dataset.authRedirect=customerOrdersPath;
+      modal?.addEventListener('auth:closed',()=>{if(previous===null)delete form.dataset.authRedirect;else form.dataset.authRedirect=previous;},{once:true});
+    }
+    if(typeof globalScope.openAuthModal==='function'){globalScope.openAuthModal(tab);return;}
+    const controller=globalScope.__authModalController;
+    if(controller?.open){controller.open(tab);return;}
+    document.querySelector('[data-open-auth][data-auth-target="'+tab+'"]')?.click();
+  }
+  function renderAccountReceipt(target,widget,hotel,context,locale,result,reference) {
+    if(!widget?.isConnected)return;
+    const copy=accountReceiptCopy[locale]||accountReceiptCopy.en;
+    let card=widget.querySelector('[data-hotel-v2-account-receipt]');
+    if(!card){card=document.createElement('section');card.className='ce-v2-account-receipt';card.dataset.hotelV2AccountReceipt='';widget.insertBefore(card,widget.querySelector('form')||null);}
+    card.dir=locale==='he'?'rtl':'ltr';
+    card.replaceChildren();
+    function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=text;return n;}
+    const q=result?.quote;
+    card.append(node('h3',q?copy.heading:copy.uncertain));
+    const status=result?.status;
+    const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?copy.pay:status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
+    card.append(node('p',statusLine,'ce-v2-account-receipt-status'));
+    const title=hotel?.title_i18n||hotel?.title||hotel?.name;
+    if(title)card.append(node('strong',typeof title==='object'?(title[locale]||title.en||title.pl||''):title));
+    const rows=[];
+    if(reference)rows.push([copy.reference,reference]);
+    if(q){
+      rows.push([copy.stay,q.arrival_date+' – '+q.departure_date],[copy.guests,String(q.adults+q.child_ages.length)]);
+      const rooms=q.allocation.map(a=>{const room=context?.rooms?.find(r=>r.id===a.room_type_id);return room?.name_i18n?.[locale]||room?.name_i18n?.en||room?.name_i18n?.pl||'';}).filter(Boolean);
+      if(rooms.length)rows.push([copy.room,rooms.join(', ')]);
+      rows.push([copy.total,new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(q.gross)]);
+    }
+    const grid=document.createElement('dl');grid.className='ce-v2-account-receipt-grid';
+    for(const [label,value] of rows){const row=document.createElement('div');row.append(node('dt',label),node('dd',value));grid.append(row);}
+    card.append(grid,node('p',copy.hint,'ce-v2-account-note'));
+    const actions=document.createElement('div');actions.className='ce-v2-account-receipt-actions';
+    const manage=node('a',copy.manage,'btn-primary');manage.href=customerOrdersPath;
+    manage.addEventListener('click',e=>{if(!globalScope.CE_STATE?.session?.user){e.preventDefault();openBookingAccount('login');}});
+    actions.append(manage);
+    const signIn=node('button',copy.signIn,'ce-request-link');signIn.type='button';signIn.onclick=()=>openBookingAccount('login');
+    const register=node('button',copy.register,'ce-request-link');register.type='button';register.onclick=()=>openBookingAccount('register');
+    if(!globalScope.CE_STATE?.session?.user)actions.append(signIn,register);
+    card.append(actions);
+  }
+
+  function createBookingExperience(target,lang,hotel) {
     const locale=normalizeBookingLanguage(lang),copy=modernCopy[locale]||modernCopy.en;
     const draft=document.createElement('section');draft.className='ce-hotel-booking-modern ce-v2-booking-draft';draft.dataset.hotelV2BookingDraft='';draft.dir=locale==='he'?'rtl':'ltr';
     // Copy comes only from the fixed dictionary above. All room and price data
@@ -141,10 +199,13 @@
     form.addEventListener('submit',e=>e.preventDefault());
     form.addEventListener('input',e=>{if(e.target.name)touched.add(e.target.name);});
     enhanceModernBookingForm(form,null,locale);
+    let receiptWidget=null, receiptContext=null;
     return {
+      presentReceipt(result,reference){renderAccountReceipt(target,receiptWidget,hotel,receiptContext,locale,result,reference);},
       hydrate(real,context,lang) {
         const active=document.activeElement,focused=active&&form.contains(active)?active.name:null;
         const widget=real.closest('[data-hotel-paid-booking-v1],[data-hotel-request-only-114497]');
+        receiptWidget=widget;receiptContext=context;
         widget?.classList.add('ce-hotel-booking-modern');
         for(const name of ['arrival_date','departure_date','adults','children','name','email','coupon_code','referral_code']){
           const from=form.elements[name],to=real.elements[name];if(!from||!to||to.closest('label')?.hidden)continue;
@@ -177,7 +238,7 @@
   // quote, client price, or raw hotel_bookings insert can authorize the pilot.
   async function mountPublicPilotBooking({ hotel, target, supabase, lang, isCurrent = () => true }) {
     if (!isPublicDisplayOnly(hotel) || !target || !supabase?.rpc) return 'unavailable';
-    const experience=target.__ceBookingExperience || createBookingExperience(target,lang);
+    const experience=target.__ceBookingExperience || createBookingExperience(target,lang,hotel);
     target.__ceBookingExperience=experience;
     const contextPromise=getPublicBookingContext(supabase);
     try { await ensureModalAssets(); }
