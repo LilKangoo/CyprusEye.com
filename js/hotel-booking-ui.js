@@ -145,7 +145,7 @@
     if(controller?.open){controller.open(tab);return;}
     document.querySelector('[data-open-auth][data-auth-target="'+tab+'"]')?.click();
   }
-  function renderAccountReceipt(target,widget,hotel,context,locale,result,reference) {
+  function renderAccountReceipt(widget,hotel,context,locale,result,reference) {
     if(!widget?.isConnected)return;
     const copy=accountReceiptCopy[locale]||accountReceiptCopy.en;
     let card=widget.querySelector('[data-hotel-v2-account-receipt]');
@@ -156,7 +156,7 @@
     const q=result?.quote;
     card.append(node('h3',q?copy.heading:copy.uncertain));
     const status=result?.status;
-    const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?copy.pay:status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
+    const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?(q?.mode==='A'?copy.hint:copy.pay):status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
     card.append(node('p',statusLine,'ce-v2-account-receipt-status'));
     const title=hotel?.title_i18n||hotel?.title||hotel?.name;
     if(title)card.append(node('strong',typeof title==='object'?(title[locale]||title.en||title.pl||''):title));
@@ -201,7 +201,7 @@
     enhanceModernBookingForm(form,null,locale);
     let receiptWidget=null, receiptContext=null;
     return {
-      presentReceipt(result,reference){renderAccountReceipt(target,receiptWidget,hotel,receiptContext,locale,result,reference);},
+      presentReceipt(result,reference){renderAccountReceipt(receiptWidget,hotel,receiptContext,locale,result,reference);},
       hydrate(real,context,lang) {
         const active=document.activeElement,focused=active&&form.contains(active)?active.name:null;
         const widget=real.closest('[data-hotel-paid-booking-v1],[data-hotel-request-only-114497]');
