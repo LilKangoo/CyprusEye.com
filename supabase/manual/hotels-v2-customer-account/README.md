@@ -25,3 +25,13 @@ Two V2 orders, both joined to valid booking and quote rows; both map to a unique
 
 ## Production migration reconciliation
 The three already-applied migrations `20261210135815`, `20261210140237`, `20261210141117` were recovered verbatim from the Supabase ledger and added to this draft branch. Do not run them manually again on production. No new production migration has been applied. The account-only cutover is still a manual staging candidate. The existing public lookup-token paths remain operational until replacement recovery and guest checkout behavior have been verified; the candidate is not a complete account-only cutover by itself.
+
+## Coordinated cutover package
+- `stage2-candidate.sql`: verified account list, durable ownership, existing UUID-array payment/status RPC, legacy read isolation.
+- `stage2-guest-recovery-candidate.sql`: preserve anonymous initial submission in A/B/C, allow only a 15-minute transaction-recovery capability, and deny Mode A token replay/status once partner acceptance changes the state. The original quote and payment engines remain unchanged. The guard is a deliberate exception for immediate recovery, not a public order tracker.
+- `stage2-production-preflight.sql`: eight exact deployed RPC hashes, no candidate installed, no active payment or broken order/quote joins.
+- `stage2-disable.sql`: fail-closed account disable preserving bindings and non-V2 reads; do not casually revert public authorization after the coordinated cutover.
+
+The dashboard is `achievements.html?section=reservations`, not /account/. The updated browser frontend has a shared public receipt (including account CTA and an approved fixed auth return target), localized customer orders, fresh server reauthorization before opening exact Stripe Checkout, and a printable A4 HTML confirmation via the browser's Save as PDF function. No standalone binary PDF generator is included. Normal verified guest receipts no longer download the private TXT; ambiguous-write recovery retains the existing safe exception.
+
+Release gates: latest exact commit CI 9/9; production Auth email-confirmation and actual session/verification flow; verify built customer JS/receipt assets on the deployment; coordinated migration of both manual candidates only after exact source preflight; verify real owner/non-owner and guest flows without real payment or notification side effects unless explicitly approved; record applied migration ledger in GitHub; final live acceptance. Do not mark the draft as deployed merely because isolated SQL and mocked browser tests pass.
