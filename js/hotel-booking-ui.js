@@ -339,12 +339,12 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261209_booking_experience'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20261209_booking_experience'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20261209_booking_experience"]') || new Promise((resolve,reject) => {
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261210_customer_account'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20261210_customer_account'),
+        document.querySelector('link[href*="hotels-v2-request.css?v=20261210_customer_account"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20261209_booking_experience';
+          link.href='/assets/css/hotels-v2-request.css?v=20261210_customer_account';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);

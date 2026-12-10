@@ -35,3 +35,11 @@ The three already-applied migrations `20261210135815`, `20261210140237`, `202612
 The dashboard is `achievements.html?section=reservations`, not /account/. The updated browser frontend has a shared public receipt (including account CTA and an approved fixed auth return target), localized customer orders, fresh server reauthorization before opening exact Stripe Checkout, and a printable A4 HTML confirmation via the browser's Save as PDF function. No standalone binary PDF generator is included. Normal verified guest receipts no longer download the private TXT; ambiguous-write recovery retains the existing safe exception.
 
 Release gates: latest exact commit CI 9/9; production Auth email-confirmation and actual session/verification flow; verify built customer JS/receipt assets on the deployment; coordinated migration of both manual candidates only after exact source preflight; verify real owner/non-owner and guest flows without real payment or notification side effects unless explicitly approved; record applied migration ledger in GitHub; final live acceptance. Do not mark the draft as deployed merely because isolated SQL and mocked browser tests pass.
+
+## Additive release installed
+- Production migration `20261210183152_hotels_v2_verified_customer_account_additive` has been applied and recovered verbatim into GitHub.
+- The new list RPC, private ownership table and auth helper are live. Existing legacy list, existing payment/status RPC and guest status wrappers were left unchanged.
+- Transactional production-schema acceptance with existing account/session rows: owner list succeeds, foreign account receives no orders, anonymous RPC is denied; all test claims rolled back. This is a role/claims simulation in SQL, not browser login or an actual email-confirmation test.
+- The public live Auth settings preflight confirmed email provider enabled, signup enabled and email confirmation required. No test accounts were created.
+- Do NOT apply the full stage2 candidate again. Only its tail beginning at the cutover marker remains to be installed after compatible frontend deployment. The guest recovery candidate remains uninstalled.
+- PDF now downloads a locally generated A4 PDF directly; Unicode and RTL are rasterized via the browser canvas (not selectable PDF text). No external PDF service.
