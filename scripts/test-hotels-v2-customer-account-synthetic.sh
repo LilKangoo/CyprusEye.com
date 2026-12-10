@@ -108,17 +108,17 @@ VALUES ('50000000-0000-4000-8000-000000000099','guest@example.invalid','10000000
 CREATE SCHEMA hotels_stage42_auto_private;
 CREATE TABLE hotels_stage42_auto_private.quotes(quote_id uuid PRIMARY KEY);
 CREATE SCHEMA hotels_stage42_request_fee_private;
-CREATE FUNCTION hotels_public_booking_114494_private.require_safety() RETURNS void LANGUAGE plpgsql AS $ BEGIN RETURN; END $;
+CREATE FUNCTION hotels_public_booking_114494_private.require_safety() RETURNS void LANGUAGE plpgsql AS $fixture$ BEGIN RETURN; END; $fixture$;
 CREATE FUNCTION hotels_stage42_request_fee_private.status(p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE AS $
+LANGUAGE sql STABLE AS $fixture$
  SELECT jsonb_build_object('order_id',o.id,'mode',o.mode,'status',o.status,
   'payment_required',true,'hold_expires_at',now()+interval '10 minutes',
   'checkout_url',o.checkout_url,'quote',q.authority||'{"due_now":90,"due_to_partner":558}'::jsonb)
  FROM hotels_public_booking_114494_private.orders o
  JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id WHERE o.id=p_id
-$;
+$fixture$;
 CREATE FUNCTION hotels_stage42_auto_private.status(p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE AS $ SELECT hotels_stage42_request_fee_private.status(p_id) $;
+LANGUAGE sql STABLE AS $fixture$ SELECT hotels_stage42_request_fee_private.status(p_id) $fixture$;
 -- One payment_pending order with a valid synthetic checkout.
 UPDATE hotels_public_booking_114494_private.orders SET status='payment_pending'
  WHERE id='60000000-0000-4000-8000-000000000001';
