@@ -1647,27 +1647,6 @@ window.openBookingDetails = function(id, type) {
   modal.hidden = false;
 };
 
-function printHotelV2Receipt(popup,booking,lang){
-  const copy=hotelAccountCopy(lang),doc=popup.document;
-  doc.documentElement.lang=lang;
-  doc.documentElement.dir=lang==='he'?'rtl':'ltr';
-  doc.title='CyprusEye – '+booking.order_id;
-  const style=doc.createElement('style');style.textContent='@page{size:A4;margin:16mm}body{font-family:Arial,sans-serif;color:#14263a;margin:0;padding:16px;line-height:1.55}.brand{border-bottom:2px solid #176a92;padding-bottom:16px;margin-bottom:24px}.brand img{width:64px;height:64px;object-fit:contain;vertical-align:middle;margin-inline-end:12px}h1{font-size:24px;margin:0 0 8px}h2{font-size:19px;margin:22px 0 4px}dl{margin:18px 0}dl div{display:grid;grid-template-columns:42% 58%;border-bottom:1px solid #dae2ea;padding:9px 0;break-inside:avoid}dt{font-weight:bold;color:#46566b}dd{margin:0;overflow-wrap:anywhere}footer{margin-top:24px;font-size:12px;color:#526174}@media print{body{padding:0}}';
-  doc.head.replaceChildren(style);
-  doc.body.replaceChildren();
-  const add=(parent,tag,text,cls)=>{const n=doc.createElement(tag);if(cls)n.className=cls;n.textContent=text;parent.append(n);return n;};
-  const brand=add(doc.body,'div','','brand');
-  const logo=doc.createElement('img');logo.src=new URL('/assets/cyprus_logo-128.png',window.location.origin).href;logo.alt='CyprusEye';brand.append(logo);add(brand,'strong','CyprusEye · Save & Travel');
-  add(doc.body,'h1',copy.document);
-  add(doc.body,'p',hotelStatusLabel(booking,lang));
-  add(doc.body,'h2',booking.title);
-  const dl=add(doc.body,'dl','');
-  for(const [label,value] of hotelDetailRows(booking,lang)){const row=add(dl,'div','');add(row,'dt',label);add(row,'dd',String(value??'—'));}
-  add(doc.body,'footer','CyprusEye.com · '+new Date().toLocaleString(lang));
-  const print=()=>{if(!popup.closed){popup.focus();popup.print();}};
-  if(logo.complete)print();else{logo.addEventListener('load',print,{once:true});logo.addEventListener('error',print,{once:true});}
-}
-
 // Render the V2 receipt using text-only DOM nodes. Checkout is reauthorized at click time.
 function renderHotelV2Details(booking,body,modal,lang){
   const copy=hotelAccountCopy(lang);
@@ -1696,16 +1675,21 @@ function renderHotelV2Details(booking,body,modal,lang){
   }
   const print=document.createElement('button');print.type='button';print.className='btn-secondary';print.textContent=copy.print;
   print.addEventListener('click',async()=>{
-    const popup=window.open('','_blank');if(!popup){feedback.textContent=copy.unavailable;return;}
-    popup.opener=null;print.disabled=true;
+    print.disabled=true;feedback.textContent='';
     try{
+      const generation=bookingLoadGeneration,userId=currentUser?.id;
       const {data,error}=await supabase.auth.getUser();
-      if(error||data?.user?.id!==currentUser?.id)throw Error('AUTH_CHANGED');
+      if(error||data?.user?.id!==userId)throw Error('AUTH_CHANGED');
       const result=await fetchHotelV2Orders(supabase,100,lang);
       const fresh=result.orders.find(o=>o.id===booking.id&&o.order_id===booking.order_id);
-      if(!fresh||!fresh.payment_verified||!body.contains(print)||modal.hidden||popup.closed)throw Error('RECEIPT_UNAVAILABLE');
-      printHotelV2Receipt(popup,fresh,lang);
-    }catch{popup.close();feedback.textContent=copy.unavailable;}
+      if(!fresh||!fresh.payment_verified||!body.contains(print)||modal.hidden)throw Error('RECEIPT_UNAVAILABLE');
+      const {makeHotelBookingPdf}=await import('./hotels-v2-customer-pdf.js');
+      const pdf=await makeHotelBookingPdf(fresh,lang);
+      if(generation!==bookingLoadGeneration||currentUser?.id!==userId||modal.hidden||!body.contains(print))throw Error('AUTH_CHANGED');
+      const url=URL.createObjectURL(pdf),link=document.createElement('a');
+      link.href=url;link.download='CyprusEye-'+fresh.order_id+'.pdf';link.hidden=true;
+      body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch{feedback.textContent=copy.unavailable;}
     finally{print.disabled=false;}
   });
   body.append(print);
