@@ -1,0 +1,40 @@
+name: Hotels V2 / read-only production Auth preflight
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/hotels-v2-customer-auth-preflight.yml'
+      - 'supabase/manual/hotels-v2-customer-account/**'
+permissions:
+  contents: read
+jobs:
+  public-auth-settings:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/hotels-v2-verified-customer-account'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm live public Auth settings without creating accounts
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { SUPABASE_CONFIG } from './js/config.js';
+          const origin='https://daoohnbnnowmmcizgvrq.supabase.co';
+          assert.equal(SUPABASE_CONFIG.url,origin);
+          const key=SUPABASE_CONFIG.anonKey;
+          assert.equal(JSON.parse(Buffer.from(key.split('.')[1],'base64url').toString('utf8')).role,'anon');
+          const response=await fetch(origin+'/auth/v1/settings',{method:'GET',headers:{apikey:key},redirect:'error',signal:AbortSignal.timeout(15000)});
+          if(!response.ok)throw Error('AUTH_SETTINGS_HTTP_'+response.status);
+          const settings=await response.json();
+          // Output only required non-sensitive configuration booleans.
+          console.log('EMAIL_PROVIDER_ENABLED='+String(settings.external?.email===true));
+          console.log('EMAIL_CONFIRMATION_REQUIRED='+String(settings.mailer_autoconfirm===false));
+          console.log('PUBLIC_SIGNUP_ENABLED='+String(settings.disable_signup===false));
+          assert.equal(settings.external?.email,true);
+          assert.equal(settings.mailer_autoconfirm,false);
+          assert.equal(settings.disable_signup,false);
+          console.log('HOTELS_V2_LIVE_AUTH_SETTINGS=PASS');
+          console.log('PRODUCTION_WRITES=NONE');
+          JS
