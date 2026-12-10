@@ -172,3 +172,33 @@ test('native hotel order popup remains visible outside hidden admin views and pr
  expect(await page.evaluate(()=> (window as any).reminderCalls)).toBe(1);
  await page.keyboard.press('Escape');await expect(modal).toBeHidden();
 });
+
+
+test('customer hotel receipt has responsive summary, finance and pill actions',async({page})=>{
+ const fs=await import('node:fs/promises');
+ const html=await fs.readFile('achievements.html','utf8');
+ const start=html.indexOf('<!-- Booking Details Modal -->'),end=html.indexOf('<!-- SOS Modal -->',start);
+ expect(start).toBeGreaterThan(0);expect(end).toBeGreaterThan(start);
+ const dashboard=await fs.readFile('js/dashboard.js','utf8');
+ const a=dashboard.indexOf('function renderHotelV2Details('),b=dashboard.indexOf('// --- Modal Event Listeners ---',a);
+ expect(a).toBeGreaterThan(0);expect(b).toBeGreaterThan(a);
+ const helpers=(await fs.readFile('js/hotels-v2-customer-account.js','utf8')).replace(/^export /gm,'');
+ await page.setContent('<style>'+await fs.readFile('assets/css/dashboard.css','utf8')+'</style>'+html.slice(start,end));
+ await page.addScriptTag({content:helpers+'\n'+dashboard.slice(a,b)+'\nwindow.__renderHotelV2=renderHotelV2Details;'});
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(({ORDER})=>{
+   const modal=document.getElementById('bookingDetailsModal')!;
+   modal.classList.add('hotel-v2-customer-modal');
+   (window as any).__renderHotelV2({hotel_v2:true,payment_verified:true,can_pay:true,order_id:ORDER,status:'payment_pending',title:'Synthetic hotel',date:'2027-01-01',departure_date:'2027-01-10',nights:9,people:2,rooms:'Ground Floor Apartment',customer_name:'Synthetic guest',customer_email:'guest@example.invalid',price:648,currency:'EUR',base_total:648,extras_total:0,discount_amount:0,due_now:90,due_to_partner:558},document.getElementById('bookingDetailBody'),modal,'en');
+  },{ORDER});
+  const modal=page.locator('#bookingDetailsModal');await expect(modal).toBeVisible();
+  await expect(modal.locator('.hotel-v2-tile')).toHaveCount(4);
+  await expect(modal.locator('.hotel-v2-finance')).toContainText('€648.00');
+  await expect(modal.locator('.hotel-v2-finance')).toContainText('€558.00');
+  const pay=modal.locator('.hotel-v2-pill--primary');await expect(pay).toContainText('€90.00');
+  expect(await pay.evaluate(n=>getComputedStyle(n).borderRadius)).toBe('999px');
+  expect(await modal.locator('.dashboard-modal').evaluate(n=>n.getBoundingClientRect().width)).toBeLessThanOrEqual(width);
+  expect(await modal.locator('.hotel-v2-summary').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length)).toBe(width<600?2:4);
+ }
+});

@@ -44191,7 +44191,7 @@ async function loadAllOrders(opts = {}) {
       ...booking,
       category: 'hotels',
       hotel_v2_status: hotelStatusMap.get(booking.id) || null,
-      hotel_v2_archived: archivedHotelIds.has(booking.id),
+      hotel_v2_archived: archivedHotelIds.has(booking.id) && ['declined','expired','cancelled','compensated'].includes(hotelStatusMap.get(booking.id)?.status),
       categoryLabel: 'Hotel',
       categoryIcon: '🏨',
       categoryColor: '#8b5cf6',
