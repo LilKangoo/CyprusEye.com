@@ -372,7 +372,7 @@
     let verified=null;
     let verifiedQuote=null,revision=0;
     let submitting=false;
-    let finalized=false,receiptLookup=null;
+    let finalized=false,receiptLookup=null,verifiedReceipt=null,submissionQuote=null;
     function message(text,quoteReady=false) { feedback.textContent=String(text); if(quoteReady)feedback.dataset.quoteReady='true';else delete feedback.dataset.quoteReady; }
     function validReceipt(value,id){
       return validLookupReceipt(value,id);
@@ -406,6 +406,10 @@
         });
         if(!validReceipt(result,receiptLookup.id))throw new Error('INVALID_RECEIPT');
         message(statusMessage(result));
+        if(experience?.presentReceipt&&submissionQuote){
+          verifiedReceipt=result;experience.presentReceipt({status:result.status,quote:submissionQuote},receiptLookup.id);
+          statusButton.hidden=true;receiptArea.hidden=true;section.dataset.receiptReady='true';
+        }
       }catch(_){message(copy.statusUnavailable+' '+copy.reference+': '+receiptLookup.id);}
       finally{statusButton.disabled=false;}
     });
@@ -515,7 +519,7 @@
           lang:locale
         };
         if(refCode){customer.referral_code=refCode;customer.referral_source=referralSource;}
-        receiptLookup={id:issued.quote_id,token:issued.lookup_token};
+        receiptLookup={id:issued.quote_id,token:issued.lookup_token};submissionQuote=issued.quote;
         beginAttempted=true;
         const status=await call(client,RPC.begin,{
           p_quote_id:issued.quote_id,
@@ -524,7 +528,7 @@
         });
         if(!validReceipt(status,issued.quote_id))
           throw new Error('INVALID_RECEIPT');
-        finalized=true;
+        finalized=true;verifiedReceipt=status;
         message(statusMessage(status));
       }catch(error){
         if (beginAttempted && issued?.quote_id) {
@@ -538,6 +542,7 @@
             });
             if(validReceipt(status,issued.quote_id)) resolved=status;
           } catch (_) { /* Preserve an uncertain result without replay. */ }
+          verifiedReceipt=resolved;
           message(resolved
             ? statusMessage(resolved)
             : copy.network+' '+copy.reference+': '+issued.quote_id);
@@ -555,6 +560,10 @@
 
         statusButton.hidden=!finalized||!receiptLookup;
         receiptArea.hidden=!finalized||!receiptLookup;
+        if(finalized&&receiptLookup&&experience?.presentReceipt){
+          experience.presentReceipt(verifiedReceipt?{status:verifiedReceipt.status,quote:submissionQuote}:null,receiptLookup.id);
+          if(verifiedReceipt){statusButton.hidden=true;receiptArea.hidden=true;section.dataset.receiptReady='true';}
+        }
       }
     });
     experience?.hydrate(form,context,locale);
