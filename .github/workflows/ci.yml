@@ -65,6 +65,11 @@ jobs:
           HOTELS_114496_SYNTHETIC_ONLY: "YES"
         run: bash scripts/test-hotels-v2-114496-direct-wrapper.sh
 
+      - name: Test verified Hotels V2 customer account in isolated PostgreSQL
+        env:
+          HOTELS_V2_CUSTOMER_ACCOUNT_SYNTHETIC_ONLY: "YES"
+        run: bash scripts/test-hotels-v2-customer-account-synthetic.sh
+
   hotels_v2_operations_contract:
     name: Hotels V2 / payment, cancellation, mail and scheduler contracts
     runs-on: ubuntu-24.04
