@@ -153,12 +153,22 @@ test('native hotel order popup remains visible outside hidden admin views and pr
  const bid='50000000-0000-4000-8000-000000000001',oid='60000000-0000-4000-8000-000000000001',hid='9b6d99a0-923a-4fbc-be54-c066e856e6ca';
  await page.evaluate(async({bid,oid,hid})=>{
   const w=window as any;w.HotelsV2WorkspaceRepository={getBookingsPaymentsPresentation:async()=>({bookings:[{booking_id:bid,reference:oid,status:'pending',arrival_date:'2027-01-01',departure_date:'2027-01-10',guest_count:2,allocation:[],customer_total:648,currency:'EUR',payment:{state:'pending',paid:null,remaining:null,cypruseye_commission:90,partner_net:558,currency:'EUR'}}]})};
-  const client={rpc:async()=>({data:[{booking_id:bid,status:'payment_pending',mode:'A',payment_deadline:'2099-01-01T00:00:00Z'}],error:null})};
+  const client={rpc:async(name:string,args:any)=>{
+   if(name==='hotel_v2_admin_order_controls_v1')return {data:{booking_id:bid,order_id:oid,status:'payment_pending',mode:'A',fee_due:90,due_to_partner:558,original_notice_state:'sent',can_remind:true,archived:false,can_archive:false},error:null};
+   if(name==='hotel_v2_admin_queue_payment_reminder_v1'){w.reminderCalls=(w.reminderCalls||0)+1;return {data:{booking_id:bid,reminder_id:args.p_request_id,state:'queued'},error:null};}
+   return {data:[{booking_id:bid,status:'payment_pending',mode:'A',payment_deadline:'2099-01-01T00:00:00Z'}],error:null};
+  }};
+  w.crypto.randomUUID=()=> '10000000-0000-4000-8000-000000000001';
   await w.HotelV2OrderModal.open({booking:{id:bid,hotel_id:hid,customer_name:'Synthetic guest',customer_email:'guest@example.invalid',room_type_name:{en:'Ground Floor Apartment'},updated_at:'2026-12-10T00:00:00Z'},property:{id:hid,architecture_version:'rooms_v2',name_i18n:{en:'Synthetic Hotel'}},client,refresh:async()=>{}});
  },{bid,oid,hid});
  const modal=page.locator('#hotelBookingDetailsModal');
  await expect(modal).toBeVisible();await expect(modal).toContainText('Awaiting payment');await expect(modal).toContainText('€648.00');
  await expect(modal.getByRole('button',{name:'Save customer details'})).toBeVisible();await expect(modal.getByRole('button',{name:'Copy payment reminder'})).toBeVisible();
  await expect(modal).not.toContainText('Mark paid manually');await expect(modal).not.toContainText('checkout.stripe.com');
+ await expect(modal).toContainText('€90.00');await expect(modal).toContainText('€558.00');
+ page.once('dialog',d=>d.accept());
+ await modal.getByRole('button',{name:'Send payment reminder'}).click();
+ await expect(modal).toContainText('Payment reminder queued.');
+ expect(await page.evaluate(()=> (window as any).reminderCalls)).toBe(1);
  await page.keyboard.press('Escape');await expect(modal).toBeHidden();
 });

@@ -24,15 +24,22 @@
    if(state&&(state.booking_id!==booking.id||!['A','B','C'].includes(state.mode)||!['request_pending','payment_pending','confirmed','declined','cancelled','expired','payment_failed','compensation_required','compensated'].includes(state.status)||row.reference===booking.id))throw Error('Native status mismatch');
    if(!state&&row.reference!==booking.id)throw Error('Native order status missing');
    const status=state?.status||row.status;
+   let info=null;
+   if(state){
+    const response=await client.rpc('hotel_v2_admin_order_controls_v1',{p_booking_id:booking.id});
+    if(!active())return;
+    const d=response.data;
+    if(!response.error&&d?.booking_id===booking.id&&d.order_id===row.reference&&d.status===status&&d.mode===state.mode&&typeof d.can_archive==='boolean'&&typeof d.archived==='boolean')info=d;
+   }
    const statusLabel={request_pending:'Awaiting partner',payment_pending:'Awaiting payment',expired:'Payment expired',compensation_required:'Payment review required',payment_failed:'Payment failed',compensated:'Refund recorded',confirmed:'Confirmed',declined:'Declined',cancelled:'Cancelled'}[status]||String(status).replaceAll('_',' ');
    const wrap=el('div','hotel-v2-order-modal'),header=el('header','hv2-admin-head');
-   header.append(el('h3','',label(property.name_i18n)||property.slug),el('span','hv2-admin-status',statusLabel));header.lastChild.dataset.status=status;
+   header.append(el('h3','',label(property.name_i18n)==='—'?property.slug:label(property.name_i18n)),el('span','hv2-admin-status',statusLabel));header.lastChild.dataset.status=status;
    wrap.append(header);
    const grid=el('div','hv2-admin-grid');
    const editable=Boolean(state&&['request_pending','payment_pending','confirmed'].includes(status)&&booking.updated_at);
    grid.append(card('Reservation',[['Order reference',row.reference],['Booking ID',row.booking_id],['Check-in',row.arrival_date],['Check-out',row.departure_date],['Guests',row.guest_count],['Mode',state?.mode],['Payment deadline',state?.payment_deadline?new Date(state.payment_deadline).toLocaleString('en-GB',{timeZone:'Asia/Nicosia'})+' (Cyprus)':null],['Accommodation',(row.allocation||[]).map(x=>label(x.room_name_i18n)+' × '+x.units).join(', ')||label(booking.room_type_name)],['Created',booking.created_at]]),
     card('Customer',[['Name',booking.customer_name],['Email',booking.customer_email],['Phone',booking.customer_phone],['Notes',booking.notes]]),
-    card('Financial details',[['Total',money(row.customer_total,row.currency)],['Recorded online payment',money(row.payment?.paid,row.payment?.currency||row.currency)],['Verified outstanding balance',money(row.payment?.remaining,row.payment?.currency||row.currency)],['Quoted commission',money(row.payment?.cypruseye_commission,row.currency)],['Quoted property share',money(row.payment?.partner_net,row.currency)],['Payment state',row.payment?.state]]));
+    card('Financial details',[['Total',money(row.customer_total,row.currency)],['Recorded online payment',money(row.payment?.paid,row.payment?.currency||row.currency)],['Online payment due',money(info?.fee_due??row.payment?.remaining,row.payment?.currency||row.currency)],['Payable to property',money(info?.due_to_partner,row.currency)],['Quoted commission',money(row.payment?.cypruseye_commission,row.currency)],['Quoted property share',money(row.payment?.partner_net,row.currency)],['Payment state',row.payment?.state]]));
    const controls=el('section','hv2-admin-card'),actions=el('div','hv2-admin-actions'),feedback=el('p','hv2-admin-feedback');feedback.setAttribute('role','status');
    controls.append(el('h4','','Booking controls'),el('p','hv2-admin-note','Dates, allocation, original quote and payment evidence are protected. Status changes must use verified workflow actions; payment is confirmed by Stripe.'));
    const reload=button('Refresh order');actions.append(reload);
@@ -99,6 +106,33 @@
     const copy=button('Copy payment reminder');actions.append(copy);
     copy.onclick=async()=>{try{await navigator.clipboard.writeText('Your hotel booking '+row.reference+' is awaiting payment. Sign in with the email used for your booking and open My Orders & Bookings: https://cypruseye.com/achievements.html?section=reservations');if(active())feedback.textContent='Reminder copied. Send it to the customer through your usual communication channel.';}catch{if(active())feedback.textContent='Could not copy reminder.';}};
    }
+   if(info){
+    if(status==='payment_pending'){
+     controls.append(card('Payment notification',[['Original notice',info.original_notice_state],['Last reminder',info.reminder_state],['Reminder sent',info.reminder_sent_at?new Date(info.reminder_sent_at).toLocaleString('en-GB',{timeZone:'Asia/Nicosia'}):null]]));
+     if(info.can_remind===true){
+      const send=button('Send payment reminder',true);actions.append(send);
+      send.onclick=async()=>{if(!active()||send.disabled||!root.confirm('Send a payment reminder to the verified booking email? This will not create another payment session.'))return;
+       send.disabled=true;const id=root.crypto.randomUUID();
+       try{
+        const r=await client.rpc('hotel_v2_admin_queue_payment_reminder_v1',{p_booking_id:booking.id,p_request_id:id});
+        if(r.error||r.data?.booking_id!==booking.id||r.data.reminder_id!==id||r.data.state!=='queued')throw Error('Reminder not verified');
+        if(active())feedback.textContent='Payment reminder queued. Refresh order to check delivery.';
+       }catch{if(active())feedback.textContent='Reminder result not verified. Refresh before retrying.';}
+      };
+     }
+    }
+    if(info.archived||info.can_archive){
+     const archive=button(info.archived?'Restore order':'Archive order');actions.append(archive);
+     archive.onclick=async()=>{const next=!info.archived;if(!active()||archive.disabled||!root.confirm(next?'Remove this completed order from All Orders? Booking and financial history will be preserved.':'Restore this order to All Orders?'))return;
+      archive.disabled=true;
+      try{
+       const r=await client.rpc('hotel_v2_admin_archive_order_v1',{p_booking_id:booking.id,p_archived:next});
+       if(r.error||r.data?.booking_id!==booking.id||r.data.order_id!==row.reference||r.data.archived!==next)throw Error('Archive not verified');
+       if(active()){await refresh?.();if(active())modal.hidden=true;}
+      }catch{if(active())feedback.textContent='Archive result not verified. Refresh before retrying.';}
+     };
+    }
+   }else if(state)controls.append(el('p','hv2-admin-note','Additional administrative controls are unavailable. Refresh to check.'));
    controls.append(actions,feedback);grid.append(controls);wrap.append(grid);
    content.replaceChildren(wrap);
   }catch(error){if(active())content.replaceChildren(el('p','hv2-admin-note',error?.message||'Could not verify order. Refresh and retry.'));}
