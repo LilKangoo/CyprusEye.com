@@ -275,6 +275,7 @@
         section.dataset.receiptReady='true';
         section.querySelector('[data-paid-download]').hidden=true;
         area.querySelector('p').hidden=true;
+        section.querySelector('[data-paid-receipt-feedback]').textContent=({en:'Manage your booking from your account.',pl:'Zarządzaj rezerwacją na swoim koncie.',he:'נהלו את ההזמנה בחשבון שלכם.'})[locale];
         statusButton.hidden=!(result.mode==='C'&&result.status==='payment_pending');
         if(result.mode==='A')showLink(checkout,null);
       }
