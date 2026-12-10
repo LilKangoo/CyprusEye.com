@@ -941,7 +941,7 @@ if (ceAuthGlobal) {
     applyPersistedAuthSessionSnapshot(snapshot, options);
 }
 
-const AUTH_REDIRECT_TARGETS = new Set(['/', '/account/']);
+const AUTH_REDIRECT_TARGETS = new Set(['/', '/account/', '/achievements.html?section=reservations']);
 
 function stripAuthParamsFromUrl(url) {
   if (!(url instanceof URL)) return '';
