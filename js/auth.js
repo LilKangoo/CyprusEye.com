@@ -957,6 +957,12 @@ function isAllowedSpecialOfferRedirect(pathname) {
   return false;
 }
 
+function isAllowedHotelBookingRedirect(url) {
+  if(!(url instanceof URL)||url.pathname!=='/achievements.html'||url.hash)return false;
+  const keys=[...url.searchParams.keys()];
+  if(keys.length!==3||new Set(keys).size!==3||!keys.every(k=>['section','booking','lang'].includes(k)))return false;
+  return url.searchParams.get('section')==='reservations'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('booking')||'')&&['en','pl','he'].includes(url.searchParams.get('lang'));
+}
 function normalizeRedirectTarget(target) {
   if (!target || typeof target !== 'string') {
     return null;
@@ -982,7 +988,7 @@ function normalizeRedirectTarget(target) {
     if (parsed && (parsed.origin === currentOrigin || parsed.origin === appOrigin)) {
       const localTarget = stripAuthParamsFromUrl(parsed);
       if (AUTH_REDIRECT_TARGETS.has(localTarget)) return localTarget;
-      if (isAllowedSpecialOfferRedirect(parsed.pathname)) return localTarget;
+      if (isAllowedSpecialOfferRedirect(parsed.pathname) || isAllowedHotelBookingRedirect(parsed)) return localTarget;
     }
   } catch (_error) {
     return null;
@@ -1054,6 +1060,19 @@ if (ceAuthGlobal) {
   ceAuthGlobal.clearReturnTo = () => clearStoredPostAuthRedirect();
 }
 
+// Prefill only on the dedicated authenticated booking handoff. Email is never in the URL.
+function prepareHotelBookingAuth(){
+  if(!window.location.pathname.startsWith('/auth'))return;
+  try{
+    const target=normalizeRedirectTarget(new URL(location.href).searchParams.get('redirect'));
+    if(!target||!isAllowedHotelBookingRedirect(new URL(target,location.origin)))return;
+    storePostAuthRedirect(target);
+    const email=sessionStorage.getItem('ce_hotel_booking_email_v1');
+    sessionStorage.removeItem('ce_hotel_booking_email_v1');
+    if(email&&email.length<=254&&email.includes('@'))for(const id of ['loginEmail','registerEmail']){const field=document.getElementById(id);if(field&&!field.value)field.value=email;}
+  }catch(_){}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',prepareHotelBookingAuth,{once:true});else prepareHotelBookingAuth();
 function maybeNavigateToSpecialOfferReturn(redirectTarget) {
   const normalized = normalizeRedirectTarget(redirectTarget);
   if (!normalized) {
@@ -1061,7 +1080,7 @@ function maybeNavigateToSpecialOfferReturn(redirectTarget) {
   }
   try {
     const target = new URL(normalized, window.location.origin);
-    if (!isAllowedSpecialOfferRedirect(target.pathname)) {
+    if (!isAllowedSpecialOfferRedirect(target.pathname) && !isAllowedHotelBookingRedirect(target)) {
       return false;
     }
     if (!window.location.pathname.startsWith('/auth')) {
@@ -1077,6 +1096,14 @@ function maybeNavigateToSpecialOfferReturn(redirectTarget) {
 }
 
 function resolvePostAuthRedirect(...preferred) {
+  // A validated hotel return target is more specific than the generic login default.
+  try{
+    if(window.location.pathname.startsWith('/auth')){
+      const raw=new URL(window.location.href).searchParams.get('redirect')||readStoredPostAuthRedirect();
+      const target=normalizeRedirectTarget(raw);
+      if(target&&isAllowedHotelBookingRedirect(new URL(target,window.location.origin)))return target;
+    }
+  }catch(_){}
   for (const candidate of preferred) {
     const normalized = normalizeRedirectTarget(candidate);
     if (normalized) {

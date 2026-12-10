@@ -123,6 +123,8 @@
       minus.onclick=()=>step(-1);plus.onclick=()=>step(1);
     }
   }
+  let receiptModule;
+  function getReceiptModule(){if(!receiptModule)receiptModule=import('/js/hotels-v2-customer-receipt.js?v=20261210_customer_flow').catch(error=>{receiptModule=null;throw error;});return receiptModule;}
   function createBookingExperience(target,lang) {
     const locale=normalizeBookingLanguage(lang),copy=modernCopy[locale]||modernCopy.en;
     const draft=document.createElement('section');draft.className='ce-hotel-booking-modern ce-v2-booking-draft';draft.dataset.hotelV2BookingDraft='';draft.dir=locale==='he'?'rtl':'ltr';
@@ -138,10 +140,62 @@
       '<button class="ce-v2-primary offer-span-full" type="submit" disabled>'+copy.submit+'</button></div></form>';
     target.appendChild(draft);
     const form=draft.querySelector('form'), touched=new Set();
+    let property=null,accountClient=null,latest=null;
     form.addEventListener('submit',e=>e.preventDefault());
     form.addEventListener('input',e=>{if(e.target.name)touched.add(e.target.name);});
     enhanceModernBookingForm(form,null,locale);
     return {
+
+      configure(hotelRecord,client){property=hotelRecord||property;accountClient=client;},
+      async complete({form:real,context,result,receipt,area,statusText}){
+        if(!receipt?.reference||!area)return;
+        const q=result?.quote||null,ref=receipt.reference;
+        const title=property?.title||property?.name||'7 Kamares';
+        const translated=typeof title==='object'?(title[locale]||title.en||title.pl):title;
+        const names=q?.allocation?.map(a=>{const r=context?.rooms?.find(r=>r.id===a.room_type_id);return r?.name_i18n?.[locale]||r?.name_i18n?.en||r?.code;}).filter(Boolean)||[];
+        const arrival=q?.arrival_date||real.elements.arrival_date?.value,departure=q?.departure_date||real.elements.departure_date?.value;
+        const count=q?Number(q.adults)+q.child_ages.length:Number(real.elements.adults?.value||0)+Number(real.elements.children?.value||0);
+        const snapshot={reference:ref,code:receipt.code,hotelName:translated||'7 Kamares',photo:property?.cover_image_url||(Array.isArray(property?.photos)?property.photos[0]:null),name:real.elements.name?.value||'',email:real.elements.email?.value||'',arrival,departure,nights:Math.round((Date.parse(departure+'T12:00:00Z')-Date.parse(arrival+'T12:00:00Z'))/86400000)||null,guests:count,rooms:names.join(' · ')||real.elements.room_type_id?.selectedOptions?.[0]?.textContent||'',total:q?.gross??null,dueNow:q?.due_now??null,dueToPartner:q?.due_to_partner??null,feeAfterAcceptance:result?.mode==='A'&&result?.status==='request_pending'&&typeof q?.due_to_partner==='number'?Math.max(0,q.gross-q.due_to_partner):null,statusLabel:statusText};
+        latest=snapshot;
+        const mod=await getReceiptModule().catch(()=>null);
+        if(!mod||latest!==snapshot||!area.isConnected)return;
+        const c=mod.receiptCopy[locale];const order={status:result?.status,mode:result?.mode};
+        const status=mod.orderPresentation(order,locale).label;
+        snapshot.statusLabel=result?status:c.unknown;
+        let card=area.querySelector('[data-v2-receipt-summary]');if(!card){card=document.createElement('div');card.dataset.v2ReceiptSummary='';card.className='ce-v2-receipt-summary';area.prepend(card);}
+        card.replaceChildren();const make=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+        const head=make('div','','ce-v2-receipt-header');head.append(make('strong',c.title),make('span',snapshot.statusLabel,'ce-v2-receipt-status'));card.append(head);
+        card.append(make('h3',snapshot.hotelName));
+        const grid=make('dl','','ce-v2-receipt-grid');
+        for(const [label,value] of [[c.reference,snapshot.reference],[c.guest,snapshot.name],[c.checkin,snapshot.arrival],[c.checkout,snapshot.departure],[c.guests,String(snapshot.guests)],[c.rooms,snapshot.rooms],[c.total,mod.formatMoney(snapshot.total,locale)]]){const group=make('div','');group.append(make('dt',label),make('dd',value||'—'));grid.append(group);}card.append(grid);
+        const hint=area.querySelector('[data-v2-receipt-hint]');if(hint)hint.textContent=c.sameEmail;
+        const download=area.querySelector('[data-paid-download],[data-save-private-receipt]');if(download)download.textContent=c.download;
+        const track=area.querySelector('[data-paid-status],[data-request-status]');if(track)track.textContent=c.track;
+      },
+      async downloadReceipt(note){
+        if(!latest)return false;
+        try{const mod=await getReceiptModule();await mod.downloadHotelReceipt(latest,locale);return true;}
+        catch(_){if(note)note.textContent=({en:'PDF unavailable. Please try again; keep this page open.',pl:'PDF niedostępny. Spróbuj ponownie; nie zamykaj strony.',he:'ה-PDF אינו זמין. נסו שוב ואל תסגרו את הדף.'})[locale];return false;}
+      },
+      async trackBooking(note){
+        if(!latest)return false;
+        const snap=latest;
+        try{
+          const mod=await getReceiptModule(),c=mod.receiptCopy[locale],url=mod.accountUrl(snap.reference,locale);
+          const session=(await accountClient?.auth?.getSession?.())?.data?.session;
+          const same=session?.user?.email&&String(session.user.email).trim().toLowerCase()===snap.email.trim().toLowerCase();
+          if(same){location.assign(url);return true;}
+          const dlg=document.createElement('dialog');dlg.className='ce-v2-track-dialog';dlg.dir=locale==='he'?'rtl':'ltr';
+          const title=document.createElement('h3');title.textContent=c.account;
+          const copy=document.createElement('p');copy.textContent=session?c.wrongAccount:c.sameEmail;
+          const buttons=document.createElement('div');buttons.className='ce-v2-track-actions';
+          function action(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',fn);buttons.append(b);return b;}
+          function go(tab){try{sessionStorage.setItem('ce_hotel_booking_email_v1',snap.email);}catch(_){}const p=new URLSearchParams({tab,redirect:url,lang:locale});location.assign('/auth/?'+p);}
+          if(session){action(c.switchAccount,async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await accountClient.auth.signOut();if(r?.error)throw r.error;go('login');}catch(_){b.disabled=false;copy.textContent=c.unavailable;}});}
+          else{action(c.signIn,()=>go('login'));action(c.register,()=>go('register'));}
+          action(c.close,()=>dlg.close());dlg.append(title,copy,buttons);target.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal();return true;
+        }catch(_){if(note)note.textContent=modalCopy(locale).unavailable;return false;}
+      },
       hydrate(real,context,lang) {
         const active=document.activeElement,focused=active&&form.contains(active)?active.name:null;
         const widget=real.closest('[data-hotel-paid-booking-v1],[data-hotel-request-only-114497]');
@@ -179,6 +233,7 @@
     if (!isPublicDisplayOnly(hotel) || !target || !supabase?.rpc) return 'unavailable';
     const experience=target.__ceBookingExperience || createBookingExperience(target,lang);
     target.__ceBookingExperience=experience;
+    experience.configure(hotel,supabase);
     const contextPromise=getPublicBookingContext(supabase);
     try { await ensureModalAssets(); }
     catch (_) { experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
@@ -278,12 +333,12 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261209_booking_experience'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20261209_booking_experience'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20261209_booking_experience"]') || new Promise((resolve,reject) => {
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261210_customer_flow'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20261210_customer_flow'),
+        document.querySelector('link[href*="hotels-v2-request.css?v=20261210_customer_flow"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20261209_booking_experience';
+          link.href='/assets/css/hotels-v2-request.css?v=20261210_customer_flow';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);

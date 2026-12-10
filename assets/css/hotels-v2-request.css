@@ -111,3 +111,13 @@
 
 .ce-hotel-booking-modern .offer-form[hidden],.ce-hotel-booking-modern button[hidden],.ce-hotel-booking-modern a[hidden],.ce-hotel-booking-modern [data-paid-receipt][hidden]{display:none!important}
 .ce-hotel-booking-modern .ce-v2-code-panel [hidden]{display:none!important}
+
+/* Customer confirmation and account handoff, scoped to the shared V2 form. */
+.ce-hotel-booking-modern .ce-v2-receipt-summary{margin:1rem 0;padding:1rem;border:1px solid #cae0e1;border-radius:18px;background:#f3f9f9;color:#142b3c}
+.ce-v2-receipt-header{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.ce-v2-receipt-header>strong{font-size:1.04rem}.ce-v2-receipt-status{font-size:.73rem;font-weight:700;color:#075f69;background:#deeff0;padding:.4rem .65rem;border-radius:999px}
+.ce-v2-receipt-summary h3{margin:.75rem 0;font-size:1.15rem}.ce-v2-receipt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:0}
+.ce-v2-receipt-grid>div{min-width:0}.ce-v2-receipt-grid dt{font-size:.72rem;color:#596b7d}.ce-v2-receipt-grid dd{margin:.2rem 0;font-size:.86rem;font-weight:650;overflow-wrap:anywhere}
+.ce-v2-track-dialog{position:fixed;inset:0;margin:auto;max-width:calc(100vw - 24px);width:420px;padding:24px;border:1px solid #dce7eb;border-radius:22px;background:#fff;color:#142b3c;box-shadow:0 22px 65px #122b4240;box-sizing:border-box}
+.ce-v2-track-dialog::backdrop{background:#10263866;backdrop-filter:blur(3px)}.ce-v2-track-dialog h3{margin:0 0 .7rem}.ce-v2-track-dialog p{font-size:.9rem;line-height:1.5;color:#596b7d}
+.ce-v2-track-actions{display:grid;gap:.6rem;margin-top:1rem}.ce-v2-track-actions button{background:#075f69;color:#fff;border:0;border-radius:999px;min-height:44px;font-weight:650;cursor:pointer}.ce-v2-track-actions button:last-child{background:#edf4f5;color:#075f69}

@@ -1,9 +1,23 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Route} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 const P='9b6d99a0-923a-4fbc-be54-c066e856e6ca',ROOM='10000000-0000-4000-8000-000000000001',RATE='10000000-0000-4000-8000-000000000002',PLAN='10000000-0000-4000-8000-000000000003',ORDER='10000000-0000-4000-8000-000000000004';
 const checkout='https://checkout.stripe.com/c/pay/cs_Synthetic';
 async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false){
- await page.setContent('<section id="fixture"></section>');
- if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20261209_booking_experience';document.head.append(l);});}
+ if(publicSurface){
+  // This suite is deliberately offline: fulfill an absolute loopback origin and its local assets.
+  await page.route('http://127.0.0.1:3001/**',async (route:Route)=>{
+   const pathname=new URL(route.request().url()).pathname;
+   if(pathname==='/__ce-hotel-receipt-fixture')return route.fulfill({contentType:'text/html',body:'<!doctype html><section id="fixture"></section>'});
+   const files:Record<string,{path:string,contentType:string}>={
+    '/js/hotels-v2-customer-receipt.js':{path:'js/hotels-v2-customer-receipt.js',contentType:'application/javascript'},
+    '/assets/css/hotels-v2-request.css':{path:'assets/css/hotels-v2-request.css',contentType:'text/css'},
+    '/assets/cyprus_logo-128.png':{path:'assets/cyprus_logo-128.png',contentType:'image/png'}
+   };
+   return files[pathname]?route.fulfill(files[pathname]):route.fulfill({status:404,body:''});
+  });
+  await page.goto('http://127.0.0.1:3001/__ce-hotel-receipt-fixture');
+ }else await page.setContent('<section id="fixture"></section>');
+ if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20261210_customer_flow';document.head.append(l);});}
  await page.addScriptTag({path:'js/hotels-v2-public-request-114497.js'});
  await page.addScriptTag({path:'js/hotels-v2-paid-booking-v1.js'});
  await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface}:any)=>{
@@ -13,7 +27,7 @@ async function mount(page:any,mode='B',enabled=true,available=true,publicSurface
   let activeQuote=q;const withCoupon=(request:any)=>request?.coupon_code?{...q,coupon_code:request.coupon_code,discount_amount:20,pre_discount_total:200,gross:180,due_to_partner:160}:q;
   w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||mode==='B'?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C',hold_expires_at:mode!=='C'?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:activeQuote});
   const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);if(name==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};if(name===R.capability)return {data:{contract_version:'hotels_v2_paid_capability_v1',hotel_id:P,enabled}};if(name===R.autoCapability)return {data:{contract_version:'hotels_stage42_auto_capability_v1',hotel_id:P,enabled:mode==='B'&&enabled}};if(name===A.RPC.context)return {data:context};if(name===R.options){activeQuote=withCoupon(args.p_request);return {data:{contract_version:'hotels_v2_paid_options_v1',quote:activeQuote,route:available?(mode==='A'?'request':mode==='B'?'auto':'paid'):null,can_submit:available}};}if(name===(mode==='A'?R.quoteA:mode==='B'?R.quoteAuto:R.quotePaid))return {data:{quote_id:ORDER,lookup_token:'a'.repeat(64),quote:withCoupon(args.p_request)}};if(name===(mode==='A'?R.beginA:mode==='B'?R.beginAuto:R.beginPaid)){w.__paidCustomer=args.p_customer;return {data:receipt()};}if(name===R.status)return {data:mode==='A'?{...receipt(),status:'payment_pending',payment_required:true,hold_expires_at:new Date(Date.now()+60000).toISOString(),checkout_url:checkout,quote:{...q,due_now:20}}:receipt(true)};throw Error('unexpected RPC '+name);}};
-  w.__paidMounted=publicSurface?(await w.CE_HOTEL_BOOKING_UI.mountPublicPilotBooking({hotel:{id:P},target:document.querySelector('#fixture'),supabase:client,lang:'en'}))==='paid':!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
+  w.__paidMounted=publicSurface?(await w.CE_HOTEL_BOOKING_UI.mountPublicPilotBooking({hotel:{id:P,title:'Synthetic accommodation',cover_image_url:'/assets/cyprus_logo-128.png'},target:document.querySelector('#fixture'),supabase:client,lang:'en'}))==='paid':!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
  },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface});
 }
 async function fill(page:any){const f=page.locator('[data-paid-form]');await f.locator('[name=name]').fill('Synthetic Guest');await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=arrival_date]').fill('2027-10-10');await f.locator('[name=departure_date]').fill('2027-10-12');await page.locator('[data-paid-preview]').click();return f;}
@@ -85,6 +99,12 @@ test('public combined form uses one automatic action, inline independent codes a
  await expect(f.locator('[data-paid-submit]')).toBeEnabled();
  await f.locator('[data-paid-submit]').click();
  await expect(page.locator('[data-paid-receipt]')).toBeVisible();
+ await expect(page.locator('[data-v2-receipt-summary]')).toContainText('Synthetic Guest');
+ await expect(page.locator('[data-v2-receipt-summary]')).toContainText('180.00');
+ await expect(page.locator('[data-paid-download]')).toHaveText('Download PDF');
+ const downloaded=page.waitForEvent('download');await page.locator('[data-paid-download]').click();const file=await downloaded;expect(file.suggestedFilename()).toBe('CyprusEye-'+ORDER+'.pdf');
+ const filePath=await file.path();expect(filePath).toBeTruthy();const bytes=await readFile(filePath!);expect(bytes.subarray(0,8).toString()).toBe('%PDF-1.4');expect(bytes.length).toBeGreaterThan(10000);
+ await page.locator('[data-paid-status]').click();await expect(page.locator('.ce-v2-track-dialog[open]')).toBeVisible();await expect(page.locator('.ce-v2-track-dialog')).toContainText('same email');
  expect(await page.evaluate(()=>(window as any).__paidCustomer)).toMatchObject({email:'guest@example.invalid',referral_code:'CANONICAL',referral_source:'manual'});
  expect((await page.evaluate(()=>(window as any).__paidCalls)).filter((name:string)=>name.includes('begin_'))).toEqual(['hotel_v2_public_begin_request_114497']);
 });

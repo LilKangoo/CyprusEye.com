@@ -234,7 +234,7 @@
         ${experience?'':`<button type="button" class="btn-primary" data-paid-preview>${h(base.preview)}</button>`}
         <button type="submit" class="btn-primary ce-v2-primary offer-span-full" data-paid-submit disabled>${h(copy.request)}</button>
       </div></form>
-      <div data-paid-receipt hidden><p>${h(copy.hint)}</p><button type="button" class="btn-primary" data-paid-download>${h(copy.receipt)}</button>
+      <div data-paid-receipt hidden><p data-v2-receipt-hint>${h(copy.hint)}</p><button type="button" class="btn-primary" data-paid-download>${h(copy.receipt)}</button>
       <button type="button" class="btn-primary" data-paid-status>${h(base.checkStatus)}</button>
       <a class="btn-primary" data-paid-checkout hidden target="_blank" rel="noopener noreferrer">${h(copy.link)}</a><p role="status" data-paid-receipt-feedback></p></div>
       ${experience?'':`      <details><summary>${h(copy.lookup)}</summary><form data-paid-lookup autocomplete="off"><div class="offer-form"><label>${h(base.reference)}<input name="reference" required maxlength="36" autocomplete="off"></label><label>${h(base.privateCode)}<input name="code" type="password" required maxlength="64" autocomplete="off"></label><button class="btn-primary" type="submit">${h(base.checkStatus)}</button><p role="status" data-paid-lookup-feedback></p><a class="btn-primary" data-paid-lookup-checkout target="_blank" rel="noopener noreferrer" hidden>${h(copy.link)}</a></div></form></details>`}`;
@@ -269,7 +269,9 @@
       if(result?.checkoutUrl){const verified=checkoutLink(result.checkoutUrl,result.holdExpiresAt);if(verified){link.href=verified;link.hidden=false;link.onclick=e=>{if(!checkoutLink(verified,result.holdExpiresAt)){e.preventDefault();link.hidden=true;link.removeAttribute('href');}};}}
     }
     function describe(result){return copy[result.status]+' '+base.reference+': '+result.orderId+(result.status==='payment_pending'&&!result.checkoutUrl?' '+copy.waiting:'');}
-    function displayResult(result){showLink(checkout,result);feedback.textContent=describe(result);}
+    let lastResult=null;
+    function updateReceipt(){if(experience&&session.isFinalized()){void experience.complete({form,context,result:lastResult,receipt:session.privateReceipt(),area,statusText:feedback.textContent});}}
+    function displayResult(result){lastResult=result;showLink(checkout,result);feedback.textContent=describe(result);updateReceipt();}
     function schedule(result){
       if(timer!==null){root.clearTimeout(timer);timer=null;}
       if(result?.status==='payment_pending'&&!result.checkoutUrl&&polls<10&&section.isConnected){timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},3000);}
@@ -325,15 +327,16 @@
       e.preventDefault();if(submitting||session.isFinalized()||submit.disabled)return;
       let request;try{request=A.prepareRequest(form,context);}catch(_){invalidate();feedback.textContent=copy.changed;return;}
       submitting=true;submit.disabled=true;if(preview)preview.disabled=true;const inputs=[...form.querySelectorAll('input,select')];inputs.forEach(n=>n.disabled=true);feedback.textContent=copy.processing;
-      try{const out=await session.submit(request,customerFromForm());if(out.uncertain){feedback.textContent=copy.uncertain;showLink(checkout,null);}else{displayResult(out.result);schedule(out.result);}}
+      try{const out=await session.submit(request,customerFromForm());if(out.uncertain){lastResult=null;feedback.textContent=copy.uncertain;showLink(checkout,null);updateReceipt();}else{displayResult(out.result);schedule(out.result);}}
       catch(error){feedback.textContent=errorText(error);}
       finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);if(preview)preview.disabled=done;
         if(!done&&experience){const reason=feedback.textContent;queuePreview();if(reason)feedback.textContent=reason;}
       }
     });
-    statusButton.addEventListener('click',()=>void refreshStatus());
-    section.querySelector('[data-paid-download]').addEventListener('click',()=>{
+    statusButton.addEventListener('click',()=>{if(experience){void experience.trackBooking(section.querySelector('[data-paid-receipt-feedback]'));return;}void refreshStatus();});
+    section.querySelector('[data-paid-download]').addEventListener('click',async()=>{
       let url=null,a=null;const note=section.querySelector('[data-paid-receipt-feedback]');note.textContent='';
+      if(experience){await experience.downloadReceipt(note);return;}
       try{const r=session.privateReceipt();url=root.URL.createObjectURL(new Blob(['CyprusEye — 7 Kamares\n'+copy.hint+'\n'+base.reference+': '+r.reference+'\n'+base.privateCode+': '+r.code+'\n'],{type:'text/plain;charset=utf-8'}));a=document.createElement('a');a.href=url;a.download='CyprusEye-'+r.reference+'.txt';a.hidden=true;section.appendChild(a);a.click();}
       catch(_){note.textContent=base.receiptError;}finally{a?.remove();if(url)root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);}
     });
