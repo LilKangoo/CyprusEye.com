@@ -269,10 +269,19 @@
       if(result?.checkoutUrl){const verified=checkoutLink(result.checkoutUrl,result.holdExpiresAt);if(verified){link.href=verified;link.hidden=false;link.onclick=e=>{if(!checkoutLink(verified,result.holdExpiresAt)){e.preventDefault();link.hidden=true;link.removeAttribute('href');}};}}
     }
     function describe(result){return copy[result.status]+' '+base.reference+': '+result.orderId+(result.status==='payment_pending'&&!result.checkoutUrl?' '+copy.waiting:'');}
-    function displayResult(result){showLink(checkout,result);feedback.textContent=describe(result);}
+    function displayResult(result){showLink(checkout,result);feedback.textContent=describe(result);
+      if(experience?.presentReceipt){
+        experience.presentReceipt(result,result.orderId);
+        section.dataset.receiptReady='true';
+        section.querySelector('[data-paid-download]').hidden=true;
+        area.querySelector('p').hidden=true;
+        statusButton.hidden=!(result.mode==='C'&&result.status==='payment_pending');
+        if(result.mode==='A')showLink(checkout,null);
+      }
+    }
     function schedule(result){
       if(timer!==null){root.clearTimeout(timer);timer=null;}
-      if(result?.status==='payment_pending'&&!result.checkoutUrl&&polls<10&&section.isConnected){timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},3000);}
+      if(result?.status==='payment_pending'&&(!experience||result.mode==='C')&&!result.checkoutUrl&&polls<10&&section.isConnected){timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},3000);}
     }
     async function refreshStatus(manual=true){
       if(checking||submitting||!session.isFinalized()||!section.isConnected)return;
@@ -325,7 +334,7 @@
       e.preventDefault();if(submitting||session.isFinalized()||submit.disabled)return;
       let request;try{request=A.prepareRequest(form,context);}catch(_){invalidate();feedback.textContent=copy.changed;return;}
       submitting=true;submit.disabled=true;if(preview)preview.disabled=true;const inputs=[...form.querySelectorAll('input,select')];inputs.forEach(n=>n.disabled=true);feedback.textContent=copy.processing;
-      try{const out=await session.submit(request,customerFromForm());if(out.uncertain){feedback.textContent=copy.uncertain;showLink(checkout,null);}else{displayResult(out.result);schedule(out.result);}}
+      try{const out=await session.submit(request,customerFromForm());if(out.uncertain){feedback.textContent=copy.uncertain;showLink(checkout,null);experience?.presentReceipt?.(null,session.privateReceipt().reference);}else{displayResult(out.result);schedule(out.result);}}
       catch(error){feedback.textContent=errorText(error);}
       finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);if(preview)preview.disabled=done;
         if(!done&&experience){const reason=feedback.textContent;queuePreview();if(reason)feedback.textContent=reason;}
