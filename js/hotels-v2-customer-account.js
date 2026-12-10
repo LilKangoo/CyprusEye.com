@@ -17,9 +17,13 @@ export function hotelMoney(v,currency='EUR',lang='en'){
  const n=amount(v); if(n===null||!/^[A-Z]{3}$/.test(currency))return '—';
  return new Intl.NumberFormat(lang,{style:'currency',currency}).format(n);
 }
+function exactProviderCheckoutUrl(url){
+    if(typeof url!=='string'||url.length>4096||!/^https:\/\/checkout\.stripe\.com\/[A-Za-z0-9][A-Za-z0-9._~!$&'()*+,;=:@%/?#-]*$/.test(url)||/[^\x21-\x7e]/.test(url)||/%(?![0-9a-f]{2})/i.test(url)||/(\/|%2f)([.]|%2e){1,2}(\/|%2f|$)/i.test(url.split(/[?#]/,1)[0]))return false;
+    try{const u=new URL(url);return u.origin==='https://checkout.stripe.com'&&!u.username&&!u.password&&!u.port&&u.pathname.length>1&&!u.pathname.startsWith('//');}catch{return false;}
+  }
 export function safeHotelCheckout(receipt,bookingId,orderId,now=Date.now()){
  if(!receipt||receipt.booking_id!==bookingId||receipt.order_id!==orderId||receipt.status!=='payment_pending'||receipt.payment_required!==true||receipt.paid_at!=null||!(Date.parse(receipt.hold_expires_at)>now)||typeof receipt.checkout_url!=='string')return null;
- try{const u=new URL(receipt.checkout_url);return u.origin==='https://checkout.stripe.com'&&!u.username&&!u.password&&!u.port&&u.pathname.length>1&&!u.pathname.startsWith('//')?u.href:null;}catch{return null;}
+ return exactProviderCheckoutUrl(receipt.checkout_url)?receipt.checkout_url:null;
 }
 export function normalizeHotelV2(row,receipt,lang='en'){
  if(!row||!UUID.test(String(row.booking_id||''))||!UUID.test(String(row.order_id||''))||!STATUS.has(row.status)||!['A','B','C'].includes(row.mode)||amount(row.total_price)===null||!/^[A-Z]{3}$/.test(row.currency||''))throw Error('INVALID_HOTEL_ORDER');
