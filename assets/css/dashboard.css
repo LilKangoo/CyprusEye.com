@@ -879,3 +879,37 @@
 .reservation-card {
   cursor: pointer;
 }
+
+/* Scoped Hotels V2 customer receipt — no changes to other booking dialogs. */
+#bookingDetailsModal.hotel-v2-customer-modal .dashboard-modal{max-width:680px;border-radius:26px;max-height:calc(100dvh - 40px);overflow:hidden;box-shadow:0 24px 80px #0f172a40}
+#bookingDetailsModal.hotel-v2-customer-modal .modal-header{padding:18px 24px;flex-shrink:0;border-bottom:1px solid #e8edf2}
+#bookingDetailsModal.hotel-v2-customer-modal .modal-body{min-height:0;overflow:auto;padding:20px 24px;background:#f8fafc;display:grid;gap:14px}
+#bookingDetailsModal.hotel-v2-customer-modal .modal-footer{padding:12px 24px;flex-shrink:0;background:#fff}
+.hotel-v2-customer-modal .hotel-v2-hero{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.hotel-v2-customer-modal .hotel-v2-room{margin:0;color:#14263a;font-size:1.25rem;font-weight:650}
+.hotel-v2-status{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:#e8edf3;color:#46566b;font-size:.82rem;font-weight:650}
+.hotel-v2-status:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.hotel-v2-status--payment_pending,.hotel-v2-status--request_pending,.hotel-v2-status--compensation_required{background:#fff1d6;color:#885506}
+.hotel-v2-status--confirmed{background:#dcfce7;color:#146b3c}
+.hotel-v2-status--cancelled,.hotel-v2-status--declined,.hotel-v2-status--payment_failed{background:#fee2e2;color:#991b1b}
+.hotel-v2-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hotel-v2-tile,.hotel-v2-section{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;min-width:0}
+.hotel-v2-tile{display:grid;gap:4px;padding:11px}
+.hotel-v2-tile strong{font-size:.92rem;overflow-wrap:anywhere}
+.hotel-v2-customer-modal .detail-label{font-size:.83rem;color:#59677a}
+.hotel-v2-customer-modal .detail-value{font-size:.91rem;overflow-wrap:anywhere;text-align:end;min-width:0;max-width:62%}
+.hotel-v2-section h3{margin:0 0 8px;font-size:1rem;color:#17233a}
+.hotel-v2-section .detail-row{gap:12px;margin:0;padding:9px 0;border-bottom:1px solid #eef2f6}
+.hotel-v2-section .detail-row:last-child{border-bottom:0}
+.hotel-v2-section .hotel-v2-total{margin-top:5px;border-top:1px solid #d5dfe8;padding-top:12px}
+.hotel-v2-total .detail-value{font-size:1.24rem;font-weight:750}
+.hotel-v2-section .hotel-v2-online{background:#e8f3f5;border-radius:11px;padding:11px;margin:6px 0;color:#165569}
+.hotel-v2-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hotel-v2-customer-modal .hotel-v2-pill,#bookingDetailsModal.hotel-v2-customer-modal #btnCloseModalBtn{font:inherit;font-size:.9rem;font-weight:600;min-height:44px;border-radius:999px;padding:9px 17px;border:1px solid #d4dde6;background:#fff;color:#20364a;cursor:pointer;transition:background .15s,box-shadow .15s}
+.hotel-v2-customer-modal .hotel-v2-pill--primary{background:#126a80;border-color:#126a80;color:white;box-shadow:0 5px 16px #126a802b}
+.hotel-v2-customer-modal .hotel-v2-pill--ghost{background:transparent}
+.hotel-v2-customer-modal .hotel-v2-pill:not(:disabled):hover{box-shadow:0 4px 12px #0f172a20}
+.hotel-v2-customer-modal .hotel-v2-pill:disabled{opacity:.55;cursor:wait}
+.hotel-v2-customer-modal .hotel-v2-feedback{margin:0;color:#9a3412;font-size:.85rem}
+.hotel-v2-feedback:empty{display:none}
+@media(max-width:600px){#bookingDetailsModal.hotel-v2-customer-modal{padding:10px}#bookingDetailsModal.hotel-v2-customer-modal .dashboard-modal{max-height:calc(100dvh - 20px);border-radius:20px}#bookingDetailsModal.hotel-v2-customer-modal .modal-body{padding:14px}#bookingDetailsModal.hotel-v2-customer-modal .modal-header,#bookingDetailsModal.hotel-v2-customer-modal .modal-footer{padding:12px 16px}.hotel-v2-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.hotel-v2-actions .hotel-v2-pill{flex:1 1 auto}.hotel-v2-actions .hotel-v2-pill--primary{flex-basis:100%}}

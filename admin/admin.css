@@ -17041,3 +17041,25 @@ html[dir="rtl"] .hotel-pricing-property-default > div:last-child { justify-items
 #viewSpecialOffers [data-special-offers-delete-campaign],
 .special-offer-campaign-delete-modal .btn-danger { background: #b91c1c; border: 1px solid #b91c1c; border-radius: 8px; color: #fff; padding: 10px 16px; font-weight: 600; cursor: pointer; }
 .special-offer-campaign-delete-modal .btn-danger:disabled { background: #e5e7eb; border-color: #d1d5db; color: #6b7280; cursor: not-allowed; }
+
+/* Single-order Rooms V2 dashboard dialog. */
+#hotelBookingDetailsModal .hotel-v2-order-modal{display:grid;gap:14px;min-width:0}
+.hotel-v2-order-modal .hv2-admin-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.hotel-v2-order-modal .hv2-admin-head h3{margin:0;font-size:1.3rem}
+.hotel-v2-order-modal .hv2-admin-status{border-radius:999px;padding:6px 12px;background:#334155;color:var(--admin-text);font-size:.85rem;font-weight:650}
+.hotel-v2-order-modal .hv2-admin-status[data-status="payment_pending"],.hotel-v2-order-modal .hv2-admin-status[data-status="request_pending"]{background:#49381a;color:#facc75}
+.hotel-v2-order-modal .hv2-admin-status[data-status="confirmed"]{background:#163b35;color:#6ee7b7}
+.hotel-v2-order-modal .hv2-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hotel-v2-order-modal .hv2-admin-card{background:var(--admin-bg);border:1px solid var(--admin-border);border-radius:14px;padding:16px;min-width:0}
+.hotel-v2-order-modal h4{margin:0 0 12px}
+.hotel-v2-order-modal dl{margin:0;display:grid;gap:8px}
+.hotel-v2-order-modal dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+.hotel-v2-order-modal dt{color:var(--admin-text-muted);font-size:.83rem}
+.hotel-v2-order-modal dd{margin:0;overflow-wrap:anywhere;text-align:end;font-weight:550;font-size:.9rem}
+.hotel-v2-order-modal .hv2-admin-actions{display:flex;gap:9px;flex-wrap:wrap}
+.hotel-v2-order-modal .hv2-admin-actions button{border-radius:999px;min-height:38px;padding:8px 14px}
+.hotel-v2-order-modal .hv2-admin-note{color:var(--admin-text-muted);font-size:.85rem;margin:6px 0}
+.hotel-v2-order-modal .hv2-admin-feedback{min-height:1em;font-size:.9rem}
+.hotel-v2-order-modal .hv2-admin-form{display:grid;gap:10px}
+.hotel-v2-order-modal .hv2-admin-form input,.hotel-v2-order-modal .hv2-admin-form textarea,.hotel-v2-order-modal .hv2-admin-form select{width:100%;border:1px solid var(--admin-border);border-radius:9px;background:var(--admin-bg-light);color:var(--admin-text);padding:9px;font:inherit}
+@media(max-width:700px){.hotel-v2-order-modal .hv2-admin-grid{grid-template-columns:minmax(0,1fr)}}

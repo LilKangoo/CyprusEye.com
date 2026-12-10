@@ -15084,8 +15084,7 @@ async function viewHotelBookingDetails(bookingId) {
     }
     const property = exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
     if (property.architecture_version === 'rooms_v2') {
-      const selectedVisible = await openHotelV2AdminWorkspace(property.id, 'bookings', booking.id);
-      if (!selectedVisible) showReadOnlyHotelBooking(booking, 'The exact selected booking is not in the currently verified workspace history. The stored record is shown without payment or booking mutation controls.');
+      await window.HotelV2OrderModal.open({booking,property,client,refresh:()=>loadAllOrders({silent:true})});
       return;
     }
 

@@ -1460,6 +1460,7 @@ window.openBookingDetails = function(id, type) {
   const locale = lang === 'he' ? 'he-IL' : `${lang}-${lang === 'el' ? 'GR' : lang.toUpperCase()}`;
 
   title.textContent = booking.title;
+  modal.classList.toggle('hotel-v2-customer-modal',Boolean(booking.hotel_v2));
   if(booking.hotel_v2){
     renderHotelV2Details(booking,body,modal,lang);
     return;
@@ -1652,16 +1653,30 @@ window.openBookingDetails = function(id, type) {
 function renderHotelV2Details(booking,body,modal,lang){
   const copy=hotelAccountCopy(lang);
   body.replaceChildren();
-  const status=document.createElement('p');status.className='detail-note';status.textContent=hotelStatusLabel(booking,lang);body.append(status);
-  for(const [label,value] of hotelDetailRows(booking,lang)){
-    const row=document.createElement('div');row.className='detail-row';
-    const a=document.createElement('span');a.className='detail-label';a.textContent=label;
-    const b=document.createElement('span');b.className='detail-value';b.textContent=value??'—';
-    row.append(a,b);body.append(row);
+  const copyExtra={pl:{stay:'Twój pobyt',details:'Dane rezerwacji',price:'Rozliczenie',actions:'Zarządzaj rezerwacją'},en:{stay:'Your stay',details:'Booking details',price:'Payment breakdown',actions:'Manage booking'},he:{stay:'השהייה שלכם',details:'פרטי הזמנה',price:'פירוט תשלום',actions:'ניהול הזמנה'}}[lang]||{stay:'Your stay',details:'Booking details',price:'Payment breakdown',actions:'Manage booking'};
+  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;};
+  const status=el('span','hotel-v2-status hotel-v2-status--'+booking.status,hotelStatusLabel(booking,lang));
+  const hero=el('section','hotel-v2-hero');hero.append(status,el('h3','hotel-v2-room',booking.rooms||booking.title));body.append(hero);
+  const stay=el('section','hotel-v2-summary');
+  for(const [label,value] of [[copy.arrival,booking.date],[copy.departure,booking.departure_date],[copy.guests,booking.people],[copy.nights,booking.nights]]){
+    const tile=el('div','hotel-v2-tile');tile.append(el('span','detail-label',label),el('strong','',value??'—'));stay.append(tile);
   }
+  body.append(stay);
+  const details=el('section','hotel-v2-section'),finance=el('section','hotel-v2-section hotel-v2-finance');
+  details.append(el('h3','',copyExtra.details));finance.append(el('h3','',copyExtra.price));
+  const skip=new Set([copy.arrival,copy.departure,copy.rooms,copy.guests,copy.nights]);
+  for(const [label,value] of hotelDetailRows(booking,lang)){
+    if(skip.has(label))continue;
+    const financial=[copy.base,copy.extras,copy.discount,copy.coupon,copy.total,copy.online,copy.partner,''].includes(label);
+    const row=el('div','detail-row'+(label===copy.total?' hotel-v2-total':label===copy.online?' hotel-v2-online':''));
+    row.append(el('span','detail-label',label),el('span','detail-value',value??'—'));
+    (financial?finance:details).append(row);
+  }
+  body.append(details,finance);
+  const actions=el('div','hotel-v2-actions');actions.setAttribute('aria-label',copyExtra.actions);
   const feedback=document.createElement('p');feedback.setAttribute('role','status');
   if(booking.can_pay){
-    const button=document.createElement('button');button.type='button';button.className='btn-primary';button.textContent=copy.pay;
+    const button=document.createElement('button');button.type='button';button.className='hotel-v2-pill hotel-v2-pill--primary';button.textContent=copy.pay;
     button.addEventListener('click',async()=>{
       button.disabled=true;feedback.textContent='';
       try{
@@ -1672,9 +1687,9 @@ function renderHotelV2Details(booking,body,modal,lang){
         window.location.assign(url);
       }catch{feedback.textContent=copy.paymentUnavailable;button.disabled=false;}
     });
-    body.append(button);
+    actions.append(button);
   }
-  const print=document.createElement('button');print.type='button';print.className='btn-secondary';print.textContent=copy.print;
+  const print=document.createElement('button');print.type='button';print.className='hotel-v2-pill';print.textContent=copy.print;
   print.addEventListener('click',async()=>{
     print.disabled=true;feedback.textContent='';
     try{
@@ -1693,10 +1708,10 @@ function renderHotelV2Details(booking,body,modal,lang){
     }catch{feedback.textContent=copy.unavailable;}
     finally{print.disabled=false;}
   });
-  body.append(print);
-  const refresh=document.createElement('button');refresh.type='button';refresh.className='btn-secondary';refresh.textContent=copy.refresh;
+  actions.append(print);
+  const refresh=document.createElement('button');refresh.type='button';refresh.className='hotel-v2-pill hotel-v2-pill--ghost';refresh.textContent=copy.refresh;
   refresh.addEventListener('click',async()=>{modal.hidden=true;await loadReservations();});
-  body.append(refresh,feedback);
+  actions.append(refresh);feedback.className='hotel-v2-feedback';body.append(actions,feedback);
   modal.hidden=false;
 }
 
