@@ -1061,6 +1061,14 @@ function maybeNavigateToSpecialOfferReturn(redirectTarget) {
   }
   try {
     const target = new URL(normalized, window.location.origin);
+    if (normalized === '/achievements.html?section=reservations') {
+      const user = window.CE_STATE?.session?.user;
+      if (!user?.id || !user.email_confirmed_at || user.is_anonymous === true) return false;
+      window.setTimeout(() => {
+        if (window.CE_STATE?.session?.user?.id === user.id) window.location.assign(normalized);
+      }, 250);
+      return true;
+    }
     if (!isAllowedSpecialOfferRedirect(target.pathname)) {
       return false;
     }
