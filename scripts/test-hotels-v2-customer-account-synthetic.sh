@@ -46,7 +46,7 @@ CREATE TABLE public.hotel_room_types (id uuid PRIMARY KEY,hotel_id uuid,name_i18
 CREATE TABLE public.hotel_bookings (
  id uuid PRIMARY KEY,hotel_id uuid,hotel_slug text,hotel_name jsonb,customer_name text,customer_email text,
  arrival_date date,departure_date date,nights integer,num_adults integer,num_children integer,
- room_type_name jsonb,user_id uuid,created_by uuid,pricing_authority_token text,coupon_partner_id uuid
+ room_type_name jsonb,user_id uuid,created_by uuid,pricing_authority_token text,coupon_partner_id uuid,created_at timestamptz DEFAULT now()
 );
 CREATE SCHEMA hotels_public_booking_114494_private;
 CREATE TABLE hotels_public_booking_114494_private.orders (
@@ -69,7 +69,7 @@ INSERT INTO public.hotels VALUES
  ('30000000-0000-4000-8000-000000000001','fixture','{"en":"Fixture"}','{"en":"Fixture hotel"}',NULL);
 INSERT INTO public.hotel_room_types VALUES
  ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','{"en":"Fixture room"}');
-INSERT INTO public.hotel_bookings
+INSERT INTO public.hotel_bookings(id,hotel_id,hotel_slug,hotel_name,customer_name,customer_email,arrival_date,departure_date,nights,num_adults,num_children,room_type_name,user_id,created_by,pricing_authority_token,coupon_partner_id)
 SELECT ('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
  '30000000-0000-4000-8000-000000000001'::uuid,NULL,NULL,'Synthetic guest',
  CASE n WHEN 4 THEN 'actor@example.invalid' WHEN 5 THEN 'unverified@example.invalid' ELSE ' GUEST@example.invalid ' END,
@@ -96,6 +96,32 @@ SELECT id,'{"gross":648,"base_total":648,"extras_total":0,"currency":"EUR",
  "coupon":{"code":"TEST","discount_amount":10,"private_field":"hidden"}}'::jsonb,
  'synthetic-token-hash'
 FROM hotels_public_booking_114494_private.orders;
+-- Legacy customer policy, a non-V2 booking, and status helpers mocked only
+-- for this isolated contract. No production calls or Stripe sessions.
+ALTER TABLE public.hotel_bookings ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.hotel_bookings TO authenticated;
+GRANT USAGE ON SCHEMA auth TO authenticated;
+CREATE POLICY hotel_bookings_customer_select ON public.hotel_bookings
+FOR SELECT TO authenticated USING(user_id=auth.uid() OR created_by=auth.uid());
+INSERT INTO public.hotel_bookings(id,customer_email,user_id)
+VALUES ('50000000-0000-4000-8000-000000000099','guest@example.invalid','10000000-0000-4000-8000-000000000001');
+CREATE SCHEMA hotels_stage42_auto_private;
+CREATE TABLE hotels_stage42_auto_private.quotes(quote_id uuid PRIMARY KEY);
+CREATE SCHEMA hotels_stage42_request_fee_private;
+CREATE FUNCTION hotels_public_booking_114494_private.require_safety() RETURNS void LANGUAGE plpgsql AS $ BEGIN RETURN; END $;
+CREATE FUNCTION hotels_stage42_request_fee_private.status(p_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE AS $
+ SELECT jsonb_build_object('order_id',o.id,'mode',o.mode,'status',o.status,
+  'payment_required',true,'hold_expires_at',now()+interval '10 minutes',
+  'checkout_url',o.checkout_url,'quote',q.authority||'{"due_now":90,"due_to_partner":558}'::jsonb)
+ FROM hotels_public_booking_114494_private.orders o
+ JOIN hotels_public_booking_114494_private.quotes q ON q.id=o.id WHERE o.id=p_id
+$;
+CREATE FUNCTION hotels_stage42_auto_private.status(p_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE AS $ SELECT hotels_stage42_request_fee_private.status(p_id) $;
+-- One payment_pending order with a valid synthetic checkout.
+UPDATE hotels_public_booking_114494_private.orders SET status='payment_pending'
+ WHERE id='60000000-0000-4000-8000-000000000001';
 SQL
 sql < "$CANDIDATE"
 
@@ -103,9 +129,12 @@ sql <<'SQL'
 -- Verify actual ACLs, then exercise the exact compiled candidate using role switches.
 DO $$
 BEGIN
- IF has_function_privilege('anon','public.customer_get_hotel_v2_orders(integer)','EXECUTE')
-    OR has_function_privilege('service_role','public.customer_get_hotel_v2_orders(integer)','EXECUTE')
-    OR NOT has_function_privilege('authenticated','public.customer_get_hotel_v2_orders(integer)','EXECUTE')
+ IF has_function_privilege('anon','public.customer_list_hotel_v2_orders(integer)','EXECUTE')
+    OR has_function_privilege('service_role','public.customer_list_hotel_v2_orders(integer)','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.customer_list_hotel_v2_orders(integer)','EXECUTE')
+    OR has_function_privilege('anon','public.customer_get_hotel_v2_orders(uuid[])','EXECUTE')
+    OR has_function_privilege('service_role','public.customer_get_hotel_v2_orders(uuid[])','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.customer_get_hotel_v2_orders(uuid[])','EXECUTE')
     OR has_function_privilege('anon','hotels_v2_customer_account_private.list_orders(integer)','EXECUTE')
     OR has_table_privilege('authenticated','hotels_v2_customer_account_private.order_owners','SELECT')
     OR has_table_privilege('authenticated','hotels_v2_customer_account_private.order_owners','INSERT')
@@ -117,7 +146,7 @@ SET ROLE anon;
 DO $$
 BEGIN
  BEGIN
-  PERFORM public.customer_get_hotel_v2_orders(100);
+  PERFORM public.customer_list_hotel_v2_orders(100);
   RAISE EXCEPTION 'anon unexpectedly succeeded';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
@@ -128,10 +157,12 @@ DO $$
 DECLARE r jsonb; item jsonb; n integer;
 BEGIN
  PERFORM set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","email":"guest@example.invalid","session_id":"20000000-0000-4000-8000-000000000001"}',true);
- r:=public.customer_get_hotel_v2_orders(1);
+ IF EXISTS(SELECT 1 FROM public.customer_get_hotel_v2_orders(ARRAY['50000000-0000-4000-8000-000000000001'::uuid]))
+ THEN RAISE EXCEPTION 'payment before ownership claim'; END IF;
+ r:=public.customer_list_hotel_v2_orders(1);
  IF jsonb_array_length(r)<>1 OR r->0->>'order_id'<>'60000000-0000-4000-8000-000000000006'
  THEN RAISE EXCEPTION 'limit/order regression: %',r; END IF;
- r:=public.customer_get_hotel_v2_orders(100);
+ r:=public.customer_list_hotel_v2_orders(100);
  IF jsonb_array_length(r)<>2 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r) e WHERE e->>'order_id'='60000000-0000-4000-8000-000000000001')
  THEN RAISE EXCEPTION 'guest/email ownership regression: %',r; END IF;
  FOR item IN SELECT value FROM jsonb_array_elements(r) LOOP
@@ -143,15 +174,27 @@ BEGIN
      OR item::text LIKE '%private_field%'
   THEN RAISE EXCEPTION 'projection regression: %',item; END IF;
  END LOOP;
+ IF (SELECT count(*) FROM public.customer_get_hotel_bookings(100))<>1
+ OR (SELECT count(*) FROM public.hotel_bookings)<>1
+ THEN RAISE EXCEPTION 'legacy read exposes V2 or hides legacy'; END IF;
+ IF (SELECT count(*) FROM public.customer_get_hotel_v2_orders(ARRAY[
+ '50000000-0000-4000-8000-000000000001'::uuid,'50000000-0000-4000-8000-000000000002'::uuid,
+ '50000000-0000-4000-8000-000000000006'::uuid]))<>2
+ THEN RAISE EXCEPTION 'UUID-array ownership scope'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.customer_get_hotel_v2_orders(ARRAY['50000000-0000-4000-8000-000000000001'::uuid]) x
+ WHERE x.checkout_url='https://example.invalid/never-expose' AND x.due_now=90 AND x.due_to_partner=558)
+ THEN RAISE EXCEPTION 'payment receipt missing'; END IF;
+ IF EXISTS(SELECT 1 FROM public.customer_get_hotel_v2_orders(ARRAY['50000000-0000-4000-8000-000000000006'::uuid]) x WHERE x.checkout_url IS NOT NULL)
+ THEN RAISE EXCEPTION 'checkout returned after confirmation'; END IF;
  IF r->0->>'payment_recorded_at' IS NULL OR r->1->>'payment_recorded_at' IS NOT NULL
  THEN RAISE EXCEPTION 'payment timestamp regression'; END IF;
  BEGIN
-  PERFORM public.customer_get_hotel_v2_orders(0);
+  PERFORM public.customer_list_hotel_v2_orders(0);
   RAISE EXCEPTION 'invalid limit accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  -- A different authenticated actor does not see a booking made for the guest.
  PERFORM set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","email":"actor@example.invalid","session_id":"20000000-0000-4000-8000-000000000002"}',true);
- r:=public.customer_get_hotel_v2_orders(100);
+ r:=public.customer_list_hotel_v2_orders(100);
  IF jsonb_array_length(r)<>1 OR r->0->>'order_id'<>'60000000-0000-4000-8000-000000000004'
  THEN RAISE EXCEPTION 'foreign order regression: %',r; END IF;
  BEGIN
@@ -174,7 +217,7 @@ BEGIN
  ) AS x(uid,email,sid) LOOP
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',c.uid,'email',c.email,'session_id',c.sid)::text,true);
   BEGIN
-   PERFORM public.customer_get_hotel_v2_orders(100);
+   PERFORM public.customer_list_hotel_v2_orders(100);
    RAISE EXCEPTION 'unauthorized identity accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  END LOOP;
@@ -199,15 +242,17 @@ DECLARE r jsonb;
 BEGIN
  PERFORM set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","email":"guest@example.invalid","session_id":"20000000-0000-4000-8000-000000000001"}',true);
  BEGIN
-  PERFORM public.customer_get_hotel_v2_orders(100);
+  PERFORM public.customer_list_hotel_v2_orders(100);
   RAISE EXCEPTION 'stale JWT accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","email":"changed@example.invalid","session_id":"20000000-0000-4000-8000-000000000001"}',true);
- r:=public.customer_get_hotel_v2_orders(100);
+ r:=public.customer_list_hotel_v2_orders(100);
  IF r<>'[]'::jsonb THEN RAISE EXCEPTION 'changed email still sees old email orders'; END IF;
  PERFORM set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000007","email":"guest@example.invalid","session_id":"20000000-0000-4000-8000-000000000007"}',true);
- r:=public.customer_get_hotel_v2_orders(100);
+ r:=public.customer_list_hotel_v2_orders(100);
  IF r<>'[]'::jsonb THEN RAISE EXCEPTION 'permanent claim overwritten'; END IF;
+ IF EXISTS(SELECT 1 FROM public.customer_get_hotel_v2_orders(ARRAY['50000000-0000-4000-8000-000000000001'::uuid]))
+ THEN RAISE EXCEPTION 'legacy UUID-array claim bypass'; END IF;
 END $$;
 RESET ROLE;
 -- Duplicate normalized email must fail closed even with a valid session.
@@ -217,7 +262,7 @@ DO $$
 BEGIN
  PERFORM set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","email":"actor@example.invalid","session_id":"20000000-0000-4000-8000-000000000002"}',true);
  BEGIN
-  PERFORM public.customer_get_hotel_v2_orders(100);
+  PERFORM public.customer_list_hotel_v2_orders(100);
   RAISE EXCEPTION 'ambiguous email accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
