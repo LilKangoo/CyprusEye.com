@@ -1,0 +1,44 @@
+name: Hotels V2 / public deployment verification
+on:
+  push:
+    branches: ['verify/hotels-v2-customer-public-deployment']
+permissions:
+  contents: read
+jobs:
+  public-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify published customer assets and guest routes (GET only)
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const origin='https://cypruseye.com',version='20261210_customer_account';
+          const specs=[
+            ['/index.html',['hotel-booking-ui.js?v='+version,'hotels-v2-request.css?v='+version]],
+            ['/hotels.html',['hotel-booking-ui.js?v='+version,'hotels-v2-request.css?v='+version]],
+            ['/hotel.html',['hotel-booking-ui.js?v='+version,'hotels-v2-request.css?v='+version]],
+            ['/achievements.html?section=reservations',['dashboard.js?v='+version,'auth.js?v='+version]],
+            ['/auth/?redirect=%2Fachievements.html%3Fsection%3Dreservations',['auth.js?v='+version,'form-login','form-register']],
+            ['/js/hotel-booking-ui.js?v='+version,['presentReceipt','ce-v2-account-receipt']],
+            ['/js/dashboard.js?v='+version,['hotels-v2-customer-account.js','hotels-v2-customer-pdf.js']],
+            ['/js/hotels-v2-customer-account.js',['customer_list_hotel_v2_orders','customer_get_hotel_v2_orders']],
+            ['/js/hotels-v2-customer-pdf.js',['application/pdf','%PDF-1.4']],
+            ['/js/hotels-v2-paid-booking-v1.js?v='+version,['presentReceipt']],
+            ['/js/hotels-v2-public-request-114497.js?v='+version,['presentReceipt']],
+            ['/assets/css/hotels-v2-request.css?v='+version,['.ce-v2-account-receipt']]
+          ];
+          let passed=0;
+          for(const [path,tokens] of specs){
+            try{
+              const response=await fetch(origin+path,{redirect:'follow',headers:{'cache-control':'no-cache'},signal:AbortSignal.timeout(12000)});
+              const body=await response.text();
+              const ok=response.ok&&new URL(response.url).origin===origin&&tokens.every(x=>body.includes(x));
+              console.log(JSON.stringify({path,status:response.status,expectedRelease:ok}));
+              if(ok)passed++;
+            }catch(e){console.log(JSON.stringify({path,error:String(e.message)}));}
+          }
+          console.log('PUBLIC_RELEASE_ASSETS='+passed+'/'+specs.length);
+          console.log('PRODUCTION_WRITES=NONE');
+          assert.equal(passed,specs.length);
+          JS
