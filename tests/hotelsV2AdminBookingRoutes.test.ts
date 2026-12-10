@@ -34,7 +34,7 @@ function harness(options:{bookingHotel?:string|null, directory?:any[], listRows?
   }};
   const context:any={
     console:{error:()=>{}},
-    document:{getElementById,querySelectorAll:()=>[]},
+    document:{getElementById,querySelectorAll:()=>[],querySelector:()=>null},
     adminState:{currentView:'hotels',isAdmin:true},
     ensureSupabase:()=>client,
     showToast:(message:string)=>calls.push(['toast',message]),
@@ -47,6 +47,8 @@ function harness(options:{bookingHotel?:string|null, directory?:any[], listRows?
       return directory;
     }},
     HotelsV2Workspace:{openWorkspace:async(id:string,opts:any)=>{calls.push(['workspace',id,opts.tab,opts.bookingId??null]);return true;}},
+    HotelV2OrderModal:{open:async(opts:any)=>{calls.push(['modal',opts.property.id,opts.booking.id]);getElementById('hotelBookingDetailsModal').hidden=false;}},
+    loadAllOrders:async()=>{},
   };
   context.window=context;
   vm.runInNewContext(segment,context);
@@ -77,28 +79,14 @@ describe('Hotels Admin booking routing',()=>{
     expect(elements.hotelBookingsTableBody.innerHTML).toContain('Error loading data');
     expect(elements.hotelV2BookingsDirectory.innerHTML).toContain('7 Kamares');
   });
-  test('All Orders detail and old status/delete handlers route V2 to its workspace without writes',async()=>{
-    const {context,calls}=harness();
+  test('All Orders View and protected legacy handlers open the exact V2 modal without navigation or writes',async()=>{
+    const {context,calls,elements}=harness();
     await context.viewHotelBookingDetails(BOOKING);
     await context.updateHotelBookingStatus(BOOKING,'cancelled');
     await context.deleteHotelBooking(BOOKING);
-    expect(calls.filter(c=>c[0]==='workspace')).toEqual([['workspace',V2,'bookings',BOOKING],['workspace',V2,'bookings',null],['workspace',V2,'bookings',null]]);
-    expect(calls.some(c=>['MUTATION','confirm','prompt'].includes(c[0]))).toBe(false);
-  });
-  test('selected V2 booking receives focus, even when opened from All Orders',async()=>{
-    const {context,calls,elements}=harness({selectedVisible:true});
-    await context.viewHotelBookingDetails(BOOKING);
-    expect(calls).toContainEqual(['workspace',V2,'bookings',BOOKING]);
-    expect(calls).toContainEqual(['focus',BOOKING]);
-    expect(elements.hotelBookingDetailsModal.hidden).toBe(true);
-  });
-  test('missing selected V2 card retains exact read-only record without legacy actions',async()=>{
-    const {context,calls,elements}=harness();
-    await context.viewHotelBookingDetails(BOOKING);
-    expect(elements.hotelBookingDetailsContent.innerHTML).toContain(BOOKING);
-    expect(elements.hotelBookingDetailsContent.innerHTML).toContain('data-hotel-booking-read-only');
-    expect(elements.hotelBookingDetailsContent.innerHTML).not.toContain('onclick=');
-    expect(calls.some(c=>c[0]==='MUTATION')).toBe(false);
+    expect(calls.filter(c=>c[0]==='modal')).toEqual([['modal',V2,BOOKING],['modal',V2,BOOKING],['modal',V2,BOOKING]]);
+    expect(elements.hotelBookingDetailsModal.hidden).toBe(false);
+    expect(calls.some(c=>['MUTATION','confirm','prompt','workspace','switch'].includes(c[0]))).toBe(false);
   });
   test('unlinked history stays visible and read-only with no legacy mutation',async()=>{
     const {context,calls,elements}=harness({bookingHotel:null,directory:[],unlinkedRows:[{id:BOOKING,hotel_id:null,status:'cancelled'}]});

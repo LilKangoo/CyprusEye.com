@@ -1676,7 +1676,7 @@ function renderHotelV2Details(booking,body,modal,lang){
   const actions=el('div','hotel-v2-actions');actions.setAttribute('aria-label',copyExtra.actions);
   const feedback=document.createElement('p');feedback.setAttribute('role','status');
   if(booking.can_pay){
-    const button=document.createElement('button');button.type='button';button.className='hotel-v2-pill hotel-v2-pill--primary';button.textContent=copy.pay;
+    const button=document.createElement('button');button.type='button';button.className='hotel-v2-pill hotel-v2-pill--primary';button.textContent=copy.pay+(booking.due_now!==null?' — '+hotelMoney(booking.due_now,booking.currency,lang):'');
     button.addEventListener('click',async()=>{
       button.disabled=true;feedback.textContent='';
       try{

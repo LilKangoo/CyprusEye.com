@@ -17063,3 +17063,5 @@ html[dir="rtl"] .hotel-pricing-property-default > div:last-child { justify-items
 .hotel-v2-order-modal .hv2-admin-form{display:grid;gap:10px}
 .hotel-v2-order-modal .hv2-admin-form input,.hotel-v2-order-modal .hv2-admin-form textarea,.hotel-v2-order-modal .hv2-admin-form select{width:100%;border:1px solid var(--admin-border);border-radius:9px;background:var(--admin-bg-light);color:var(--admin-text);padding:9px;font:inherit}
 @media(max-width:700px){.hotel-v2-order-modal .hv2-admin-grid{grid-template-columns:minmax(0,1fr)}}
+
+#hotelBookingDetailsModal .hv2-order-dialog{max-width:980px;width:min(95vw,980px);max-height:92dvh;overflow:auto;border-radius:20px}

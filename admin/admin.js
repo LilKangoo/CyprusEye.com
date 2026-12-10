@@ -15083,6 +15083,7 @@ async function viewHotelBookingDetails(bookingId) {
       return;
     }
     const property = exactHotelBookingProperty(await readHotelBookingDirectory(), booking);
+    document.querySelector('#hotelBookingDetailsModal .admin-modal-dialog')?.classList.remove('hv2-order-dialog');
     if (property.architecture_version === 'rooms_v2') {
       await window.HotelV2OrderModal.open({booking,property,client,refresh:()=>loadAllOrders({silent:true})});
       return;
@@ -15522,7 +15523,7 @@ async function updateHotelBookingStatus(bookingId, newStatus) {
     const property = await readHotelBookingScope(client, bookingId);
     if (property.architecture_version !== 'legacy') {
       showToast('Use the Rooms V2 booking workspace for reviewed booking actions.', 'info');
-      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      await viewHotelBookingDetails(bookingId);
       return;
     }
     const updateData = { status: newStatus, updated_at: new Date().toISOString() };
@@ -15561,7 +15562,7 @@ async function deleteHotelBooking(bookingId) {
     const property = await readHotelBookingScope(client, bookingId);
     if (property.architecture_version !== 'legacy') {
       showToast('Rooms V2 booking history is not deleted through the legacy editor.', 'info');
-      await openHotelV2AdminWorkspace(property.id, 'bookings');
+      await viewHotelBookingDetails(bookingId);
       return;
     }
     if (!confirm('Are you sure you want to delete this legacy booking? This action cannot be undone.')) return;
