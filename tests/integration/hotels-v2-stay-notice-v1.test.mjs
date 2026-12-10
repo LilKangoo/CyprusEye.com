@@ -78,3 +78,17 @@ test('confirmed or invalid notices never read the editable fee catalog',async()=
   assert.equal(reads,0);assert.equal(sends,fixture===claim?1:0);
  }
 });
+
+
+test('combined worker handles a queued reminder exactly once without exposing Stripe URL',async()=>{
+ const calls=[];let sent=0;
+ const supabase={rpc:async(n,args)=>{calls.push([n,args]);return {data:n.includes('claim')?feeClaim:true};},from(){throw Error('catalog unavailable');}};
+ const r=await deliverStayNotice({supabase,id,combined:true,send:async m=>{sent++;assert.equal(m.to,feeClaim.email);assert.ok(m.text.includes('https://cypruseye.com/achievements.html?section=reservations'));assert.ok(!m.html.includes(feeClaim.checkout_url));return true;}});
+ assert.deepEqual(r,{ok:true,code:'sent'});assert.equal(sent,1);
+ assert.deepEqual(calls,[['hotel_v2_service_claim_stay_or_reminder_v2',{p_delivery_id:id}],['hotel_v2_service_finish_stay_or_reminder_v2',{p_delivery_id:id,p_attempt_id:attempt,p_sent:true}]]);
+});
+test('combined worker fails closed without falling back to original claim or sending',async()=>{
+ let calls=0,sent=0;
+ const r=await deliverStayNotice({supabase:{rpc:async n=>{calls++;assert.equal(n,'hotel_v2_service_claim_stay_or_reminder_v2');return {error:{message:'unavailable'}};}},id,combined:true,send:async()=>{sent++;return true;}});
+ assert.equal(r.ok,false);assert.equal(calls,1);assert.equal(sent,0);
+});

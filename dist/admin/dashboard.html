@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/assets/css/tokens.css?v=20251107" />
   <link rel="stylesheet" href="/assets/css/base.css?v=20251107" />
   <link rel="stylesheet" href="/admin/admin.css?v=20261207_blog_mobile_gutter" />
+  <link rel="stylesheet" href="/admin/hotels-v2-order-modal.css?v=20261210_1" />
   <link rel="stylesheet" href="/admin/hotels-v2-admin-redesign.css?v=20261209_2" />
   
   <!-- Auth meta -->
@@ -59,7 +60,8 @@
   <script src="/admin/hotels-v2-workspace-repository.js?v=20261209_published_pricing_evidence"></script>
   <script src="/admin/hotels-v2-workspace.js?v=20261209_published_pricing_evidence"></script>
   <script src="/admin/hotels-v2-dashboard-reviews.js?v=20261207_stage41_removal_decision" defer></script>
-  <script type="module" src="/admin/admin.js?v=20261209_hotels_exact_history"></script>
+  <script src="/admin/hotels-v2-order-modal.js?v=20261210_order_modal"></script>
+  <script type="module" src="/admin/admin.js?v=20261210_order_modal"></script>
   <script src="/admin/admin-pwa.js?v=20260221_4" defer></script>
 </head>
 <body data-admin-panel="true">
@@ -499,6 +501,7 @@
                 <option value="failed">Failed</option>
                 <option value="hotel_awaiting_payment">Hotels — Awaiting payment</option>
                 <option value="hotel_payment_expired">Hotels — Payment expired</option>
+                <option value="hotel_archived">Hotels — Archived</option>
               </select>
             </div>
           </div>
@@ -2372,19 +2375,6 @@
           </header>
           <div class="admin-modal-body transport-help-modal-body" id="transportHelpModalBody">
             <div class="table-loading">Loading help...</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Hotel Booking Details Modal -->
-      <div class="admin-modal" id="hotelBookingDetailsModal" hidden>
-        <div class="admin-modal-dialog hotel-booking-modal-dialog">
-          <header class="admin-modal-header">
-            <h3>Hotel Booking Details</h3>
-            <button type="button" class="admin-modal-close" onclick="document.getElementById('hotelBookingDetailsModal').hidden=true">✕</button>
-          </header>
-          <div class="admin-modal-content" id="hotelBookingDetailsContent">
-            <div class="table-loading">Loading...</div>
           </div>
         </div>
       </div>
@@ -7451,6 +7441,21 @@
 
     </main>
   </div>
+
+      <!-- Hotel Booking Details Modal -->
+      <div class="admin-modal" id="hotelBookingDetailsModal" role="dialog" aria-modal="true" aria-labelledby="hotelBookingModalTitle" hidden>
+        <div class="admin-modal-overlay" onclick="document.getElementById('hotelBookingDetailsModal').hidden=true"></div>
+        <div class="admin-modal-dialog hotel-booking-modal-dialog">
+          <header class="admin-modal-header">
+            <h3 id="hotelBookingModalTitle">Hotel Booking Details</h3>
+            <button type="button" class="admin-modal-close" onclick="document.getElementById('hotelBookingDetailsModal').hidden=true">✕</button>
+          </header>
+          <div class="admin-modal-content" id="hotelBookingDetailsContent">
+            <div class="table-loading">Loading...</div>
+          </div>
+        </div>
+      </div>
+
 
   <!-- Global Transport Pair Pricing Draft, Review, and Controlled Save Modal -->
   <div
