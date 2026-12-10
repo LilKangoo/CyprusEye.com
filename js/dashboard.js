@@ -991,7 +991,7 @@ async function fetchAllBookings(limit = 100) {
       nights: h.nights,
       departure_date:h.departure_date,
       guest_name:h.customer_name,guest_email:h.customer_email,
-      room_name:hotelLocalized(h.room_type_name,lang),
+      room_name:(hotelOrders?.[h.id]?.room_names||[]).map(r=>hotelLocalized(r,lang)).filter(Boolean).join(' · ')||hotelLocalized(h.room_type_name,lang),
       photo:hotelsMap[h.hotel_id]?.cover_image_url||null,
       v2:hotelOrders?.[h.id]||null,
       v2Unavailable:hotelOrders===null
@@ -1184,7 +1184,7 @@ async function refreshHotelOrderStates(){
   try{
     const rows=await fetchV2HotelOrders(hotels.map(b=>b.id));
     if(generation!==reservationLoad)return;
-    for(const b of hotels){if(rows){b.v2=rows[b.id]||null;b.v2Unavailable=false;}else if(b.v2){b.v2={...b.v2,checkout_url:null};b.v2Unavailable=true;}}
+    for(const b of hotels){if(rows){b.v2=rows[b.id]||null;b.v2Unavailable=false;const names=b.v2?.room_names;if(Array.isArray(names)&&names.length)b.room_name=names.map(r=>hotelLocalized(r,receiptLanguage(document.documentElement.lang))).filter(Boolean).join(' · ');}else if(b.v2){b.v2={...b.v2,checkout_url:null};b.v2Unavailable=true;}}
     renderReservations(reservationFilter);
     const modal=document.getElementById('bookingDetailsModal');if(modal&&!modal.hidden&&focusedBooking?.type==='hotel')window.openBookingDetails(focusedBooking.id,'hotel');
   }finally{hotelRefreshBusy=false;}
@@ -1479,7 +1479,7 @@ window.openBookingDetails = function(id, type) {
   title.textContent = booking.title;
   if(booking.type==='hotel'&&booking.v2){
     const language=receiptLanguage(lang),c=receiptCopy[language],p=orderPresentation(booking.v2,language),o=booking.v2;
-    const rows=[[c.reference,o.order_id],[c.guest,booking.guest_name],[c.email,booking.guest_email],[c.checkin,booking.date],[c.checkout,booking.departure_date],[c.nights,booking.nights],[c.guests,booking.people],[c.rooms,booking.room_name],[c.total,hotelMoney(booking.price,language)],[c.due,hotelMoney(o.due_now,language)],[c.later,hotelMoney(o.due_to_partner,language)]];
+    const rows=[[c.reference,o.order_id],[c.guest,booking.guest_name],[c.email,booking.guest_email],[c.checkin,booking.date],[c.checkout,booking.departure_date],[c.nights,booking.nights],[c.guests,booking.people],[c.rooms,booking.room_name],[c.total,hotelMoney(booking.price,language)],[o.mode==='A'&&o.status==='request_pending'?c.feeAfterAcceptance:c.due,hotelMoney(o.mode==='A'&&o.status==='request_pending'?Math.max(0,Number(booking.price)-Number(o.due_to_partner)):o.due_now,language)],[c.later,hotelMoney(o.due_to_partner,language)]];
     const photo=safePhoto(booking.photo);
     body.innerHTML=(photo?'<img class="hotel-v2-detail-photo" src="'+htmlSafe(photo)+'" alt="" referrerpolicy="no-referrer">':'')+
       '<p class="res-status '+p.className+'">'+htmlSafe(p.label)+'</p>'+rows.map(([key,value])=>'<div class="detail-row"><span class="detail-label">'+htmlSafe(key)+'</span><span class="detail-value">'+htmlSafe(value??'—')+'</span></div>').join('')+
@@ -2115,6 +2115,6 @@ document.addEventListener('click',async event=>{
       location.assign(link);return;
     }
     const o=booking.v2;
-    await downloadHotelReceipt({reference:o.order_id,hotelName:booking.title,photo:booking.photo,name:booking.guest_name,email:booking.guest_email,arrival:booking.date,departure:booking.departure_date,nights:booking.nights,guests:booking.people,rooms:booking.room_name,total:booking.price,dueNow:o.due_now,dueToPartner:o.due_to_partner,statusLabel:orderPresentation(o,lang).label},lang);
+    await downloadHotelReceipt({reference:o.order_id,hotelName:booking.title,photo:booking.photo,name:booking.guest_name,email:booking.guest_email,arrival:booking.date,departure:booking.departure_date,nights:booking.nights,guests:booking.people,rooms:booking.room_name,total:booking.price,dueNow:o.due_now,dueToPartner:o.due_to_partner,feeAfterAcceptance:o.mode==='A'&&o.status==='request_pending'?Math.max(0,Number(booking.price)-Number(o.due_to_partner)):null,statusLabel:orderPresentation(o,lang).label},lang);
   }catch(_){if(note)note.textContent=c.error;}finally{button.disabled=false;}
 },true);

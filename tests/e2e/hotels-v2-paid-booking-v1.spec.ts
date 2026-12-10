@@ -1,8 +1,9 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Route} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 const P='9b6d99a0-923a-4fbc-be54-c066e856e6ca',ROOM='10000000-0000-4000-8000-000000000001',RATE='10000000-0000-4000-8000-000000000002',PLAN='10000000-0000-4000-8000-000000000003',ORDER='10000000-0000-4000-8000-000000000004';
 const checkout='https://checkout.stripe.com/c/pay/cs_Synthetic';
 async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false){
- if(publicSurface){await page.route('**/__ce-hotel-receipt-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><section id="fixture"></section>'}));await page.goto('/__ce-hotel-receipt-fixture');}else await page.setContent('<section id="fixture"></section>');
+ if(publicSurface){await page.route('**/__ce-hotel-receipt-fixture',(route:Route)=>route.fulfill({contentType:'text/html',body:'<!doctype html><section id="fixture"></section>'}));await page.goto('/__ce-hotel-receipt-fixture');}else await page.setContent('<section id="fixture"></section>');
  if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20261210_customer_flow';document.head.append(l);});}
  await page.addScriptTag({path:'js/hotels-v2-public-request-114497.js'});
  await page.addScriptTag({path:'js/hotels-v2-paid-booking-v1.js'});
@@ -89,6 +90,7 @@ test('public combined form uses one automatic action, inline independent codes a
  await expect(page.locator('[data-v2-receipt-summary]')).toContainText('180.00');
  await expect(page.locator('[data-paid-download]')).toHaveText('Download PDF');
  const downloaded=page.waitForEvent('download');await page.locator('[data-paid-download]').click();const file=await downloaded;expect(file.suggestedFilename()).toBe('CyprusEye-'+ORDER+'.pdf');
+ const filePath=await file.path();expect(filePath).toBeTruthy();const bytes=await readFile(filePath!);expect(bytes.subarray(0,8).toString()).toBe('%PDF-1.4');expect(bytes.length).toBeGreaterThan(10000);
  await page.locator('[data-paid-status]').click();await expect(page.locator('.ce-v2-track-dialog[open]')).toBeVisible();await expect(page.locator('.ce-v2-track-dialog')).toContainText('same email');
  expect(await page.evaluate(()=>(window as any).__paidCustomer)).toMatchObject({email:'guest@example.invalid',referral_code:'CANONICAL',referral_source:'manual'});
  expect((await page.evaluate(()=>(window as any).__paidCalls)).filter((name:string)=>name.includes('begin_'))).toEqual(['hotel_v2_public_begin_request_114497']);
