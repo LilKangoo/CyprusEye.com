@@ -96,6 +96,7 @@ jobs:
             tests/hotelsV2CancelledClientReceipt.test.mjs \
             tests/hotelsV2OpaqueCheckoutUrl.test.mjs \
             tests/hotelsV2PaidBookingV1.test.mjs \
+            tests/hotelsV2CustomerAccount.test.mjs \
             tests/hotelsV2PaidLegacyGuard.test.mjs \
             tests/hotelsV2PaymentRuntime.test.mjs \
             tests/hotelsV2PaymentWorkerCore.test.mjs \
@@ -135,6 +136,7 @@ jobs:
             assert.ok(html.includes('/js/'+name),name+' missing from hotel.html');
             assert.ok(fs.statSync('dist/js/'+name).size>0,name+' missing from dist');
           }
+          assert.ok(fs.statSync('dist/js/hotels-v2-customer-account.js').size>0,'customer account module missing');
           for(const name of ['admin/hotels-v2-workspace.js','admin/hotels-v2-workspace-repository.js','js/hotels-v2-partner-workspace.js','js/hotels-v2-partner-workspace-repository.js']){
             assert.ok(fs.statSync(path.join('dist',name)).size>0,name+' missing from dist');
           }
