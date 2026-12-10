@@ -2,22 +2,23 @@
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const mailbox=/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const date=/^\d{4}-\d{2}-\d{2}$/;
+const customerOrdersUrl='https://cypruseye.com/achievements.html?section=reservations';
 export function renderStayNotice(claim,id){
  if(!claim||claim.state!=='claimed'||claim.delivery_id!==id||!uuid.test(id)||!uuid.test(claim.order_id||'')||!uuid.test(claim.attempt_id||'')||!['A','B','C'].includes(claim.mode)||!['guest','partner'].includes(claim.audience)||!['confirmed','cancelled','payment_required'].includes(claim.decision)||!['en','pl','he'].includes(claim.lang)||typeof claim.email!=='string'||claim.email.length>254||!mailbox.test(claim.email)||!date.test(claim.arrival_date||'')||!date.test(claim.departure_date||'')||claim.departure_date<=claim.arrival_date||(claim.decision==='confirmed'&&claim.mode==='A'&&claim.mode_a_fee_confirmed!==true)) return null;
  if(claim.decision==='payment_required'){
   const url=claim.checkout_url,expiry=Date.parse(claim.payment_expires_at);
   if(claim.mode!=='A'||claim.audience!=='guest'||!Number.isSafeInteger(claim.payment_amount_minor)||claim.payment_amount_minor<=0||claim.payment_amount_minor>99999999||typeof url!=='string'||url.length>4096||!/^https:\/\/checkout\.stripe\.com\/[A-Za-z0-9][A-Za-z0-9._~!$&'()*+,;=:@%/?#-]*$/.test(url)||/%(?![0-9A-Fa-f]{2})/.test(url)||/(\/|%2f)([.]|%2e){1,2}(\/|%2f|$)/i.test(url.split(/[?#]/)[0])||!Number.isFinite(expiry)||expiry<=Date.now())return null;
   const words={
-   en:{title:'Pay your reservation fee',body:'The partner has accepted your request. Pay the CyprusEye reservation fee using Stripe. Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.',fee:'Reservation fee',deadline:'Payment deadline (Cyprus time)',action:'Pay securely with Stripe'},
-   pl:{title:'Opłać rezerwację',body:'Partner zaakceptował Twoje zapytanie. Opłać opłatę rezerwacyjną CyprusEye przez Stripe. Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem.',fee:'Opłata rezerwacyjna',deadline:'Termin płatności (czas cypryjski)',action:'Zapłać bezpiecznie przez Stripe'},
-   he:{title:'תשלום דמי הזמנה',body:'השותף אישר את בקשתך. יש לשלם את דמי ההזמנה באמצעות Stripe. השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף.',fee:'דמי הזמנה',deadline:'מועד אחרון לתשלום (שעון קפריסין)',action:'תשלום מאובטח באמצעות Stripe'}
+   en:{title:'Pay your reservation fee',body:'The partner has accepted your request. Sign in or create a verified account with the email used for your booking, then pay the CyprusEye reservation fee through Stripe from My Orders & Bookings. Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.',fee:'Reservation fee',deadline:'Payment deadline (Cyprus time)',action:'Open My Orders & Bookings'},
+   pl:{title:'Opłać rezerwację',body:'Partner zaakceptował Twoje zapytanie. Zaloguj się lub utwórz zweryfikowane konto na e-mail podany podczas rezerwacji, a następnie opłać opłatę rezerwacyjną CyprusEye przez Stripe w panelu zamówień. Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem.',fee:'Opłata rezerwacyjna',deadline:'Termin płatności (czas cypryjski)',action:'Otwórz moje rezerwacje'},
+   he:{title:'תשלום דמי הזמנה',body:'השותף אישר את בקשתך. יש להתחבר או ליצור חשבון מאומת עם כתובת הדוא״ל של ההזמנה, ולשלם דרך Stripe באזור ההזמנות. השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף.',fee:'דמי הזמנה',deadline:'מועד אחרון לתשלום (שעון קפריסין)',action:'פתיחת ההזמנות שלי'}
   }[claim.lang];
   const locale={en:'en-GB',pl:'pl-PL',he:'he-IL'}[claim.lang];
   const fee=words.fee+': '+new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(claim.payment_amount_minor/100);
   const deadline=words.deadline+': '+new Intl.DateTimeFormat(locale,{timeZone:'Asia/Nicosia',dateStyle:'medium',timeStyle:'short'}).format(new Date(expiry));
   const dates=claim.arrival_date+' – '+claim.departure_date;
   const esc=s=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
-  return {to:claim.email,subject:words.title+' — 7 Kamares',text:[words.title,words.body,fee,deadline,dates,claim.order_id,url].join('\n\n'),html:'<div dir="'+(claim.lang==='he'?'rtl':'ltr')+'" lang="'+claim.lang+'"><h2>'+esc(words.title)+'</h2>'+[words.body,fee,deadline,dates,claim.order_id].map(x=>'<p>'+esc(x)+'</p>').join('')+'<p><a href="'+esc(url)+'">'+esc(words.action)+'</a></p></div>'};
+  return {to:claim.email,subject:words.title+' — 7 Kamares',text:[words.title,words.body,fee,deadline,dates,claim.order_id,customerOrdersUrl].join('\n\n'),html:'<div dir="'+(claim.lang==='he'?'rtl':'ltr')+'" lang="'+claim.lang+'"><h2>'+esc(words.title)+'</h2>'+[words.body,fee,deadline,dates,claim.order_id].map(x=>'<p>'+esc(x)+'</p>').join('')+'<p><a href="'+esc(customerOrdersUrl)+'">'+esc(words.action)+'</a></p></div>'};
  }
  const copy={
  en:{confirmed:'Hotel stay confirmed',cancelled:'Hotel stay cancelled',dates:'Stay',ref:'Booking reference',guestConfirmed:'Your stay at 7 Kamares has been confirmed. Check your booking receipt for the applicable payment and remaining balance details.',partnerConfirmed:'A stay at 7 Kamares has been confirmed automatically. Please check the partner panel for booking and settlement details.',guestCancelled:'Your stay at 7 Kamares has been cancelled. Any applicable refund is handled separately by the relevant payment recipient according to the booking conditions. This email is not a refund confirmation.',partnerCancelled:'A confirmed stay at 7 Kamares has been cancelled. Please check the partner panel. Any applicable financial settlement is handled separately.'},
@@ -30,9 +31,9 @@ export function renderStayNotice(claim,id){
 
 export const HOTEL_FEE_TEMPLATE_KEY='hotel_reservation_fee_requested';
 const feeCopy={
- en:['Hotel','Stay','Reservation fee','Payment deadline (Cyprus time)','Booking reference','Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.'],
- pl:['Hotel','Termin pobytu','Opłata rezerwacyjna','Termin płatności (czas cypryjski)','Numer rezerwacji','Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem.'],
- he:['מלון','תאריכי השהייה','דמי הזמנה','מועד אחרון לתשלום (שעון קפריסין)','מספר הזמנה','השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף.']
+ en:['Hotel','Stay','Reservation fee','Payment deadline (Cyprus time)','Booking reference','Sign in using the verified booking email before paying. Your stay is confirmed only after verified payment. Arrange the remaining balance directly with the partner.'],
+ pl:['Hotel','Termin pobytu','Opłata rezerwacyjna','Termin płatności (czas cypryjski)','Numer rezerwacji','Przed płatnością zaloguj się na konto ze zweryfikowanym e-mailem rezerwacji. Pobyt zostanie potwierdzony dopiero po zweryfikowaniu płatności. Pozostałą należność rozlicz bezpośrednio z partnerem.'],
+ he:['מלון','תאריכי השהייה','דמי הזמנה','מועד אחרון לתשלום (שעון קפריסין)','מספר הזמנה','לפני התשלום התחברו לחשבון עם כתובת הדוא״ל המאומתת של ההזמנה. השהייה תאושר לאחר אימות התשלום. את היתרה יש להסדיר ישירות מול השותף.']
 };
 const feeEsc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
 function feeVariables(claim){
@@ -41,7 +42,7 @@ function feeVariables(claim){
   hotel_name:'7 Kamares',booking_reference:claim.order_id,stay_dates:claim.arrival_date+' – '+claim.departure_date,
   reservation_fee:new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(claim.payment_amount_minor/100),
   currency:'EUR',payment_deadline:new Intl.DateTimeFormat(locale,{timeZone:'Asia/Nicosia',dateStyle:'medium',timeStyle:'short'}).format(new Date(claim.payment_expires_at)),
-  payment_url:claim.checkout_url
+  payment_url:customerOrdersUrl
  };
 }
 // Editable prose is separate from the immutable, verified payment details.

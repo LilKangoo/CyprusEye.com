@@ -941,7 +941,7 @@ if (ceAuthGlobal) {
     applyPersistedAuthSessionSnapshot(snapshot, options);
 }
 
-const AUTH_REDIRECT_TARGETS = new Set(['/', '/account/']);
+const AUTH_REDIRECT_TARGETS = new Set(['/', '/account/', '/achievements.html?section=reservations']);
 
 function stripAuthParamsFromUrl(url) {
   if (!(url instanceof URL)) return '';
@@ -1061,6 +1061,14 @@ function maybeNavigateToSpecialOfferReturn(redirectTarget) {
   }
   try {
     const target = new URL(normalized, window.location.origin);
+    if (normalized === '/achievements.html?section=reservations') {
+      const user = window.CE_STATE?.session?.user;
+      if (!user?.id || !user.email_confirmed_at || user.is_anonymous === true) return false;
+      window.setTimeout(() => {
+        if (window.CE_STATE?.session?.user?.id === user.id) window.location.assign(normalized);
+      }, 250);
+      return true;
+    }
     if (!isAllowedSpecialOfferRedirect(target.pathname)) {
       return false;
     }
@@ -2611,7 +2619,9 @@ $('#form-login')?.addEventListener('submit', async (event) => {
       const outcome = await handleAuth(
         { data, error },
         t('Signed in.', 'Zalogowano.'),
-        submitButton?.dataset?.authRedirect || form.dataset?.authRedirect || '/account/',
+        normalizeRedirectTarget(new URLSearchParams(window.location.search).get('redirect')) === '/achievements.html?section=reservations'
+          ? '/achievements.html?section=reservations'
+          : submitButton?.dataset?.authRedirect || form.dataset?.authRedirect || '/account/',
       );
       if (!outcome?.success && error?.message === 'Email not confirmed') {
         showResendVerification(loginEmail);
