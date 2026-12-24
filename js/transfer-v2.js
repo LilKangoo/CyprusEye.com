@@ -33,6 +33,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   const wrapper = field => field.closest('.transport-field');
   const quote=get('QuotePanel'), submit=form.querySelector('.transport-submit-row');
   if (!quote || !submit || !contact || !wrapper(origin) || !wrapper(dest)) return;
+  for(const key of ['ConfirmQuote','AgreePolicy','ReturnSameExtras'])get(key)?.setAttribute('role','switch');
   const board=make('div','tv-board'), bar=make('div','tv-bar'), swap=make('button','tv-swap','⇄');
   const geo=make('div','tv-geo'), mapNode=make('div','tv-map'), tools=make('div','tv-tools');
   const mode=make('button',''), focus=make('button',''), expand=make('button','','⛶');

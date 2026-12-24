@@ -283,7 +283,7 @@ function getLocationLabel(row) {
   const typeFallback = LOCATION_TYPE_FALLBACK_LABELS[locationType] || t('transport.booking.locationType.point', 'Point');
   const type = t(`transport.booking.locationType.${locationType}`, typeFallback);
   const base = name || local || code || t('transport.booking.common.location', 'Location');
-  if (els.form?.hasAttribute('data-transfer-v2')) {
+  if (document.querySelector('link[data-transfer-v2]')) {
     const lang = getTransportUiLanguage();
     const label = (lang === 'he' && row.name_he) || (lang === 'pl' && local) || base;
     const iata = { larnaca_airport:'LCA', paphos_airport:'PFO' }[code];
@@ -2923,8 +2923,8 @@ async function initTransportBookingPage() {
   refreshQuote();
 
   // Keep the original booking page usable if the optional presentation layer fails.
-  if (els.form.hasAttribute('data-transfer-v2') && state.routes.length && state.locations.length) {
-    import('./transfer-v2.js?v=20261224v2').then(({ mountTransfers }) => mountTransfers({
+  if (document.querySelector('link[data-transfer-v2]') && state.routes.length && state.locations.length) {
+    import('./transfer-v2.js?v=20261224v3').then(({ mountTransfers }) => mountTransfers({
       els, state, money, text: transportUiText, language: getTransportUiLanguage,
       find: findRouteByLocations, allowsReturn: routeAllowsRoundTrip,
       preview(route, returning) {
