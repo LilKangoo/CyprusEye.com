@@ -279,6 +279,7 @@ function getLocationLabel(row) {
   const name = String(row.name || '').trim();
   const local = String(row.name_local || '').trim();
   const code = String(row.code || '').trim();
+  if (code === 'iskele_hotel') return transportUiText('İskele · dowolny hotel', 'İskele · any hotel', 'איסקלה · כל מלון');
   const locationType = String(row.location_type || '').trim().toLowerCase();
   const typeFallback = LOCATION_TYPE_FALLBACK_LABELS[locationType] || t('transport.booking.locationType.point', 'Point');
   const type = t(`transport.booking.locationType.${locationType}`, typeFallback);
@@ -461,7 +462,78 @@ function setFieldRequirement(fieldId, fallbackLabel, required) {
   }
 }
 
+function hotelError() {
+  return transportUiText('Podaj nazwę i adres hotelu w İskele.', 'Enter the hotel name and address in İskele.', 'יש להזין שם וכתובת של המלון באיסקלה.');
+}
+
+function syncHotelFields() {
+  for (const leg of ['outbound', 'return']) {
+    const {originId, destinationId} = getLegLocationSelection(leg);
+    for (const [side, locationId] of [['Pickup',originId], ['Dropoff',destinationId]]) {
+      const prefix = 'transport' + (leg === 'return' ? 'Return' : '') + side;
+      const address = byId(prefix + 'Address');
+      const group = address?.closest('.transport-field');
+      if (!group) continue;
+      const active = (leg !== 'return' || isRoundTripSelected()) && state.locationById.get(locationId)?.code === 'iskele_hotel';
+      let input = byId(prefix + 'HotelName');
+      if (!active) {
+        if (input) {
+          input.parentElement.remove();
+          address.value = '';
+          address.placeholder = address.dataset.beforeHotel || '';
+        }
+        continue;
+      }
+      if (!input) {
+        address.dataset.beforeHotel = address.placeholder;
+        address.value = '';
+        const field = document.createElement('div');
+        field.className = 'transport-field transport-field--wide';
+        input = document.createElement('input');
+        input.type = 'text';
+        input.id = prefix + 'HotelName';
+        input.required = true;
+        input.maxLength = 120;
+        input.dataset.hotelLeg = leg;
+        input.autocomplete = 'off';
+        const label = document.createElement('label');
+        label.htmlFor = input.id;
+        field.append(label, input);
+        group.before(field);
+        input.addEventListener('input', updateSubmitState);
+        address.addEventListener('input', updateSubmitState);
+      }
+      input.labels[0].textContent = transportUiText('Nazwa hotelu w İskele', 'Hotel name in İskele', 'שם המלון באיסקלה') + ' *';
+      address.required = true;
+      address.labels[0].textContent = transportUiText('Adres hotelu w İskele', 'Hotel address in İskele', 'כתובת המלון באיסקלה') + ' *';
+      address.placeholder = transportUiText('Ulica, numer, dzielnica', 'Street, number, district', 'רחוב, מספר, שכונה');
+    }
+  }
+}
+
+function missingHotel(leg) {
+  return [...document.querySelectorAll('input[data-hotel-leg]')].some(input =>
+    (!leg || input.dataset.hotelLeg === leg) &&
+    (!input.value.trim() || !byId(input.id.replace('HotelName','Address')).value.trim()));
+}
+
+// Keep the hotel name with its address in the existing dispatch and admin fields.
+function bookingContact(leg) {
+  const values = getLegContactValues(leg);
+  for (const side of ['Pickup','Dropoff']) {
+    const name = byId('transport' + (leg === 'return' ? 'Return' : '') + side + 'HotelName')?.value.trim();
+    const key = side.toLowerCase() + 'Address';
+    if (name) values[key] = 'Hotel: ' + name + ' | ' + values[key];
+  }
+  return values;
+}
+
 function syncTransportContactRequirements() {
+  syncStandardContactRequirements();
+  syncHotelFields();
+}
+
+function syncStandardContactRequirements() {
   const outboundRequirements = getLegContactRequirements('outbound');
   setFieldRequirement('transportFlightNumber', 'Outbound flight number', outboundRequirements.flightNumberRequired);
   setFieldRequirement('transportPickupAddress', 'Outbound pickup address', outboundRequirements.pickupAddressRequired);
@@ -1812,7 +1884,7 @@ function updateSubmitState() {
   const hasQuoteReview = Boolean(els.quoteReviewCheckbox?.checked);
   const hasBlockingWarning = hasBlockingCapacityWarning(state.lastQuote);
 
-  els.submitButton.disabled = !(hasRoute && hasQuote && hasPolicy && hasQuoteReview && !hasBlockingWarning);
+  els.submitButton.disabled = !(hasRoute && hasQuote && hasPolicy && hasQuoteReview && !hasBlockingWarning && !missingHotel());
 
   if (els.submitHint) {
     if (!hasRoute) {
@@ -1821,6 +1893,8 @@ function updateSubmitState() {
       els.submitHint.textContent = t('transport.booking.submit.hint.completeRoute', 'Complete all required route fields to calculate final quote.');
     } else if (hasBlockingWarning) {
       els.submitHint.textContent = t('transport.booking.submit.hint.adjustCapacity', 'Adjust passengers/luggage: current selection exceeds route limits.');
+    } else if (missingHotel()) {
+      els.submitHint.textContent = hotelError();
     } else if (!hasQuoteReview) {
       els.submitHint.textContent = t('transport.booking.submit.hint.reviewQuote', 'Review full quote and confirm it below to unlock booking.');
     } else if (!hasPolicy) {
@@ -2035,6 +2109,7 @@ function validateContactFieldsForLeg(legKey = 'outbound') {
     ? t('transport.booking.validation.returnPrefix', 'Return trip: ')
     : t('transport.booking.validation.outboundPrefix', 'Outbound trip: ');
   const requirements = getLegContactRequirements(normalizedLeg);
+  if (missingHotel(normalizedLeg)) return prefix + hotelError();
   const values = getLegContactValues(normalizedLeg);
 
   if (requirements.flightNumberRequired && !values.flightNumber) {
@@ -2133,7 +2208,7 @@ function buildBookingPayloadForLeg(leg) {
   const currency = String(quote?.currency || route?.currency || 'EUR').trim().toUpperCase() || 'EUR';
   const baseNotes = String(els.notesInput?.value || '').trim();
   const legKey = String(leg?.key || '').trim().toLowerCase() === 'return' ? 'return' : 'outbound';
-  const legContact = getLegContactValues(legKey);
+  const legContact = bookingContact(legKey);
 
   return {
     route_id: String(route?.id || '').trim() || null,
@@ -2255,7 +2330,7 @@ function buildTransportBookingPayload(quote) {
     const returnLeg = legs[1];
     const returnRoute = returnLeg?.route || null;
     const returnQuote = returnLeg?.quote || {};
-    const returnContact = getLegContactValues('return');
+    const returnContact = bookingContact('return');
 
     payload.return_route_id = String(returnRoute?.id || '').trim() || null;
     payload.return_origin_location_id = String(returnRoute?.origin_location_id || '').trim() || null;
@@ -2924,7 +2999,7 @@ async function initTransportBookingPage() {
 
   // Keep the original booking page usable if the optional presentation layer fails.
   if (document.querySelector('link[data-transfer-v2]') && state.routes.length && state.locations.length) {
-    import('./transfer-v2.js?v=20261224v3').then(({ mountTransfers }) => mountTransfers({
+    import('./transfer-v2.js?v=20261224iskele1').then(({ mountTransfers }) => mountTransfers({
       els, state, money, text: transportUiText, language: getTransportUiLanguage,
       find: findRouteByLocations, allowsReturn: routeAllowsRoundTrip,
       preview(route, returning) {

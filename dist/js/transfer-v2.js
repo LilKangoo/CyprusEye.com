@@ -197,6 +197,22 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     leg.textContent=returning?t('Pokaż wyjazd','Show outbound','הצגת הלוך'):t('Pokaż powrót','Show return','הצגת חזור');
     metrics.textContent=(returning?t('Powrót · ','Return · ','חזור · '):'')+(data?lengths(data):y?t('Brak dokładnego punktu na mapie','Exact map point unavailable','אין מיקום מדויק במפה'):x?t('Wybierz cel','Choose a destination','בחרו יעד'):t('Wybierz miejsce odbioru','Choose pickup','בחרו מוצא'));
     note.textContent=data?t('Szacunek między punktami, bez ruchu na żywo. Ceny na mapie za jeden przejazd przed rabatem.','Estimated between markers, excluding live traffic. Map prices are per leg before discounts.','הערכה בין הסמנים ללא עומסי תנועה בזמן אמת. מחירי המפה לכיוון אחד לפני הנחות.'):t('Wszystkie lokalizacje znajdziesz na liście.','All locations are available in the list.','כל המיקומים זמינים ברשימה.');
+    if (data && [code(x),code(y)].includes('iskele_hotel')) {
+      note.textContent=t('Czas i dystans liczymy do punktu w mieście İskele. Podaj nazwę i adres hotelu w danych przejazdu.','Time and distance use the İskele town marker. Enter the hotel name and address in trip details.','הזמן והמרחק מחושבים לפי נקודה בעיר איסקלה. יש להזין את שם המלון וכתובתו בפרטי הנסיעה.');
+    }
+    const endpoint = chosen().find(field=>['iskele','iskele_hotel'].includes(code(field.value)));
+    if (endpoint) {
+      const hotel = code(endpoint.value)==='iskele_hotel';
+      const alt = state.locations.find(row=>row.code===(hotel?'iskele':'iskele_hotel'));
+      if (alt && (!y || (x===endpoint.value ? find(alt.id,y) : find(x,alt.id)))) {
+        const toggle = make('button','tv-iskele',hotel
+          ? t('Wybierz adres w mieście','Choose a city address','בחירת כתובת בעיר')
+          : t('Wybierz hotel w İskele','Choose a hotel in İskele','בחירת מלון באיסקלה'));
+        toggle.type='button';
+        toggle.onclick=()=>{endpoint.value=alt.id;change(endpoint)};
+        note.append(' ',toggle);
+      }
+    }
     itinerary.replaceChildren();
     for(const [a,b,date,time] of [[origin,dest,e.travelDateInput,e.travelTimeInput],...(isReturn?[[ro,rd,e.returnDateInput,e.returnTimeInput]]:[])]){
       const d=path(a.value,b.value);
@@ -284,6 +300,12 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   }
   go(0,false);
   Promise.all([leaflet(),loadJSON('roads'),loadJSON('cyprus')]).then(([L,network,base])=>{
+    // Shared town coordinates, distinct booking IDs and directional road geometry.
+    network.points.iskele_hotel = network.points.iskele;
+    for (const other of ['larnaca','larnaca_airport']) {
+      network.routes['iskele_hotel-'+other] = network.routes['iskele-'+other];
+      network.routes[other+'-iskele_hotel'] = network.routes[other+'-iskele'];
+    }
     roads=network;
     mapView=createMap({L,base,network,mapNode,loc,find,code,state,selectPin});
     render();
@@ -355,12 +377,15 @@ function createMap({L,base,network,mapNode,find,code,state,selectPin}){
       const point=network.points[k],loc=map.latLngToContainerPoint(point);
       if(loc.x<0||loc.x>sz.x||loc.y<0||loc.y>sz.y)continue;
       const color=id===x?'#143b54':id===y?'#00796c':ok?'#34828e':'#889da7';
-      const dot=L.circleMarker(point,{radius:active?7:4,weight:2.5,color:'white',fillColor:color,fillOpacity:1,interactive:ok}).addTo(marks);
-      if(ok)dot.on('click',()=>selectPin(id));
+      const sharedPin = [code(x),code(y)].includes('iskele_hotel') ? 'iskele_hotel' : 'iskele';
+      if (!['iskele','iskele_hotel'].includes(k) || k === sharedPin) {
+        const dot=L.circleMarker(point,{radius:active?7:4,weight:2.5,color:'white',fillColor:color,fillOpacity:1,interactive:ok}).addTo(marks);
+        if(ok)dot.on('click',()=>selectPin(id));
+      }
       if((closeUp&&current.data&&!active&&!picking)||(!ok&&small))continue;
       const title=name(id),price=!picking&&r?amount(r,returning):'';
       const w=Math.min(152,Math.ceil((title.length+price.length)*(small?6.3:7.1)+22)),h=32;
-      const pos={larnaca:small?[8,-47]:[18,-40],larnaca_airport:[12,37],limassol:[-24,36],paphos:[0,-35],paphos_airport:[20,34],ayia_napa:[7,39],protaras:[10,-35],lefkara:[-35,-40],nicosia:[-26,-33],iskele:[0,-32]}[k]||[0,35];
+      const pos={larnaca:small?[8,-47]:[18,-40],larnaca_airport:[12,37],limassol:[-24,36],paphos:[0,-35],paphos_airport:[20,34],ayia_napa:[7,39],protaras:[10,-35],lefkara:[-35,-40],nicosia:[-26,-33],iskele:[0,-32],iskele_hotel:[0,34]}[k]||[0,35];
       let rect;
       for(const [dx,dy] of [pos,[0,-36],[0,36],[-w/2-13,0],[w/2+13,0],[-45,-64],[40,67],[0,-92],[0,96],[-100,5],[90,25]]){
         const l=Math.min(sz.x-w-6,Math.max(6,loc.x+dx-w/2)),top=loc.y+dy-h/2;
