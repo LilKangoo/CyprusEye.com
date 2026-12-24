@@ -113,9 +113,10 @@ describe('Transport Admin Stage 1A architecture guards', () => {
     expect(pricingReload).toBeGreaterThan(depositSync);
   });
 
-  test('public transport source files retain their accepted Stage 1A baselines', () => {
-    expect(sha256('transport.html')).toBe('4b0687b0b146a20f43b0c0ba13d7379f1706d3f9caf7332d86ba2b4c6e325978');
-    expect(sha256('js/transport-booking.js')).toBe('d9a7ea64af0defe4f305b4c8e0b60ef9dc442e0f1914a2710b8c452e0adc11c5');
+  test('public transport source files retain the approved Transfer V2 baselines', () => {
+    expect(sha256('transport.html')).toBe('e48f935c99c060e9f116230d43dbb6763cb95c3fa5d4324d2ecb9e5d7ce494bf');
+    expect(sha256('js/transport-booking.js')).toBe('194a5803741b95e6b9e9047957db00ed067ad16a5a43181e7647c6b93982b3f8');
+    expect(sha256('js/transfer-v2.js')).toBe('614d37f40c22e920be609f917df74663058bb996bd9cea0fe44dde04b43bdcaa');
     expect(sha256('functions/transport/booking/index.js')).toBe('21a63f1ef9f64ad05bb6b8cb46bd3a5a3a09f5a3ab39848b62cc74f9a2db9e90');
   });
 });
