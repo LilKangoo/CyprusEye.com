@@ -283,6 +283,12 @@ function getLocationLabel(row) {
   const typeFallback = LOCATION_TYPE_FALLBACK_LABELS[locationType] || t('transport.booking.locationType.point', 'Point');
   const type = t(`transport.booking.locationType.${locationType}`, typeFallback);
   const base = name || local || code || t('transport.booking.common.location', 'Location');
+  if (els.form?.hasAttribute('data-transfer-v2')) {
+    const lang = getTransportUiLanguage();
+    const label = (lang === 'he' && row.name_he) || (lang === 'pl' && local) || base;
+    const iata = { larnaca_airport:'LCA', paphos_airport:'PFO' }[code];
+    return iata ? label + ' · ' + iata : label + ' (' + type + ')';
+  }
   const localSuffix = local && local.toLowerCase() !== base.toLowerCase() ? ` / ${local}` : '';
   return `${base}${localSuffix} (${type})`;
 }
@@ -607,7 +613,7 @@ async function loadTransportCatalog() {
 
   const locationsPromise = supabase
     .from('transport_locations')
-    .select('id, name, name_local, code, location_type, sort_order, is_active')
+    .select('id, name, name_local, name_he, code, location_type, sort_order, is_active')
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
     .order('name', { ascending: true })
@@ -759,27 +765,17 @@ function autoPopulateReturnLeg(options = {}) {
   syncReturnDateConstraints();
 }
 
-function syncReturnContactFromOutbound(options = {}) {
+const mirroredAddresses = new WeakMap();
+function syncReturnContactFromOutbound() {
   if (!isRoundTripSelected()) return;
-  const force = Boolean(options?.force);
-  const outboundPickup = String(els.pickupAddressInput?.value || '').trim();
-  const outboundDropoff = String(els.dropoffAddressInput?.value || '').trim();
-  const returnPickupCurrent = String(els.returnPickupAddressInput?.value || '').trim();
-  const returnDropoffCurrent = String(els.returnDropoffAddressInput?.value || '').trim();
-
-  if (els.returnPickupAddressInput instanceof HTMLInputElement) {
-    const shouldSetReturnPickup = force || !returnPickupCurrent;
-    if (shouldSetReturnPickup && outboundDropoff) {
-      els.returnPickupAddressInput.value = outboundDropoff;
-    }
-  }
-
-  if (els.returnDropoffAddressInput instanceof HTMLInputElement) {
-    const shouldSetReturnDropoff = force || !returnDropoffCurrent;
-    if (shouldSetReturnDropoff && outboundPickup) {
-      els.returnDropoffAddressInput.value = outboundPickup;
-    }
-  }
+  const sync = (target, source, from, to) => {
+    if (!target || !source) return;
+    if (target.value && target.value !== mirroredAddresses.get(target)) return;
+    target.value = from?.value && from.value === to?.value ? source.value : '';
+    mirroredAddresses.set(target, target.value);
+  };
+  sync(els.returnPickupAddressInput, els.dropoffAddressInput, els.destinationSelect, els.returnOriginSelect);
+  sync(els.returnDropoffAddressInput, els.pickupAddressInput, els.originSelect, els.returnDestinationSelect);
 }
 
 function isReturnUsingSameExtras() {
@@ -1371,7 +1367,7 @@ function ensureTransportReferralUi() {
       badge: els.referralBadge,
       supabase,
       messages: {
-        baseHint: t('referral.bookingHint', 'Optional. Referral code is separate from coupon discounts.'),
+        baseHint: transportUiText('Opcjonalnie. Kod polecający działa niezależnie od kuponu.', 'Optional. Referral code is separate from coupon discounts.', 'אופציונלי. קוד ההפניה נפרד מקוד הקופון.'),
         approved: t('referral.approved', 'Approved'),
         invalid: t('referral.invalid', 'This referral code is not valid.'),
         checking: t('referral.checking', 'Checking referral code…'),
@@ -1382,7 +1378,7 @@ function ensureTransportReferralUi() {
     });
   } else {
     referralController.updateMessages({
-      baseHint: t('referral.bookingHint', 'Optional. Referral code is separate from coupon discounts.'),
+      baseHint: transportUiText('Opcjonalnie. Kod polecający działa niezależnie od kuponu.', 'Optional. Referral code is separate from coupon discounts.', 'אופציונלי. קוד ההפניה נפרד מקוד הקופון.'),
       approved: t('referral.approved', 'Approved'),
       invalid: t('referral.invalid', 'This referral code is not valid.'),
       checking: t('referral.checking', 'Checking referral code…'),
@@ -2630,6 +2626,9 @@ async function handleSubmit(event) {
 }
 
 function bindInputs() {
+  for (const select of [els.originSelect, els.destinationSelect, els.returnOriginSelect, els.returnDestinationSelect]) {
+    select?.addEventListener('change', syncReturnContactFromOutbound);
+  }
   const quoteInputs = [
     els.originSelect,
     els.destinationSelect,
@@ -2890,6 +2889,7 @@ async function initTransportBookingPage() {
   if (!state.languageListenerBound) {
     document.addEventListener('wakacjecypr:languagechange', () => {
       transportPhoneInput?.setLanguage?.(getTransportUiLanguage());
+      ensureTransportReferralUi();
       populateLocationSelects();
       syncTransportContactRequirements();
       refreshQuote();
@@ -2921,6 +2921,23 @@ async function initTransportBookingPage() {
   }
 
   refreshQuote();
+
+  // Keep the original booking page usable if the optional presentation layer fails.
+  if (els.form.hasAttribute('data-transfer-v2') && state.routes.length && state.locations.length) {
+    import('./transfer-v2.js?v=20261224v2').then(({ mountTransfers }) => mountTransfers({
+      els, state, money, text: transportUiText, language: getTransportUiLanguage,
+      find: findRouteByLocations, allowsReturn: routeAllowsRoundTrip,
+      preview(route, returning) {
+        const date = (returning ? els.returnDateInput : els.travelDateInput).value;
+        const travelTime = (returning ? els.returnTimeInput : els.travelTimeInput).value;
+        const rule = getBestPricingRuleForRoute(route.id, date);
+        const scenario = getScenario(route, { tripType: 'one_way', travelTime,
+          ...(returning ? getReturnScenarioOverrides() : {}) });
+        const quote = calculateQuote(route, rule, scenario);
+        return scenarioExceedsCapacity(quote) ? null : quote.total;
+      }
+    })).catch(error => console.warn('Transport map unavailable', error));
+  }
 }
 
 if (document.readyState === 'loading') {
