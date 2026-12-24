@@ -262,6 +262,8 @@ async function expectTransportBookingModalVisible(page: any) {
 
 async function runRouteAction(page: any, routeId: string, action: string) {
   const record = page.locator(`[data-transport-route-record][data-route-id="${routeId}"]`);
+  const pairDetails = record.locator('xpath=..');
+  if (!await pairDetails.evaluate((el: HTMLDetailsElement) => el.open)) await pairDetails.locator('> summary').click();
   const menu = record.locator('.transport-admin-v2-route-action-menu');
   if (!await menu.evaluate((details: HTMLDetailsElement) => details.open)) {
     await menu.locator('> summary').click();
@@ -699,6 +701,7 @@ test.describe('Transport Admin Stage 1C Routes workspace', () => {
       };
     });
 
+    await page.locator('#td-more > summary').click();
     await page.locator('#transportAdminV2RoutesOrigin').selectOption('loc-paphos');
     await expect(page.locator('[data-transport-route-record]')).toHaveCount(1);
     await expect(page.locator('[data-transport-route-record]')).toHaveAttribute('data-route-id', 'route-paphos-lca');
@@ -2583,4 +2586,27 @@ test.describe('Transport Admin Stage 1E Route Wizard', () => {
     expect(mobile.height).toBe(mobile.viewportHeight);
     expect(mobile.overflow).toBeLessThanOrEqual(1);
   });
+});
+
+test('Transport desk groups directions, blocks duplicate creation and reviews both IDs before any write', async ({page}) => {
+  await openTransportAdmin(page);
+  await expect(page.locator('.td-item')).toHaveCount(2);
+  await page.locator('[data-td="create"]').first().click();
+  await page.locator('#td-a').selectOption('loc-larnaca');
+  await page.locator('#td-b').selectOption('loc-paphos');
+  await page.locator('#td-cost').fill('120');
+  await page.locator('[data-td="checkCreate"]').click();
+  await expect(page.locator('#td-error')).toContainText('Istnieje');
+  await page.locator('[data-td="close"]').click();
+  await page.locator('[data-td="bulk"]').click();
+  await page.locator('#td-all').check();
+  await page.locator('#td-op').selectOption('pause');
+  await page.locator('[data-td="checkBulk"]').click();
+  await expect(page.locator('#td-modal')).toContainText('Liczba kierunków · 3');
+  await page.locator('[data-td="close"]').click();
+  await page.locator('#td-editor [data-td="delete"]').click();
+  await expect(page.locator('#td-modal')).toContainText('Usunięcie jest trwałe');
+  await page.locator('[data-td="close"]').click();
+  expect(await page.evaluate(() => (window as any).__supabaseStub.getRpcCalls()
+    .filter((x:any)=>x.name==='transport_desk_save_v2'))).toHaveLength(0);
 });

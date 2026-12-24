@@ -21450,7 +21450,7 @@ function editTransportRoute(routeId) {
 async function deleteTransportRoute(routeId) {
   const id = String(routeId || '').trim();
   if (!id) return;
-  if (!confirm('Delete this transport route?')) return;
+  if (!confirm('Delete this transport route and its pricing rules? Routes with bookings must be paused instead.')) return;
 
   const client = ensureSupabase();
   if (!client) return;
@@ -21503,8 +21503,8 @@ function refreshTransportAdminV2RouteFilterOptions() {
     if (rows.some((row) => row.id === current)) select.value = current;
   };
 
-  setOptions('transportAdminV2RoutesOrigin', 'All origins', originIds);
-  setOptions('transportAdminV2RoutesDestination', 'All destinations', destinationIds);
+  setOptions('transportAdminV2RoutesOrigin', 'Wszystkie', originIds);
+  setOptions('transportAdminV2RoutesDestination', 'Wszystkie', destinationIds);
 
   const setTextOptions = (selectId, placeholder, values, formatter = (value) => value) => {
     const select = document.getElementById(selectId);
@@ -21519,10 +21519,10 @@ function refreshTransportAdminV2RouteFilterOptions() {
     if (rows.some((row) => row.value === current)) select.value = current;
   };
 
-  setTextOptions('transportAdminV2RoutesCurrency', 'All currencies', currencies);
+  setTextOptions('transportAdminV2RoutesCurrency', 'Wszystkie', currencies);
   setTextOptions(
     'transportAdminV2RoutesCityGroup',
-    'All city groups',
+    'Wszystkie',
     cityGroups,
     (value) => transportHumanizeCityGroupLabel(value, value),
   );
@@ -21546,6 +21546,9 @@ function getTransportAdminV2FilteredRoutes() {
     const isActive = route?.is_active !== false;
     if (status === 'active' && !isActive) return false;
     if (status === 'inactive' && isActive) return false;
+    if (status === 'round' && !route.allows_round_trip) return false;
+    if (status === 'single' && route.allows_round_trip) return false;
+    if (status === 'missing' && getTransportRouteWorkspaceReverse(route)) return false;
     if (originId && routeOriginId !== originId) return false;
     if (destinationId && routeDestinationId !== destinationId) return false;
     if (currency && routeCurrency !== currency) return false;
@@ -21809,14 +21812,9 @@ function renderTransportRoutesWorkspace() {
       : `${rows.length} of ${allRows.length} routes`;
   }
 
-  if (!rows.length) {
-    list.innerHTML = `<div class="transport-admin-v2-route-empty">${escapeHtml(
-      allRows.length ? 'No routes match the current filters.' : 'No transport routes yet.',
-    )}</div>`;
-    return;
-  }
-
-  list.innerHTML = rows.map((route) => {
+  if (count) count.textContent = 'Kierunki · ' + rows.length + ' / ' + allRows.length;
+  // The desk groups by location IDs. Direction-specific tools keep their exact route IDs.
+  const record = (route) => {
     const id = String(route?.id || '').trim();
     const originLocation = transportAdminState.locationById[String(route?.origin_location_id || '').trim()] || null;
     const destinationLocation = transportAdminState.locationById[String(route?.destination_location_id || '').trim()] || null;
@@ -21899,7 +21897,28 @@ function renderTransportRoutesWorkspace() {
         </div>
       </article>
     `;
-  }).join('');
+  };
+  if (!globalThis.CETransportDesk) {
+    list.innerHTML = rows.map(record).join('');
+    return;
+  }
+  globalThis.CETransportDesk.render({
+    rows, record, state: transportAdminState, quote: calculateTransportControlQuote,
+    reverse: getTransportRouteWorkspaceReverse,
+    activate: key => TransportAdminNavigation.activate(key),
+    action: handleTransportRouteWorkspaceAction,
+    notify: showToast,
+    async persist(payload) {
+      const {data, error} = await runTransportMutation(
+        db => db.rpc('transport_desk_save_v2', {payload}),
+        {silentAuthNotice: true},
+      );
+      if (error) throw error;
+      return data;
+    },
+    reload: loadTransportAdminData,
+  });
+
 }
 
 function renderTransportRouteViews() {

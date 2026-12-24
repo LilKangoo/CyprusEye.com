@@ -32,6 +32,10 @@
   <link rel="stylesheet" href="/admin/hotels-v2-order-modal.css?v=20261210_1" />
   <link rel="stylesheet" href="/admin/hotels-v2-admin-redesign.css?v=20261209_2" />
   
+  <link rel="stylesheet" href="/assets/transfer-v2/leaflet.css">
+  <link rel="stylesheet" href="/admin/transport-desk.css?v=20261224_1">
+  <script defer src="/assets/transfer-v2/leaflet.js"></script>
+  <script defer src="/admin/transport-desk.js?v=20261224_1"></script>
   <!-- Auth meta -->
   <meta name="ce-auth" content="required" />
   <meta name="ce-admin" content="required" />
@@ -61,7 +65,7 @@
   <script src="/admin/hotels-v2-workspace.js?v=20261209_published_pricing_evidence"></script>
   <script src="/admin/hotels-v2-dashboard-reviews.js?v=20261207_stage41_removal_decision" defer></script>
   <script src="/admin/hotels-v2-order-modal.js?v=20261210_order_modal"></script>
-  <script type="module" src="/admin/admin.js?v=20261210_order_modal"></script>
+  <script type="module" src="/admin/admin.js?v=20261224_desk1"></script>
   <script src="/admin/admin-pwa.js?v=20260221_4" defer></script>
 </head>
 <body data-admin-panel="true">
@@ -737,13 +741,13 @@
 
       <!-- Transport View -->
       <section class="admin-view" id="viewTransport" hidden>
-        <header class="admin-view-header">
-          <div>
-            <h2>Transport</h2>
-            <p class="admin-view-subtitle">Manage locations, routes, pricing logic, assignments, and bookings in one place</p>
+        <div class="td-head"><div><h2>Transport</h2><div id="td-count"></div></div>
+          <div class="td-actions">
+            <button type="button" data-td="history">Historia</button>
+            <button type="button" data-td="bulk">Edycja grupowa</button>
+            <button type="button" class="td-primary" data-td="create">＋ Dodaj trasę</button>
           </div>
-        </header>
-
+        </div>
         <div class="transport-admin-v2-shell">
           <div
             class="transport-admin-v2-tabs"
@@ -759,7 +763,7 @@
               aria-selected="true"
               aria-controls="transportAdminV2PanelRoutes"
               data-transport-admin-v2-tab="routes"
-            >Routes</button>
+            >Trasy i ceny</button>
             <button
               class="transport-admin-v2-tab"
               id="transportAdminV2TabLocations"
@@ -769,7 +773,7 @@
               aria-controls="transportAdminV2PanelLocations"
               data-transport-admin-v2-tab="locations"
               tabindex="-1"
-            >Locations</button>
+            >Lokalizacje</button>
             <button
               class="transport-admin-v2-tab"
               id="transportAdminV2TabAdvancedPricing"
@@ -779,7 +783,7 @@
               aria-controls="transportAdminV2PanelAdvancedPricing"
               data-transport-admin-v2-tab="advancedPricing"
               tabindex="-1"
-            >Advanced pricing</button>
+            >Reguły cenowe</button>
             <button
               class="transport-admin-v2-tab"
               id="transportAdminV2TabQuoteTester"
@@ -789,7 +793,7 @@
               aria-controls="transportAdminV2PanelQuoteTester"
               data-transport-admin-v2-tab="quoteTester"
               tabindex="-1"
-            >Quote tester</button>
+            >Kalkulator</button>
             <button
               class="transport-admin-v2-tab"
               id="transportAdminV2TabGlobalSettings"
@@ -799,7 +803,7 @@
               aria-controls="transportAdminV2PanelGlobalSettings"
               data-transport-admin-v2-tab="globalSettings"
               tabindex="-1"
-            >Global settings</button>
+            >Ustawienia grupowe</button>
             <button
               class="transport-admin-v2-tab"
               id="transportAdminV2TabBookings"
@@ -809,7 +813,7 @@
               aria-controls="transportAdminV2PanelBookings"
               data-transport-admin-v2-tab="bookings"
               tabindex="-1"
-            >Bookings</button>
+            >Rezerwacje</button>
             <button
               class="transport-admin-v2-tab"
               id="transportAdminV2TabLegacyTools"
@@ -819,7 +823,7 @@
               aria-controls="transportAdminV2PanelLegacyTools"
               data-transport-admin-v2-tab="legacyTools"
               tabindex="-1"
-            >Legacy tools</button>
+            >Edycja kierunku</button>
           </div>
 
           <section
@@ -828,52 +832,61 @@
             role="tabpanel"
             aria-labelledby="transportAdminV2TabRoutes"
           >
-            <header class="transport-admin-v2-panel__header">
-              <div>
-                <h3>Routes</h3>
-                <p>Manage directions, fares, capacity, pricing, and route status from one workspace.</p>
+            <div class="td-grid">
+              <div class="td-geo">
+                <div id="td-map" aria-label="Mapa tras Cypru"></div>
+                <div class="td-tools"><button type="button" class="td-jump" data-td="jump">Lista</button><button type="button" data-td="world">Cała wyspa</button><button type="button" data-td="zoom">Przybliż trasę</button></div>
+                <div id="td-km">Ładowanie mapy…</div>
               </div>
-            </header>
+              <div id="td-editor" class="td-card">Ładowanie tras…</div>
+              <div class="td-card td-table">
             <div class="transport-admin-v2-routes-toolbar" aria-label="Route list filters">
               <label class="admin-form-field transport-admin-v2-routes-toolbar__search">
-                <span>Search routes</span>
-                <input id="transportAdminV2RoutesSearch" class="form-control" type="search" placeholder="Name, code, currency or city group" autocomplete="off" />
+                <span>Szukaj trasy</span>
+                <input id="transportAdminV2RoutesSearch" class="form-control" type="search" placeholder="Miasto, lotnisko, kod…" autocomplete="off" />
               </label>
               <label class="admin-form-field">
-                <span>Origin</span>
+                <span>Status</span>
+                <select id="transportAdminV2RoutesStatus" class="form-control">
+                  <option value="all">Wszystkie</option>
+                  <option value="active">Aktywne</option>
+                  <option value="inactive">Wstrzymane</option>
+                  <option value="round">Z powrotem</option>
+                  <option value="single">Bez powrotu</option>
+                  <option value="missing">Brak drugiej strony</option>
+                </select>
+              </label>
+              <details id="td-more"><summary>Filtry</summary>
+                <div class="td-facets">
+              <label class="admin-form-field">
+                <span>Start</span>
                 <select id="transportAdminV2RoutesOrigin" class="form-control">
                   <option value="">All origins</option>
                 </select>
               </label>
               <label class="admin-form-field">
-                <span>Destination</span>
+                <span>Cel</span>
                 <select id="transportAdminV2RoutesDestination" class="form-control">
                   <option value="">All destinations</option>
                 </select>
               </label>
               <label class="admin-form-field">
-                <span>Currency</span>
+                <span>Waluta</span>
                 <select id="transportAdminV2RoutesCurrency" class="form-control">
                   <option value="">All currencies</option>
                 </select>
               </label>
               <label class="admin-form-field">
-                <span>City group</span>
+                <span>Grupa miast</span>
                 <select id="transportAdminV2RoutesCityGroup" class="form-control">
                   <option value="">All city groups</option>
                 </select>
               </label>
-              <label class="admin-form-field">
-                <span>Status</span>
-                <select id="transportAdminV2RoutesStatus" class="form-control">
-                  <option value="all">All</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </label>
+                </div>
+              </details>
               <div class="transport-admin-v2-routes-toolbar__actions">
-                <button class="btn-secondary" id="btnTransportAdminV2ClearFilters" type="button">Clear filters</button>
-                <button class="btn-secondary" type="button" id="btnRefreshTransport">Refresh</button>
+                <button class="btn-secondary" id="btnTransportAdminV2ClearFilters" type="button">Wyczyść</button>
+                <button class="btn-secondary" type="button" id="btnRefreshTransport">Odśwież</button>
                 <button
                   class="btn btn-primary"
                   id="btnTransportAdminV2AddRoute"
@@ -882,7 +895,7 @@
                   aria-controls="transportRouteWizardModal"
                 >
                   <span aria-hidden="true">+</span>
-                  Add route
+                  Kreator zaawansowany
                 </button>
               </div>
             </div>
@@ -891,18 +904,13 @@
               <span id="transportAdminV2AddRouteStatus" role="status" aria-live="polite"></span>
             </div>
             <div class="transport-admin-v2-routes-workspace" id="transportAdminV2RoutesWorkspace">
-              <div class="transport-admin-v2-route-list-header" aria-hidden="true">
-                <span>Route</span>
-                <span>Fares</span>
-                <span>Passengers and luggage</span>
-                <span>Pricing and return</span>
-                <span>Status</span>
-                <span>Actions</span>
-              </div>
+              <div class="td-line td-legend"><span>Połączenie</span><span>Dzień</span><span>Noc</span><span title="Powrót">⇄</span></div>
               <div class="transport-admin-v2-route-list" id="transportAdminV2RoutesList" aria-live="polite">
                 <div class="transport-admin-v2-route-empty">Loading routes...</div>
               </div>
             </div>
+          </div></div>
+            <dialog id="td-modal" aria-labelledby="td-title"></dialog>
           </section>
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelLocations" role="tabpanel" aria-labelledby="transportAdminV2TabLocations" hidden>
@@ -940,7 +948,7 @@
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelLegacyTools" role="tabpanel" aria-labelledby="transportAdminV2TabLegacyTools" hidden>
             <header class="transport-admin-v2-panel__header">
-              <div><h3>Legacy tools</h3><p>Use the existing route editor and guided tools while the new route wizard is prepared.</p></div>
+              <div><h3>Edycja kierunku</h3><p>Edycja pojedynczego kierunku, kolejności, powiązań i wyjątków.</p></div>
             </header>
           </section>
         </div>
