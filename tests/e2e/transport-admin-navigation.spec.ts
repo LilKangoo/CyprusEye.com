@@ -211,6 +211,7 @@ async function waitForTransportAdminBackgroundReads(page: any) {
 }
 
 async function activateTab(page: any, tabId: string, panelId: string) {
+  if (!(await page.locator(`#${tabId}`).isVisible())) await page.locator('#td-tools summary').click();
   await page.locator(`#${tabId}`).click();
   await expect(page.locator(`#${panelId}`)).toBeVisible();
   await expect(page.locator(`#${tabId}`)).toHaveAttribute('aria-selected', 'true');
@@ -536,7 +537,7 @@ test.describe('Transport Admin Stage 1B navigation', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#transportAdminV2PanelLocations')).toBeVisible();
     await page.keyboard.press('End');
-    await expect(page.locator('#transportAdminV2PanelLegacyTools')).toBeVisible();
+    await expect(page.locator('#transportAdminV2PanelBookings')).toBeVisible();
     await page.keyboard.press('Home');
     await expect(page.locator('#transportAdminV2PanelRoutes')).toBeVisible();
 
@@ -576,6 +577,7 @@ test.describe('Transport Admin Stage 1B navigation', () => {
     await page.locator('#transportAdminV2Tablist').evaluate((tablist) => {
       tablist.scrollLeft = tablist.scrollWidth;
     });
+    await page.locator('#td-tools summary').click();
     await page.locator('#transportAdminV2TabLegacyTools').click();
     await expect(page.locator('#transportAdminV2PanelLegacyTools')).toBeVisible();
   });
@@ -629,9 +631,9 @@ test.describe('Transport Admin Stage 1B navigation', () => {
     ))).toBe(7);
 
     await activateTab(page, 'transportAdminV2TabQuoteTester', 'transportAdminV2PanelQuoteTester');
-    await page.locator('[data-transport-collapse-target="transportCollapseSelectorBody"]').click();
+    await expect(page.locator('#transportCollapseSelectorBody')).toBeVisible();
     await page.locator('#transportControlRouteSelect').selectOption('route-lca-paphos');
-    await page.locator('[data-transport-collapse-target="transportCollapseSimulatorBody"]').click();
+    await expect(page.locator('#transportCollapseSimulatorBody')).toBeVisible();
     await expect(page.locator('#transportPreviewTotal')).not.toHaveText('—');
 
     await activateTab(page, 'transportAdminV2TabGlobalSettings', 'transportAdminV2PanelGlobalSettings');
@@ -2609,4 +2611,37 @@ test('Transport desk groups directions, blocks duplicate creation and reviews bo
   await page.locator('[data-td="close"]').click();
   expect(await page.evaluate(() => (window as any).__supabaseStub.getRpcCalls()
     .filter((x:any)=>x.name==='transport_desk_save_v2'))).toHaveLength(0);
+});
+
+test('three main transport tabs, task shortcuts, filters and responsive tools', async ({page}) => {
+  test.setTimeout(60000);
+  await openTransportAdmin(page);
+  await expect(page.locator('#transportAdminV2Tablist button')).toHaveCount(3);
+  for (const width of [390, 1280, 320]) {
+    await page.setViewportSize({width,height:900});
+    for (const name of ['Locations','AdvancedPricing','QuoteTester','LegacyTools','GlobalSettings','Bookings']) {
+      const id = 'transportAdminV2Panel'+name;
+      await activateTab(page,'transportAdminV2Tab'+name,id);
+      const panel = page.locator('#'+id);
+      if (name==='GlobalSettings') {
+        await expect(panel.locator('.td-task')).toHaveCount(6);
+        for (const summary of await panel.locator('.td-task>summary').all()) if (!(await summary.evaluate(el => el.parentElement?.hasAttribute("open")))) await summary.click();
+      }
+      if (name==='Locations') {
+        await panel.locator('.td-filter').fill('zzzz-nothing');
+        await expect(panel.locator('tbody tr:visible')).toHaveCount(0);
+        await panel.locator('.td-filter').fill('');
+        await expect(panel.locator('tbody tr:visible').first()).toBeVisible();
+      }
+      if (name==='Bookings') {
+        await panel.locator('.admin-stat-card').nth(1).click();
+        await expect(panel.locator('select#transportBookingsStatusFilter')).toHaveValue('pending');
+        await panel.locator('.admin-stat-card').first().click();
+      }
+      const overflow = await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+      expect.soft(overflow,name+' '+width).toBeLessThanOrEqual(1);
+    }
+    await page.locator('#transportAdminV2PanelBookings header button').first().click();
+    await expect(page.locator('#transportAdminV2PanelRoutes')).toBeVisible();
+  }
 });

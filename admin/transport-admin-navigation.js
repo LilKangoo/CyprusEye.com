@@ -90,7 +90,130 @@
     moveElement(documentRef, 'transportGuidedPanel', 'transportAdminV2PanelLegacyTools');
     moveElement(documentRef, 'transportLegacyControlCenter', 'transportAdminV2PanelQuoteTester');
 
+    arrangeDesk(documentRef, view);
     if (view.dataset) view.dataset.transportAdminV2Mounted = '1';
+  }
+
+  const mainKeys = ['routes', 'locations', 'bookings'];
+  function arrangeDesk(doc, view) {
+    const get = id => doc.getElementById(id);
+    const tabs = get('transportAdminV2Tablist');
+    if (!tabs?.before || !doc.createElement) return;
+    const bar = doc.createElement('div');
+    bar.className = 'td-bar';
+    tabs.before(bar);
+    bar.append(tabs);
+    const tools = doc.createElement('details');
+    tools.id = 'td-tools';
+    tools.innerHTML = '<summary>Narzędzia</summary><div role="tablist" aria-label="Narzędzia tras"></div>';
+    bar.append(tools);
+    doc.addEventListener('click', e => { if (!tools.contains(e.target)) tools.open = false; });
+    tools.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { tools.open = false; tools.firstChild.focus(); }
+    });
+    for (const {key, tabId, panelId} of TAB_DEFINITIONS) {
+      const panel = get(panelId);
+      if (key === 'routes') continue;
+      panel.classList.add('td-page');
+      const header = panel.querySelector('header');
+      if (!mainKeys.includes(key)) {
+        const tab = get(tabId);
+        tools.lastChild.append(tab);
+        tab.addEventListener('click', () => {
+          tools.open = false;
+          header.querySelector('button').focus({preventScroll:true});
+        });
+      }
+      const back = doc.createElement('button');
+      back.type = 'button';
+      back.className = 'btn-secondary';
+      back.textContent = '← Wróć do tras';
+      back.onclick = () => get('transportAdminV2TabRoutes').click();
+      header.append(back);
+    }
+    function search(bodyId, hint) {
+      const body = get(bodyId);
+      const box = doc.createElement('input');
+      box.type = 'search';
+      box.className = 'td-filter';
+      box.placeholder = hint;
+      box.setAttribute('aria-label', hint);
+      const wrap = body.closest('.admin-table-container');
+      wrap.before(box);
+      const result = doc.createElement('p');
+      result.setAttribute('role','status');
+      box.after(result);
+      const filter = () => {
+        const term = box.value.trim().toLowerCase();
+        let count = 0;
+        for (const tr of body.rows) {
+          tr.hidden = !tr.textContent.toLowerCase().includes(term);
+          if (!tr.hidden) count++;
+        }
+        result.hidden = !term;
+        result.textContent = 'Wyniki: ' + count;
+      };
+      box.oninput = filter;
+      new MutationObserver(filter).observe(body,{ childList:true });
+      filter();
+      const jump = doc.createElement('button');
+      jump.type = 'button';
+      jump.textContent = 'Szukaj na liście ↓';
+      jump.className = 'btn-secondary';
+      jump.onclick = () => { box.focus(); box.scrollIntoView({block:'center'}); };
+      wrap.closest('.td-page').querySelector('header').append(jump);
+    }
+    search('transportLocationsTableBody','Szukaj lokalizacji, kodu lub grupy');
+    search('transportPricingTableBody','Szukaj reguły według trasy');
+    search('transportRoutesTableBody','Szukaj kierunku');
+    const status = get('transportBookingsStatusFilter');
+    const cards = get('transportAdminV2PanelBookings').querySelectorAll('.admin-stat-card');
+    ['', 'pending', 'awaiting_payment'].forEach((value,i) => {
+      const card = cards[i];
+      card.tabIndex = 0;
+      card.setAttribute('role','button');
+      card.onclick = () => {
+        status.value = value;
+        status.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      card.onkeydown = e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); card.click(); } };
+      const sync = () => card.setAttribute('aria-pressed',String(status.value === value));
+      status.addEventListener('change',sync);
+      sync();
+    });
+    const tasks = [
+      ['transportRouteGlobalCapacityPanel','Pasażerowie i limity'],
+      ['transportPricingGlobalLuggagePanel','Bagaże i dopłaty'],
+      ['transportPricingDepositGlobalControls','Zaliczki','advancedPricing','transportPricingDepositValue'],
+      ['transportRouteSetBuilderPanel','Dodawanie wielu połączeń','legacyTools','transportRouteDayPrice'],
+      ['transportRouteCityBulkPanel','Trasy między miastami','legacyTools','transportRouteDayPrice'],
+      ['transportPricingCityBulkPanel','Reguły między miastami','advancedPricing','transportPricingRoute']
+    ];
+    tasks.forEach(([id,title,source,field],i) => {
+      const block = get(id);
+      const fold = doc.createElement('details');
+      fold.className = 'td-task';
+      fold.open = i === 0;
+      const label = doc.createElement('summary');
+      label.textContent = title;
+      block.before(fold);
+      fold.append(label);
+      if (source) {
+        const edit = doc.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn-secondary';
+        edit.textContent = 'Sprawdź dane źródłowe →';
+        edit.onclick = () => {
+          get(TAB_BY_KEY.get(source).tabId).click();
+          get(field).scrollIntoView({block:'center'});
+          get(field).focus({preventScroll:true});
+        };
+        const hint = doc.createElement('p');
+        hint.textContent = 'Ta operacja korzysta z bieżących pól formularza „' + get(TAB_BY_KEY.get(source).tabId).textContent.trim() + '”.';
+        fold.append(hint,edit);
+      }
+      fold.append(block);
+    });
   }
 
   function create(options = {}) {
@@ -118,11 +241,23 @@
         if (!entry.tab || !entry.panel) return;
         const selected = entry.key === key;
         entry.tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-        entry.tab.tabIndex = selected ? 0 : -1;
+        entry.tab.tabIndex = selected || (entry.key === 'routes' && !mainKeys.includes(key)) || (entry.key === 'advancedPricing' && mainKeys.includes(key)) ? 0 : -1;
         entry.tab.classList?.toggle?.('is-active', selected);
         entry.panel.hidden = !selected;
       });
 
+      const tools = documentRef?.getElementById?.('td-tools');
+      if (tools) {
+        tools.firstChild.textContent = mainKeys.includes(key) ? 'Narzędzia' : documentRef.getElementById(TAB_BY_KEY.get(key).tabId).textContent.trim();
+        tools.classList.toggle('is-active', !mainKeys.includes(key));
+        if (key === 'quoteTester') {
+          for (const part of ['Selector','Simulator']) {
+            const toggle = documentRef.querySelector('[data-transport-collapse-target="transportCollapse' + part + 'Body"]');
+            if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
+          }
+        }
+        if (activationOptions.persist !== false && tools.parentElement.getBoundingClientRect().top < 60) tools.parentElement.scrollIntoView({block:'start'});
+      }
       if (activationOptions.persist !== false) writeStoredTab(storage, key);
       if (activationOptions.focus === true) {
         const activeEntry = elements.find((entry) => entry.key === key);
@@ -133,21 +268,17 @@
 
     function handleKeydown(event, currentIndex) {
       const key = String(event?.key || '');
-      let targetIndex = currentIndex;
-      if (key === 'ArrowRight') targetIndex = (currentIndex + 1) % TAB_DEFINITIONS.length;
-      else if (key === 'ArrowLeft') targetIndex = (currentIndex - 1 + TAB_DEFINITIONS.length) % TAB_DEFINITIONS.length;
-      else if (key === 'Home') targetIndex = 0;
-      else if (key === 'End') targetIndex = TAB_DEFINITIONS.length - 1;
-      else if (key === 'Enter' || key === ' ') {
-        event.preventDefault?.();
-        activate(TAB_DEFINITIONS[currentIndex].key, { focus: true });
-        return;
-      } else {
-        return;
-      }
-
+      const current = TAB_DEFINITIONS[currentIndex];
+      const group = TAB_DEFINITIONS.filter(t => mainKeys.includes(t.key) === mainKeys.includes(current.key));
+      const index = group.indexOf(current);
+      let next = index;
+      if (key === 'ArrowRight') next = (index + 1) % group.length;
+      else if (key === 'ArrowLeft') next = (index + group.length - 1) % group.length;
+      else if (key === 'Home') next = 0;
+      else if (key === 'End') next = group.length - 1;
+      else return;
       event.preventDefault?.();
-      activate(TAB_DEFINITIONS[targetIndex].key, { focus: true });
+      activate(group[next].key, { focus: true });
     }
 
     function initialize() {

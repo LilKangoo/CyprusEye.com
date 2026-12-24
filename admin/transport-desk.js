@@ -301,7 +301,7 @@
       ' podręczne　·　' +
       esc(r.included_large_bags) +
       ' duże</p><div id="td-fees"></div>' +
-      '<details><summary>Limity i obsługa kierunków</summary>' +
+      '<details><summary>Kierunki · edycja, limity i kalkulator</summary>' +
       legs
         .map(
           (l, i) =>
@@ -311,6 +311,7 @@
             two(field('Maks. osób', 'p' + i, l.p), field('Maks. bagaży', 'm' + i, l.m)) +
             '<div class="td-actions">' +
             btn('edit:' + i, 'Edytuj kierunek') +
+            btn('pricing:' + i, 'Reguły i zaliczki') +
             btn('bookings:' + i, 'Rezerwacje') +
             btn('quote:' + i, 'Kalkulator') +
             '</div>',

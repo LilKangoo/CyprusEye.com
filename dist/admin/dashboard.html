@@ -33,9 +33,9 @@
   <link rel="stylesheet" href="/admin/hotels-v2-admin-redesign.css?v=20261209_2" />
   
   <link rel="stylesheet" href="/assets/transfer-v2/leaflet.css">
-  <link rel="stylesheet" href="/admin/transport-desk.css?v=20261224_1">
+  <link rel="stylesheet" href="/admin/transport-desk.css?v=20261224_2">
   <script defer src="/assets/transfer-v2/leaflet.js"></script>
-  <script defer src="/admin/transport-desk.js?v=20261224_1"></script>
+  <script defer src="/admin/transport-desk.js?v=20261224_2"></script>
   <!-- Auth meta -->
   <meta name="ce-auth" content="required" />
   <meta name="ce-admin" content="required" />
@@ -50,7 +50,7 @@
   <script src="/admin/blog-i18n-form.js?v=20260405_2"></script>
   <script type="module" src="/admin/blog-admin.js?v=20260405_2"></script>
   <script src="/admin/transport-admin-core.js?v=20260801_3"></script>
-  <script src="/admin/transport-admin-navigation.js?v=20260727_1"></script>
+  <script src="/admin/transport-admin-navigation.js?v=20261224_2"></script>
   <script src="/admin/transport-admin-repository.js?v=20260801_3"></script>
   <script src="/admin/transport-pair-pricing-core.js?v=20260801_3"></script>
   <script src="/admin/transport-route-pricing-modal.js?v=20260801_3"></script>
@@ -915,34 +915,34 @@
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelLocations" role="tabpanel" aria-labelledby="transportAdminV2TabLocations" hidden>
             <header class="transport-admin-v2-panel__header">
-              <div><h3>Locations</h3><p>Manage transport origins, destinations, city groups, and location types.</p></div>
+              <div><h3>Lokalizacje</h3><p>Dodaj punkt lub wyszukaj go na liście, żeby zmienić dane.</p></div>
             </header>
           </section>
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelAdvancedPricing" role="tabpanel" aria-labelledby="transportAdminV2TabAdvancedPricing" hidden>
             <header class="transport-admin-v2-panel__header">
-              <div><h3>Advanced pricing</h3><p>Configure route pricing rules, extras, deposits, mirrors, and test matrices.</p></div>
+              <div><h3>Reguły i zaliczki</h3><p>Wybierz istniejącą regułę z listy albo dodaj nową dla wybranego kierunku.</p></div>
             </header>
           </section>
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelQuoteTester" role="tabpanel" aria-labelledby="transportAdminV2TabQuoteTester" hidden>
             <header class="transport-admin-v2-panel__header">
-              <div><h3>Quote tester</h3><p>Test existing route and pricing configurations without changing saved data.</p></div>
+              <div><h3>Kalkulator przejazdu</h3><p>Sprawdź cenę dla wybranej godziny i grupy. Symulacja nie tworzy rezerwacji.</p></div>
             </header>
           </section>
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelGlobalSettings" role="tabpanel" aria-labelledby="transportAdminV2TabGlobalSettings" hidden>
             <header class="transport-admin-v2-panel__header">
-              <div><h3>Global settings</h3><p>Manage capacity, luggage, deposit, route-set, and city-pair operations across multiple routes.</p></div>
+              <div><h3>Edycja grupowa</h3><p>Wybierz operację i sprawdź jej zakres przed zatwierdzeniem.</p></div>
             </header>
             <div class="transport-admin-v2-global-warning" role="note">
-              <strong>Changes in this section may update multiple routes.</strong>
+              <strong>Zmiany mogą objąć wiele tras. Sprawdź również kierunki powrotne.</strong>
             </div>
           </section>
 
           <section class="transport-admin-v2-panel" id="transportAdminV2PanelBookings" role="tabpanel" aria-labelledby="transportAdminV2TabBookings" hidden>
             <header class="transport-admin-v2-panel__header">
-              <div><h3>Bookings</h3><p>Review bookings, assignments, payment state, and transport status actions.</p></div>
+              <div><h3>Rezerwacje</h3><p>Wybierz rezerwację, aby sprawdzić płatność, przypisać partnera lub zmienić status.</p></div>
             </header>
           </section>
 
@@ -967,7 +967,7 @@
             </header>
 
             <ol class="transport-route-wizard__progress" id="transportRouteWizardProgress" aria-label="Route creation progress">
-              <li data-transport-route-wizard-progress="1" aria-current="step"><span>1</span><strong>Route</strong></li>
+              <li data-transport-route-wizard-progress="1" aria-current="step"><span>1</span><strong>Trasa</strong></li>
               <li data-transport-route-wizard-progress="2"><span>2</span><strong>Direction</strong></li>
               <li data-transport-route-wizard-progress="3"><span>3</span><strong>Prices</strong></li>
               <li data-transport-route-wizard-progress="4"><span>4</span><strong>Capacity</strong></li>
@@ -980,7 +980,7 @@
               <section class="transport-route-wizard__step" data-transport-route-wizard-step="1" aria-labelledby="transportRouteWizardStep1Title">
                 <header class="transport-route-wizard__step-header">
                   <span>Step 1 of 5</span>
-                  <h4 id="transportRouteWizardStep1Title" tabindex="-1">Route</h4>
+                  <h4 id="transportRouteWizardStep1Title" tabindex="-1">Trasa</h4>
                 </header>
                 <div class="transport-route-wizard__field-grid transport-route-wizard__field-grid--route">
                   <label class="admin-form-field">
@@ -996,12 +996,12 @@
                     </select>
                   </label>
                   <label class="admin-form-field">
-                    <span>Sort order</span>
+                    <span>Kolejność</span>
                     <input id="transportRouteWizardSortOrder" type="number" min="0" step="1" data-transport-route-wizard-path="route.sortOrder" value="0" />
                   </label>
                   <label class="transport-route-wizard__toggle">
                     <input id="transportRouteWizardActive" type="checkbox" data-transport-route-wizard-path="route.isActive" checked />
-                    <span>Active</span>
+                    <span>Aktywna</span>
                   </label>
                 </div>
                 <div class="transport-route-wizard__existing" id="transportRouteWizardExistingOutbound" hidden>
@@ -1062,7 +1062,7 @@
                       <span>Allow round-trip booking</span>
                     </label>
                     <label class="admin-form-field" id="transportRouteWizardRoundTripMultiplierField" hidden>
-                      <span>Round-trip multiplier</span>
+                      <span>Mnożnik przejazdu z powrotem</span>
                       <input id="transportRouteWizardRoundTripMultiplier" type="number" min="1" max="5" step="0.01" data-transport-route-wizard-path="legacy.roundTripMultiplier" value="2" />
                     </label>
                   </div>
@@ -1084,7 +1084,7 @@
                     <input id="transportRouteWizardNightPrice" type="number" min="0.01" step="0.01" data-transport-route-wizard-path="price.nightPrice" required />
                   </label>
                   <label class="admin-form-field">
-                    <span>Currency</span>
+                    <span>Waluta</span>
                     <input id="transportRouteWizardCurrency" type="text" maxlength="8" value="EUR" data-transport-route-wizard-path="price.currency" />
                   </label>
                 </div>
@@ -1109,25 +1109,25 @@
                 </label>
                 <div class="transport-route-wizard__pricing-fields" id="transportRouteWizardPricingFields" hidden>
                   <div class="transport-route-wizard__field-grid">
-                    <label class="admin-form-field"><span>Night start</span><input id="transportRouteWizardNightStart" type="time" data-transport-route-wizard-path="pricing.nightStart" value="22:00" /></label>
-                    <label class="admin-form-field"><span>Night end</span><input id="transportRouteWizardNightEnd" type="time" data-transport-route-wizard-path="pricing.nightEnd" value="06:00" /></label>
-                    <label class="admin-form-field"><span>Valid from</span><input id="transportRouteWizardValidFrom" type="date" data-transport-route-wizard-path="pricing.validFrom" /></label>
-                    <label class="admin-form-field"><span>Valid to</span><input id="transportRouteWizardValidTo" type="date" data-transport-route-wizard-path="pricing.validTo" /></label>
-                    <label class="admin-form-field"><span>Priority</span><input id="transportRouteWizardPriority" type="number" min="0" step="1" data-transport-route-wizard-path="pricing.priority" value="0" /></label>
+                    <label class="admin-form-field"><span>Noc od</span><input id="transportRouteWizardNightStart" type="time" data-transport-route-wizard-path="pricing.nightStart" value="22:00" /></label>
+                    <label class="admin-form-field"><span>Noc do</span><input id="transportRouteWizardNightEnd" type="time" data-transport-route-wizard-path="pricing.nightEnd" value="06:00" /></label>
+                    <label class="admin-form-field"><span>Ważna od</span><input id="transportRouteWizardValidFrom" type="date" data-transport-route-wizard-path="pricing.validFrom" /></label>
+                    <label class="admin-form-field"><span>Ważna do</span><input id="transportRouteWizardValidTo" type="date" data-transport-route-wizard-path="pricing.validTo" /></label>
+                    <label class="admin-form-field"><span>Priorytet</span><input id="transportRouteWizardPriority" type="number" min="0" step="1" data-transport-route-wizard-path="pricing.priority" value="0" /></label>
                     <label class="transport-route-wizard__toggle"><input id="transportRouteWizardPricingActive" type="checkbox" data-transport-route-wizard-path="pricing.isActive" checked /><span>Pricing rule active</span></label>
                   </div>
                   <div class="transport-route-wizard__deposit">
                     <label class="transport-route-wizard__toggle"><input id="transportRouteWizardDepositEnabled" type="checkbox" data-transport-route-wizard-path="pricing.deposit.enabled" /><span>Enable deposit</span></label>
                     <div class="transport-route-wizard__field-grid" id="transportRouteWizardDepositFields" hidden>
                       <label class="admin-form-field">
-                        <span>Deposit mode</span>
+                        <span>Sposób naliczania</span>
                         <select id="transportRouteWizardDepositMode" class="form-control" data-transport-route-wizard-path="pricing.deposit.mode">
                           <option value="percent_total">% of total</option>
                           <option value="fixed_amount">Fixed amount</option>
                           <option value="per_person">Per person</option>
                         </select>
                       </label>
-                      <label class="admin-form-field"><span>Deposit value</span><input id="transportRouteWizardDepositValue" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.deposit.value" value="0" /></label>
+                      <label class="admin-form-field"><span>Wartość zaliczki</span><input id="transportRouteWizardDepositValue" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.deposit.value" value="0" /></label>
                     </div>
                   </div>
                 </div>
@@ -1152,7 +1152,7 @@
                     <label class="admin-form-field"><span>Extra passenger</span><input id="transportRouteWizardExtraPassenger" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.extraPassengerFee" value="0" /></label>
                     <label class="admin-form-field"><span>Extra bag</span><input id="transportRouteWizardExtraBag" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.extraBagFee" value="0" /></label>
                     <label class="admin-form-field"><span>Oversize bag</span><input id="transportRouteWizardOversizeBag" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.oversizeBagFee" value="0" /></label>
-                    <label class="admin-form-field"><span>Child seat</span><input id="transportRouteWizardChildSeat" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.childSeatFee" value="0" /></label>
+                    <label class="admin-form-field"><span>Fotelik</span><input id="transportRouteWizardChildSeat" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.childSeatFee" value="0" /></label>
                     <label class="admin-form-field"><span>Booster seat</span><input id="transportRouteWizardBoosterSeat" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.boosterSeatFee" value="0" /></label>
                     <label class="admin-form-field"><span>Waiting included</span><input id="transportRouteWizardWaitingIncluded" type="number" min="0" step="1" data-transport-route-wizard-path="pricing.waitingIncludedMinutes" value="0" /></label>
                     <label class="admin-form-field"><span>Waiting per hour</span><input id="transportRouteWizardWaitingPerHour" type="number" min="0" step="0.01" data-transport-route-wizard-path="pricing.waitingFeePerHour" value="0" /></label>
@@ -1210,7 +1210,7 @@
           <div class="transport-control-center__head">
             <div>
               <h3 class="transport-control-center__title transport-title-with-help">
-                Transport Control Center
+                Symulacja ceny
                 <button class="transport-help-trigger" type="button" data-transport-help="control_center" aria-label="How to use Transport Control Center">?</button>
               </h3>
               <p class="transport-control-center__subtitle">Choose route and pricing rule, preview customer total and deposit, then jump directly to edit forms.</p>
@@ -1237,7 +1237,7 @@
             <section class="transport-control-panel transport-control-panel--compact">
               <div class="transport-inline-head">
                 <h4 class="transport-title-with-help">
-                  Route & rule selector
+                  Trasa i reguła
                   <button class="transport-help-trigger" type="button" data-transport-help="selector" aria-label="How to use Route and rule selector">?</button>
                 </h4>
                 <button
@@ -1245,9 +1245,9 @@
                   type="button"
                   data-transport-collapse-target="transportCollapseSelectorBody"
                   data-transport-collapse-key="selector"
-                  data-transport-collapse-default="collapsed"
-                  data-transport-collapse-label-expanded="Collapse"
-                  data-transport-collapse-label-collapsed="Expand"
+                  data-transport-collapse-default="expanded"
+                  data-transport-collapse-label-expanded="Zwiń"
+                  data-transport-collapse-label-collapsed="Rozwiń"
                   aria-expanded="false"
                   aria-controls="transportCollapseSelectorBody"
                 >
@@ -1255,25 +1255,25 @@
                 </button>
               </div>
               <div id="transportCollapseSelectorBody" class="transport-collapsible-body" hidden>
-                <p class="transport-control-panel__hint">Pick a route and rule once. Everything below updates automatically.</p>
+                <p class="transport-control-panel__hint">Wybierz trasę. Każda zmiana przelicza wynik.</p>
                 <div class="admin-form-grid transport-control-form-grid">
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Route</span>
+                    <span>Trasa</span>
                     <select id="transportControlRouteSelect" class="form-control">
                       <option value="">Select route</option>
                     </select>
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Pricing rule</span>
+                    <span>Reguła cenowa</span>
                     <select id="transportControlRuleSelect" class="form-control">
                       <option value="">Auto (best active rule)</option>
                     </select>
                   </label>
                 </div>
                 <div class="transport-control-actions">
-                  <button class="btn-secondary" type="button" id="btnTransportControlOpenRouteEditor">Open route editor</button>
-                  <button class="btn-secondary" type="button" id="btnTransportControlOpenPricingEditor">Open pricing editor</button>
-                  <button class="btn-secondary" type="button" id="btnTransportControlCreatePricingRule">Create new pricing rule</button>
+                  <button class="btn-secondary" type="button" id="btnTransportControlOpenRouteEditor">Edytuj kierunek</button>
+                  <button class="btn-secondary" type="button" id="btnTransportControlOpenPricingEditor">Edytuj regułę</button>
+                  <button class="btn-secondary" type="button" id="btnTransportControlCreatePricingRule">Dodaj regułę</button>
                 </div>
                 <div class="transport-control-status" id="transportPreviewStatus">Select route to start simulation.</div>
               </div>
@@ -1283,7 +1283,7 @@
               <div class="transport-inline-head">
                 <div>
                   <h4 class="transport-title-with-help transport-title-with-help--compact">
-                    Fare simulator
+                    Parametry przejazdu
                     <button class="transport-help-trigger" type="button" data-transport-help="simulator" aria-label="How to use Fare simulator">?</button>
                   </h4>
                   <p class="transport-control-panel__hint">Live quote for passengers, small backpacks, large bags (15kg+), seats, waiting billed per started hour, and deposit.</p>
@@ -1295,9 +1295,9 @@
                     type="button"
                     data-transport-collapse-target="transportCollapseSimulatorBody"
                     data-transport-collapse-key="simulator"
-                    data-transport-collapse-default="collapsed"
-                    data-transport-collapse-label-expanded="Collapse"
-                    data-transport-collapse-label-collapsed="Expand"
+                    data-transport-collapse-default="expanded"
+                    data-transport-collapse-label-expanded="Zwiń"
+                    data-transport-collapse-label-collapsed="Rozwiń"
                     aria-expanded="false"
                     aria-controls="transportCollapseSimulatorBody"
                   >
@@ -1308,7 +1308,7 @@
               <div id="transportCollapseSimulatorBody" class="transport-collapsible-body" hidden>
                 <div class="admin-form-grid transport-simulator-grid transport-simulator-grid--core">
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Rate mode</span>
+                    <span>Taryfa</span>
                     <select id="transportPreviewRateMode" class="form-control" data-transport-preview-input>
                       <option value="auto">Auto by night window</option>
                       <option value="day">Force day rate</option>
@@ -1316,42 +1316,42 @@
                     </select>
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Trip type</span>
+                    <span>Rodzaj podróży</span>
                     <select id="transportPreviewTripType" class="form-control" data-transport-preview-input>
                       <option value="one_way">One way</option>
                       <option value="round_trip">Round trip</option>
                     </select>
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Travel time</span>
+                    <span>Godzina</span>
                     <input id="transportPreviewTravelTime" type="time" value="12:00" data-transport-preview-input />
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Passengers</span>
+                    <span>Pasażerowie</span>
                     <input id="transportPreviewPassengers" type="number" min="1" step="1" value="2" data-transport-preview-input />
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Small backpacks</span>
+                    <span>Bagaże podręczne</span>
                     <input id="transportPreviewBags" type="number" min="0" step="1" value="2" data-transport-preview-input />
                   </label>
                 </div>
                 <details class="transport-simulator-advanced" id="transportPreviewAdvancedPanel">
-                  <summary>Advanced scenario options</summary>
+                  <summary>Dodatkowe opcje</summary>
                   <div class="admin-form-grid transport-simulator-grid transport-simulator-grid--advanced">
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Large bags (15kg+)</span>
+                    <span>Duże bagaże (15 kg+)</span>
                     <input id="transportPreviewOversizeBags" type="number" min="0" step="1" value="0" data-transport-preview-input />
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Child seats</span>
+                    <span>Foteliki</span>
                     <input id="transportPreviewChildSeats" type="number" min="0" step="1" value="0" data-transport-preview-input />
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Booster seats</span>
+                    <span>Podstawki</span>
                     <input id="transportPreviewBoosterSeats" type="number" min="0" step="1" value="0" data-transport-preview-input />
                   </label>
                   <label class="admin-form-field" style="margin: 0;">
-                    <span>Waiting minutes</span>
+                    <span>Postój (min)</span>
                     <input id="transportPreviewWaitingMinutes" type="number" min="0" step="1" value="0" data-transport-preview-input />
                   </label>
                   </div>
@@ -1366,7 +1366,7 @@
                   <div class="transport-breakdown-item"><span>Deposit preview</span><strong id="transportPreviewDeposit">—</strong></div>
                 </div>
                 <div class="transport-total-row">
-                  <span>Total quote</span>
+                  <span>Razem</span>
                   <strong id="transportPreviewTotal">—</strong>
                 </div>
               </div>
@@ -1386,8 +1386,8 @@
                 data-transport-collapse-target="transportCollapseMatrixBody"
                 data-transport-collapse-key="matrix"
                 data-transport-collapse-default="collapsed"
-                data-transport-collapse-label-expanded="Collapse"
-                data-transport-collapse-label-collapsed="Expand"
+                data-transport-collapse-label-expanded="Zwiń"
+                data-transport-collapse-label-collapsed="Rozwiń"
                 aria-expanded="false"
                 aria-controls="transportCollapseMatrixBody"
               >
@@ -1466,10 +1466,10 @@
           <div class="admin-card transport-admin-card">
             <div class="admin-card-header" style="display: flex; justify-content: space-between; align-items: center;">
               <h3 class="transport-title-with-help">
-                Location Editor
+                Dane lokalizacji
                 <button class="transport-help-trigger" type="button" data-transport-help="locations_editor" aria-label="How to use Location Editor">?</button>
               </h3>
-              <button class="btn-secondary" type="button" id="btnRefreshTransportLocations">Refresh</button>
+              <button class="btn-secondary" type="button" id="btnRefreshTransportLocations">Odśwież</button>
             </div>
             <div class="admin-card-body">
               <p class="transport-editor-hint">Use unique codes and city groups. Example: <code>larnaca_airport</code> + city group <code>larnaca</code>. This lets city/airport/hotel points share one pricing bundle.</p>
@@ -1477,32 +1477,32 @@
                 <input type="hidden" id="transportLocationId" />
                 <section class="transport-form-block">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Location details
+                    Punkt na mapie
                     <button class="transport-help-trigger" type="button" data-transport-help="locations_details" aria-label="How to use Location details">?</button>
                   </h4>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--location">
                     <label class="admin-form-field transport-field transport-field--wide">
-                      <span>Name (English)</span>
+                      <span>Nazwa po angielsku</span>
                       <input type="text" id="transportLocationName" required placeholder="e.g. Larnaca Airport" />
                     </label>
                     <label class="admin-form-field transport-field transport-field--wide">
-                      <span>Name (Polish)</span>
+                      <span>Nazwa po polsku</span>
                       <input type="text" id="transportLocationNameLocal" placeholder="e.g. Lotnisko Larnaka" />
                     </label>
                     <label class="admin-form-field transport-field transport-field--wide" dir="rtl">
-                      <span>Name (HE internal)</span>
+                      <span>Nazwa po hebrajsku</span>
                       <input type="text" id="transportLocationNameHe" placeholder="Hebrew transport location name" dir="rtl" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Code</span>
+                      <span>Kod</span>
                       <input type="text" id="transportLocationCode" required placeholder="e.g. lca_airport" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>City group</span>
+                      <span>Grupa miasta</span>
                       <input type="text" id="transportLocationCityGroup" placeholder="e.g. larnaca" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Type</span>
+                      <span>Typ</span>
                       <select id="transportLocationType" class="form-control">
                         <option value="city">City</option>
                         <option value="airport">Airport</option>
@@ -1515,15 +1515,15 @@
                     </label>
                     <label class="transport-check-field transport-check-field--row transport-field">
                       <input id="transportLocationBulkTypesEnabled" type="checkbox" />
-                      <span>Create multiple types at once</span>
+                      <span>Dodaj kilka typów jednocześnie</span>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Sort order</span>
+                      <span>Kolejność</span>
                       <input type="number" id="transportLocationSortOrder" min="0" step="1" value="0" />
                     </label>
                     <label class="transport-check-field transport-check-field--row">
                       <input id="transportLocationActive" type="checkbox" checked />
-                      <span>Active</span>
+                      <span>Aktywna</span>
                     </label>
                   </div>
                   <div class="transport-type-filter-grid transport-type-filter-grid--location" id="transportLocationBulkTypesGrid" aria-label="Bulk location types">
@@ -1538,8 +1538,8 @@
                   <p class="transport-form-block__hint">Tip: Keep admin naming in English and Polish. For multi-type create, use base code without suffix (example: <code>larnaca</code>) to generate variants like <code>larnaca_airport</code>, <code>larnaca_hotel</code>.</p>
                 </section>
                 <div class="transport-editor-actions">
-                  <button class="btn-secondary" type="button" id="btnResetTransportLocation">Clear</button>
-                  <button class="btn btn-primary" type="submit" id="btnSaveTransportLocation">Save location</button>
+                  <button class="btn-secondary" type="button" id="btnResetTransportLocation">Wyczyść</button>
+                  <button class="btn btn-primary" type="submit" id="btnSaveTransportLocation">Zapisz lokalizację</button>
                 </div>
               </form>
             </div>
@@ -1551,13 +1551,13 @@
                 <tr>
                   <th>Name (EN)</th>
                   <th>Name (PL)</th>
-                  <th>Code</th>
-                  <th>City group</th>
-                  <th>Type</th>
+                  <th>Kod</th>
+                  <th>Grupa miasta</th>
+                  <th>Typ</th>
                   <th>Sort</th>
                   <th>Status</th>
-                  <th>Updated</th>
-                  <th style="text-align: right;">Actions</th>
+                  <th>Zmieniono</th>
+                  <th style="text-align: right;">Opcje</th>
                 </tr>
               </thead>
               <tbody id="transportLocationsTableBody">
@@ -1571,53 +1571,53 @@
           <div class="admin-card transport-admin-card" id="transportLegacyRouteEditor">
             <div class="admin-card-header" style="display: flex; justify-content: space-between; align-items: center;">
               <h3 class="transport-title-with-help">
-                Route & Base Fare Editor
+                Ustawienia kierunku
                 <button class="transport-help-trigger" type="button" data-transport-help="routes_editor" aria-label="How to use Route and Base Fare Editor">?</button>
               </h3>
-              <button class="btn-secondary" type="button" id="btnRefreshTransportRoutes">Refresh</button>
+              <button class="btn-secondary" type="button" id="btnRefreshTransportRoutes">Odśwież</button>
             </div>
             <div class="admin-card-body">
               <p class="transport-editor-hint">Set base day/night fare, capacity, and whether this route is one-way only or also supports round trips.</p>
               <p class="transport-form-block__hint transport-form-block__hint--status" id="transportLegacyRouteEditNotice" aria-live="polite">
-                Legacy editor updates existing routes only. Create new routes from Routes using Add route.
+                Wybierz istniejący kierunek. Nowe połączenia dodasz przyciskiem „Dodaj trasę”.
               </p>
               <form id="transportRouteForm" class="transport-editor-form" novalidate>
                 <input type="hidden" id="transportRouteId" />
 
                 <section class="transport-form-block">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Route and base prices
+                    Kierunek i stawki
                     <button class="transport-help-trigger" type="button" data-transport-help="route_base" aria-label="How to use Route and base prices">?</button>
                   </h4>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-core">
                     <label class="admin-form-field transport-field">
-                      <span>Origin</span>
+                      <span>Skąd</span>
                       <select id="transportRouteOrigin" class="form-control" required></select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Destination</span>
+                      <span>Dokąd</span>
                       <select id="transportRouteDestination" class="form-control" required></select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Day price</span>
+                      <span>Cena dzienna</span>
                       <input type="number" id="transportRouteDayPrice" min="0" step="0.01" required />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Night price</span>
+                      <span>Cena nocna</span>
                       <input type="number" id="transportRouteNightPrice" min="0" step="0.01" required />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Currency</span>
+                      <span>Waluta</span>
                       <input type="text" id="transportRouteCurrency" value="EUR" maxlength="8" />
                     </label>
                   </div>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-category">
                     <label class="admin-form-field transport-field">
-                      <span>Origin city category</span>
+                      <span>Grupa początkowa</span>
                       <select id="transportRouteOriginCityGroup" class="form-control"></select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Destination city category</span>
+                      <span>Grupa docelowa</span>
                       <select id="transportRouteDestinationCityGroup" class="form-control"></select>
                     </label>
                     <label class="admin-form-field transport-field">
@@ -1655,28 +1655,28 @@
 
                 <section class="transport-form-block">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Capacity and limits
+                    Pasażerowie i bagaże
                     <button class="transport-help-trigger" type="button" data-transport-help="route_capacity" aria-label="How to use Capacity and limits">?</button>
                   </h4>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--capacity">
                     <label class="admin-form-field transport-field">
-                      <span>Incl. pax</span>
+                      <span>Osoby w cenie</span>
                       <input type="number" id="transportRouteIncludedPassengers" min="1" step="1" value="2" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Incl. backpacks</span>
+                      <span>Podręczne w cenie</span>
                       <input type="number" id="transportRouteIncludedBags" min="0" step="1" value="2" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Incl. large bags (15kg+)</span>
+                      <span>Duże w cenie</span>
                       <input type="number" id="transportRouteIncludedLargeBags" min="0" step="1" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Max pax</span>
+                      <span>Limit osób</span>
                       <input type="number" id="transportRouteMaxPassengers" min="1" step="1" value="8" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Max total luggage</span>
+                      <span>Łączny limit bagaży</span>
                       <input type="number" id="transportRouteMaxBags" min="0" step="1" value="8" />
                     </label>
                   </div>
@@ -1684,36 +1684,36 @@
 
                 <section class="transport-bulk-panel" id="transportRouteGlobalCapacityPanel" aria-label="Global capacity and limits">
                   <div class="transport-inline-head">
-                    <h4 class="transport-form-block__title">Global Capacity & Limits (all routes)</h4>
+                    <h4 class="transport-form-block__title">Wspólne limity</h4>
                     <span class="transport-inline-badge">Mass update</span>
                   </div>
                   <p class="transport-form-block__hint">Set one standard capacity profile and apply it to all routes at once.</p>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-global-capacity">
                     <label class="admin-form-field transport-field">
-                      <span>Included pax</span>
+                      <span>Osoby w cenie</span>
                       <input type="number" id="transportRouteGlobalIncludedPassengers" min="1" step="1" value="2" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Included small backpacks</span>
+                      <span>Podręczne w cenie</span>
                       <input type="number" id="transportRouteGlobalIncludedBags" min="0" step="1" value="2" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Included large bags (15kg+)</span>
+                      <span>Duże w cenie</span>
                       <input type="number" id="transportRouteGlobalIncludedLargeBags" min="0" step="1" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Max pax</span>
+                      <span>Limit osób</span>
                       <input type="number" id="transportRouteGlobalMaxPassengers" min="1" step="1" value="8" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Max total luggage</span>
+                      <span>Łączny limit bagaży</span>
                       <input type="number" id="transportRouteGlobalMaxBags" min="0" step="1" value="8" />
                     </label>
                   </div>
                   <div class="transport-multi-select-toolbar">
                     <label class="transport-check-field">
                       <input id="transportRouteGlobalOnlyActive" type="checkbox" checked />
-                      <span>Only active routes</span>
+                      <span>Tylko aktywne trasy</span>
                     </label>
                     <div class="transport-multi-select-toolbar__actions">
                       <button class="btn-small btn-secondary" type="button" id="btnTransportRouteGlobalLoadFromForm">Load from current route form</button>
@@ -1721,48 +1721,48 @@
                   </div>
                   <p class="transport-form-block__hint transport-form-block__hint--status" id="transportRouteGlobalSummary" aria-live="polite">Set values to preview global route scope.</p>
                   <div class="transport-editor-actions">
-                    <button class="btn-secondary" type="button" id="btnTransportRouteGlobalApply">Apply capacity globally</button>
+                    <button class="btn-secondary" type="button" id="btnTransportRouteGlobalApply">Zastosuj limity grupowo</button>
                   </div>
                 </section>
 
                 <section class="transport-form-block">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Trip mode and status
+                    Powrót i dostępność
                     <button class="transport-help-trigger" type="button" data-transport-help="route_trip_mode" aria-label="How to use Trip mode and status">?</button>
                   </h4>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-meta">
                     <label class="admin-form-field transport-field">
-                      <span>Trip mode</span>
+                      <span>Rodzaj przejazdu</span>
                       <select id="transportRouteTripMode" class="form-control">
                         <option value="one_way">One-way only</option>
                         <option value="round_trip">One-way + round trip</option>
                       </select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Round-trip multiplier</span>
+                      <span>Mnożnik przejazdu z powrotem</span>
                       <input type="number" id="transportRouteRoundTripMultiplier" min="1" step="0.01" value="2" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Sort order</span>
+                      <span>Kolejność</span>
                       <input type="number" id="transportRouteSortOrder" min="0" step="1" value="0" />
                     </label>
                     <label class="transport-check-field">
                       <input id="transportRouteActive" type="checkbox" checked />
-                      <span>Active</span>
+                      <span>Aktywna</span>
                     </label>
                     <label class="transport-check-field transport-check-field--row">
                       <input id="transportRouteCreateReversePair" type="checkbox" checked />
-                      <span>Create reverse route automatically</span>
+                      <span>Utwórz też kierunek powrotny</span>
                     </label>
                     <label class="transport-check-field transport-check-field--row">
                       <input id="transportRouteSyncReverseRoute" type="checkbox" checked />
-                      <span>Keep reverse route prices synced</span>
+                      <span>Synchronizuj ceny powrotu</span>
                     </label>
                   </div>
                 </section>
 
                 <div class="transport-editor-actions">
-                  <button class="btn-secondary" type="button" id="btnResetTransportRoute">Clear</button>
+                  <button class="btn-secondary" type="button" id="btnResetTransportRoute">Wyczyść</button>
                   <button class="btn btn-primary" type="submit" id="btnSaveTransportRoute" aria-describedby="transportLegacyRouteEditNotice" disabled>Select a route to edit</button>
                 </div>
               </form>
@@ -1770,7 +1770,7 @@
               <section class="transport-bulk-panel transport-advanced-block" id="transportRouteSetBuilderPanel" aria-label="Route set builder">
                 <div class="transport-inline-head">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Route Set Builder
+                    Tworzenie wielu tras
                     <button class="transport-help-trigger" type="button" data-transport-help="route_set_builder" aria-label="How to use Route Set Builder">?</button>
                   </h4>
                   <span class="transport-inline-badge">Bulk create</span>
@@ -1782,11 +1782,11 @@
                 </ol>
                 <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-builder">
                   <label class="admin-form-field transport-field">
-                    <span>Base origin</span>
+                    <span>Punkt początkowy</span>
                     <select id="transportRouteSetOrigin" class="form-control"></select>
                   </label>
                   <label class="admin-form-field transport-field">
-                    <span>Destination search</span>
+                    <span>Szukaj celu</span>
                     <input id="transportRouteSetDestinationSearch" class="form-control" type="text" placeholder="Filter destinations..." />
                   </label>
                 </div>
@@ -1810,14 +1810,14 @@
                   <label class="transport-type-filter-item"><input data-transport-route-set-type-filter type="checkbox" value="custom" checked /> <span>Custom</span></label>
                 </div>
                 <div class="transport-type-preset-bar" aria-label="Route set type presets">
-                  <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-route-set-type-preset="all">All</button>
+                  <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-route-set-type-preset="all">Wszystkie</button>
                   <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-route-set-type-preset="airport_hotel">Airport + Hotel</button>
                   <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-route-set-type-preset="city_airport">City + Airport</button>
                   <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-route-set-type-preset="hotel_only">Hotel only</button>
                   <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-route-set-type-preset="airport_only">Airport only</button>
                 </div>
                 <details class="transport-advanced-options" id="transportRouteSetAdvancedPanel">
-                  <summary>Advanced options</summary>
+                  <summary>Opcje dodatkowe</summary>
                   <div class="transport-multi-select-toolbar">
                   <label class="transport-check-field">
                     <input id="transportRouteSetIncludeReverse" type="checkbox" checked />
@@ -1842,14 +1842,14 @@
                 </div>
                 <p class="transport-form-block__hint transport-form-block__hint--status" id="transportRouteSetSummary">Select destinations to prepare route set creation.</p>
                 <div class="transport-editor-actions">
-                  <button class="btn-secondary" type="button" id="btnCreateTransportRouteSet">Create route set from current values</button>
+                  <button class="btn-secondary" type="button" id="btnCreateTransportRouteSet">Utwórz zestaw tras według formularza</button>
                 </div>
               </section>
 
               <section class="transport-bulk-panel" id="transportRouteCityBulkPanel" aria-label="Route city pair bulk manager">
                 <div class="transport-inline-head">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    City Pair Bulk Manager
+                    Trasy między grupami miast
                     <button class="transport-help-trigger" type="button" data-transport-help="route_city_pair_bulk" aria-label="How to use City Pair Bulk Manager">?</button>
                   </h4>
                   <span class="transport-inline-badge">Mass update / delete</span>
@@ -1857,7 +1857,7 @@
                 <p class="transport-form-block__hint">One panel for both single route and grouped city-pair operations.</p>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-city-bulk">
                     <label class="admin-form-field transport-field">
-                      <span>Scope mode</span>
+                      <span>Zakres</span>
                       <select id="transportRouteCityBulkScopeMode" class="form-control">
                         <option value="city_pair">City pair (bulk)</option>
                         <option value="single_route">Current route only</option>
@@ -1884,11 +1884,11 @@
                 </div>
                 <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-city-bulk transport-city-pair-fields" id="transportRouteCityBulkCityPairFields">
                   <label class="admin-form-field transport-field">
-                    <span>Origin city category</span>
+                    <span>Grupa początkowa</span>
                     <select id="transportRouteCityBulkOriginGroup" class="form-control"></select>
                   </label>
                   <label class="admin-form-field transport-field">
-                    <span>Destination city category</span>
+                    <span>Grupa docelowa</span>
                     <select id="transportRouteCityBulkDestinationGroup" class="form-control"></select>
                   </label>
                 </div>
@@ -1896,11 +1896,11 @@
                 <div class="transport-multi-select-toolbar">
                   <label class="transport-check-field">
                     <input id="transportRouteCityBulkIncludeReverse" type="checkbox" checked />
-                    <span>Include reverse city pair</span>
+                    <span>Uwzględnij powrót</span>
                   </label>
                   <label class="transport-check-field">
                     <input id="transportRouteCityBulkOnlyActive" type="checkbox" />
-                    <span>Only active routes</span>
+                    <span>Tylko aktywne trasy</span>
                   </label>
                   <label class="transport-check-field">
                     <input id="transportCityPairSyncPricing" type="checkbox" checked />
@@ -1909,8 +1909,8 @@
                 </div>
                 <p class="transport-form-block__hint transport-form-block__hint--status" id="transportRouteCityBulkSummary">Select city pair to preview matched routes.</p>
                 <div class="transport-editor-actions">
-                  <button class="btn btn-primary" type="button" id="btnTransportRoutePricingBulkApply">Apply route + pricing together</button>
-                  <button class="btn-secondary" type="button" id="btnTransportRouteCityBulkApply">Apply current route form values to matched routes</button>
+                  <button class="btn btn-primary" type="button" id="btnTransportRoutePricingBulkApply">Zastosuj trasę i reguły razem</button>
+                  <button class="btn-secondary" type="button" id="btnTransportRouteCityBulkApply">Zastosuj ustawienia do pasujących tras</button>
                   <button class="btn-danger" type="button" id="btnTransportRouteCityBulkDelete">Delete matched routes</button>
                 </div>
               </section>
@@ -1921,15 +1921,15 @@
             <table class="admin-table transport-table-modern transport-routes-table">
               <thead>
                 <tr>
-                  <th>Route</th>
+                  <th>Trasa</th>
                   <th style="text-align: right;">Day</th>
                   <th style="text-align: right;">Night</th>
                   <th>Included</th>
                   <th>Limits</th>
-                  <th>Trip mode</th>
+                  <th>Rodzaj przejazdu</th>
                   <th>Status</th>
-                  <th>Updated</th>
-                  <th style="text-align: right;">Actions</th>
+                  <th>Zmieniono</th>
+                  <th style="text-align: right;">Opcje</th>
                 </tr>
               </thead>
               <tbody id="transportRoutesTableBody">
@@ -1943,10 +1943,10 @@
           <div class="admin-card transport-admin-card" id="transportPricingEditor">
             <div class="admin-card-header" style="display: flex; justify-content: space-between; align-items: center;">
               <h3 class="transport-title-with-help">
-                Pricing Rules & Extras Editor
+                Edycja reguły
                 <button class="transport-help-trigger" type="button" data-transport-help="pricing_editor" aria-label="How to use Pricing Rules and Extras Editor">?</button>
               </h3>
-              <button class="btn-secondary" type="button" id="btnRefreshTransportPricing">Refresh</button>
+              <button class="btn-secondary" type="button" id="btnRefreshTransportPricing">Odśwież</button>
             </div>
             <div class="admin-card-body">
               <p class="transport-editor-hint">Create one or more rules per route. Configure extras, waiting fee per hour, and deposit logic (fixed, percent of total, or per person).</p>
@@ -1955,32 +1955,32 @@
 
                 <section class="transport-form-block">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Rule scope and extras
+                    Trasa i dopłaty
                     <button class="transport-help-trigger" type="button" data-transport-help="pricing_extras" aria-label="How to use Rule scope and extras">?</button>
                   </h4>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--pricing-core">
                     <label class="admin-form-field transport-field">
-                      <span>Route</span>
+                      <span>Trasa</span>
                       <select id="transportPricingRoute" class="form-control" required></select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Extra pax</span>
+                      <span>Dodatkowa osoba</span>
                       <input type="number" id="transportPricingExtraPassenger" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Extra small backpack</span>
+                      <span>Dodatkowy podręczny</span>
                       <input type="number" id="transportPricingExtraBag" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Extra large bag (15kg+)</span>
+                      <span>Dodatkowy duży (15 kg+)</span>
                       <input type="number" id="transportPricingOversizeBag" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Child seat</span>
+                      <span>Fotelik</span>
                       <input type="number" id="transportPricingChildSeat" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Booster</span>
+                      <span>Podstawka</span>
                       <input type="number" id="transportPricingBoosterSeat" min="0" step="0.01" value="0" />
                     </label>
                   </div>
@@ -1988,32 +1988,32 @@
 
                 <section class="transport-bulk-panel" id="transportPricingGlobalLuggagePanel" aria-label="Global luggage and extras settings">
                   <div class="transport-inline-head">
-                    <h4 class="transport-form-block__title">Global luggage + extras (all routes)</h4>
+                    <h4 class="transport-form-block__title">Bagaże i opłaty</h4>
                     <span class="transport-inline-badge">Mass update</span>
                   </div>
                   <p class="transport-form-block__hint">Set free luggage allowances and extra luggage fees once, then apply to all routes in one action.</p>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--pricing-global-luggage">
                     <label class="admin-form-field transport-field">
-                      <span>Free small backpacks (per route)</span>
+                      <span>Podręczne w cenie</span>
                       <input type="number" id="transportPricingGlobalIncludedBags" min="0" step="1" value="2" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Free large bags 15kg+ (per route)</span>
+                      <span>Duże w cenie</span>
                       <input type="number" id="transportPricingGlobalIncludedLargeBags" min="0" step="1" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Extra small backpack fee</span>
+                      <span>Dopłata za podręczny</span>
                       <input type="number" id="transportPricingGlobalExtraBagFee" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Extra large bag (15kg+) fee</span>
+                      <span>Dopłata za duży</span>
                       <input type="number" id="transportPricingGlobalOversizeBagFee" min="0" step="0.01" value="0" />
                     </label>
                   </div>
                   <div class="transport-multi-select-toolbar">
                     <label class="transport-check-field">
                       <input id="transportPricingGlobalOnlyActiveRoutes" type="checkbox" checked />
-                      <span>Only active routes</span>
+                      <span>Tylko aktywne trasy</span>
                     </label>
                     <label class="transport-check-field">
                       <input id="transportPricingGlobalCreateMissingRules" type="checkbox" checked />
@@ -2022,47 +2022,47 @@
                   </div>
                   <p class="transport-form-block__hint transport-form-block__hint--status" id="transportPricingGlobalSummary" aria-live="polite">Select values to preview global update scope.</p>
                   <div class="transport-editor-actions">
-                    <button class="btn-secondary" type="button" id="btnTransportPricingGlobalApply">Apply luggage + extras globally</button>
+                    <button class="btn-secondary" type="button" id="btnTransportPricingGlobalApply">Zastosuj opłaty grupowo</button>
                   </div>
                 </section>
 
                 <section class="transport-form-block">
                   <h4 class="transport-form-block__title transport-title-with-help">
-                    Waiting, night window and validity
+                    Postój, noc i okres obowiązywania
                     <button class="transport-help-trigger" type="button" data-transport-help="pricing_time" aria-label="How to use Waiting, night window and validity">?</button>
                   </h4>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--pricing-time">
                     <label class="admin-form-field transport-field">
-                      <span>Wait incl. min</span>
+                      <span>Postój w cenie (min)</span>
                       <input type="number" id="transportPricingWaitingIncluded" min="0" step="1" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Wait / hour</span>
+                      <span>Opłata za godzinę</span>
                       <input type="number" id="transportPricingWaitingPerHour" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Night start</span>
+                      <span>Noc od</span>
                       <input type="time" id="transportPricingNightStart" value="22:00" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Night end</span>
+                      <span>Noc do</span>
                       <input type="time" id="transportPricingNightEnd" value="06:00" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Valid from</span>
+                      <span>Ważna od</span>
                       <input type="date" id="transportPricingValidFrom" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Valid to</span>
+                      <span>Ważna do</span>
                       <input type="date" id="transportPricingValidTo" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Priority</span>
+                      <span>Priorytet</span>
                       <input type="number" id="transportPricingPriority" min="0" step="1" value="0" />
                     </label>
                     <label class="transport-check-field">
                       <input id="transportPricingActive" type="checkbox" checked />
-                      <span>Active</span>
+                      <span>Aktywna</span>
                     </label>
                   </div>
                 </section>
@@ -2070,18 +2070,18 @@
                 <section class="transport-form-block">
                   <div class="transport-inline-head">
                     <h4 class="transport-form-block__title transport-title-with-help">
-                      Deposit settings
+                      Zaliczka
                       <button class="transport-help-trigger" type="button" data-transport-help="pricing_deposit" aria-label="How to use Deposit settings">?</button>
                     </h4>
                     <label class="transport-check-field transport-check-field--inline">
                       <input id="transportPricingDepositEnabled" type="checkbox" />
-                      <span>Enable route deposit rule</span>
+                      <span>Ustal zaliczkę dla tej trasy</span>
                     </label>
                   </div>
                   <p class="transport-form-block__hint">When saved, route deposit is synced to <strong>Partners → Emails → Deposit overrides</strong>. Final customer deposit uses the higher amount: <strong>MAX(base transport flat rule, this route rule)</strong>.</p>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--pricing-deposit">
                     <label class="admin-form-field transport-field">
-                      <span>Deposit mode</span>
+                      <span>Sposób naliczania</span>
                       <select id="transportPricingDepositMode" class="form-control">
                         <option value="percent_total">% of total</option>
                         <option value="fixed_amount">Fixed amount</option>
@@ -2089,11 +2089,11 @@
                       </select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Deposit value</span>
+                      <span>Wartość zaliczki</span>
                       <input type="number" id="transportPricingDepositValue" min="0" step="0.01" value="0" />
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Base floor (flat default only)</span>
+                      <span>Minimalna kwota stała</span>
                       <input type="number" id="transportPricingDepositBaseFloor" min="0" step="0.01" value="0" readonly />
                     </label>
                   </div>
@@ -2102,7 +2102,7 @@
                   <div class="transport-multi-select-toolbar">
                     <label class="transport-check-field">
                       <input id="transportPricingDepositGlobalOnlyActiveRoutes" type="checkbox" checked />
-                      <span>Only active routes</span>
+                      <span>Tylko aktywne trasy</span>
                     </label>
                     <label class="transport-check-field">
                       <input id="transportPricingDepositGlobalCreateMissingRules" type="checkbox" checked />
@@ -2111,7 +2111,7 @@
                   </div>
                   <p class="transport-form-block__hint transport-form-block__hint--status" id="transportPricingDepositGlobalSummary" aria-live="polite">Global deposit update scope is shown here.</p>
                   <div class="transport-editor-actions">
-                    <button class="btn-secondary" type="button" id="btnTransportPricingDepositGlobalApply">Apply deposit settings globally</button>
+                    <button class="btn-secondary" type="button" id="btnTransportPricingDepositGlobalApply">Zastosuj zaliczkę grupowo</button>
                   </div>
                   </div>
                 </section>
@@ -2125,11 +2125,11 @@
                     <div class="transport-bulk-primary-toggles">
                       <label class="transport-check-field transport-check-field--inline">
                         <input id="transportPricingAutoReverseRoute" type="checkbox" checked />
-                        <span>Mirror to reverse route</span>
+                        <span>Zastosuj też dla powrotu</span>
                       </label>
                       <label class="transport-check-field transport-check-field--inline">
                         <input id="transportPricingApplyToAdditional" type="checkbox" />
-                        <span>Clone to selected destinations</span>
+                        <span>Kopiuj do wybranych celów</span>
                       </label>
                       <label class="transport-check-field transport-check-field--inline">
                         <input id="transportPricingBulkGroupByCity" type="checkbox" checked />
@@ -2148,7 +2148,7 @@
                       <select id="transportPricingBulkOrigin" class="form-control"></select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Destination search</span>
+                      <span>Szukaj celu</span>
                       <input id="transportPricingBulkDestinationSearch" class="form-control" type="text" placeholder="Search destination city/airport..." />
                     </label>
                   </div>
@@ -2162,14 +2162,14 @@
                     <label class="transport-type-filter-item"><input data-transport-pricing-type-filter type="checkbox" value="custom" checked /> <span>Custom</span></label>
                   </div>
                   <div class="transport-type-preset-bar" aria-label="Pricing type presets">
-                    <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-pricing-type-preset="all">All</button>
+                    <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-pricing-type-preset="all">Wszystkie</button>
                     <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-pricing-type-preset="airport_hotel">Airport + Hotel</button>
                     <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-pricing-type-preset="city_airport">City + Airport</button>
                     <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-pricing-type-preset="hotel_only">Hotel only</button>
                     <button class="btn-small btn-secondary transport-type-preset-btn" type="button" data-transport-pricing-type-preset="airport_only">Airport only</button>
                   </div>
                   <details class="transport-advanced-options" id="transportPricingBulkAdvancedPanel">
-                    <summary>Advanced options</summary>
+                    <summary>Opcje dodatkowe</summary>
                     <div class="transport-multi-select-toolbar">
                       <label class="transport-check-field">
                         <input id="transportPricingBulkOnlyActiveRoutes" type="checkbox" checked />
@@ -2208,7 +2208,7 @@
                   <p class="transport-form-block__hint">Use one pricing form setup for a single route or full city pair group.</p>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-city-bulk">
                     <label class="admin-form-field transport-field">
-                      <span>Scope mode</span>
+                      <span>Zakres</span>
                       <select id="transportPricingCityBulkScopeMode" class="form-control">
                         <option value="city_pair">City pair (bulk)</option>
                         <option value="single_route">Current route only</option>
@@ -2218,11 +2218,11 @@
                   </div>
                   <div class="admin-form-grid transport-fields-grid transport-fields-grid--route-city-bulk transport-city-pair-fields" id="transportPricingCityBulkCityPairFields">
                     <label class="admin-form-field transport-field">
-                      <span>Origin city category</span>
+                      <span>Grupa początkowa</span>
                       <select id="transportPricingCityBulkOriginGroup" class="form-control"></select>
                     </label>
                     <label class="admin-form-field transport-field">
-                      <span>Destination city category</span>
+                      <span>Grupa docelowa</span>
                       <select id="transportPricingCityBulkDestinationGroup" class="form-control"></select>
                     </label>
                   </div>
@@ -2230,11 +2230,11 @@
                   <div class="transport-multi-select-toolbar">
                     <label class="transport-check-field">
                       <input id="transportPricingCityBulkIncludeReverse" type="checkbox" checked />
-                      <span>Include reverse city pair</span>
+                      <span>Uwzględnij powrót</span>
                     </label>
                     <label class="transport-check-field">
                       <input id="transportPricingCityBulkOnlyActiveRoutes" type="checkbox" checked />
-                      <span>Only active routes</span>
+                      <span>Tylko aktywne trasy</span>
                     </label>
                     <label class="transport-check-field">
                       <input id="transportPricingCityBulkReplaceExisting" type="checkbox" checked />
@@ -2243,14 +2243,14 @@
                   </div>
                   <p class="transport-form-block__hint transport-form-block__hint--status" id="transportPricingCityBulkSummary">Select city pair to preview matched routes and pricing rules.</p>
                   <div class="transport-editor-actions">
-                    <button class="btn-secondary" type="button" id="btnTransportPricingCityBulkApply">Apply current pricing form values to matched routes</button>
-                    <button class="btn-danger" type="button" id="btnTransportPricingCityBulkDelete">Delete pricing rules for matched routes</button>
+                    <button class="btn-secondary" type="button" id="btnTransportPricingCityBulkApply">Zastosuj reguły do pasujących tras</button>
+                    <button class="btn-danger" type="button" id="btnTransportPricingCityBulkDelete">Usuń reguły pasujących tras</button>
                   </div>
                 </section>
 
                 <div class="transport-editor-actions">
-                  <button class="btn-secondary" type="button" id="btnResetTransportPricing">Clear</button>
-                  <button class="btn btn-primary" type="submit" id="btnSaveTransportPricing">Save pricing rule</button>
+                  <button class="btn-secondary" type="button" id="btnResetTransportPricing">Wyczyść</button>
+                  <button class="btn btn-primary" type="submit" id="btnSaveTransportPricing">Zapisz regułę</button>
                 </div>
               </form>
             </div>
@@ -2260,15 +2260,15 @@
             <table class="admin-table transport-table-modern transport-pricing-table">
               <thead>
                 <tr>
-                  <th>Route</th>
+                  <th>Trasa</th>
                   <th>Surcharges</th>
                   <th>Night window</th>
                   <th>Waiting</th>
                   <th>Validity</th>
                   <th>Deposit</th>
-                  <th>Priority</th>
+                  <th>Priorytet</th>
                   <th>Status</th>
-                  <th style="text-align: right;">Actions</th>
+                  <th style="text-align: right;">Opcje</th>
                 </tr>
               </thead>
               <tbody id="transportPricingTableBody">
@@ -2282,28 +2282,28 @@
           <div class="admin-stats-grid">
             <div class="admin-stat-card">
               <div class="stat-card-content">
-                <p class="stat-card-label">Total bookings</p>
+                <p class="stat-card-label">Wszystkie</p>
                 <p class="stat-card-value" id="statTransportBookingsTotal">-</p>
                 <p class="stat-card-change">Loading...</p>
               </div>
             </div>
             <div class="admin-stat-card">
               <div class="stat-card-content">
-                <p class="stat-card-label">Pending</p>
+                <p class="stat-card-label">Do sprawdzenia</p>
                 <p class="stat-card-value" id="statTransportBookingsPending">-</p>
-                <p class="stat-card-change">Awaiting review</p>
+                <p class="stat-card-change">Oczekują na decyzję</p>
               </div>
             </div>
             <div class="admin-stat-card">
               <div class="stat-card-content">
-                <p class="stat-card-label">Awaiting payment</p>
+                <p class="stat-card-label">Do opłacenia</p>
                 <p class="stat-card-value" id="statTransportBookingsAwaitingPayment">-</p>
-                <p class="stat-card-change">Deposit stage</p>
+                <p class="stat-card-change">Zaliczka</p>
               </div>
             </div>
             <div class="admin-stat-card">
               <div class="stat-card-content">
-                <p class="stat-card-label">Revenue (confirmed)</p>
+                <p class="stat-card-label">Potwierdzony przychód</p>
                 <p class="stat-card-value" id="statTransportBookingsRevenue">-</p>
                 <p class="stat-card-change">EUR</p>
               </div>
@@ -2314,32 +2314,32 @@
             <label class="admin-form-field" style="margin: 0;">
               <span>Status</span>
               <select id="transportBookingsStatusFilter" class="form-control">
-                <option value="">All</option>
-                <option value="pending">Pending</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="awaiting_payment">Awaiting payment</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="">Wszystkie</option>
+                <option value="pending">Do sprawdzenia</option>
+                <option value="confirmed">Potwierdzone</option>
+                <option value="awaiting_payment">Do opłacenia</option>
+                <option value="completed">Zakończone</option>
+                <option value="cancelled">Anulowane</option>
               </select>
             </label>
             <label class="admin-form-field" style="margin: 0; min-width: min(320px, 100%); flex: 1;">
-              <span>Search</span>
-              <input id="transportBookingsSearch" class="form-control" type="text" placeholder="booking id, customer, route" />
+              <span>Szukaj</span>
+              <input id="transportBookingsSearch" class="form-control" type="text" placeholder="Numer, klient lub trasa" />
             </label>
-            <button class="btn-secondary" type="button" id="btnRefreshTransportBookings">Refresh</button>
+            <button class="btn-secondary" type="button" id="btnRefreshTransportBookings">Odśwież</button>
           </div>
 
           <div class="admin-table-container transport-table-scroll" aria-label="Transport bookings">
             <table class="admin-table transport-table-modern transport-bookings-table">
               <thead>
                 <tr>
-                  <th>Booking</th>
-                  <th>Customer</th>
-                  <th>Route & Date</th>
-                  <th>Pax / Luggage</th>
+                  <th>Rezerwacja</th>
+                  <th>Klient</th>
+                  <th>Trasa i termin</th>
+                  <th>Osoby i bagaż</th>
                   <th>Status</th>
-                  <th style="text-align: right;">Amount</th>
-                  <th style="text-align: right;">Actions</th>
+                  <th style="text-align: right;">Kwota</th>
+                  <th style="text-align: right;">Opcje</th>
                 </tr>
               </thead>
               <tbody id="transportBookingsTableBody">

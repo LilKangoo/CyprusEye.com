@@ -585,3 +585,79 @@
   max-width: none !important;
   max-height: none !important;
 }
+
+/* Primary navigation and contextual tools */
+#viewTransport .td-bar {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; scroll-margin-top:85px;
+}
+#viewTransport #transportAdminV2Tablist { margin:0; flex-wrap:wrap; }
+#td-tools { position:relative; margin-left:auto; }
+#td-tools summary, #viewTransport .td-task summary {
+  border-radius:12px; padding:11px 16px; font-size:14px; cursor:pointer;
+  background:#162538; color:#d5e5f4; font-weight:650;
+}
+#td-tools[open] summary, #td-tools.is-active summary,
+#viewTransport .td-task[open]>summary { color:var(--td-mint); background:#143a3d }
+#td-tools>div {
+  display:grid; position:absolute; top:calc(100% + 6px); right:0; z-index:1050;
+  width:217px; padding:6px; border:1px solid var(--td-line); background:#152538;
+  box-shadow:0 12px 40px #02091388; border-radius:15px;
+}
+#td-tools button { text-align:left }
+#viewTransport .td-page { min-width:0; color:#edf7ff; font-size:14px; }
+#viewTransport .td-page * { box-sizing:border-box; min-width:0; }
+#viewTransport .td-page [hidden] { display:none!important }
+#viewTransport .td-page header { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+#viewTransport .td-page header>div { flex:1 1 300px }
+#viewTransport .td-page :is(.admin-stat-card,.admin-card,.transport-control-center,.transport-control-panel,.transport-table-scroll,.td-task,#transportPricingDepositGlobalControls) {
+  background:var(--td-card); border:1px solid var(--td-line); border-radius:16px; box-shadow:none;
+}
+#viewTransport .td-task {margin:10px 0; padding:5px}
+#viewTransport .td-task> :not(summary) {margin:12px;max-width:calc(100% - 24px)}
+#viewTransport .td-page :is(.transport-form-block,.transport-bulk-panel,.admin-card-header,.transport-control-panel,.transport-control-center__head) {
+  border-color:var(--td-line); background:#101c2d; border-radius:13px; padding:16px;
+}
+#viewTransport .td-page :is(.transport-form-block__title,.transport-title-with-help,.stat-card-value) {color:#ebf6ff;letter-spacing:-.25px}
+#viewTransport .td-page :is(.transport-editor-hint,.transport-form-block__hint,.admin-form-field>span,.stat-card-label) {color:var(--td-muted);font-size:13px;line-height:1.5}
+#viewTransport .td-page :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  width:100%; max-width:100%; min-height:42px; border:1px solid #33475e; border-radius:10px;
+  padding:9px 11px; font:inherit; background:#0d1728; color:#ecf5ff; color-scheme:dark;
+}
+#viewTransport .td-page :focus-visible,#td-tools :focus-visible {outline:2px solid var(--td-mint);outline-offset:2px}
+#viewTransport .td-page .td-filter {margin:15px 0 8px; max-width:500px}
+#viewTransport .td-page :is(.btn-secondary,.btn-primary,.btn-danger) {border-radius:10px; min-height:36px; white-space:normal; line-height:1.4; padding:8px 13px}
+#viewTransport .td-page .btn-primary {color:#072a2a; background:var(--td-mint);font-weight:750}
+#viewTransport .td-page .btn-secondary {background:#182a40; border:1px solid #304762; color:#e4f3ff}
+#viewTransport .td-page :is(.btn-secondary,.admin-stat-card[role=button]):hover,#viewTransport .td-page .admin-stat-card[aria-pressed=true] {border-color:var(--td-mint);background:#143537;cursor:pointer}
+#viewTransport .td-page .admin-stat-card[aria-pressed=true] .stat-card-value {color:var(--td-mint)}
+#viewTransport .td-page .transport-check-field input[type=checkbox] {
+  appearance:none; flex:none; width:39px; height:23px; margin:0 6px 0 0;
+  border:0; border-radius:24px; cursor:pointer; background:#42546a; display:inline-block;
+}
+#viewTransport .td-page .transport-check-field input[type=checkbox]:before {
+  content:""; display:block; width:17px; height:17px; border-radius:50%; background:white;
+  margin:3px; transition:transform .16s ease;
+}
+#viewTransport .td-page .transport-check-field input[type=checkbox]:checked {background:#10b68a}
+#viewTransport .td-page .transport-check-field input[type=checkbox]:checked:before { transform:translateX(16px) }
+#viewTransport .td-page .transport-check-field input[type=checkbox]:disabled {opacity:.55;cursor:default}
+#viewTransport .td-page .transport-table-scroll {overflow:auto;max-width:100%}
+#viewTransport .td-page .admin-table th {background:#1b2c42;color:#b5cbe1}
+#viewTransport .td-page .admin-table td {border-color:var(--td-line)}
+#viewTransport .td-page .admin-table tr:hover {background:#143537}
+#viewTransport .td-page .admin-stats-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#viewTransport #td-editor .td-actions {flex-wrap:wrap}
+@container transport (max-width:900px) {
+  #viewTransport .td-page .admin-stats-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #viewTransport .td-page :is(.admin-form-grid,.transport-fields-grid,.transport-control-center__grid) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #viewTransport .td-page :is(.transport-inline-head,.admin-card-header,.transport-editor-actions) {flex-wrap:wrap; gap:8px}
+}
+@container transport (max-width:585px) {
+  #viewTransport #transportAdminV2Tablist {display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+  #viewTransport #transportAdminV2Tablist button {font-size:12px;padding:6px 0;white-space:normal;min-width:0}
+  #viewTransport .td-page :is(.admin-form-grid,.transport-fields-grid,.transport-control-center__grid) {grid-template-columns:minmax(0,1fr)}
+  #viewTransport .td-page :is(.admin-form-grid,.transport-fields-grid)>* {grid-column:1!important}
+  #viewTransport .td-page :is(.admin-card-body,.transport-form-block,.transport-bulk-panel,.admin-card-header,.transport-control-panel,.transport-control-center,.admin-stat-card) {padding:10px;overflow-wrap:anywhere}
+  #viewTransport .td-page .stat-card-value {font-size:20px}
+  #viewTransport .td-page .td-task> :not(summary) {margin:8px 0;max-width:100%}
+}
