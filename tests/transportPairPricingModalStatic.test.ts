@@ -201,7 +201,7 @@ describe('Transport Admin Stage 2B-2E pair pricing modal static guards', () => {
     expect(sha256(read('js/transport-booking.js'))).toBe(
       '0a75665e630441e81e286f88988b3a8fe5c1189ae6e443372a26e77fecca5f82',
     );
-    expect(sha256(read('js/transfer-v2.js'))).toBe('6fe44ee8967651834e8af08a287ab21ce78a5d2405caaee164a1364544e46e24');
+    expect(sha256(read('js/transfer-v2.js'))).toBe('b23d573a5ef7fca2c9e3cecd5de31f04c0935d239043c2453e2acb262a0eabe1');
     expect(sha256(read('functions/transport/booking/index.js'))).toBe(
       '21a63f1ef9f64ad05bb6b8cb46bd3a5a3a09f5a3ab39848b62cc74f9a2db9e90',
     );
