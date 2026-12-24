@@ -94,13 +94,78 @@
   const snapshot = (r) => ({ ...version(r), rules: rules(r).map(version) });
   const valid = (n) => n > 0 && Number.isFinite(n) && round(n) === n;
   const notify = (s, t = 'info') => api.notify(s, t);
+  const feeKeys = {
+    night:['Noc ponad cenę dnia','night_price',25],
+    person:['Dodatkowa osoba','extra_passenger_fee',25],
+    small:['Bagaż podręczny','extra_bag_fee',15],
+    large:['Duży bagaż','oversize_bag_fee',20],
+    seat:['Fotelik','child_seat_fee'],
+    boost:['Podstawka','booster_seat_fee'],
+    wait:['Godzina postoju','waiting_fee_per_hour']
+  };
+  const rate = (r,k) => r.desk_percent?.[k] ?? feeKeys[k][2];
+  const fee = (d,k,v) => round(d * ((k==='night'?100:0) + v) / 100);
+  const oldFee = (r,t,k) => k==='night'?+r.night_price:k==='wait'&&!+t.waiting_fee_per_hour?round(60*(+t.waiting_fee_per_minute||0)):+t[feeKeys[k][1]];
+  let pctRows, pctPick, pctReview;
+  function percentages(scope) {
+    if (dirty) return error('Zapisz lub odrzuć zmiany trasy przed edycją dopłat.');
+    pctRows = api.state.routes.map(r=>({r,rs:rules(r),ref:snapshot(r)}));
+    pctPick = new Set(Array.isArray(scope)?scope:(scope==='bulk'?[...modal.querySelectorAll('[data-pair]:checked')].flatMap(el=>bulkRows[+el.dataset.pair].map(x=>x.id)):scope==='all'?pctRows.map(x=>x.r.id):draft?.legs.map(l=>l.r.id))||[]);
+    pop('Dopłaty procentowe', '<div id="td-rates"><p>Procent od ceny dziennej każdego kierunku. Wypełnij tylko zmieniane pola. Puste pozostaną bez zmian.</p>'+
+      '<div class="td-rategrid"><section><div class="td-actions">'+btn('pctAll','Wszystkie')+btn('pctPair','Ta para')+btn('pctClear','Wyczyść')+'</div>'+
+      field('Szukaj kierunku','findLeg','','search','placeholder="Miasto lub lotnisko"')+
+      '<div class="td-scroll">'+pctRows.map(({r,rs},i)=>'<label class="td-check"><input type="checkbox" data-leg="'+i+'"><span>'+label(r)+'<small>'+money(r.day_price,r.currency)+' · reguły '+rs.length+'</small></span></label>').join('')+'</div></section>'+
+      '<section><div class="td-two">'+Object.entries(feeKeys).map(([k,[name]])=>field(name+' (%)','pct-'+k,'','number','max="1000" placeholder="bez zmian"')).join('')+'</div>'+
+      btn('pctDefault','Standard · noc 25 / osoba 25 / bagaże 15 i 20%')+
+      '<p id="td-sample"></p></section></div><div class="td-row"><strong id="td-scope"></strong>'+btn('pctCheck','Sprawdź kwoty →','td-primary')+'</div></div>'+
+      '<div id="td-rateReview" hidden></div>');
+    refreshPct();
+  }
+  function refreshPct(){
+    let count=0, first;
+    modal.querySelectorAll('[data-leg]').forEach(el=>{
+      const x=pctRows[+el.dataset.leg];
+      el.checked=pctPick.has(x.r.id);
+      if(el.checked){count+=x.rs.length;first??=x.r}
+      el.parentElement.hidden=!el.parentElement.textContent.toLowerCase().includes($('findLeg').value.trim().toLowerCase());
+    });
+    $('scope').textContent='Kierunki '+pctPick.size+' / '+pctRows.length+' · reguły '+count;
+    $('sample').innerHTML=first?label(first)+' · '+money(first.day_price)+'<br>'+Object.keys(feeKeys).map(k=>{
+      const el=$('pct-'+k);
+      return el.value && el.validity.valid ? feeKeys[k][0]+' '+money(fee(first.day_price,k,+el.value)):'';
+    }).filter(Boolean).join(' · '):'Wybierz kierunki';
+    $('error').textContent='';
+  }
+  function checkPct(){
+    const rates={}, rows=[], parts=[];
+    for(const k of Object.keys(feeKeys)){
+      const el=$('pct-'+k);
+      if(!el.validity.valid) return error('Wpisz od 0 do 1000%, maksymalnie dwa miejsca po przecinku.');
+      if(el.value!=='') rates[k]=+el.value;
+    }
+    if(!pctPick.size||!Object.keys(rates).length)return error('Zaznacz kierunki i wpisz przynajmniej jeden procent.');
+    for(const {ref,r,rs} of pctRows){
+      if(!pctPick.has(r.id))continue;
+      if(!rs.length||r.currency!=='EUR'||!valid(+r.day_price))return error('Każdy kierunek musi mieć regułę oraz dodatnią cenę w EUR.');
+      rows.push(ref);
+      parts.push('<section class="td-part"><h4>'+label(r)+' · '+money(r.day_price)+'</h4>'+rs.map((t,i)=>
+        (rs.length>1?'<p>Reguła '+(i+1)+' · '+esc(t.id.slice(0,8))+'</p>':'')+
+        Object.entries(rates).map(([k,v])=>row(feeKeys[k][0]+' · '+v+'%',money(oldFee(r,t,k))+' → '+money(fee(r.day_price,k,v)))).join('')
+      ).join('')+'</section>');
+    }
+    prepared={op:'percent',rates,rows};
+    $('rates').hidden=true;
+    $('rateReview').hidden=false;
+    $('rateReview').innerHTML='<p>'+esc($('scope').textContent)+'. Dotyczy wszystkich reguł tych kierunków, także sezonowych i wyłączonych. Cena dzienna i zaliczki pozostają bez zmian. Procenty będą stosowane przy zmianie ceny w panelu mapy.</p><div class="td-scroll">'+parts.join('')+'</div>'+two(btn('pctBack','← Popraw'),btn('confirm','Zapisz dopłaty','td-primary'));
+    modal.scrollTop=0;
+  }
   function standard(r, rs) {
     return (
       r.currency === 'EUR' &&
       +r.included_passengers === 4 &&
       +r.included_bags === 4 &&
       +r.included_large_bags === 2 &&
-      round(r.day_price * 1.25) === +r.night_price &&
+      fee(r.day_price,'night',rate(r,'night')) === +r.night_price &&
       rs.length &&
       rs.every(
         (t) =>
@@ -109,9 +174,7 @@
           !t.valid_to &&
           String(t.night_start).slice(0, 5) === '22:00' &&
           String(t.night_end).slice(0, 5) === '06:00' &&
-          +t.extra_passenger_fee === round(r.day_price * 0.25) &&
-          +t.extra_bag_fee === round(r.day_price * 0.15) &&
-          +t.oversize_bag_fee === round(r.day_price * 0.2),
+          Object.keys(feeKeys).every(k=>rate(r,k)==null||oldFee(r,t,k)===fee(r.day_price,k,rate(r,k))),
       )
     );
   }
@@ -234,7 +297,7 @@
     $('discard').hidden = false;
   }
   function currentPrice(l) {
-    return l.d === +l.r.day_price ? +l.r.night_price : round(l.d * 1.25);
+    return l.d === +l.r.day_price ? +l.r.night_price : fee(l.d,'night',rate(l.r,'night'));
   }
   function edit() {
     const el = $('editor');
@@ -253,7 +316,7 @@
       two(
         field('☀　Dzień (' + esc(l.r.currency) + ')', 'price' + i, l.d, 'number', normal ? '' : 'disabled'),
         '<div class="td-night"><small>☾　NOC ' +
-          (normal ? '· +25%' : '') +
+          (normal ? '· +'+rate(l.r,'night')+'%' : '') +
           '</small><strong id="td-night' +
           i +
           '"></strong></div>',
@@ -318,7 +381,7 @@
         )
         .join('') +
       '</details>' +
-      two(btn('pricing:0', 'Reguły i zaliczki'), btn('test', 'Test wyceny')) +
+      btn('percent:pair','%  Ustaw dopłaty','td-pill') + two(btn('pricing:0', 'Reguły i zaliczki'), btn('test', 'Test wyceny')) +
       '</div>' +
       '<div class="td-part">' +
       row(rt && both ? 'Tam i z powrotem · dzień' : 'W jedną stronę · dzień', '<span id="td-sum"></span>') +
@@ -336,18 +399,14 @@
       if ($('night' + i)) $('night' + i).textContent = money(currentPrice(l), l.r.currency);
     }
     $('fees').innerHTML = legs
-      .filter((l, i) => !i || !link)
+      .filter((l, i) => !i || !link || JSON.stringify(l.r.desk_percent)!==JSON.stringify(f.r.desk_percent))
       .map((l) => {
         const t = l.rs[0];
         if (!t || !standard(l.r, l.rs)) return '';
         return (
-          (!link && legs.length > 1 ? '<p>' + label(l.r) + '</p>' : '') +
-          [
-            ['Dodatkowa osoba · 25%', 0.25],
-            ['Podręczny · 15%', 0.15],
-            ['Duży · 20%', 0.2],
-          ]
-            .map(([n, k]) => row(n, '+ ' + money(l.d * k)))
+          (legs.length > 1 && (!link || JSON.stringify(legs[0].r.desk_percent)!==JSON.stringify(legs[1].r.desk_percent)) ? '<p>' + label(l.r) + '</p>' : '') +
+          Object.keys(feeKeys).filter(k=>k!=='night' && rate(l.r,k)!=null)
+            .map(k=>row(feeKeys[k][0]+' · '+rate(l.r,k)+'%', '+ '+money(fee(l.d,k,rate(l.r,k)))))
             .join('')
         );
       })
@@ -406,8 +465,8 @@
       if (x.price != null)
         s +=
           row('Dzień', money(r.day_price) + ' → ' + money(x.price)) +
-          row('Noc', money(r.night_price) + ' → ' + money(x.price * 1.25)) +
-          row('Osoba / podręczny / duży', [0.25, 0.15, 0.2].map((k) => money(k * x.price)).join(' / ')) +
+          row('Noc', money(r.night_price) + ' → ' + money(fee(x.price,'night',rate(r,'night')))) +
+          row('Osoba / podręczny / duży', ['person','small','large'].map(k=>money(fee(x.price,k,rate(r,k)))).join(' / ')) +
           '<p>Liczba aktualizowanych reguł · ' +
           x.rules.length +
           '</p>';
@@ -465,7 +524,7 @@
       history.unshift(
         new Date().toLocaleTimeString('pl-PL') +
           ' · ' +
-          { update: 'Edycja', create: 'Dodano', delete: 'Usunięto' }[req.op] +
+          { update: 'Edycja', create: 'Dodano', percent: 'Dopłaty %', delete: 'Usunięto' }[req.op] +
           ' · ' +
           names,
       );
@@ -573,6 +632,7 @@
     bulkRows = groups.map((g) => g.map((r) => ({ ...snapshot(r), route: r })));
     pop(
       'Edycja grupowa',
+      btn('percent:bulk','%  Ustaw dopłaty dla zaznaczonych tras','td-pill') +
       '<p>Filtry określają listę par. Wybór obejmuje również przeciwny kierunek.</p><label class="td-check"><input type="checkbox" id="td-all"> Zaznacz wszystkie widoczne pary</label><div class="td-scroll">' +
         groups
           .map(
@@ -684,12 +744,9 @@
       let rule = { ...rs[0] },
         route = { ...r, max_passengers: p, max_bags: m };
       if (d !== +r.day_price) {
-        Object.assign(route, { day_price: d, night_price: round(d * 1.25) });
-        Object.assign(rule, {
-          extra_passenger_fee: round(d * 0.25),
-          extra_bag_fee: round(d * 0.15),
-          oversize_bag_fee: round(d * 0.2),
-        });
+        Object.assign(route, { day_price:d,night_price:fee(d,'night',rate(r,'night')) });
+        for(const [k,[,col]] of Object.entries(feeKeys)) if(k!=='night' && rate(r,k)!=null) rule[col]=fee(d,k,rate(r,k));
+        if(rate(r,'wait')!=null)rule.waiting_fee_per_minute=round(rule.waiting_fee_per_hour/60);
       }
       let q = api.quote(route, rule, {
         tripType: 'one_way',
@@ -723,6 +780,17 @@
     let [a, index] = action.split(':'),
       i = +index || 0;
     if (saving || !api) return;
+    if(a==='percent') return percentages(index);
+    if(a==='pctCheck') return checkPct();
+    if(a==='pctBack'){prepared=null;$('rates').hidden=false;$('rateReview').hidden=true;return refreshPct()}
+    if(a==='pctAll'||a==='pctPair'||a==='pctClear'){
+      pctPick=new Set(a==='pctAll'?pctRows.map(x=>x.r.id):a==='pctPair'?draft?.legs.map(l=>l.r.id):[]);
+      return refreshPct();
+    }
+    if(a==='pctDefault'){
+      for(const [k,v] of Object.entries(feeKeys)) if(v[2]!=null)$('pct-'+k).value=v[2];
+      return refreshPct();
+    }
     if (a === 'close') {
       modal.close();
       return;
@@ -819,6 +887,13 @@
     if (saving) e.preventDefault();
   });
   modal.addEventListener('input', (e) => {
+    if ($('rates')){
+      if(e.target.hasAttribute('data-leg')) {
+        const id=pctRows[+e.target.dataset.leg].r.id;
+        e.target.checked?pctPick.add(id):pctPick.delete(id);
+      }
+      return refreshPct();
+    }
     if ($('bill')) quote();
     if ($('cost')) checkNew();
     if (e.target === $('all'))
@@ -1088,5 +1163,5 @@
         .addTo(marks);
     }
   }
-  globalThis.CETransportDesk = Object.freeze({ render });
+  globalThis.CETransportDesk = Object.freeze({ render, openRates: percentages });
 })();

@@ -33,9 +33,9 @@
   <link rel="stylesheet" href="/admin/hotels-v2-admin-redesign.css?v=20261209_2" />
   
   <link rel="stylesheet" href="/assets/transfer-v2/leaflet.css">
-  <link rel="stylesheet" href="/admin/transport-desk.css?v=20261224_2">
+  <link rel="stylesheet" href="/admin/transport-desk.css?v=20261224_3">
   <script defer src="/assets/transfer-v2/leaflet.js"></script>
-  <script defer src="/admin/transport-desk.js?v=20261224_2"></script>
+  <script defer src="/admin/transport-desk.js?v=20261224_3"></script>
   <!-- Auth meta -->
   <meta name="ce-auth" content="required" />
   <meta name="ce-admin" content="required" />
@@ -50,10 +50,10 @@
   <script src="/admin/blog-i18n-form.js?v=20260405_2"></script>
   <script type="module" src="/admin/blog-admin.js?v=20260405_2"></script>
   <script src="/admin/transport-admin-core.js?v=20260801_3"></script>
-  <script src="/admin/transport-admin-navigation.js?v=20261224_2"></script>
+  <script src="/admin/transport-admin-navigation.js?v=20261224_3"></script>
   <script src="/admin/transport-admin-repository.js?v=20260801_3"></script>
   <script src="/admin/transport-pair-pricing-core.js?v=20260801_3"></script>
-  <script src="/admin/transport-route-pricing-modal.js?v=20260801_3"></script>
+  <script src="/admin/transport-route-pricing-modal.js?v=20261224_3"></script>
   <script src="/admin/transport-route-wizard.js?v=20260727_2"></script>
   <script src="/admin/car-rental-multicity-core.js?v=20260802_1"></script>
   <script src="/admin/car-rental-multicity-repository.js?v=20260802_1"></script>
@@ -744,6 +744,7 @@
         <div class="td-head"><div><h2>Transport</h2><div id="td-count"></div></div>
           <div class="td-actions">
             <button type="button" data-td="history">Historia</button>
+            <button type="button" data-td="percent:all">Dopłaty %</button>
             <button type="button" data-td="bulk">Edycja grupowa</button>
             <button type="button" class="td-primary" data-td="create">＋ Dodaj trasę</button>
           </div>
@@ -7479,7 +7480,7 @@
     <section class="transport-pair-pricing-modal__dialog">
       <header class="transport-pair-pricing-modal__header">
         <div>
-          <span class="transport-pair-pricing-modal__eyebrow">Draft, Review, and controlled exact-ID save</span>
+          <span class="transport-pair-pricing-modal__eyebrow">Ceny i warunki przejazdu</span>
           <h2 id="transportPairPricingModalTitle" tabindex="-1">Transport pair pricing</h2>
           <p id="transportPairPricingModalStatus">Fresh snapshot for a local pair pricing draft.</p>
         </div>

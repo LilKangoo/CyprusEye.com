@@ -735,8 +735,13 @@
 
       return `
         <div class="transport-pair-pricing-modal__screen-tabs" aria-label="Pricing modal step">
-          <span aria-current="step">1. Edit</span>
-          <span>2. Review</span>
+          <span aria-current="step">1. Edycja</span>
+          <span>2. Podsumowanie</span>
+        </div>
+        <div class="td-quick">
+          <button type="button" data-jump="0">Cena</button><button type="button" data-jump="1">Limity</button>
+          <button type="button" data-jump="2">Dodatki</button><button type="button" data-jump="3">Noc</button>
+          <button type="button" data-jump="4">Zaliczka</button><button type="button" data-jump="rates">Dopłaty %</button>
         </div>
         <div class="transport-pair-pricing-modal__notices">
           ${!state.reverse ? `
@@ -768,8 +773,8 @@
         ${renderScopeEditor()}
         ${renderValidationMessages()}
 
-        <details class="transport-pair-pricing-modal__snapshot" open>
-          <summary>Fresh snapshot comparison</summary>
+        <details class="transport-pair-pricing-modal__snapshot">
+          <summary>Porównaj zapisane stawki i limity</summary>
           ${comparisonSection('Base price', routeRows(ROUTE_PRICE_FIELDS))}
           ${comparisonSection('Passengers and luggage', routeRows(ROUTE_CAPACITY_FIELDS))}
           ${comparisonSection('Selected rule surcharges', pricingRows(PRICING_FEE_FIELDS))}
@@ -778,54 +783,54 @@
 
         <form id="transportPairPricingEditForm" class="transport-pair-pricing-modal__editor" novalidate>
           <section class="transport-pair-pricing-modal__editor-section" aria-labelledby="transportPairPricingBasePriceHeading">
-            <header><h3 id="transportPairPricingBasePriceHeading">1. Base price</h3><span>Shared fields</span></header>
-            <div class="transport-pair-pricing-modal__editor-grid">
-              ${editorInput({ field: 'dayPrice', label: 'Day price', step: '0.01', min: '0', formatType: 'number' })}
-              ${editorInput({ field: 'nightPrice', label: 'Night price', step: '0.01', min: '0', formatType: 'number' })}
-              ${editorInput({ field: 'currency', label: 'Currency', type: 'text', placeholder: 'EUR', formatType: 'currency' })}
+            <header><h3 id="transportPairPricingBasePriceHeading">1. Cena podstawowa</h3><span>Wspólne pola</span></header>
+            <p>Tu ustawiasz kwoty ręcznie. Aby zachować automatyczne przeliczanie dopłat, zmień cenę dzienną przy mapie.</p><div class="transport-pair-pricing-modal__editor-grid">
+              ${editorInput({ field: 'dayPrice', label: 'Cena dzienna', step: '0.01', min: '0', formatType: 'number' })}
+              ${editorInput({ field: 'nightPrice', label: 'Cena nocna', step: '0.01', min: '0', formatType: 'number' })}
+              ${editorInput({ field: 'currency', label: 'Waluta', type: 'text', placeholder: 'EUR', formatType: 'currency' })}
             </div>
           </section>
 
           <section class="transport-pair-pricing-modal__editor-section" aria-labelledby="transportPairPricingCapacityHeading">
-            <header><h3 id="transportPairPricingCapacityHeading">2. Passengers and luggage</h3><span>Shared fields</span></header>
+            <header><h3 id="transportPairPricingCapacityHeading">2. Pasażerowie i bagaże</h3><span>Wspólne pola</span></header>
             <div class="transport-pair-pricing-modal__editor-grid">
-              ${editorInput({ field: 'includedPassengers', label: 'Included passengers', step: '1', min: '1', formatType: 'number' })}
-              ${editorInput({ field: 'includedBags', label: 'Included small backpacks', step: '1', min: '0', formatType: 'number' })}
-              ${editorInput({ field: 'includedLargeBags', label: 'Included large bags', step: '1', min: '0', formatType: 'number' })}
-              ${editorInput({ field: 'maxPassengers', label: 'Max passengers', step: '1', min: '1', formatType: 'number' })}
-              ${editorInput({ field: 'maxBags', label: 'Max total luggage', step: '1', min: '0', formatType: 'number' })}
+              ${editorInput({ field: 'includedPassengers', label: 'Osoby w cenie', step: '1', min: '1', formatType: 'number' })}
+              ${editorInput({ field: 'includedBags', label: 'Podręczne w cenie', step: '1', min: '0', formatType: 'number' })}
+              ${editorInput({ field: 'includedLargeBags', label: 'Duże w cenie', step: '1', min: '0', formatType: 'number' })}
+              ${editorInput({ field: 'maxPassengers', label: 'Limit osób', step: '1', min: '1', formatType: 'number' })}
+              ${editorInput({ field: 'maxBags', label: 'Limit bagaży', step: '1', min: '0', formatType: 'number' })}
             </div>
           </section>
 
           <fieldset class="transport-pair-pricing-modal__editor-section" ${pricingDisabled ? 'disabled' : ''}>
-            <legend>3. Extras</legend>
+            <legend>3. Dodatki w kwotach</legend>
             ${missingRuleDirections.length ? `
               <div class="transport-pair-pricing-modal__notice transport-pair-pricing-modal__notice--warning" id="transportPairPricingMissingRuleNotice">
                 ${escapeHtml(missingRuleDirections.map((direction) => direction === 'reverse' ? 'B→A' : 'A→B').join(', '))}: No pricing rule selected. Advanced pricing fields cannot be updated in the simple editor.
               </div>
             ` : ''}
             <div class="transport-pair-pricing-modal__editor-grid">
-              ${editorInput({ field: 'extraPassengerFee', label: 'Extra passenger fee', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
-              ${editorInput({ field: 'extraBagFee', label: 'Extra small backpack fee', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
-              ${editorInput({ field: 'oversizeBagFee', label: 'Extra large bag fee', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
-              ${editorInput({ field: 'childSeatFee', label: 'Child seat fee', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
-              ${editorInput({ field: 'boosterSeatFee', label: 'Booster seat fee', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
-              ${editorInput({ field: 'waitingIncludedMinutes', label: 'Waiting included minutes', step: '1', min: '0', formatType: 'number', disabled: pricingDisabled })}
-              ${editorInput({ field: 'waitingFeePerHour', label: 'Waiting fee per hour', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'extraPassengerFee', label: 'Dodatkowa osoba', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'extraBagFee', label: 'Dodatkowy podręczny', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'oversizeBagFee', label: 'Dodatkowy duży', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'childSeatFee', label: 'Fotelik', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'boosterSeatFee', label: 'Podstawka', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'waitingIncludedMinutes', label: 'Postój w cenie (min)', step: '1', min: '0', formatType: 'number', disabled: pricingDisabled })}
+              ${editorInput({ field: 'waitingFeePerHour', label: 'Godzina postoju', step: '0.01', min: '0', formatType: 'number', disabled: pricingDisabled })}
             </div>
           </fieldset>
 
           <fieldset class="transport-pair-pricing-modal__editor-section" ${pricingDisabled ? 'disabled' : ''}>
-            <legend>4. Night window</legend>
+            <legend>4. Godziny nocne</legend>
             <div class="transport-pair-pricing-modal__editor-grid">
-              ${editorInput({ field: 'nightStart', label: 'Night start', type: 'time', formatType: 'time', disabled: pricingDisabled })}
-              ${editorInput({ field: 'nightEnd', label: 'Night end', type: 'time', formatType: 'time', disabled: pricingDisabled })}
+              ${editorInput({ field: 'nightStart', label: 'Noc od', type: 'time', formatType: 'time', disabled: pricingDisabled })}
+              ${editorInput({ field: 'nightEnd', label: 'Noc do', type: 'time', formatType: 'time', disabled: pricingDisabled })}
             </div>
             <p>Validity dates, priority and active status remain exactly as loaded.</p>
           </fieldset>
 
           <fieldset class="transport-pair-pricing-modal__editor-section" id="transportPairPricingDepositSection" ${depositAccess.editable ? '' : 'disabled'}>
-            <legend>5. Deposit</legend>
+            <legend>5. Zaliczka</legend>
             ${!depositAccess.editable ? `
               <div class="transport-pair-pricing-modal__notice transport-pair-pricing-modal__notice--warning" id="transportPairPricingDepositBlockedReason">
                 <strong>Deposit editing is read-only.</strong>
@@ -2392,6 +2397,18 @@
       byId('transportPairPricingReceiptClose')?.addEventListener?.('click', requestClose);
       byId('transportPairPricingRecoveryStay')?.addEventListener?.('click', () => closeRecoveryDialog());
       byId('transportPairPricingRecoveryConfirm')?.addEventListener?.('click', confirmRecoveryAction);
+      byId('transportPairPricingModalContent')?.addEventListener?.('click', event => {
+        const jump = event.target.closest('[data-jump]')?.dataset.jump;
+        if (!jump || !state.isOpen || state.isExecuting) return;
+        if (jump === 'rates') {
+          const ids = [state.outbound?.id, state.draft?.scope?.updateReverse && state.reverse?.id].filter(Boolean);
+          if (!ids.length || !root.CETransportDesk?.openRates) return;
+          if (!root.confirm('Otworzyć dopłaty procentowe dla tych kierunków? Niezapisane pola edytora zostaną odrzucone. Zmiana obejmie wszystkie reguły wybranych kierunków.')) return;
+          if (closeImmediately()) root.CETransportDesk.openRates(ids);
+          return;
+        }
+        byId('transportPairPricingEditForm')?.querySelectorAll('.transport-pair-pricing-modal__editor-section')[Number(jump)]?.scrollIntoView({block:'start'});
+      });
       byId('transportPairPricingModalContent')?.addEventListener?.('change', handleContentChange);
       byId('transportPairPricingModalContent')?.addEventListener?.('input', handleContentInput);
       byId('transportPairPricingModal')?.querySelector?.('[data-transport-pair-pricing-close]')

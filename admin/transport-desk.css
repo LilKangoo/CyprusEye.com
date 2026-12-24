@@ -661,3 +661,84 @@
   #viewTransport .td-page .stat-card-value {font-size:20px}
   #viewTransport .td-page .td-task> :not(summary) {margin:8px 0;max-width:100%}
 }
+
+/* Map stays in place while the same editor opens above it. */
+#viewTransport .td-deck:not(.floating) .td-dismiss {display:none}
+#viewTransport .td-deck.floating {
+  position:fixed;inset:0;z-index:11400;background:#030a16c9;backdrop-filter:blur(5px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3dvh 2vw;
+}
+body:has(#viewTransport:not([hidden]) .td-deck.floating) {overflow:hidden}
+#viewTransport .floating>.td-bar,#viewTransport .floating>.td-page {
+  width:min(1130px,96vw);box-sizing:border-box;background:#101c2c;
+  border:1px solid #2d4258;padding:16px 21px;
+}
+#viewTransport .floating>.td-bar {border-radius:20px 20px 0 0;flex:none;position:relative;z-index:2}
+#viewTransport .floating>.td-page {border-radius:0 0 20px 20px;border-top:0;overflow:auto;overscroll-behavior:contain}
+#viewTransport .floating .td-dismiss {min-width:40px;height:40px;background:#1a293e;color:white;border:1px solid #334760;border-radius:12px}
+#viewTransport .floating .td-page header>button:first-of-type {display:none}
+#viewTransport .floating .td-page :is(.transport-fields-grid,.transport-control-form-grid){grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+#viewTransport .floating .td-page .transport-field {grid-column:span 1}
+#viewTransport .floating .td-page .admin-card-body {padding:14px}
+#viewTransport .floating .td-page .transport-editor-actions:last-child {position:sticky;bottom:0;background:#131f31;padding:10px;z-index:1}
+#viewTransport .td-page .btn-danger {background:#3c2333;color:#ffadba;border:1px solid #6f374d}
+#viewTransport #td-modal:has(#td-rates){width:min(920px,95vw);box-sizing:border-box}
+#viewTransport #td-modal [hidden]{display:none!important}
+#viewTransport .td-rategrid {display:grid;grid-template-columns:1fr 1.15fr;gap:14px;margin:12px 0}
+#viewTransport .td-rategrid section {min-width:0;background:#0d1929;border:1px solid #2e4056;padding:14px;border-radius:15px}
+#td-rates .td-scroll {max-height:34dvh}
+#td-rates .td-check {cursor:pointer;border-bottom:1px solid #20334a}
+#td-rates .td-check:has(:checked) {background:#133536;color:#7ce6ce}
+#td-rates small {display:block;color:#a8bed2;margin-top:3px}
+#td-rates .td-actions {flex-wrap:wrap;margin-bottom:12px}
+#td-rates .td-two {row-gap:14px;margin-bottom:14px}
+#td-rates .td-two label {min-width:0}
+#td-rates #td-sample {color:#81ebd5;line-height:1.55}
+#td-rates .td-row {flex-wrap:wrap;gap:10px}
+#td-modal .td-check input {flex-shrink:0}
+#td-editor [data-td="percent:pair"] {margin:10px 0;width:100%}
+#transportPairPricingModal {--admin-primary:#188675;--admin-border:#30435c;--admin-bg:#101c2c;--admin-text:#edf5ff;--admin-text-muted:#aabed6;--admin-card-bg:#152238;color-scheme:dark}
+#transportPairPricingModal .transport-pair-pricing-modal__dialog {border-radius:20px;background:#101c2c;width:min(1140px,96vw);max-height:93dvh}
+#transportPairPricingModal :is(.transport-pair-pricing-modal__header,.transport-pair-pricing-modal__footer) {background:#142237;padding:16px 22px}
+#transportPairPricingModal :is(.transport-pair-pricing-modal__section,.transport-pair-pricing-modal__editor-section,.transport-pair-pricing-modal__route-card,.transport-pair-pricing-modal__scope,.transport-pair-pricing-modal__rule-card) {border:1px solid #30435c;border-radius:14px;background:#142237;padding:15px;min-width:0}
+#transportPairPricingModal .transport-pair-pricing-modal__editor-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr));gap:14px}
+#transportPairPricingModal :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px;background:#0c1728;border:1px solid #3a526c;
+  color:#f1f8ff;border-radius:10px;font:inherit;font-size:15px;padding:10px 12px;
+}
+#transportPairPricingModal :is(input,select):focus {outline:2px solid #57dec8}
+#transportPairPricingModal :is(input,select):disabled {opacity:.72}
+#transportPairPricingModal :is(input,select)[aria-invalid=true]{border-color:#ff8fa5}
+#transportPairPricingModal :is([type=checkbox],[type=radio]) {accent-color:#42d8bb;width:18px;height:18px}
+#transportPairPricingModal :is(.btn-primary,.btn-secondary) {min-height:40px;padding:9px 14px;border:1px solid #344964;border-radius:11px;background:#1c3147;color:#e3efff;font-weight:650}
+#transportPairPricingModal .btn-primary:not(#transportPairPricingOpenAdvanced),#transportPairPricingModal [aria-current=step] {background:#58dec6;color:#082926;border-color:#58dec6}
+#transportPairPricingModal button:disabled {opacity:.52}
+#transportPairPricingModal .transport-pair-pricing-modal__eyebrow {color:#59dfc8}
+#transportPairPricingModal .transport-pair-pricing-modal__content {overscroll-behavior:contain}
+@media(max-width:760px){
+ #viewTransport .td-rategrid {grid-template-columns:1fr}
+ #td-rates .td-scroll {max-height:19dvh}
+ #viewTransport .floating .td-page :is(.transport-fields-grid,.transport-control-form-grid){grid-template-columns:minmax(0,1fr)}
+ #viewTransport .floating>.td-bar,#viewTransport .floating>.td-page {padding:9px}
+ #viewTransport .floating #transportAdminV2Tablist {width:100%}
+ #transportPairPricingModal {padding:5px}
+ #transportPairPricingModal :is(.transport-pair-pricing-modal__header,.transport-pair-pricing-modal__footer,.transport-pair-pricing-modal__content){padding:10px}
+ #transportPairPricingModal .transport-pair-pricing-modal__footer {display:flex;flex-wrap:wrap;gap:5px;max-height:25dvh;overflow:auto}
+ #transportPairPricingModal .transport-pair-pricing-modal__footer button {width:auto;flex:1 1 125px;font-size:12px;white-space:normal}
+}
+#viewTransport:has(.td-deck.floating){position:relative;z-index:150;animation:none}
+#viewTransport .floating>.td-page {display:block}
+#viewTransport .floating>.td-page[hidden]{display:none}
+#viewTransport .floating>.td-page>*{margin-bottom:14px;flex-shrink:0}
+#viewTransport .floating>.td-page .transport-table-scroll {min-height:120px}
+#viewTransport .floating>.td-page .transport-editor-actions:last-child {position:static}
+#transportPairPricingModal .td-quick{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:6px;z-index:3;background:#101c2c;padding:9px 0}
+#transportPairPricingModal .td-quick button{background:#1c3147;color:#e5f4ff;border:1px solid #364d63;border-radius:20px;padding:8px 13px;font:inherit;font-weight:600;cursor:pointer}
+#transportPairPricingModal .td-quick button:is(:hover,:last-child){color:#78f3d9;background:#123d3c}
+#transportPairPricingModal .transport-pair-pricing-modal__editor-section{scroll-margin-top:110px}
+@media(max-width:500px){
+ #transportPairPricingModal .td-quick button{font-size:12px;padding:7px 10px}
+ #transportPairPricingModal .td-quick{top:0}
+ #viewTransport #td-modal:has(#td-rates){padding:12px}
+ #viewTransport #td-modal .td-rategrid .td-two {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

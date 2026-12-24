@@ -103,18 +103,35 @@
     bar.className = 'td-bar';
     tabs.before(bar);
     bar.append(tabs);
+    const deck = doc.createElement('div');
+    deck.className='td-deck';
+    bar.before(deck);
+    deck.append(bar);
+    const close = doc.createElement('button');
+    close.className='btn-secondary td-dismiss';
+    close.type='button';
+    close.textContent='✕';
+    close.setAttribute('aria-label','Zamknij i wróć do mapy');
+    close.onclick=()=>get('transportAdminV2TabRoutes').click();
+    deck.addEventListener('keydown',e=>{
+      if(e.key==='Escape' && !e.defaultPrevented && !tools.open && deck.classList.contains('floating')) {
+        e.preventDefault();
+        close.click();
+      }
+    });
     const tools = doc.createElement('details');
     tools.id = 'td-tools';
     tools.innerHTML = '<summary>Narzędzia</summary><div role="tablist" aria-label="Narzędzia tras"></div>';
-    bar.append(tools);
+    bar.append(tools,close);
     doc.addEventListener('click', e => { if (!tools.contains(e.target)) tools.open = false; });
     tools.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { tools.open = false; tools.firstChild.focus(); }
+      if (e.key === 'Escape') { e.stopPropagation(); tools.open = false; tools.firstChild.focus(); }
     });
     for (const {key, tabId, panelId} of TAB_DEFINITIONS) {
       const panel = get(panelId);
       if (key === 'routes') continue;
       panel.classList.add('td-page');
+      deck.append(panel);
       const header = panel.querySelector('header');
       if (!mainKeys.includes(key)) {
         const tab = get(tabId);
@@ -248,6 +265,24 @@
 
       const tools = documentRef?.getElementById?.('td-tools');
       if (tools) {
+        const deck=tools.closest('.td-deck');
+        const floating=!['routes','bookings'].includes(key);
+        const routes=documentRef.getElementById('transportAdminV2PanelRoutes');
+        const wasOpen=deck.classList.contains('floating');
+        deck.classList.toggle('floating',floating);
+        routes.inert=floating;
+        if(floating){
+          routes.hidden=false;
+          deck.setAttribute('role','dialog');
+          deck.setAttribute('aria-label',documentRef.getElementById(TAB_BY_KEY.get(key).tabId).textContent.trim());
+          const page=documentRef.getElementById(TAB_BY_KEY.get(key).panelId);
+          page.scrollTop=0;
+          if (!activationOptions.focus) deck.querySelector('.td-dismiss').focus({preventScroll:true});
+        }else{
+          deck.removeAttribute('role');
+          deck.removeAttribute('aria-label');
+          if(wasOpen)documentRef.getElementById(TAB_BY_KEY.get(key).tabId).focus({preventScroll:true});
+        }
         tools.firstChild.textContent = mainKeys.includes(key) ? 'Narzędzia' : documentRef.getElementById(TAB_BY_KEY.get(key).tabId).textContent.trim();
         tools.classList.toggle('is-active', !mainKeys.includes(key));
         if (key === 'quoteTester') {
@@ -256,7 +291,7 @@
             if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
           }
         }
-        if (activationOptions.persist !== false && tools.parentElement.getBoundingClientRect().top < 60) tools.parentElement.scrollIntoView({block:'start'});
+        if (!floating && !wasOpen && activationOptions.persist !== false && tools.parentElement.getBoundingClientRect().top < 60) tools.parentElement.scrollIntoView({block:'start'});
       }
       if (activationOptions.persist !== false) writeStoredTab(storage, key);
       if (activationOptions.focus === true) {
