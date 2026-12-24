@@ -162,10 +162,27 @@ async function prepareTransportStub(page: Page, pricingRules = TRANSPORT_PRICING
 
 async function openTransport(page: any, lang = 'en', pricingRules = TRANSPORT_PRICING_RULES) {
   await prepareTransportStub(page, pricingRules);
+  await page.clock.setFixedTime(new Date('2026-08-01T10:00:00Z'));
   await page.goto(`/transport.html?lang=${lang}`);
   await waitForSupabaseStub(page);
-  await expect(page.locator('#transportCustomerPhoneCountryButton')).toBeVisible();
   await expect(page.locator('#transportOrigin option')).toHaveCount(3);
+  await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '0');
+  await page.selectOption('#transportOrigin', 'loc-larnaca-city');
+  await page.selectOption('#transportDestination', 'loc-limassol-city');
+  await page.fill('#transportTravelDate', '2026-08-12');
+  await page.fill('#transportTravelTime', '13:30');
+  await reachContactAndQuote(page);
+}
+
+async function reachContactAndQuote(page: Page) {
+  await page.locator('.tv-next').click();
+  await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '1');
+  await page.locator('.tv-next').click();
+  await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '2');
+  await expect(page.locator('#transportQuotePanel')).toBeVisible();
+  await expect(page.locator('#transportCustomerPhoneCountryButton')).toBeVisible();
+  await expect(page.locator('#transportConfirmQuote')).toHaveAttribute('role', 'switch');
+  await expect(page.locator('#transportAgreePolicy')).toHaveAttribute('role', 'switch');
 }
 
 async function openHomeTransport(page: any, lang = 'en') {
@@ -202,10 +219,6 @@ async function searchAndSelectCountry(page: any, query: string, expectedDialCode
 }
 
 async function completeRequiredTransportForm(page: any) {
-  await page.selectOption('#transportOrigin', 'loc-larnaca-city');
-  await page.selectOption('#transportDestination', 'loc-limassol-city');
-  await page.fill('#transportTravelDate', '2026-08-12');
-  await page.fill('#transportTravelTime', '13:30');
   await page.fill('#transportCustomerName', 'Transport Guest');
   await page.fill('#transportCustomerEmail', 'transport.guest@example.com');
   await searchAndSelectCountry(page, 'Poland', '+48');
@@ -273,12 +286,14 @@ test.describe('Transport booking phone country selector', () => {
   test('keeps outbound and return rules separate in the round-trip quote and booking payload', async ({ page }) => {
     await openTransport(page, 'en');
     await completeRequiredTransportForm(page);
-    await page.selectOption('#transportTripType', 'round_trip');
+    await page.locator('.tv-tabs button').first().click();
+    await page.locator('.tv-type button').last().click();
     await expect(page.locator('#transportReturnLegSection')).toBeVisible();
     await expect(page.locator('#transportReturnOrigin')).toHaveValue('loc-limassol-city');
     await expect(page.locator('#transportReturnDestination')).toHaveValue('loc-larnaca-city');
     await page.fill('#transportReturnDate', '2026-08-13');
     await page.fill('#transportReturnTime', '14:30');
+    await reachContactAndQuote(page);
     await page.fill('#transportReturnPickupAddress', 'Limassol marina return point');
     await page.fill('#transportReturnDropoffAddress', 'Larnaka hotel return point');
 
@@ -374,10 +389,6 @@ test.describe('Transport booking phone country selector', () => {
           : pricingRule
       ));
       await openTransport(page, 'en', pricingRules);
-      await page.selectOption('#transportOrigin', 'loc-larnaca-city');
-      await page.selectOption('#transportDestination', 'loc-limassol-city');
-      await page.fill('#transportTravelDate', '2026-08-12');
-      await page.fill('#transportTravelTime', '13:30');
       await page.waitForFunction((expected) => {
         const quote = (window as any).CE_TRANSPORT_BOOKING.getStateSnapshot().lastQuote;
         return quote?.isBookable && quote?.depositAmount === expected;
