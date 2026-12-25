@@ -2999,7 +2999,7 @@ async function initTransportBookingPage() {
 
   // Keep the original booking page usable if the optional presentation layer fails.
   if (document.querySelector('link[data-transfer-v2]') && state.routes.length && state.locations.length) {
-    import('./transfer-v2.js?v=20261224iskele1').then(({ mountTransfers }) => mountTransfers({
+    import('./transfer-v2.js?v=20261225ride3').then(({ mountTransfers }) => mountTransfers({
       els, state, money, text: transportUiText, language: getTransportUiLanguage,
       find: findRouteByLocations, allowsReturn: routeAllowsRoundTrip,
       preview(route, returning) {

@@ -7,6 +7,8 @@ const make = (tag, cls, label) => {
   return node;
 };
 const change = el => el.dispatchEvent(new Event('change', { bubbles:true }));
+const icons = {"bookmark": "\n<svg\n  class=\"lucide lucide-bookmark\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\" />\n</svg>\n", "users": "\n<svg\n  class=\"lucide lucide-users\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" />\n  <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" />\n  <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" />\n  <circle cx=\"9\" cy=\"7\" r=\"4\" />\n</svg>\n", "map-pin": "\n<svg\n  class=\"lucide lucide-map-pin\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" />\n  <circle cx=\"12\" cy=\"10\" r=\"3\" />\n</svg>\n", "plane": "\n<svg\n  class=\"lucide lucide-plane\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2\" />\n</svg>\n", "circle-dot": "\n<svg\n  class=\"lucide lucide-circle-dot\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"1\" />\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n</svg>\n", "arrow-down-up": "\n<svg\n  class=\"lucide lucide-arrow-down-up\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m3 16 4 4 4-4\" />\n  <path d=\"M7 20V4\" />\n  <path d=\"m21 8-4-4-4 4\" />\n  <path d=\"M17 4v16\" />\n</svg>\n", "calendar-days": "\n<svg\n  class=\"lucide lucide-calendar-days\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M8 13h.01\" />\n  <path d=\"M12 13h.01\" />\n  <path d=\"M16 13h.01\" />\n  <path d=\"M8 17h.01\" />\n  <path d=\"M12 17h.01\" />\n  <path d=\"M16 17h.01\" />\n</svg>\n", "clock-3": "\n<svg\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>\n", "arrow-right": "\n<svg\n  class=\"lucide lucide-arrow-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"m12 5 7 7-7 7\" />\n</svg>\n", "arrow-right-left": "\n<svg\n  class=\"lucide lucide-arrow-right-left\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m16 3 4 4-4 4\" />\n  <path d=\"M20 7H4\" />\n  <path d=\"m8 21-4-4 4-4\" />\n  <path d=\"M4 17h16\" />\n</svg>\n", "chevron-right": "\n<svg\n  class=\"lucide lucide-chevron-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m9 18 6-6-6-6\" />\n</svg>\n", "car-front": "\n<svg\n  class=\"lucide lucide-car-front\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\" />\n  <path d=\"M7 14h.01\" />\n  <path d=\"M17 14h.01\" />\n  <rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\" />\n  <path d=\"M5 18v2\" />\n  <path d=\"M19 18v2\" />\n</svg>\n", "map": "\n<svg\n  class=\"lucide lucide-map\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" />\n  <path d=\"M15 5.764v15\" />\n  <path d=\"M9 3.236v15\" />\n</svg>\n", "maximize-2": "\n<svg\n  class=\"lucide lucide-maximize-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 3h6v6\" />\n  <path d=\"m21 3-7 7\" />\n  <path d=\"m3 21 7-7\" />\n  <path d=\"M9 21H3v-6\" />\n</svg>\n", "minimize-2": "\n<svg\n  class=\"lucide lucide-minimize-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"1.8\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m14 10 7-7\" />\n  <path d=\"M20 10h-6V4\" />\n  <path d=\"m3 21 7-7\" />\n  <path d=\"M4 14h6v6\" />\n</svg>\n"};
+const car=`<svg viewBox="0 0 165 76" aria-hidden="true"><defs><linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#dce8eb"/><stop offset=".53" stop-color="#91aab3"/><stop offset=".9" stop-color="#d7e4e6"/><stop offset="1" stop-color="#69848b"/></linearGradient></defs><ellipse cx="83" cy="63" rx="76" ry="6" fill="#215763" opacity=".14"/><path d="M7 56L10 40Q13 34 44 30L67 14Q96 6 120 15L142 30L154 32L158 51L151 57L19 60Z" fill="url(#silver)" stroke="#547282"/><path d="M51 31L70 16Q91 11 117 17L136 30Z" fill="#193949"/><path d="M91 15L89 31M112 15L120 31" stroke="#90a5b1" stroke-width="3"/><path d="M54 34L140 33M85 34V54M119 34L114 54" stroke="#728f9a" fill="none"/><path d="M9 46H28L20 55H8Z" fill="#173440"/><path d="M12 40L38 38L29 44H12" fill="white"/><path d="M140 34L155 35L156 40L143 39" fill="#f57b54"/><path d="M80 37H74M108 37H102" stroke="#203946" stroke-width="2"/>${[44,131].map(x=>'<circle cx="'+x+'" cy="55" r="13" fill="#14303d"/><circle cx="'+x+'" cy="55" r="8" fill="#b9c9cc" stroke="#61737c" stroke-width="2"/><circle cx="'+x+'" cy="55" r="4" fill="#405866"/>').join('')}</svg>`;
 const asset = '/assets/transfer-v2/';
 const loadJSON = async name => {
   const res = await fetch(asset + name + '.json');
@@ -39,14 +41,14 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   const mode=make('button',''), focus=make('button',''), expand=make('button','','⛶');
   const stats=make('div','tv-stats'), metrics=make('strong',''), note=make('small',''), leg=make('button','');
   const alternatives=make('div','tv-options'), heading=make('div','tv-head'), other=make('strong',''), all=make('button',''), cards=make('div','tv-cards');
-  const panel=make('div','tv-panel'), tabs=make('div','tv-tabs'), back=make('button','tv-back'), next=make('button','tv-next');
-  const summary=make('div','tv-summary'), label=make('span',''), price=make('strong',''), warning=make('div','tv-warning');
+  const panel=make('div','tv-panel'), back=make('button','tv-back'), next=make('button','tv-next');
+  const summary=make('button','tv-summary'), label=make('span',''), price=make('strong',''), warning=make('div','tv-warning');
   const itinerary=make('div','tv-itinerary'), trip=make('div','tv-type');
   const one=make('button',''), both=make('button',''), singleOnly=make('small','tv-single');
-  const steps=[0,1,2].map(()=>make('button',''));
+
   const hero=main.querySelector('.transport-hero'), title=hero.querySelector('h1'), description=hero.querySelector('p');
   [title,description].forEach(el=>el.removeAttribute('data-i18n'));
-  let step=0, picking=false, returning=false, closeUp=false, mapView=null, roads=null;
+  let step=0, picking=false, returning=false, closeUp=true, mapView=null, roads=null;
   let previous=[origin.value,dest.value], editingPair=false, pending=false;
   const loc=id=>state.locationById.get(id);
   const code=id=>loc(id)?.code||'';
@@ -69,8 +71,10 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   }
   function selectPin(id) {
     const [x,y]=chosen();
-    if(!picking && x.value===id){picking=true;render();return}
+    if(!picking && x.value===id){picking=true;closeUp=false;render();return}
+    if(!picking && id===y.value){document.getElementById(y.id+'Picker')?.click();return}
     const field=picking||!x.value?x:y;
+    if(geo.classList.contains("tv-large"))expand.click();
     field.value=id;
     picking=false;
     change(field);
@@ -94,7 +98,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     previous=[origin.value,dest.value];
     const active=find(...previous);
     if(round()&&(!active||!allowsReturn(active)))setTrip(false);
-    picking=false;returning=false;closeUp=false;
+    picking=false;returning=false;closeUp=true;
     if(!dest.value) dest.dispatchEvent(new Event('input',{bubbles:true}));
     if(step>0)go(0,false);
     schedule();
@@ -114,26 +118,49 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     if(round()&&(!state.activeReturnRoute||!allowsReturn(a)||!e.returnDateInput.value||!e.returnTimeInput.value))return false;
     return !step||!state.lastQuote.hasBlockingCapacity;
   }
-  const quick=make('div','tv-quick');
-  const quickFields=[e.passengersInput,e.oversizeBagsInput].map(input=>wrapper(input));
-  const anchors=quickFields.map(field=>{
-    const anchor=document.createComment('passenger or luggage control');
-    field.before(anchor);
-    return anchor;
-  });
-  function go(to,scroll=true) {
-    if(to>step && (to!==step+1 || !canAdvance()))return;
-    step=to;
-    panel.dataset.step=String(step);
-    quickFields.forEach((field,i)=>step===0?quick.append(field):anchors[i].after(field));
-    [route,extras,contact].forEach((el,i)=>el.hidden=i!==step);
-    quote.hidden=submit.hidden=itinerary.hidden=step!==2;
-    summary.hidden=next.hidden=step===2;back.hidden=step===0;
+  function icon(k){
+    const i=make('span','ride-icon');
+    i.innerHTML=icons[k];i.setAttribute('aria-hidden','true');return i;
+  }
+  const scroll=make('div','ride-scroll'), dock=make('div','ride-dock'), grip=make('button','ride-grip');
+  const top=make('div','ride-top'), save=make('button','ride-save'), saved=new Set();
+  const pop=make('dialog','ride-pop'), done=make('button','ride-done'), pax=make('button','ride-pax');
+  const card=make('div','ride-card'), info=make('div',''), tag=make('small',''), ride=make('strong',''), included=make('span','');
+  const art=make('div','ride-art');art.innerHTML=car;
+  info.append(tag,ride,included);card.append(art,info);
+  const title2=make('h2',''), blurb=make('p','ride-sub');
+  top.append(title2,save);save.append(icon('bookmark'));
+  const savedBox=make('details','ride-saved'), savedTitle=make('summary',''), savedList=make('div','');
+  savedBox.append(savedTitle,savedList);
+  save.onclick=()=>{
+    const key=JSON.stringify([origin.value,dest.value]);
+    if(saved.has(key))saved.delete(key);else saved.add(key);
+    savedBox.open=true;render();
+  };
+  pax.onclick=()=>pop.showModal();
+  done.onclick=()=>pop.close();
+  pop.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ev.preventDefault();ev.target.blur();pop.close()}});
+  const sheet=value=>{panel.dataset.sheet=value;grip.setAttribute('aria-expanded',String(value==='open'))};
+  grip.onclick=()=>sheet(panel.dataset.sheet==='open'?'normal':'open');
+  let start;
+  grip.onpointerdown=ev=>{start=ev.clientY;grip.setPointerCapture(ev.pointerId)};
+  grip.onpointerup=ev=>{
+    const d=ev.clientY-start;
+    if(Math.abs(d)<20)return;
+    const fn=e=>{e.stopImmediatePropagation();grip.removeEventListener('click',fn,true)};
+    grip.addEventListener('click',fn,true);
+    setTimeout(()=>grip.removeEventListener('click',fn,true),400);
+    sheet(d<0?'open':panel.dataset.sheet==='open'?'normal':'mini');
+  };
+  function go(to,scrollTop=true) {
+    if(to>step&&!canAdvance())return;
+    step=to;panel.dataset.step=String(step);
+    route.hidden=step!==0;
+    for(const node of [quote,submit,itinerary,contact,back])node.hidden=step!==2;
+    dock.hidden=step===2;
+    sheet(step===2?'open':'normal');
     render();
-    if(scroll) {
-      panel.scrollIntoView({block:'start'});
-      steps[step].focus({preventScroll:true});
-    }
+    if(scrollTop){scroll.scrollTop=0;(step===2?back:one).focus({preventScroll:true})}
   }
   function schedule(){
     if(pending)return;
@@ -166,17 +193,40 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     const data=path(x,y);
     title.textContent=t('Prywatne transfery na Cyprze','Private transfers in Cyprus','הסעות פרטיות בקפריסין');
     description.textContent=t('Wybierz trasę na mapie lub z listy. Cena obejmuje całą grupę.','Choose a route on the map or from the list. Prices are for your group.','בחרו מסלול במפה או ברשימה. המחיר הוא לכל הקבוצה.');
-    const words=[t('Trasa','Route','מסלול'),t('Dodatki','Extras','תוספות'),t('Dane i wycena','Details & price','פרטים ומחיר')];
-    steps.forEach((el,i)=>{
-      el.textContent=(i+1)+'. '+words[i];
-      el.disabled=i>step && (i>step+1||!canAdvance());
-      el.setAttribute('aria-current',i===step?'step':'false');
-    });
-    next.disabled=!canAdvance();
-    next.textContent=t('Dalej','Continue','המשך')+' · '+words[Math.min(step+1,2)];
-    back.textContent=t('Wróć','Back','חזרה');
-    label.textContent=t('Razem za grupę','Group total','סה״כ לקבוצה');
-    price.textContent=total?.isBookable?money(total.total,total.currency):'—';
+    title2.textContent=t('Zaplanuj przejazd','Plan your ride','תכנון נסיעה');
+    blurb.textContent=t('Prywatny transfer na Cyprze','Private transfer in Cyprus','הסעה פרטית בקפריסין');
+    save.disabled=!active;
+    save.ariaLabel=t('Zapisz trasę w tej karcie','Save route in this tab','שמירת מסלול בכרטיסייה');
+    save.setAttribute('aria-pressed',String(saved.has(JSON.stringify([origin.value,dest.value]))));
+    savedBox.hidden=!saved.size;
+    savedTitle.textContent=t('Zapisane w tej karcie','Saved in this tab','נשמרו בכרטיסייה')+' ('+saved.size+')';
+    savedList.replaceChildren();
+    for(const key of saved){
+      const [a,b]=JSON.parse(key),item=make('button','',name(a)+' → '+name(b));
+      item.onclick=()=>{setPair(a,b);savedBox.open=false};
+      savedList.append(item);
+    }
+    grip.ariaLabel=t('Zmień wysokość panelu','Resize panel','שינוי גובה הלוח');
+    const people=make('span',''), count=get('Passengers').value, bags=Number(get('Bags').value)+Number(get('OversizeBags').value);
+    const more=t('Pasażerowie, bagaż i dodatki','Passengers, bags and extras','נוסעים, מטען ותוספות');
+    people.append(make('strong','',t(count+' os. · '+bags+' szt. bagażu',count+' passengers · '+bags+' bags',count+' נוסעים · '+bags+' תיקים')),make('small','',more));
+    pax.replaceChildren(icon('users'),people,icon('chevron-right'));
+    extras.querySelector('h2').textContent=more;
+    done.textContent=t('Gotowe','Done','סיום')+(total?.isBookable?' · '+money(total.total,total.currency):'');
+    tag.textContent=t('PRYWATNY TRANSFER','PRIVATE TRANSFER','הסעה פרטית');
+    ride.textContent=t('Całe auto dla Ciebie','A car just for you','רכב פרטי עבורך');
+    card.hidden=!active;
+    if(active){
+      const {included_passengers:a,included_bags:b,included_large_bags:c}=active;
+      included.textContent=t('W cenie '+a+' os. · '+b+' podręczne · '+c+' duże','Includes '+a+' people · '+b+' small · '+c+' large','כולל '+a+' נוסעים · '+b+' קטנים · '+c+' גדולים');
+    }
+    next.disabled=!canAdvance()||!!total?.hasBlockingCapacity;
+    next.textContent=t('Dalej','Continue','המשך');next.append(icon('arrow-right'));
+    back.textContent=t('‹  Edytuj przejazd','‹  Edit ride','עריכת נסיעה');
+    label.textContent=t('Razem','Total','סה״כ');
+    label.append(' ⌃');price.textContent=total?.isBookable?money(total.total,total.currency):'—';
+    contact.querySelector('h2').textContent=t('Dane i wycena','Details & price','פרטים ומחיר');
+    metrics.hidden=!data;
     warning.textContent=badTime()?t('Powrót musi być później niż wyjazd.','Return must be after pickup.','החזרה צריכה להיות אחרי היציאה.'):total?.hasBlockingCapacity ? total.warnings.join(' ') :
       (!canAdvance()&&step!==2 ? get('QuoteStatus').textContent || t('Uzupełnij trasę i termin.','Choose your route and time.','בחרו מסלול ומועד.'):'');
     warning.hidden=!warning.textContent;
@@ -184,6 +234,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     swap.title=swap.ariaLabel=t('Odwróć trasę','Reverse route','החלפת כיוון');
     one.textContent=t('W jedną stronę','One way','כיוון אחד');
     both.textContent=t('Z powrotem','Round trip','הלוך ושוב');
+    one.prepend(icon('arrow-right'));both.prepend(icon('arrow-right-left'));
     both.disabled=!active||!allowsReturn(active);
     singleOnly.hidden=!active||!both.disabled;
     singleOnly.textContent=t('Dostępny tylko przejazd w jedną stronę.','Only one-way bookings are available.','ניתן להזמין כיוון אחד בלבד.');
@@ -191,7 +242,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     mode.textContent=picking||!x?t('Wskaż start','Pick a start','בחרו מוצא'):t('Zmień start','Change pickup','שינוי מוצא');
     mode.setAttribute('aria-pressed',String(picking||!x));
     focus.textContent=closeUp?t('Cała wyspa','Whole island','כל האי'):t('Przybliż trasę','Zoom to route','הגדלת מסלול');
-    focus.disabled=!data;
+    focus.prepend(icon('map'));focus.disabled=!data;expand.replaceChildren(icon(geo.classList.contains('tv-large')?'minimize-2':'maximize-2'));
     expand.ariaLabel=geo.classList.contains('tv-large')?t('Zamknij','Close','סגירה'):t('Pełny ekran','Full screen','מסך מלא');
     leg.hidden=!isReturn;
     leg.textContent=returning?t('Pokaż wyjazd','Show outbound','הצגת הלוך'):t('Pokaż powrót','Show return','הצגת חזור');
@@ -236,8 +287,8 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   bar.append(wrapper(origin),swap,wrapper(dest));
   tools.append(mode,focus,expand);geo.append(mapNode,tools);
   stats.append(metrics,leg,note);heading.append(other,all);alternatives.append(heading,cards);
-  board.append(bar,geo,stats,alternatives);
-  tabs.append(...steps);summary.append(label,price);
+  board.append(geo);geo.append(metrics);stats.append(leg,note);
+  summary.append(label,price);
   wrapper(e.tripTypeSelect).hidden=true;
   trip.append(one,both);route.querySelector('h2').after(trip,singleOnly);
   for(const input of extras.querySelectorAll('input[type=number]')){
@@ -248,13 +299,53 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
       b.onclick=()=>{if(b===plus)input.stepUp();else input.stepDown();change(input)};
     }
   }
-  route.append(quick);
+
   submit.append(e.submitButton);
-  panel.append(tabs,route,extras,itinerary,contact,summary,warning,next,quote,submit,get('SubmitSuccess'),back);
+  const grid=route.querySelector('.transport-field-grid');
+  route.querySelector('h2').hidden=true;
+  route.prepend(top,blurb);
+  grid.before(bar);
+  for(const [field,k] of [[origin,'circle-dot'],[dest,'map-pin'],[e.travelDateInput,'calendar-days'],[e.travelTimeInput,'clock-3']]){
+    wrapper(field).prepend(icon(k));wrapper(field).classList.add('ride-field');
+  }
+  swap.replaceChildren(icon('arrow-down-up'));
+  route.append(pax,card,savedBox,stats,alternatives);
+  pop.append(extras,done);
+  dock.append(summary,next);
+  scroll.append(back,route,itinerary,contact,quote,submit,get('SubmitSuccess'));
+  panel.append(grip,scroll,warning,dock,pop);
   form.append(board,panel);
-  main.classList.add('tv2');
-  steps.forEach((el,i)=>el.onclick=()=>go(i));
-  next.onclick=()=>go(step+1);back.onclick=()=>go(step-1);
+  main.classList.add('tv2','ride3');
+  next.onclick=()=>go(2);back.onclick=()=>go(0);
+  both.addEventListener('click',()=>sheet('open'));
+  document.addEventListener('ce:transport:booking-submitted',()=>{
+    const success=get('SubmitSuccess');
+    if(success&&!success.hidden){scroll.prepend(success);scroll.scrollTop=0;sheet('open')}
+  });
+  const resize=()=>{
+    const bottom=document.querySelector('.ce-bottom-nav');
+    main.style.setProperty('--ride-inset',main.offsetTop+(bottom?.offsetHeight||0)+'px');
+  };
+  resize();
+  window.addEventListener('resize',resize);
+  for(const item of document.querySelectorAll('header,.ce-bottom-nav,.ce-service-strip'))new ResizeObserver(resize).observe(item);
+  for(const field of route.querySelectorAll('.ride-field')){
+    field.addEventListener('click',ev=>{
+      if(!ev.target.closest('button,input,select,label'))field.querySelector('button')?.click();
+    });
+  }
+  const receipt=make('dialog','ride-pop'), closeReceipt=make('button','ride-done');
+  panel.append(receipt);
+  summary.onclick=()=>{
+    if(!state.lastQuote?.isBookable)return;
+    const clone=quote.cloneNode(true);
+    clone.hidden=false;
+    clone.querySelectorAll('input,button,.transport-coupon-box,.transport-referral-box,label').forEach(el=>el.remove());
+    for(const node of [clone,...clone.querySelectorAll('[id]')])node.removeAttribute('id');
+    closeReceipt.textContent=t('Zamknij','Close','סגירה');
+    receipt.replaceChildren(clone,closeReceipt);receipt.showModal();
+  };
+  closeReceipt.onclick=()=>receipt.close();
   one.onclick=()=>setTrip(false);both.onclick=()=>setTrip(true);
   swap.onclick=()=>setPair(dest.value,origin.value);
   mode.onclick=()=>{picking=!picking;closeUp=false;render()};
@@ -267,7 +358,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   };
   expand.onclick=()=>{
     const large=geo.classList.toggle('tv-large');
-    if(large)document.body.append(geo);else bar.after(geo);
+    if(large)document.body.append(geo);else board.append(geo);
     document.body.classList.toggle('tv-expanded',large);
     expand.textContent=large?'×':'⛶';render();expand.focus();
   };
@@ -285,7 +376,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   document.addEventListener('wakacjecypr:languagechange',schedule);
   {
     form.addEventListener('submit',ev=>{
-      if(step!==2){ev.preventDefault();ev.stopImmediatePropagation();if(canAdvance())go(step+1)}
+      if(step!==2||pop.open){ev.preventDefault();ev.stopImmediatePropagation();if(!pop.open&&canAdvance())go(2)}
     },true);
     e.miniOpenQuoteButton?.addEventListener('click',ev=>{
       if(step===2)return;
@@ -295,7 +386,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   // Start with a priced example from the active catalogue only when the URL has no preset.
   if(!state.deepLinkRouteId && origin.value===state.locations[0]?.id && dest.value===state.locations[1]?.id){
     const id=k=>state.locations.find(l=>l.code===k)?.id;
-    const a=id('larnaca_airport'),b=id('limassol');
+    const a=id('larnaca_airport'),b=id('protaras');
     if(find(a,b))setPair(a,b);
   }
   go(0,false);
@@ -366,6 +457,15 @@ function createMap({L,base,network,mapNode,find,code,state,selectPin}){
   const lines=L.layerGroup().addTo(map),marks=L.layerGroup().addTo(map);
   let current,lastKey='',line=null;
   const nodes=state.locations.filter(l=>Object.hasOwn(network.points,l.code));
+  function endpoint(point,start,k,title,id){
+    const marker=make('button','ride-point '+(start?'ride-start':'ride-end'));
+    marker.ariaLabel=title;
+    const dot=make('span','ride-dot');
+    dot.innerHTML=icons[k.endsWith('_airport')?'plane':start?'circle-dot':'map-pin'];
+    marker.append(dot,make('span','ride-flag',title));
+    marker.onclick=()=>selectPin(id);
+    L.marker(point,{keyboard:false,icon:L.divIcon({className:'ride-marker',iconSize:[34,34],iconAnchor:[17,32],html:marker})}).addTo(marks);
+  }
   function pins(){
     if(!current)return;
     const {x,y,closeUp,picking,returning,amount,name}=current;
@@ -382,7 +482,8 @@ function createMap({L,base,network,mapNode,find,code,state,selectPin}){
         const dot=L.circleMarker(point,{radius:active?7:4,weight:2.5,color:'white',fillColor:color,fillOpacity:1,interactive:ok}).addTo(marks);
         if(ok)dot.on('click',()=>selectPin(id));
       }
-      if((closeUp&&current.data&&!active&&!picking)||(!ok&&small))continue;
+      if(closeUp&&current.data&&!picking){if(active)endpoint(point,id===x,k,name(id),id);continue}
+      if(!ok&&small)continue;
       const title=name(id),price=!picking&&r?amount(r,returning):'';
       const w=Math.min(152,Math.ceil((title.length+price.length)*(small?6.3:7.1)+22)),h=32;
       const pos={larnaca:small?[8,-47]:[18,-40],larnaca_airport:[12,37],limassol:[-24,36],paphos:[0,-35],paphos_airport:[20,34],ayia_napa:[7,39],protaras:[10,-35],lefkara:[-35,-40],nicosia:[-26,-33],iskele:[0,-32],iskele_hotel:[0,34]}[k]||[0,35];
@@ -416,10 +517,14 @@ function createMap({L,base,network,mapNode,find,code,state,selectPin}){
     }
   }
   function fit(){
-    const w=map.getSize().x;
-    if(!current||!w)return;
-    if(current.closeUp&&line)map.fitBounds(line,{paddingTopLeft:[Math.min(83,w*.22),94],paddingBottomRight:[Math.min(84,w*.22),84],animate:false,maxZoom:12});
-    else map.fitBounds(w<520?[[34.55,32.33],[35.42,34.13]]:[[34.55,32.21],[35.69,34.59]],{paddingTopLeft:[w<520?25:38,49],paddingBottomRight:[w<520?25:38,38],animate:false});
+    const {x:w,y:h}=map.getSize();
+    if(!current||!w||!h)return;
+    const panel=mapNode.closest('form')?.querySelector('.tv-panel');
+    const off=panel&&panel.offsetWidth<w*.8?panel.offsetWidth+20:0;
+    const rtl=getComputedStyle(document.body).direction==='rtl';
+    const px=Math.min(100,(w-off)*.21);
+    const bounds=current.closeUp&&line?line:[[34.55,32.21],[35.69,34.59]];
+    map.fitBounds(bounds,{animate:false,paddingTopLeft:[(rtl?0:off)+px,Math.min(126,h*.38)],paddingBottomRight:[(rtl?off:0)+px,Math.min(110,h*.29)],maxZoom:12});
     terrain();pins();
   }
   map.on('moveend',()=>{terrain();pins()});
@@ -430,7 +535,7 @@ function createMap({L,base,network,mapNode,find,code,state,selectPin}){
     if(key===lastKey){pins();return}
     lastKey=key;lines.clearLayers();
     line=selection.data?decode(selection.data[2]):null;
-    if(line)for(const [color,weight] of [['#fff',8],['#047c73',4.8]])L.polyline(line,{color,weight,interactive:false}).addTo(lines);
+    if(line)for(const [color,weight] of [['#fff',9],['#007e71',5.5]])L.polyline(line,{color,weight,interactive:false}).addTo(lines);
     fit();
   }};
 }

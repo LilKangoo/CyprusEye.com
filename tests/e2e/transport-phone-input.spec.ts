@@ -175,8 +175,9 @@ async function openTransport(page: any, lang = 'en', pricingRules = TRANSPORT_PR
 }
 
 async function reachContactAndQuote(page: Page) {
-  await page.locator('.tv-next').click();
-  await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '1');
+  await page.locator(".ride-pax").click();
+  await expect(page.locator(".ride-pop[open]")).toBeVisible();
+  await page.locator(".ride-done").click();
   await page.locator('.tv-next').click();
   await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '2');
   await expect(page.locator('#transportQuotePanel')).toBeVisible();
@@ -286,7 +287,7 @@ test.describe('Transport booking phone country selector', () => {
   test('keeps outbound and return rules separate in the round-trip quote and booking payload', async ({ page }) => {
     await openTransport(page, 'en');
     await completeRequiredTransportForm(page);
-    await page.locator('.tv-tabs button').first().click();
+    await page.locator('.tv-back').first().click();
     await page.locator('.tv-type button').last().click();
     await expect(page.locator('#transportReturnLegSection')).toBeVisible();
     await expect(page.locator('#transportReturnOrigin')).toHaveValue('loc-limassol-city');
