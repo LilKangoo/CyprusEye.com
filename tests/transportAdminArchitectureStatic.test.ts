@@ -113,10 +113,10 @@ describe('Transport Admin Stage 1A architecture guards', () => {
     expect(pricingReload).toBeGreaterThan(depositSync);
   });
 
-  test('public transport source files retain the approved Transfer V2 baselines', () => {
-    expect(sha256('transport.html')).toBe('378af5dd3936681ad0df8f86a6304a10b2a3a5c2591b85337c778bda64f300c4');
-    expect(sha256('js/transport-booking.js')).toBe('0a75665e630441e81e286f88988b3a8fe5c1189ae6e443372a26e77fecca5f82');
-    expect(sha256('js/transfer-v2.js')).toBe('b23d573a5ef7fca2c9e3cecd5de31f04c0935d239043c2453e2acb262a0eabe1');
+  test('public transport source files retain the approved Transfer V3 baselines', () => {
+    expect(sha256('transport.html')).toBe('bfa8049ab9d2d8baf8bdb99688babcb42f6e83f69407f2e843ab8675080e8787');
+    expect(sha256('js/transport-booking.js')).toBe('2e3f85bb9f9ea3c450722a51eaf3ad281d1c7ec21460d433f2804486334a0a67');
+    expect(sha256('js/transfer-v2.js')).toBe('7bfa76027801570660f88e6943b3a15a356f117fc89b5c15fcd3b8b8256fc3d1');
     expect(sha256('functions/transport/booking/index.js')).toBe('21a63f1ef9f64ad05bb6b8cb46bd3a5a3a09f5a3ab39848b62cc74f9a2db9e90');
   });
 });
