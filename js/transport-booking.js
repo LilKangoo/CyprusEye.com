@@ -2634,57 +2634,63 @@ async function handleSubmit(event) {
       .map((id) => id.slice(0, 8).toUpperCase());
     const isRoundTripSuccess = latestQuote.legs.length > 1;
     const firstId = shortIds[0] || '--------';
-    const strippedColumnsHint = strippedColumns.length
-      ? `<div style="margin-top:6px; font-size:12px; opacity:0.85;">${escapeHtml(t(
-        'transport.booking.submit.success.compatibilityHint',
-        'Saved with compatibility mode (missing optional schema columns: {{columns}}).',
-        { columns: strippedColumns.join(', ') },
-      ))}</div>`
+    const compatibilityHint = strippedColumns.length ? t(
+      'transport.booking.submit.success.compatibilityHint',
+      'Saved with compatibility mode (missing optional schema columns: {{columns}}).',
+      { columns: strippedColumns.join(', ') },
+    ) : '';
+    const strippedColumnsHint = compatibilityHint
+      ? `<div style="margin-top:6px; font-size:12px; opacity:0.85;">${escapeHtml(compatibilityHint)}</div>`
       : '';
 
-    if (els.submitSuccess) {
-      els.submitSuccess.hidden = false;
-      if (isRoundTripSuccess) {
-        els.submitSuccess.innerHTML = t(
-          'transport.booking.submit.success.roundTrip',
-          'Round-trip booking <strong>#{{id}}</strong> was sent successfully. Total: <strong>{{total}}</strong>.',
-          {
-            id: escapeHtml(firstId),
-            total: escapeHtml(money(latestQuote.total, latestQuote.currency)),
-          },
-        ) + strippedColumnsHint;
-      } else {
-        els.submitSuccess.innerHTML = t(
-          'transport.booking.submit.success.oneWay',
-          'Booking request <strong>#{{id}}</strong> was sent successfully. Total: <strong>{{total}}</strong>. Please check your email and Spam folder within 24 hours.',
-          {
-            id: escapeHtml(firstId),
-            total: escapeHtml(money(latestQuote.total, latestQuote.currency)),
-          },
-        ) + strippedColumnsHint;
-      }
-    }
-
-    if (isRoundTripSuccess) {
-      notify(
-        t('transport.booking.submit.toast.roundTripCreated', 'Round-trip transport booking #{{id}} created', {
-          id: firstId,
-        }),
-        'success',
-      );
+    if (els.submitSuccess?.closest('dialog.ride-receipt')) {
+      setStatus('', 'info');
     } else {
-      notify(
-        t('transport.booking.submit.toast.oneWayCreated', 'Transport booking #{{id}} created', {
-          id: firstId,
-        }),
-        'success',
-      );
+      if (els.submitSuccess) {
+        els.submitSuccess.hidden = false;
+        if (isRoundTripSuccess) {
+          els.submitSuccess.innerHTML = t(
+            'transport.booking.submit.success.roundTrip',
+            'Round-trip booking <strong>#{{id}}</strong> was sent successfully. Total: <strong>{{total}}</strong>.',
+            {
+              id: escapeHtml(firstId),
+              total: escapeHtml(money(latestQuote.total, latestQuote.currency)),
+            },
+          ) + strippedColumnsHint;
+        } else {
+          els.submitSuccess.innerHTML = t(
+            'transport.booking.submit.success.oneWay',
+            'Booking request <strong>#{{id}}</strong> was sent successfully. Total: <strong>{{total}}</strong>. Please check your email and Spam folder within 24 hours.',
+            {
+              id: escapeHtml(firstId),
+              total: escapeHtml(money(latestQuote.total, latestQuote.currency)),
+            },
+          ) + strippedColumnsHint;
+        }
+      }
+
+      if (isRoundTripSuccess) {
+        notify(
+          t('transport.booking.submit.toast.roundTripCreated', 'Round-trip transport booking #{{id}} created', {
+            id: firstId,
+          }),
+          'success',
+        );
+      } else {
+        notify(
+          t('transport.booking.submit.toast.oneWayCreated', 'Transport booking #{{id}} created', {
+            id: firstId,
+          }),
+          'success',
+        );
+      }
+      setStatus(t('transport.booking.submit.success.status', 'Booking submitted successfully. We will review and confirm it. Please check your email and Spam folder within 24 hours.'), 'info');
     }
-    setStatus(t('transport.booking.submit.success.status', 'Booking submitted successfully. We will review and confirm it. Please check your email and Spam folder within 24 hours.'), 'info');
     resetAfterSubmit();
     refreshQuote();
     dispatchTransportEvent('ce:transport:booking-submitted', {
       bookingId: firstId,
+      compatibilityHint,
       isRoundTrip: isRoundTripSuccess,
       total: round2(toNonNegativeNumber(latestQuote?.total, 0)),
       currency: String(latestQuote?.currency || 'EUR').trim().toUpperCase() || 'EUR',
@@ -2999,7 +3005,7 @@ async function initTransportBookingPage() {
 
   const showLoadError = () => document.getElementById('ride-loading')?.dispatchEvent(new Event('ride-error'));
   if (document.querySelector('link[data-transfer-v2]') && state.routes.length && state.locations.length) {
-    import('./transfer-v2.js?v=20261226ride4').then(({ mountTransfers }) => mountTransfers({
+    import('./transfer-v2.js?v=20261226receipt1').then(({ mountTransfers }) => mountTransfers({
       els, state, money, text: transportUiText, language: getTransportUiLanguage,
       find: findRouteByLocations, allowsReturn: routeAllowsRoundTrip,
       preview(route, returning) {

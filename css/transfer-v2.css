@@ -269,3 +269,24 @@ body.transport-booking-page #main-content.ride3{max-width:none;padding:0;--tv-na
  .ride3 #transportBookingForm:has([data-sheet=open]) .tv-tools{visibility:hidden}
  .ride3 .tv-panel[data-sheet=open]{height:100%}
 }
+
+/* Booking confirmation lives outside the scrolling planner. */
+dialog.ride-receipt{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 28px));max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:26px;padding:0;background:#fff;color:#123442;box-shadow:0 24px 80px #082a4250;font:500 15px/1.5 Ride,Arial,sans-serif;text-align:center}
+.ride-receipt::backdrop{background:#08273899;backdrop-filter:blur(5px)}
+.ride-receipt-body{padding:clamp(20px,5vw,34px)}
+.ride-tick{margin:6px auto 23px;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#19c887,#00865b);box-shadow:0 0 0 9px #e1faf0}
+.ride-receipt h2{font:800 clamp(21px,5vw,26px)/1.2 Ride,Arial,sans-serif;letter-spacing:-.6px;color:inherit;margin:0}
+.ride-receipt p{margin:10px 0 20px;color:#506573}
+.ride-receipt-summary{border-radius:16px;background:#effaf7;padding:4px 16px}
+.ride-receipt-summary>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0;font-size:14px}
+.ride-receipt-summary>div+div{border-top:1px solid #d2eae4}
+.ride-receipt bdi{direction:ltr;font-size:16px;font-weight:800}
+.ride-receipt #ride-amount bdi{font-size:22px;color:#007665}
+.ride-receipt .ride-mail{margin:20px auto;color:#183d4e;font-weight:700}
+.ride-receipt button{width:100%;min-height:52px;font:800 16px/1.4 Ride,Arial,sans-serif;color:white;background:#00786b;border:none;border-radius:14px;cursor:pointer}
+.ride-receipt button:hover{background:#005e55}
+.ride-receipt button:focus-visible{outline:3px solid #009681;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ .ride-receipt[open] .ride-tick{animation:ride-bubble .48s ease-out both}
+ @keyframes ride-bubble{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.13)}82%{transform:scale(.95)}100%{transform:scale(1)}}
+}

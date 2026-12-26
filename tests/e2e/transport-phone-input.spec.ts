@@ -268,6 +268,18 @@ test.describe('Transport booking phone country selector', () => {
 
     await page.locator('#transportSubmitBooking').click();
     await expect(page.locator('#transportSubmitSuccess')).toBeVisible();
+    const dialog = page.locator('.ride-receipt[open]');
+    // The local fallback stub does not generate an ID. Never show a placeholder.
+    await expect(dialog.locator('#ride-reference')).toHaveCount(0);
+    await expect(dialog.locator('#ride-amount')).toContainText('75.00');
+    await expect(dialog.locator('#ride-mail')).toContainText('24 hours');
+    await dialog.getByRole('button').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '0');
+    await page.locator('.tv-next').click();
+    await expect(page.locator('#transportPickupAddress')).toHaveValue('');
+    await expect(page.locator('#transportConfirmQuote')).not.toBeChecked();
+    await expect(page.locator('#transportAgreePolicy')).not.toBeChecked();
 
     const inserted = await page.evaluate(() => (window as any).__supabaseStub.getTableRows('transport_bookings'));
     expect(inserted).toHaveLength(1);
@@ -282,6 +294,27 @@ test.describe('Transport booking phone country selector', () => {
       currency: 'EUR',
       customer_phone: '+48 123456789',
     });
+  });
+
+  test('shows the server reference and permits a second booking on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openTransport(page, 'en');
+    let sent = 0;
+    await page.route('**/transport/booking', async route => {
+      sent++;
+      await route.fulfill({ json: { data: [{ id: 'abc1234' + sent + '-test' }] } });
+    });
+    for (const n of [1, 2]) {
+      if (n === 2) await page.locator('.tv-next').click();
+      await completeRequiredTransportForm(page);
+      await page.locator('#transportSubmitBooking').click();
+      const dialog = page.locator('.ride-receipt[open]');
+      await expect(dialog.locator('#ride-reference')).toContainText('#ABC1234' + n);
+      await expect(dialog.getByRole('button')).toBeInViewport({ ratio: 1 });
+      await dialog.getByRole('button').click();
+      await expect(page.locator('.tv-panel')).toHaveAttribute('data-step', '0');
+      expect(sent).toBe(n);
+    }
   });
 
   test('keeps outbound and return rules separate in the round-trip quote and booking payload', async ({ page }) => {
@@ -313,6 +346,8 @@ test.describe('Transport booking phone country selector', () => {
     await expect(page.locator('#transportSubmitBooking')).toBeEnabled();
     await page.locator('#transportSubmitBooking').click();
     await expect(page.locator('#transportSubmitSuccess')).toBeVisible();
+    await expect(page.locator('.ride-receipt[open] #ride-amount')).toContainText('155.00');
+    await expect(page.locator('#ride-mail')).toContainText('24 hours');
 
     const inserted = await page.evaluate(() => (window as any).__supabaseStub.getTableRows('transport_bookings'));
     expect(inserted).toHaveLength(1);

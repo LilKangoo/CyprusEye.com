@@ -114,9 +114,9 @@ describe('Transport Admin Stage 1A architecture guards', () => {
   });
 
   test('public transport source files retain the approved Transfer V3 baselines', () => {
-    expect(sha256('transport.html')).toBe('08b1a02567ece86034563b9e9b10bf1cfb36806cceb92c34a6584307dd318ec2');
-    expect(sha256('js/transport-booking.js')).toBe('c6b69d8978a5d194a59a06e3181de3ca557d0e7c718e197de97b861a9c51dc5c');
-    expect(sha256('js/transfer-v2.js')).toBe('340307bc30ed1667d5ef566b5694918939b572e9a03cc3ba7715889085d31e1b');
+    expect(sha256('transport.html')).toBe('b10b76a2da33d111faa6708e3679bbd0ce2be5ab865aec1f3258d9dd58c92447');
+    expect(sha256('js/transport-booking.js')).toBe('7d40b580357a105af12ac268a85d0e42ad0deb718c1608db7ea19c1a76bbfc91');
+    expect(sha256('js/transfer-v2.js')).toBe('ff1044ca8b9d98cb3d74c52730583be76565f89bcd18fb28827b5bf1ee05bab7');
     expect(sha256('functions/transport/booking/index.js')).toBe('21a63f1ef9f64ad05bb6b8cb46bd3a5a3a09f5a3ab39848b62cc74f9a2db9e90');
   });
 });

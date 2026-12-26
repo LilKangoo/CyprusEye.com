@@ -310,14 +310,53 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   route.append(pax,card,savedBox,stats,alternatives);
   pop.append(extras,done);
   dock.append(summary,next);
-  scroll.append(back,route,itinerary,contact,quote,submit,get('SubmitSuccess'));
+  scroll.append(back,route,itinerary,contact,quote,submit);
   panel.append(grip,scroll,warning,dock,pop);
 
   next.onclick=()=>go(2);back.onclick=()=>go(0);
   both.addEventListener('click',()=>sheet('open'));
-  document.addEventListener('ce:transport:booking-submitted',()=>{
-    const success=get('SubmitSuccess');
-    if(success&&!success.hidden){scroll.prepend(success);scroll.scrollTop=0;sheet('open')}
+  // The submit handler resets the form before emitting the accepted booking.
+  // Read the submitted total from the event, never from the next ride's quote.
+  const confirmation=make('dialog','ride-receipt'), content=get('SubmitSuccess');
+  content.className='ride-receipt-body';
+  content.hidden=false;
+  confirmation.setAttribute('aria-labelledby','ride-received');
+  confirmation.setAttribute('aria-describedby','ride-reference ride-amount ride-mail');
+  confirmation.append(content);
+  document.body.append(confirmation);
+  confirmation.onclose=()=>{
+    content.replaceChildren();
+    returning=picking=false;
+    closeUp=true;
+    go(0);
+  };
+  document.addEventListener('ce:transport:booking-submitted',({detail})=>{
+    if(!detail || confirmation.open)return;
+    const mark=make('div','ride-tick');
+    mark.setAttribute('aria-hidden','true');
+    mark.innerHTML='<svg viewBox="0 0 40 40" width="44" height="44" fill="none"><path d="M8 21l8 8L32 12" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const heading=make('h2','',t('Mamy Twoje zgłoszenie!','Request received!','הבקשה התקבלה!'));
+    heading.id='ride-received';
+    const note=make('p','',t('Sprawdzimy dostępność kierowcy i odpowiemy e-mailem.','We’ll check driver availability and email you.','נבדוק זמינות נהג ונשיב בדוא״ל.'));
+    const summary=make('div','ride-receipt-summary');
+    const row=(id,label,value)=>{
+      const line=make('div','');
+      line.id=id;
+      line.append(make('span','',label),make('bdi','',value));
+      summary.append(line);
+    };
+    if(detail.bookingId && detail.bookingId!=='--------')
+      row('ride-reference',t('Numer rezerwacji','Booking reference','מספר הזמנה'),'#'+detail.bookingId);
+    row('ride-amount',detail.isRoundTrip?t('Razem w obie strony','Round-trip total','סה״כ הלוך ושוב'):t('Razem','Total','סה״כ'),money(detail.total,detail.currency));
+    const mail=make('p','ride-mail',t('W ciągu 24 godzin sprawdź skrzynkę odbiorczą i folder Spam.','Please check your email and spam folder within 24 hours.','בדקו את תיבת הדואר ואת תיקיית הספאם בתוך 24 שעות.'));
+    mail.id='ride-mail';
+    const ok=make('button','',t('OK, wróć do transferów','OK, back to transfers','אישור וחזרה להסעות'));
+    ok.autofocus=true;
+    ok.onclick=()=>confirmation.close();
+    content.replaceChildren(mark,heading,note,summary,mail);
+    if(detail.compatibilityHint)content.append(make('small','',detail.compatibilityHint));
+    content.append(ok);
+    confirmation.showModal();
   });
   const resize=()=>{
     const bottom=document.querySelector('.ce-bottom-nav');
