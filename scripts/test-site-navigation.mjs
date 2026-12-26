@@ -243,7 +243,9 @@ test("Saved errors propagate instead of displaying an empty success", async () =
 test("Public page content outside navigation retains its original main markup", async () => {
   for (const [file, { mode }] of Object.entries(pages)) {
     if (mode !== "standard") continue;
-    const old = execFileSync("git", ["show", "a876023f:" + file], {
+    // The transfer planner now ships its V3 shell directly in main.
+    const baseline = file === "transport.html" ? "b9247070e426b828d2bd587ae0ace5936a4f2983" : "a876023f";
+    const old = execFileSync("git", ["show", baseline + ":" + file], {
       encoding: "utf8",
     });
     const current = await read(file);
