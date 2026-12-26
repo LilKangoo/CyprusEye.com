@@ -6,7 +6,7 @@
   // The same HTML can become the homepage. Never enable preview restrictions there.
   if (!/^\/index2(?:\.html)?\/?$/i.test(location.pathname)) return;
   document.documentElement.dataset.ceBookingPreview = 'true';
-  const forms = '#bookingForm,#hotelBookingForm,#transportBookingForm,#localReservationForm';
+  const forms = '#bookingForm,#hotelBookingForm,#transportBookingForm,#localReservationForm,form[data-paid-form],form[data-request-form]';
   function message() {
     const lang = document.documentElement.lang.slice(0,2);
     return lang === 'pl' ? 'Tryb testowy · Rezerwacje na tej stronie nie są wysyłane. Konto i XP działają na żywo. Poza tą stroną rezerwacje są prawdziwe.'
@@ -18,14 +18,14 @@
     e.stopImmediatePropagation();
     window.alert(message());
   }
-  window.addEventListener('submit',e=>{if(e.target.matches(forms)) stop(e);},true);
+  window.addEventListener('submit',e=>{if(e.target.matches(forms) || e.target.closest('#hotelModal')) stop(e);},true);
   // Additional protection for the four submit endpoints, independent of the UI.
   const fetchNative = window.fetch.bind(window);
   window.fetch = function(input, init) {
     const path = new URL(input instanceof Request ? input.url : input, location.href).pathname;
     const method = String(init?.method || input?.method || 'GET').toUpperCase();
     if (!['GET','HEAD','OPTIONS'].includes(method) &&
-        /\/(?:transport\/booking|rest\/v1\/(?:trip_bookings|hotel_bookings|rpc\/submit_car_booking_request))\/?$/i.test(path)) {
+        /\/(?:transport\/booking|rest\/v1\/(?:trip_bookings|hotel_bookings|rpc\/(?:submit_car_booking_request|hotel_v2_public_(?:create_.*quote_.*|begin_.*))))\/?$/i.test(path)) {
       return Promise.reject(new Error(message()));
     }
     return fetchNative(input,init);
@@ -49,7 +49,9 @@
     }
     mark();
     const car = document.getElementById('carHomeModalBody');
-    if(car) new MutationObserver(mark).observe(car,{childList:true,subtree:true});
+    for (const target of [car,document.getElementById('hotelModal')]) {
+      if(target) new MutationObserver(mark).observe(target,{childList:true,subtree:true});
+    }
     new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   });
 })();
@@ -186,7 +188,7 @@
   <script type="module" fetchpriority="low" src="/js/service-booking-controls.js?v=20261003services1"></script>
   <link rel="stylesheet" href="/assets/css/hotels-v2-request.css?v=20261210_customer_account" />
 <link rel="stylesheet" href="/assets/home-v5/home.css?v=5.3">
-<script defer src="/assets/home-v5/home.js?v=5.4"></script>
+<script defer src="/assets/home-v5/home.js?v=5.5"></script>
 </head>
 <body data-ce-page="map" data-ce-shell data-navigation="multi-page" data-initial-view="adventureView" data-seo-page="home">
   <script src="js/languageSelector.js?v=20261209_early"></script>
