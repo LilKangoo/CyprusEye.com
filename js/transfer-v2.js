@@ -27,8 +27,8 @@ function leaflet() {
 }
 export function mountTransfers({els:e, state, money, text:t, language, find, allowsReturn, preview}) {
   const form=e.form, main=form.closest('main');
-  if (!main || main.classList.contains('tv2')) return;
-  const [route,extras,contact]=form.querySelectorAll(':scope > .transport-section');
+  if (!main || !form.querySelector('#ride-loading')) return;
+  const [route,extras,contact]=form.querySelectorAll('#ride-fields > .transport-section');
   const get=id=>document.getElementById('transport'+id);
   const fields=[e.originSelect,e.destinationSelect,e.returnOriginSelect,e.returnDestinationSelect];
   const [origin,dest,ro,rd]=fields;
@@ -36,18 +36,17 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   const quote=get('QuotePanel'), submit=form.querySelector('.transport-submit-row');
   if (!quote || !submit || !contact || !wrapper(origin) || !wrapper(dest)) return;
   for(const key of ['ConfirmQuote','AgreePolicy','ReturnSameExtras'])get(key)?.setAttribute('role','switch');
-  const board=make('div','tv-board'), bar=make('div','tv-bar'), swap=make('button','tv-swap','⇄');
-  const geo=make('div','tv-geo'), mapNode=make('div','tv-map'), tools=make('div','tv-tools');
+  const board=form.querySelector('.tv-board'), bar=make('div','tv-bar'), swap=make('button','tv-swap','⇄');
+  const geo=form.querySelector('.tv-geo'), mapNode=form.querySelector('.tv-map'), tools=make('div','tv-tools');
   const mode=make('button',''), focus=make('button',''), expand=make('button','','⛶');
   const stats=make('div','tv-stats'), metrics=make('strong',''), note=make('small',''), leg=make('button','');
   const alternatives=make('div','tv-options'), heading=make('div','tv-head'), other=make('strong',''), all=make('button',''), cards=make('div','tv-cards');
-  const panel=make('div','tv-panel'), back=make('button','tv-back'), next=make('button','tv-next');
+  const panel=form.querySelector('.tv-panel'), back=make('button','tv-back'), next=make('button','tv-next');
   const summary=make('button','tv-summary'), label=make('span',''), price=make('strong',''), warning=make('div','tv-warning');
   const itinerary=make('div','tv-itinerary'), trip=make('div','tv-type');
   const one=make('button',''), both=make('button',''), singleOnly=make('small','tv-single');
 
-  const hero=main.querySelector('.transport-hero'), title=hero.querySelector('h1'), description=hero.querySelector('p');
-  [title,description].forEach(el=>el.removeAttribute('data-i18n'));
+  const title=main.querySelector('#transportBookingTitle');
   let step=0, picking=false, returning=false, closeUp=true, mapView=null, roads=null;
   let previous=[origin.value,dest.value], editingPair=false, pending=false;
   const loc=id=>state.locationById.get(id);
@@ -192,7 +191,6 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     if(e.miniOpenQuoteButton)e.miniOpenQuoteButton.textContent=step===2?t('Wycena','Quote','מחיר'):t('Szczegóły','Details','פרטים');
     const data=path(x,y);
     title.textContent=t('Prywatne transfery na Cyprze','Private transfers in Cyprus','הסעות פרטיות בקפריסין');
-    description.textContent=t('Wybierz trasę na mapie lub z listy. Cena obejmuje całą grupę.','Choose a route on the map or from the list. Prices are for your group.','בחרו מסלול במפה או ברשימה. המחיר הוא לכל הקבוצה.');
     title2.textContent=t('Zaplanuj przejazd','Plan your ride','תכנון נסיעה');
     blurb.textContent=t('Prywatny transfer na Cyprze','Private transfer in Cyprus','הסעה פרטית בקפריסין');
     save.disabled=!active;
@@ -314,8 +312,7 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
   dock.append(summary,next);
   scroll.append(back,route,itinerary,contact,quote,submit,get('SubmitSuccess'));
   panel.append(grip,scroll,warning,dock,pop);
-  form.append(board,panel);
-  main.classList.add('tv2','ride3');
+
   next.onclick=()=>go(2);back.onclick=()=>go(0);
   both.addEventListener('click',()=>sheet('open'));
   document.addEventListener('ce:transport:booking-submitted',()=>{
@@ -390,6 +387,8 @@ export function mountTransfers({els:e, state, money, text:t, language, find, all
     if(find(a,b))setPair(a,b);
   }
   go(0,false);
+  form.querySelector('#ride-loading').dispatchEvent(new Event('ride-ready'));
+  resize();
   Promise.all([leaflet(),loadJSON('roads'),loadJSON('cyprus')]).then(([L,network,base])=>{
     // Shared town coordinates, distinct booking IDs and directional road geometry.
     network.points.iskele_hotel = network.points.iskele;

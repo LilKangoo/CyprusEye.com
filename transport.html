@@ -82,6 +82,14 @@
   <link rel="stylesheet" href="/assets/css/transport-controls.css?v=20261003pickers1">
   <script type="module" src="/js/transport-controls.js?v=20261003pickers1"></script>
   <link rel="stylesheet" href="/assets/transfer-v2/leaflet.css">
+  <link rel="modulepreload" href="/js/transfer-v2.js?v=20261226ride4">
+  <style>
+    #ride-fields[hidden],#ride-loading ~ *{display:none!important}
+    #ride-loading{padding:26px;color:#12384e;font-size:16px;font-weight:700}
+    #ride-loading::after{content:"";display:block;margin-top:24px;height:176px;background:linear-gradient(#eef5f5 44px,transparent 44px) 0 0/100% 62px}
+    #ride-loading button{margin-top:16px;padding:12px 20px;background:#00786b;color:white;border:0;border-radius:12px;cursor:pointer}
+    #transportBookingTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  </style>
   <link rel="stylesheet" data-transfer-v2 href="/css/transfer-v2.css?v=20261225ride3">
 </head>
 <body data-ce-page="transport" data-ce-shell class="transport-booking-page" data-navigation="multi-page" data-seo-page="transport">
@@ -266,20 +274,41 @@
     <ul id="notificationsPanelList" class="notifications-list" role="list"></ul>
   </div>
 
-  <main id="main-content" class="transport-booking-main">
-    <section class="transport-hero" aria-labelledby="transportBookingTitle">
-      <h1 id="transportBookingTitle" data-i18n="transport.booking.hero.title">Private transport booking with live price</h1>
-      <p data-i18n="transport.booking.hero.description">
-        Choose pickup and destination, set passengers and luggage, and get an automatic quote immediately.
-        Submit one reservation form below and we will confirm your transport quickly.
-      </p>
-    </section>
-
+  <main id="main-content" class="transport-booking-main tv2 ride3">
+    <h1 id="transportBookingTitle">Private transfers in Cyprus</h1>
     <section class="transport-booking-shell" aria-label="Transport booking panel" data-i18n-attrs="aria-label:transport.booking.panel.aria">
       <form id="transportBookingForm" class="transport-booking-form" novalidate>
+        <div class="tv-board"><div class="tv-geo"><div class="tv-map"></div></div></div>
+        <div class="tv-panel">
+          <div id="ride-loading" role="status">
+            <noscript>Enable JavaScript to book a transfer.</noscript>
+          </div>
+        </div>
+        <script>
+          (() => {
+            const box = document.getElementById('ride-loading');
+            const lang = (new URLSearchParams(location.search).get('lang') || document.documentElement.lang).slice(0,2);
+            const [loading, failed, retry] = lang === 'pl'
+              ? ['Ładowanie tras…','Nie udało się wczytać tras.','Spróbuj ponownie']
+              : lang === 'he' ? ['טוען מסלולים…','טעינת המסלולים נכשלה','נסו שוב']
+              : ['Loading routes…','Could not load routes.','Try again'];
+            box.textContent = loading;
+            const showRetry = () => {
+              if (!box.isConnected) return;
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = retry;
+              button.onclick = () => location.reload();
+              box.replaceChildren(failed, document.createElement('br'), button);
+            };
+            const timer = setTimeout(showRetry, 20000);
+            box.addEventListener('ride-error', () => { clearTimeout(timer); showRetry(); });
+            box.addEventListener('ride-ready', () => { clearTimeout(timer); box.remove(); });
+          })();
+        </script>
+        <div id="ride-fields" hidden>
           <section class="transport-section">
             <h2 data-i18n="transport.booking.step1.title">1. Route and schedule</h2>
-            <p class="transport-section__hint" data-i18n="transport.booking.step1.hint">Step 1/3: choose route and time first. If you select Round trip, complete both outbound and return schedules here.</p>
             <div class="transport-field-grid">
               <div class="transport-field">
                 <label for="transportOrigin" data-i18n="transport.booking.fields.origin.label">Pickup location *</label>
@@ -339,7 +368,6 @@
 
           <section class="transport-section">
             <h2 data-i18n="transport.booking.step2.title">2. Passengers and extras</h2>
-            <p class="transport-section__hint" data-i18n="transport.booking.step2.hint">Step 2/3: set passengers and extras. Price updates automatically after every change.</p>
             <div class="transport-field-grid">
               <div class="transport-field">
                 <label for="transportPassengers" data-i18n="transport.booking.fields.passengers.label">Passengers *</label>
@@ -411,7 +439,6 @@
 
           <section class="transport-section">
             <h2 data-i18n="transport.booking.step3.title">3. Contact and trip notes</h2>
-            <p class="transport-section__hint" data-i18n="transport.booking.step3.hint">Step 3/3: add contact details and exact trip instructions. Required address/flight fields change automatically based on selected locations.</p>
             <div class="transport-field-grid">
               <div class="transport-field">
                 <label for="transportCustomerName" data-i18n="transport.booking.fields.customerName.label">Full name *</label>
@@ -541,6 +568,7 @@
           </div>
 
           <div id="transportSubmitSuccess" class="transport-success" hidden></div>
+        </div>
       </form>
     </section>
   </main>
@@ -570,15 +598,6 @@
       <a href="terms.html" class="footer-link" data-i18n="legal.termsLink">Terms of Service</a>
     </div>
   </footer>
-
-  <div id="transportMiniSummary" class="transport-mini-summary" hidden>
-    <div class="transport-mini-summary__content">
-      <p class="transport-mini-summary__label" data-i18n="transport.booking.mini.label">Current total</p>
-      <p id="transportMiniTotal" class="transport-mini-summary__total">—</p>
-      <p id="transportMiniState" class="transport-mini-summary__state" data-i18n="transport.booking.mini.state.default">Complete route details to see your quote.</p>
-    </div>
-    <button id="transportMiniOpenQuote" class="transport-mini-summary__btn" type="button" data-i18n="transport.booking.mini.button">Full quote</button>
-  </div>
 
   <div
     id="auth-modal"
@@ -927,7 +946,7 @@
   <script src="js/header-stats.js?v=2" defer></script>
   <script src="assets/js/modal-auth.js" defer></script>
   <script type="module" src="assets/js/auth-ui.js?v=2"></script>
-  <script type="module" src="js/transport-booking.js?v=20261225ride3"></script>
+  <script type="module" src="js/transport-booking.js?v=20261226ride4"></script>
   <script>
     document.querySelectorAll('[data-current-year]').forEach(function (node) {
       node.textContent = String(new Date().getFullYear());

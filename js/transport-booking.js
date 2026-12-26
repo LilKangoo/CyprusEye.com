@@ -2987,7 +2987,7 @@ async function initTransportBookingPage() {
     await loadTransportCatalog();
     applyRouteDeepLinkSelection();
     syncReturnLegVisibility({ force: false });
-    await prefillCustomerFromSession();
+    void prefillCustomerFromSession().catch(error => console.warn('Transport prefill unavailable', error));
   } catch (error) {
     console.error('Failed to initialize transport booking page:', error);
     const message = String(error?.message || t('transport.booking.status.catalogLoadFailed', 'Failed to load transport catalog.'));
@@ -2997,9 +2997,9 @@ async function initTransportBookingPage() {
 
   refreshQuote();
 
-  // Keep the original booking page usable if the optional presentation layer fails.
+  const showLoadError = () => document.getElementById('ride-loading')?.dispatchEvent(new Event('ride-error'));
   if (document.querySelector('link[data-transfer-v2]') && state.routes.length && state.locations.length) {
-    import('./transfer-v2.js?v=20261225ride3').then(({ mountTransfers }) => mountTransfers({
+    import('./transfer-v2.js?v=20261226ride4').then(({ mountTransfers }) => mountTransfers({
       els, state, money, text: transportUiText, language: getTransportUiLanguage,
       find: findRouteByLocations, allowsReturn: routeAllowsRoundTrip,
       preview(route, returning) {
@@ -3011,7 +3011,12 @@ async function initTransportBookingPage() {
         const quote = calculateQuote(route, rule, scenario);
         return scenarioExceedsCapacity(quote) ? null : quote.total;
       }
-    })).catch(error => console.warn('Transport map unavailable', error));
+    })).catch(error => {
+      console.warn('Transport planner unavailable', error);
+      showLoadError();
+    });
+  } else {
+    showLoadError();
   }
 }
 
