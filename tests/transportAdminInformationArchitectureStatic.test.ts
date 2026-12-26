@@ -136,7 +136,8 @@ describe('Transport Admin Stage 1B information architecture guards', () => {
     expect(navigation).toContain("moveElement(documentRef, 'transportPricingDepositGlobalControls', globalPanelId");
     expect(navigation).toContain("moveElement(documentRef, 'transportRouteCityBulkPanel', globalPanelId");
     expect(navigation).toContain("moveElement(documentRef, 'transportPricingCityBulkPanel', globalPanelId");
-    expect(dashboard).toContain('Changes in this section may update multiple routes.');
+    const globalPanel = htmlElementRangeById(dashboard, 'transportAdminV2PanelGlobalSettings');
+    expect(globalPanel.html).toMatch(/role="note"[^>]*>\s*<strong>Zmiany mogą objąć wiele tras\. Sprawdź również kierunki powrotne\.<\/strong>/);
   });
 
   test('navigation is DOM-only and loads before admin.js', () => {

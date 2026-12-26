@@ -121,7 +121,12 @@
     });
     const tools = doc.createElement('details');
     tools.id = 'td-tools';
-    tools.innerHTML = '<summary>Narzędzia</summary><div role="tablist" aria-label="Narzędzia tras"></div>';
+    const summary = doc.createElement('summary');
+    summary.textContent = 'Narzędzia';
+    const toolTabs = doc.createElement('div');
+    toolTabs.setAttribute('role','tablist');
+    toolTabs.setAttribute('aria-label','Narzędzia tras');
+    tools.append(summary,toolTabs);
     bar.append(tools,close);
     doc.addEventListener('click', e => { if (!tools.contains(e.target)) tools.open = false; });
     tools.addEventListener('keydown', e => {
@@ -253,17 +258,19 @@
       const elements = getElements();
       if (!elements.some((entry) => entry.key === key && entry.tab && entry.panel)) return activeTab;
 
+      const tools = documentRef?.getElementById?.('td-tools');
       activeTab = key;
       elements.forEach((entry) => {
         if (!entry.tab || !entry.panel) return;
         const selected = entry.key === key;
         entry.tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-        entry.tab.tabIndex = selected || (entry.key === 'routes' && !mainKeys.includes(key)) || (entry.key === 'advancedPricing' && mainKeys.includes(key)) ? 0 : -1;
+        // Each mounted tablist needs one keyboard entry point.
+        const groupDefault = tools && (mainKeys.includes(key) ? 'advancedPricing' : 'routes');
+        entry.tab.tabIndex = selected || entry.key === groupDefault ? 0 : -1;
         entry.tab.classList?.toggle?.('is-active', selected);
         entry.panel.hidden = !selected;
       });
 
-      const tools = documentRef?.getElementById?.('td-tools');
       if (tools) {
         const deck=tools.closest('.td-deck');
         const floating=!['routes','bookings'].includes(key);
@@ -304,7 +311,16 @@
     function handleKeydown(event, currentIndex) {
       const key = String(event?.key || '');
       const current = TAB_DEFINITIONS[currentIndex];
-      const group = TAB_DEFINITIONS.filter(t => mainKeys.includes(t.key) === mainKeys.includes(current.key));
+      if (key === 'Enter' || key === ' ') {
+        event.preventDefault?.();
+        const tab = documentRef.getElementById(current.tabId);
+        if (typeof tab?.click === 'function') tab.click();
+        else activate(current.key, { focus: true });
+        return;
+      }
+      const group = documentRef?.getElementById?.('td-tools')
+        ? TAB_DEFINITIONS.filter(t => mainKeys.includes(t.key) === mainKeys.includes(current.key))
+        : TAB_DEFINITIONS;
       const index = group.indexOf(current);
       let next = index;
       if (key === 'ArrowRight') next = (index + 1) % group.length;

@@ -1545,12 +1545,20 @@
         && ['partial', 'stale_after_partial'].includes(state.saveOutcome);
     }
 
+    function rateDirectionIds() {
+      return [state.outbound?.id, state.draft?.scope?.updateReverse && state.reverse?.id].filter(Boolean);
+    }
+
     function closeRecoveryDialog(options = {}) {
       const dialog = byId('transportPairPricingRecoveryDialog');
       if (dialog) dialog.hidden = true;
       const mode = state.recoveryDialogMode;
       state.recoveryDialogOpen = false;
       state.recoveryDialogMode = null;
+      if (mode === 'rates') {
+        if (options.restoreFocus !== false) byId('transportPairPricingModalContent')?.querySelector('[data-jump="rates"]')?.focus();
+        return;
+      }
       if (options.restoreFocus !== false) {
         focusAfterRender(mode === 'refresh'
           ? 'transportPairPricingModalRefresh'
@@ -1559,15 +1567,25 @@
     }
 
     function openRecoveryDialog(mode) {
-      if (state.isExecuting || !needsPartialRecoveryConfirmation()) return false;
+      if (state.isExecuting || state.confirmationOpen || state.recoveryDialogOpen) return false;
+      const rates = mode === 'rates';
+      if (rates ? (!state.isOpen || !state.draft || hasSavedSteps() || !rateDirectionIds().length || !root.CETransportDesk?.openRates) : !needsPartialRecoveryConfirmation()) return false;
       const dialog = byId('transportPairPricingRecoveryDialog');
       const title = byId('transportPairPricingRecoveryTitle');
       const message = byId('transportPairPricingRecoveryMessage');
       const confirm = byId('transportPairPricingRecoveryConfirm');
       if (!dialog || !title || !message || !confirm) return false;
       state.recoveryDialogOpen = true;
-      state.recoveryDialogMode = mode === 'refresh' ? 'refresh' : 'close';
-      if (state.recoveryDialogMode === 'refresh') {
+      state.recoveryDialogMode = rates ? 'rates' : mode === 'refresh' ? 'refresh' : 'close';
+      const stay = byId('transportPairPricingRecoveryStay');
+      if (stay) stay.textContent = rates ? 'Wróć do edycji' : 'Stay and review';
+      const rollback = message.nextElementSibling;
+      if (rollback?.tagName === 'P') rollback.hidden = rates;
+      if (rates) {
+        title.textContent = 'Przejść do dopłat procentowych?';
+        message.textContent = 'Liczba kierunków: ' + rateDirectionIds().length + '. Utracisz niezapisane zmiany w edytorze. Dopłaty obejmą wszystkie reguły wybranych kierunków. Samo otwarcie okna niczego nie zapisuje.';
+        confirm.textContent = 'Odrzuć zmiany i przejdź';
+      } else if (state.recoveryDialogMode === 'refresh') {
         title.textContent = 'Refresh after partial save';
         message.textContent = 'Refreshing will discard the unsaved part of this plan. Saved changes will remain.';
         confirm.textContent = 'Refresh data';
@@ -1623,6 +1641,14 @@
     function confirmRecoveryAction() {
       if (!state.recoveryDialogOpen || state.isExecuting) return false;
       const mode = state.recoveryDialogMode;
+      if (mode === 'rates') {
+        const ids = rateDirectionIds();
+        if (!ids.length || !root.CETransportDesk?.openRates || hasSavedSteps()) return false;
+        closeRecoveryDialog({ restoreFocus: false });
+        if (!closeImmediately({ restoreFocus: false })) return false;
+        root.CETransportDesk.openRates(ids);
+        return true;
+      }
       if (mode === 'refresh') {
         abandonPartialPlan('manual_refresh');
         closeRecoveryDialog({ restoreFocus: false });
@@ -1633,7 +1659,7 @@
       return closeImmediately();
     }
 
-    function closeImmediately() {
+    function closeImmediately(options = {}) {
       if (!state.isOpen) return false;
       if (state.isExecuting) return false;
       if (state.confirmationOpen) {
@@ -1676,7 +1702,7 @@
         saveError: null,
         executionAnnouncement: '',
       };
-      const focusTarget = returnFocus;
+      const focusTarget = options.restoreFocus === false ? null : returnFocus;
       returnFocus = null;
       root.requestAnimationFrame?.(() => focusTarget?.focus?.());
       if (!root.requestAnimationFrame) focusTarget?.focus?.();
@@ -2401,10 +2427,7 @@
         const jump = event.target.closest('[data-jump]')?.dataset.jump;
         if (!jump || !state.isOpen || state.isExecuting) return;
         if (jump === 'rates') {
-          const ids = [state.outbound?.id, state.draft?.scope?.updateReverse && state.reverse?.id].filter(Boolean);
-          if (!ids.length || !root.CETransportDesk?.openRates) return;
-          if (!root.confirm('Otworzyć dopłaty procentowe dla tych kierunków? Niezapisane pola edytora zostaną odrzucone. Zmiana obejmie wszystkie reguły wybranych kierunków.')) return;
-          if (closeImmediately()) root.CETransportDesk.openRates(ids);
+          openRecoveryDialog('rates');
           return;
         }
         byId('transportPairPricingEditForm')?.querySelectorAll('.transport-pair-pricing-modal__editor-section')[Number(jump)]?.scrollIntoView({block:'start'});
