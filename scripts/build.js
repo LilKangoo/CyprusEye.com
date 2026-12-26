@@ -142,6 +142,7 @@ async function copyStaticFiles() {
       'terms.html',
     ];
     
+    if (existsSync(join(ROOT, 'index2.html'))) htmlFiles.push('index2.html');
     for (const file of htmlFiles) {
       const src = join(ROOT, file);
       const dest = join(DIST, file);
