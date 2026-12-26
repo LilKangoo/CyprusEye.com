@@ -66,3 +66,26 @@ body :is(.trip-modal-content,.recommendation-modal-content){border-radius:22px}
 .v5-card:nth-child(2){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/blog/no-deposit-car-hire-cyprus/cover-cover-1787523201721.webp")}
 .v5-card:nth-child(3){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/blog/larnaca-airport-city-ayia-napa-protaras-transport/cover-cover-1791152437321.webp")}
 .v5-card:nth-child(4){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/hotels/7-ukow/gallery/1764850228208-e29181.webp")}
+.v5-shade:not([hidden]){grid-template-columns:minmax(0,1fr);box-sizing:border-box}
+.v5-shade .v5-box{width:100%;max-width:730px;min-width:0}
+.v5-scroll{min-width:0;background:#fff}
+.v5-hub{margin:0 0 15px}
+body #current-objective.hm-ready{margin-bottom:0!important}
+.v5-scroll #tripsHomeSection .home-carousel-container:has([data-target="#tripsHomeGrid"]){display:none!important}
+.v5-scroll .ce-home-pill{color:#193848!important;border:1px solid #d5e5e3!important;background:#fff!important;box-shadow:none!important}
+.v5-scroll .ce-home-pill.active{background:#00766b!important;color:white!important}
+body .recommendation-modal :is(.modal-content,.modal-body),body .trip-modal .trip-modal-header{background:#fff!important;color:#102e40!important;color-scheme:light}
+body .recommendation-modal .modal-content{border-radius:22px}
+body .recommendation-modal .modal-body :is(label,h2,h3),body .trip-modal .trip-modal-title{color:#102e40}
+.v5-step[hidden],.v5-copy[hidden],.v5-close[hidden]{display:none!important}
+.v5-scroll .trip-home-card>div:last-child{padding-inline:0 32px!important}
+.v5-scroll #tripsHomeTabs{flex-wrap:wrap;gap:6px!important}
+.v5-scroll #tripsHomeTabs button{font-size:14px!important;padding:9px 13px!important}
+@media(max-width:480px){
+.v5-scroll{padding:10px}
+.v5-scroll .trip-home-card .v5-total{font-size:15px}
+.v5-scroll #tripsHomeTabs button{font-size:13px!important;padding:8px 10px!important}
+.v5-step:not([hidden]){gap:4px;padding:4px}
+.v5-actions{grid-template-columns:1fr}
+.v5-heading .v5-link{max-width:110px}
+}

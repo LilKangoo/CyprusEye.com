@@ -64,8 +64,14 @@
     prices();
   }
   shade.onclick = e => { if (e.target===shade) dismiss(); };
+  const mapSlot = document.createComment('map position');
   const full = button('⛶','v5-full',()=>{
     const expanded = map.classList.toggle('v5-expanded');
+    if (expanded) {
+      map.before(mapSlot);
+      document.body.append(map);
+    } else mapSlot.replaceWith(map);
+    full.focus({preventScroll:true});
     full.textContent = expanded ? '×' : '⛶';
     full.setAttribute('aria-pressed',String(expanded));
     requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
@@ -99,7 +105,8 @@
   const valid = () => /^\+[1-9]\d{6,14}$/.test(inputs[2].value.replace(/ /g,''));
   function sync() {
     inputs[2].setCustomValidity(valid()?'':t('Podaj numer z kierunkowym, np. +48','Include the country code, e.g. +48','הוסיפו קידומת מדינה','Προσθέστε τον διεθνή κωδικό'));
-    document.querySelectorAll('.v5-copy').forEach(el=>el.hidden=!contact.checkValidity());
+    const ready = contact.checkValidity();
+    document.querySelectorAll('.v5-copy').forEach(el=>el.hidden=!ready);
   }
   contact.oninput = sync;
   function set(el,value) {
@@ -118,6 +125,7 @@
         if (!contact.checkValidity()) return;
         const [n,m,tel] = inputs.map(el=>el.value.trim());
         const number = tel.replace(/ /g,'');
+        copy.textContent = copyText();
         set(name,n);
         set(email,m);
         const local = form.querySelector('#res_phone_local');
@@ -162,7 +170,7 @@
       const total = calculateTripPrice(trip,...values);
       if (!(total>0)) return;
       const label = total.toLocaleString(lang(),{maximumFractionDigits:2})+' € '+t('łącznie','total','סה״כ','σύνολο');
-      const city = trip.start_city || '';
+      const city = trip.start_city === 'All Cities' ? t('Cała wyspa','All cities','כל הערים','Όλες οι πόλεις') : (trip.start_city || '');
       if (line.textContent!==city+label) line.replaceChildren(document.createTextNode(city),create('strong','v5-total',label));
     });
   }
@@ -207,6 +215,8 @@
   labels();
   decorate();
   new MutationObserver(labels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  new MutationObserver(decorate).observe(document.body,{childList:true,subtree:true});
+  const carBody = $('#carHomeModalBody');
+  if (carBody) new MutationObserver(decorate).observe(carBody,{childList:true,subtree:true});
+  window.addEventListener('languageChanged',labels);
   window.addEventListener('pagehide',()=>{contact.reset();sync();});
 })();
