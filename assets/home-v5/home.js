@@ -129,6 +129,10 @@
         set(name,n);
         set(email,m);
         const local = form.querySelector('#res_phone_local');
+        const manual = () => {
+          copy.textContent = t('Sprawdź i wpisz telefon ręcznie','Check and enter the phone manually','בדקו והזינו מספר טלפון ידנית','Ελέγξτε και εισαγάγετε το τηλέφωνο');
+          (local || form.querySelector('.ce-phone-input__local') || phone).focus();
+        };
         if (local) {
           const code = $('#res_phone_country_code')?.value.replace(/\D/g,'');
           if (code && number.startsWith('+'+code)) set(local,number.slice(code.length+1));
@@ -136,9 +140,23 @@
             $('#res_phone_country_button')?.focus();
             copy.textContent = t('Wybierz kierunkowy i skopiuj ponownie','Choose the calling code and copy again','בחרו קידומת והעתיקו שוב','Επιλέξτε κωδικό και αντιγράψτε ξανά');
           }
-        } else if (i===0 && window.setHomeTripPhoneFullNumber) await setHomeTripPhoneFullNumber(form,number);
-        else if (i===3 && window.setHomeHotelPhoneFullNumber) await setHomeHotelPhoneFullNumber(form,number);
-        else set(phone,number);
+          if (phone.value.replace(/\D/g,'') !== number.slice(1)) manual();
+        } else if (i===0 || i===3) {
+          try {
+            const {phoneInputUtils} = await import('/js/phone-input.js');
+            const dial = [4,3,2,1].map(len=>number.slice(0,len+1))
+              .find(prefix=>phoneInputUtils.findPhoneCountryByDialCode(prefix));
+            if (!dial) return manual();
+            const formatted = dial+' '+number.slice(dial.length);
+            const setter = i===0 ? window.setHomeTripPhoneFullNumber : window.setHomeHotelPhoneFullNumber;
+            if (!setter) return manual();
+            await setter(form,formatted);
+            if (phone.value.replace(/\D/g,'') !== number.slice(1)) {
+              await setter(form,'');
+              manual();
+            }
+          } catch { manual(); }
+        } else set(phone,number);
       });
       copy.textContent = copyText();
       (name.closest('.form-row') || name.closest('label') || name.parentElement).before(copy);

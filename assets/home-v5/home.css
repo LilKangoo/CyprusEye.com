@@ -89,3 +89,10 @@ body .recommendation-modal .modal-body :is(label,h2,h3),body .trip-modal .trip-m
 .v5-actions{grid-template-columns:1fr}
 .v5-heading .v5-link{max-width:110px}
 }
+html:has(.v5-expanded){scrollbar-gutter:auto!important;overflow:hidden!important}
+body #current-objective.hm-ready.v5-expanded{inset:0!important;width:auto!important;box-sizing:border-box}
+body #current-objective.hm-ready.v5-expanded .hm-tools{inset-inline-end:max(16px,env(safe-area-inset-right))!important}
+html:has(body.v5-open){scrollbar-gutter:auto!important;overflow:hidden!important}
+.v5-shade:not([hidden]){width:auto!important;max-width:100%;margin:0!important}
+.v5-box>header{box-sizing:border-box;width:100%!important}
+.v5-box>header .v5-close{flex:0 0 40px;padding:0}
