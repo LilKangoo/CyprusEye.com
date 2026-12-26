@@ -114,13 +114,13 @@
     for (const type of ['input','change']) el.dispatchEvent(new Event(type,{bubbles:true}));
   }
   function decorate() {
-    for (const [i,selector] of ['#bookingForm','#localReservationForm','#transportBookingForm','#hotelBookingForm'].entries()) {
+    for (const [i,selector] of ['#bookingForm','#localReservationForm','#transportBookingForm','#hotelBookingForm','form[data-paid-form]','form[data-request-form]'].entries()) {
       const form = $(selector);
       if (!form || form.querySelector('.v5-copy')) continue;
       const name = form.querySelector('[name=name],[name=full_name],#transportCustomerName');
       const email = form.querySelector('[name=email],#transportCustomerEmail');
       const phone = form.querySelector('[name=phone],#transportCustomerPhone');
-      if (!name || !email || !phone) continue;
+      if (!name || !email || (!phone && i<4)) continue;
       const copy = button('', 'v5-copy', async ()=>{
         if (!contact.checkValidity()) return;
         const [n,m,tel] = inputs.map(el=>el.value.trim());
@@ -128,6 +128,7 @@
         copy.textContent = copyText();
         set(name,n);
         set(email,m);
+        if (i>=4) return;
         const local = form.querySelector('#res_phone_local');
         const manual = () => {
           copy.textContent = t('Sprawdź i wpisz telefon ręcznie','Check and enter the phone manually','בדקו והזינו מספר טלפון ידנית','Ελέγξτε και εισαγάγετε το τηλέφωνο');
@@ -236,7 +237,9 @@
   decorate();
   new MutationObserver(labels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   const carBody = $('#carHomeModalBody');
-  if (carBody) new MutationObserver(decorate).observe(carBody,{childList:true,subtree:true});
+  for (const target of [carBody,$('#hotelModal')]) {
+    if(target) new MutationObserver(decorate).observe(target,{childList:true,subtree:true});
+  }
   window.addEventListener('languageChanged',labels);
   window.addEventListener('pagehide',()=>{contact.reset();sync();});
 })();
