@@ -1,0 +1,98 @@
+:root{--sea5:#00766b;--ink5:#102e40;--line5:#d7e5e5}
+body:has(.v5-hub){background:#f6fafb}
+body #current-objective.hm-ready{border:1px solid #d5e7e8;border-radius:26px;box-shadow:0 10px 28px #1336460e;height:clamp(410px,56vh,590px)!important;min-height:0!important}
+body #current-objective.hm-ready #map{height:100%!important;min-height:0!important}
+body #current-objective.hm-ready.v5-expanded{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;margin:0!important;height:100dvh!important;max-height:none!important;border-radius:0;z-index:2100}
+body:has(.v5-expanded),body.v5-open{overflow:hidden!important}
+#current-objective .hm-tools button.v5-full{font:24px/1 system-ui;background:white;color:var(--ink5);border-radius:12px}
+#current-objective .hm-menu{background:white;color:var(--ink5);max-height:calc(100% - 122px);overflow:auto}
+.v5-hub,.v5-box,.v5-copy{color-scheme:light;color:var(--ink5);font-family:Manrope,Inter,system-ui,sans-serif}
+.v5-hub{margin:24px 0}
+.v5-heading,.v5-box>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.v5-heading h2,.v5-box>header h2{color:var(--ink5);font-size:clamp(18px,2vw,23px);line-height:1.2;letter-spacing:-.04em;margin:0;font-weight:780}
+.v5-heading{margin-bottom:14px}
+.v5-cards,.v5-actions,.v5-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.v5-hub button,.v5-close,.v5-step button,.v5-plan button,button.v5-copy{cursor:pointer;font:inherit;font-weight:700;letter-spacing:-.02em;border:none;transition:box-shadow .2s,transform .2s}
+.v5-hub .v5-link,.v5-plan .v5-link,.v5-copy.v5-copy{background:#e3f6f1;color:#006359;border-radius:15px;font-size:14px;padding:12px 15px}
+.v5-hub .v5-card{position:relative;text-align:start;padding:17px;display:flex;align-items:flex-end;aspect-ratio:1.55;border-radius:20px;box-shadow:0 5px 15px #15374715;background:linear-gradient(180deg,#0324330d 5%,#03243322 32%,#031f30f5 100%),var(--photo) center/cover,#14515c;color:white;font-size:clamp(16px,1.5vw,21px);line-height:1.2;text-shadow:0 1px 5px #052536}
+.v5-card span{position:absolute;inset-block-start:12px;inset-inline-end:12px;border-radius:100%;background:#fffffff5;color:#103444;text-shadow:none;width:33px;line-height:33px;text-align:center}
+.v5-hub button:hover,.v5-go:hover{transform:translateY(-2px);box-shadow:0 6px 20px #01383130}
+.v5-shade:not([hidden]){position:fixed;inset:0;z-index:2200;background:#092d4090;backdrop-filter:blur(6px);display:grid;place-items:center;padding:12px}
+.v5-box{background:white;display:flex;flex-direction:column;border-radius:25px;box-shadow:0 24px 80px #08283c40;overflow:hidden;width:min(730px,calc(100vw - 24px));max-height:92dvh}
+.v5-box>header{position:static;background:white;padding:15px 20px;border-bottom:1px solid var(--line5);min-height:0;box-shadow:none}
+.v5-box>header h2{flex:1}
+.v5-box .v5-close{background:white;border:1px solid var(--line5);border-radius:50%;width:40px;height:40px;font:24px/1 system-ui;color:var(--ink5)}
+.v5-scroll{padding:18px 22px 24px;overflow:auto;overscroll-behavior:contain}
+.v5-scroll :is(.card,.surface-card,.cars-home-section,.home-transport-section){background:white!important;color:var(--ink5)!important;width:100%!important;max-width:none!important;min-width:0!important;box-shadow:none!important;border:none!important;margin:0!important;padding:0!important}
+.v5-scroll .surface-card>h2,.v5-scroll .surface-card>h2+p,.v5-scroll .home-transport-panel__title,.v5-scroll [data-target="#tripsHomeGrid"]{display:none!important}
+.v5-counts,.v5-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.v5-step:not([hidden]){display:flex;align-items:center;gap:9px;padding:9px;border-radius:15px;border:1px solid var(--line5);font-size:14px;font-weight:650}
+.v5-step span{flex:1}
+.v5-step button{background:#e4f6f2;color:#00685b;border-radius:50%;height:34px;width:34px;padding:0;font-size:19px}
+.v5-step output{color:var(--ink5)}
+.v5-scroll #tripsHomeGrid{display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px!important;overflow:visible!important}
+.v5-scroll #tripsHomeGrid .trip-home-card{display:flex!important;align-items:center;gap:14px;border:1px solid var(--line5);padding:9px;border-radius:18px!important;box-shadow:none!important;width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;box-sizing:border-box}
+.v5-scroll #tripsHomeGrid .trip-home-card:hover{background:#f2fcf9;border-color:var(--sea5);transform:none!important}
+.v5-scroll .trip-home-card img{width:26%!important;height:110px!important;border-radius:12px}
+.v5-scroll .trip-home-card>div:last-child{position:static!important;background:none!important;padding:0 26px 0 0!important}
+.v5-scroll .trip-home-card :is(h3,p){color:var(--ink5)!important;text-shadow:none!important}
+.v5-total{display:block;color:#006e62;margin-top:6px;font-size:17px}
+.v5-plan .v5-note{margin:0 0 18px;font-size:15px;color:#365162}
+.v5-contact label{display:grid;gap:5px;margin-bottom:12px;font-size:14px;font-weight:650}
+.v5-contact input,.v5-scroll :is(input,select,textarea):not([type=checkbox],[type=radio]),.trip-modal .booking-form :is(input,textarea,select){background:white;color:#102e40;border-radius:12px;border:1px solid #bacdce;font-size:16px;padding:12px;min-width:0}
+.v5-actions{margin-top:22px}
+.v5-go{color:white;background:#007266;padding:14px;border-radius:14px}
+.v5-copy{margin-block:8px;grid-column:1/-1}
+body :is(.trip-modal-content,.trip-modal-body,.trip-modal .booking-form,.recommendation-modal-content,.recommendation-modal-body,.leaflet-popup-content-wrapper,.leaflet-popup-tip){background:#fff!important;color:#102e40!important;color-scheme:light}
+body :is(.trip-modal-body,.recommendation-modal-body,.leaflet-popup-content) :is(h2,h3,label){color:#102e40}
+body :is(.trip-modal-content,.recommendation-modal-content){border-radius:22px}
+@media(max-width:760px){
+.v5-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.v5-hub .v5-card{border-radius:16px;padding:13px;aspect-ratio:1.38}
+.v5-heading .v5-link{font-size:12px;padding:10px;flex-shrink:0}
+.v5-box>header,.v5-scroll{padding:13px}
+.v5-shade:not([hidden]){padding:4px}
+.v5-box{width:calc(100vw - 8px);max-height:96dvh;border-radius:20px}
+.v5-scroll .trip-home-card h3{font-size:15px!important}
+.v5-scroll .trip-home-card img{height:95px!important}
+.v5-step:not([hidden]){font-size:13px;gap:5px;padding:5px}
+.v5-step button{width:29px;height:31px}
+.v5-counts{gap:5px}
+.v5-scroll #tripsHomeGrid .trip-home-card{gap:9px}
+.v5-scroll .trip-home-card>div:first-child:not(:last-child){font-size:10px!important;padding:3px!important}
+}
+@media(max-width:355px){.v5-counts{grid-template-columns:1fr}}
+.v5-card:nth-child(1){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/trips/rejs-indywidualny/cover-1768505006262.webp")}
+.v5-card:nth-child(2){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/blog/no-deposit-car-hire-cyprus/cover-cover-1787523201721.webp")}
+.v5-card:nth-child(3){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/blog/larnaca-airport-city-ayia-napa-protaras-transport/cover-cover-1791152437321.webp")}
+.v5-card:nth-child(4){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/hotels/7-ukow/gallery/1764850228208-e29181.webp")}
+.v5-shade:not([hidden]){grid-template-columns:minmax(0,1fr);box-sizing:border-box}
+.v5-shade .v5-box{width:100%;max-width:730px;min-width:0}
+.v5-scroll{min-width:0;background:#fff}
+.v5-hub{margin:0 0 15px}
+body #current-objective.hm-ready{margin-bottom:0!important}
+.v5-scroll #tripsHomeSection .home-carousel-container:has([data-target="#tripsHomeGrid"]){display:none!important}
+.v5-scroll .ce-home-pill{color:#193848!important;border:1px solid #d5e5e3!important;background:#fff!important;box-shadow:none!important}
+.v5-scroll .ce-home-pill.active{background:#00766b!important;color:white!important}
+body .recommendation-modal :is(.modal-content,.modal-body),body .trip-modal .trip-modal-header{background:#fff!important;color:#102e40!important;color-scheme:light}
+body .recommendation-modal .modal-content{border-radius:22px}
+body .recommendation-modal .modal-body :is(label,h2,h3),body .trip-modal .trip-modal-title{color:#102e40}
+.v5-step[hidden],.v5-copy[hidden],.v5-close[hidden]{display:none!important}
+.v5-scroll .trip-home-card>div:last-child{padding-inline:0 32px!important}
+.v5-scroll #tripsHomeTabs{flex-wrap:wrap;gap:6px!important}
+.v5-scroll #tripsHomeTabs button{font-size:14px!important;padding:9px 13px!important}
+@media(max-width:480px){
+.v5-scroll{padding:10px}
+.v5-scroll .trip-home-card .v5-total{font-size:15px}
+.v5-scroll #tripsHomeTabs button{font-size:13px!important;padding:8px 10px!important}
+.v5-step:not([hidden]){gap:4px;padding:4px}
+.v5-actions{grid-template-columns:1fr}
+.v5-heading .v5-link{max-width:110px}
+}
+html:has(.v5-expanded){scrollbar-gutter:auto!important;overflow:hidden!important}
+body #current-objective.hm-ready.v5-expanded{inset:0!important;width:auto!important;box-sizing:border-box}
+body #current-objective.hm-ready.v5-expanded .hm-tools{inset-inline-end:max(16px,env(safe-area-inset-right))!important}
+html:has(body.v5-open){scrollbar-gutter:auto!important;overflow:hidden!important}
+.v5-shade:not([hidden]){width:auto!important;max-width:100%;margin:0!important}
+.v5-box>header{box-sizing:border-box;width:100%!important}
+.v5-box>header .v5-close{flex:0 0 40px;padding:0}

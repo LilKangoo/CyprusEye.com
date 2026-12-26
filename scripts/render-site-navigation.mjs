@@ -5,6 +5,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFile(resolve(root, p), "utf8");
 const config = JSON.parse(await read("config/site-navigation.json"));
 const pages = JSON.parse(await read("config/site-navigation-pages.json"));
+// The preview is optional, including after promotion to index.html.
+if ((await readdir(root)).includes("index2.html")) pages["index2.html"] = pages["index.html"];
 const template = await read("templates/site-navigation.html");
 const sosTemplate = await read("templates/site-sos.html");
 const check = process.argv.includes("--check");
@@ -69,7 +71,7 @@ await output(
 for (const [name, { mode, active }] of Object.entries(pages)) {
   if (["workspace", "transaction", "redirect"].includes(mode)) continue;
   let html = await read(name);
-  const startupPage = name === "index.html" || name === "packing.html";
+  const startupPage = name === "index.html" || name === "index2.html" || name === "packing.html";
   let chunk = block;
   if (mode === "campaign")
     chunk = chunk

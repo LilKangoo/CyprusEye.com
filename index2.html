@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<script>
+(() => {
+  // The same HTML can become the homepage. Never enable preview restrictions there.
+  if (!/^\/index2(?:\.html)?\/?$/i.test(location.pathname)) return;
+  document.documentElement.dataset.ceBookingPreview = 'true';
+  const forms = '#bookingForm,#hotelBookingForm,#transportBookingForm,#localReservationForm';
+  function message() {
+    const lang = document.documentElement.lang.slice(0,2);
+    return lang === 'pl' ? 'Tryb testowy · Rezerwacje na tej stronie nie są wysyłane. Konto i XP działają na żywo. Poza tą stroną rezerwacje są prawdziwe.'
+      : lang === 'he' ? 'מצב בדיקה · הזמנות בדף זה לא נשלחות. החשבון והנקודות פעילים. בדפים אחרים ההזמנות אמיתיות.'
+      : 'Preview · Bookings on this page are blocked. Accounts and XP are live. Bookings on other pages are real.';
+  }
+  function stop(e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.alert(message());
+  }
+  window.addEventListener('submit',e=>{if(e.target.matches(forms)) stop(e);},true);
+  // Additional protection for the four submit endpoints, independent of the UI.
+  const fetchNative = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    const path = new URL(input instanceof Request ? input.url : input, location.href).pathname;
+    const method = String(init?.method || input?.method || 'GET').toUpperCase();
+    if (!['GET','HEAD','OPTIONS'].includes(method) &&
+        /\/(?:transport\/booking|rest\/v1\/(?:trip_bookings|hotel_bookings|rpc\/submit_car_booking_request))\/?$/i.test(path)) {
+      return Promise.reject(new Error(message()));
+    }
+    return fetchNative(input,init);
+  };
+  document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelector('meta[name=robots]')?.setAttribute('content','noindex,nofollow');
+    const note = document.createElement('p');
+    note.style.cssText = 'background:#fff4d8;color:#593908;padding:10px 14px;border:1px solid #e6c982;border-radius:12px;font:600 14px/1.5 system-ui;margin:0 0 12px;grid-column:1/-1';
+    note.dataset.previewNotice='true';
+    const update = () => document.querySelectorAll('[data-preview-notice]').forEach(x=>x.textContent=message());
+    note.textContent=message();
+    document.getElementById('current-objective')?.before(note);
+    function mark() {
+      document.querySelectorAll(forms).forEach(f=>{
+        if (!f.querySelector('[data-preview-notice]')) {
+          const n=note.cloneNode(true);
+          n.textContent=message();
+          f.prepend(n);
+        }
+      });
+    }
+    mark();
+    const car = document.getElementById('carHomeModalBody');
+    if(car) new MutationObserver(mark).observe(car,{childList:true,subtree:true});
+    new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  });
+})();
+</script>
+
+<!-- Google tag (gtag.js) -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  window.gtag = window.gtag || gtag;
+  gtag('js', new Date());
+  gtag('config', 'G-FCSE0876CR');
+
+  (function scheduleGtagLoad() {
+    var loaded = false;
+    function loadGtag() {
+      if (loaded) return;
+      loaded = true;
+      var script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=G-FCSE0876CR';
+      document.head.appendChild(script);
+    }
+
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(loadGtag, { timeout: 2800 });
+    } else {
+      window.setTimeout(loadGtag, 1600);
+    }
+
+    window.addEventListener('load', function () {
+      window.setTimeout(loadGtag, 0);
+    }, { once: true });
+  })();
+</script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <!-- Security: Content Security Policy -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://esm.sh https://*.esm.sh https://unpkg.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://daoohnbnnowmmcizgvrq.supabase.co https://*.supabase.co wss://daoohnbnnowmmcizgvrq.supabase.co wss://*.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://esm.sh https://*.esm.sh https://unpkg.com https://*.tile.openstreetmap.org; frame-src 'self' https://docs.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
+  
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="robots" content="index,follow" />
+  <title data-i18n="seo.home.title">CyprusEye Save &amp; Travel – interaktywny przewodnik po Cyprze</title>
+  <meta
+    name="description"
+    content="Zaplanuj atrakcje na Cyprze, zarządzaj pakowaniem i zadaniami oraz śledź swoje postępy w aplikacji CyprusEye Save &amp; Travel."
+    data-i18n-attrs="content:seo.home.description"
+  />
+  <meta property="og:type" content="website" />
+  <meta
+    property="og:title"
+    content="CyprusEye Save &amp; Travel – interaktywny przewodnik po Cyprze"
+    data-i18n-attrs="content:seo.home.ogTitle"
+  />
+  <meta
+    property="og:description"
+    content="Odkrywaj mapę atrakcji, śledź postępy wyprawy i planuj podróż po Cyprze z CyprusEye Save &amp; Travel."
+    data-i18n-attrs="content:seo.home.ogDescription"
+  />
+  <meta property="og:url" content="https://www.cypruseye.com/" />
+  <meta property="og:image" content="https://www.cypruseye.com/assets/cyprus_logo-1000x1054.png" />
+  <meta property="og:locale" content="en_GB" />
+  <meta property="og:locale:alternate" content="pl_PL" />
+  <!-- <meta property="og:locale:alternate" content="el_GR" /> -->
+  <link rel="canonical" href="https://www.cypruseye.com/" />
+  <link rel="alternate" hreflang="pl" href="https://www.cypruseye.com/?lang=pl" />
+  <link rel="alternate" hreflang="en" href="https://www.cypruseye.com/" />
+  <!-- <link rel="alternate" hreflang="el" href="https://www.cypruseye.com/index.html?lang=el" /> -->
+  <link rel="alternate" hreflang="x-default" href="https://www.cypruseye.com/" />
+  <link rel="icon" href="/assets/cyprus_logo-128.png" />
+  <link rel="preload" as="script" href="/js/referral-bootstrap.js" />
+  <link rel="preload" as="script" href="js/languageSelector.js?v=20261209_early" fetchpriority="high" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://daoohnbnnowmmcizgvrq.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="dns-prefetch" href="//a.tile.openstreetmap.org" />
+  <link rel="dns-prefetch" href="//b.tile.openstreetmap.org" />
+  <link rel="dns-prefetch" href="//c.tile.openstreetmap.org" />
+  <link
+    rel="preload"
+    as="style"
+    href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap"
+  />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/rtl.css" />
+    <link rel="stylesheet" href="css/toast.css" />
+    <link rel="stylesheet" href="css/successPopup.css" />
+  </noscript>
+  <link rel="stylesheet" href="assets/css/home-startup.css?v=20261209_1" />
+  <link rel="stylesheet" href="assets/css/rtl.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="assets/css/language-switcher.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="assets/css/language-selector.css?v=2" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="css/toast.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="css/successPopup.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="css/modal-ios-fix.css?v=3" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="assets/css/recommendations.css?v=3" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="assets/css/home-transport-wizard.css?v=2" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="assets/css/community.css?v=8" media="print" onload="this.media='all'" />
+  
+  
+
+  <meta name="ce-auth" content="on" />
+  <link rel="stylesheet" href="/assets/css/compact-header.css?v=2" />
+<link rel="stylesheet" href="/assets/css/site-navigation.css?v=20261209_accessibility" />
+  <link rel="stylesheet" href="/assets/css/rental-controls.css?v=20261001visual1">
+  <link rel="stylesheet" href="/assets/css/transport-controls.css?v=20261003pickers1">
+  <link rel="stylesheet" href="/assets/css/service-booking-controls.css?v=20261003services1">
+  <script src="/js/referral-bootstrap.js"></script>
+  <script src="/js/he-beta-rollout-config.js" defer></script>
+  <script src="js/i18n.js?v=20261209_perf_pass1" defer></script>
+  <script src="js/seo.js" defer></script>
+  <script type="module" fetchpriority="low" src="js/supabaseClient.js"></script>
+  <script type="module" fetchpriority="low" src="js/toast.js"></script>
+  <script type="module" fetchpriority="low" src="js/referral.js"></script>
+  <script src="js/footer-referral.js" defer></script>
+  <script type="module" fetchpriority="low" src="js/auth.js?v=20261210_customer_account"></script>
+  <script type="module" fetchpriority="low" src="js/authUi.js?v=4"></script>
+  <script type="module" fetchpriority="low" src="/js/rental-controls.js?v=20261001visual1"></script>
+  <script type="module" fetchpriority="low" src="/js/transport-controls.js?v=20261003pickers1"></script>
+  <script type="module" fetchpriority="low" src="/js/service-booking-controls.js?v=20261003services1"></script>
+  <link rel="stylesheet" href="/assets/css/hotels-v2-request.css?v=20261210_customer_account" />
+<link rel="stylesheet" href="/assets/home-v5/home.css?v=5.3">
+<script defer src="/assets/home-v5/home.js?v=5.4"></script>
+</head>
+<body data-ce-page="map" data-ce-shell data-navigation="multi-page" data-initial-view="adventureView" data-seo-page="home">
+  <script src="js/languageSelector.js?v=20261209_early"></script>
+  <!-- CE:NAV:START -->
+<header class="app-header nav-modern nav-modern--compact ce-site-header" data-site-navigation>
+      <button type="button" class="ce-menu-toggle" data-ce-menu aria-expanded="false" aria-controls="ce-site-menu"><span aria-hidden="true">☰</span><span data-ce-label="menu">Menu</span></button><div class="nav-modern__top" aria-label="Global header">
+        <div class="brand nav-modern__brand-block">
+          <a href="/index.html" class="nav-modern__brand-link" aria-label="CyprusEye Save & Travel home">
+            <img
+              src="/assets/cyprus_logo-128.png"
+              alt="CyprusEye.com - eye with a Cyprus island outline inside."
+              data-i18n-attrs="alt:header.logoAlt"
+              width="128"
+              height="128"
+              loading="eager"
+              fetchpriority="high"
+            />
+            <div class="brand-title" data-i18n="header.brand">
+              <p class="brand-name">CyprusEye Save &amp; Travel</p>
+            </div>
+          </a>
+        </div>
+
+        <div class="compact-header__profile" data-auth="user-only">
+          <button
+            type="button"
+            class="compact-profile__trigger"
+            data-compact-profile-trigger
+            aria-expanded="false"
+            aria-haspopup="menu"
+            aria-controls="compactProfileMenu"
+          >
+            <img
+              id="headerUserAvatar"
+              class="profile-avatar"
+              src="/assets/cyprus_logo-128.png"
+              alt="Avatar"
+              width="48"
+              height="48"
+              loading="eager"
+            />
+            <span class="compact-profile__summary">
+              <span class="profile-name" data-i18n="header.profileLabel">Mój Profil</span>
+              <span class="profile-status" data-i18n="header.statusPlaceholder">Poziom 1 • 0 odznak</span>
+            </span>
+            <span class="compact-profile__chevron" aria-hidden="true">▾</span>
+          </button>
+
+          <div class="compact-profile__menu" id="compactProfileMenu" data-compact-profile-menu hidden>
+            <div class="compact-profile__menu-header">
+              <img
+                class="compact-profile__avatar"
+                data-compact-user-avatar
+                src="/assets/cyprus_logo-128.png"
+                alt="Avatar"
+                width="48"
+                height="48"
+                loading="lazy"
+              />
+              <div class="compact-profile__identity">
+                <p class="compact-profile__menu-name" data-compact-user-name data-i18n="header.profileLabel">Mój Profil</p>
+                <p class="compact-profile__menu-status" data-compact-user-status data-i18n="header.statusPlaceholder">Poziom 1 • 0 odznak</p>
+              </div>
+              <button
+                type="button"
+                class="compact-profile__menu-close"
+                data-compact-profile-close
+                aria-label="Close"
+              >
+                X
+              </button>
+            </div>
+
+            <div class="compact-profile__stats">
+              <div class="compact-profile__stat compact-profile__stat--level">
+                <span class="compact-profile__stat-label" data-i18n="metrics.level.abbrev">LVL</span>
+                <span class="compact-profile__stat-value" id="headerLevelNumber">1</span>
+              </div>
+              <div class="compact-profile__stat compact-profile__stat--xp compact-profile__xp-card">
+                <span class="compact-profile__stat-label" data-i18n="account.profile.labels.xp">XP</span>
+                <span class="compact-profile__xp-points"><span id="headerXpPoints">0</span> XP</span>
+                <div class="compact-profile__xp-bar" role="img" aria-label="Postęp doświadczenia" data-i18n-attrs="aria-label:metrics.xp.aria">
+                  <div class="compact-profile__xp-fill is-width-zero" id="headerXpFill"></div>
+                </div>
+              </div>
+              <div class="compact-profile__stat compact-profile__stat--badges">
+                <span class="compact-profile__stat-label" data-i18n="metrics.badges.label">Odznaki</span>
+                <span class="compact-profile__stat-value" id="headerBadgesCount">0</span>
+              </div>
+            </div>
+
+            <div class="compact-profile__actions">
+              <a class="compact-profile__link" href="/achievements.html"><span aria-hidden="true">👤</span><span data-i18n="header.profileLabel">Mój Profil</span></a>
+              <a class="compact-profile__link" href="/plan.html?catalog=saved" data-ce-panel="saved"><span aria-hidden="true">🔖</span><span data-ce-label="saved">Zapisane</span></a>
+              <button type="button" class="compact-profile__link" data-ce-panel="notifications"><span aria-hidden="true">🔔</span><span data-ce-label="notifications">Powiadomienia</span></button>
+              <a class="compact-profile__link compact-profile__partner-link" href="/partners/" data-compact-partner-link hidden><span aria-hidden="true">🤝</span><span data-i18n="header.partnerPortal">Panel partnera</span></a>
+              <button class="compact-profile__logout" type="button" data-auth="logout" data-i18n-attrs="aria-label:auth.logout.aria" aria-label="Wyloguj z konta"><span aria-hidden="true">🚪</span><span data-i18n="header.logout">Wyloguj</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="nav-modern__top-actions" data-tour-target="top-actions">
+          <div class="nav-modern__auth">
+            <div id="auth-actions" class="auth-actions-inline" aria-live="polite" data-auth="anon-only">
+              <button
+                class="compact-header__auth-btn compact-header__auth-btn--primary"
+                data-open-auth
+                data-auth-target="login"
+                data-tour-target="login-button"
+                data-i18n="header.login"
+                data-i18n-attrs="aria-label:auth.login.aria"
+                aria-label="Zaloguj do konta"
+              >
+                Zaloguj
+              </button>
+              <button
+                class="compact-header__auth-btn"
+                type="button"
+                data-open-auth
+                data-auth-target="register"
+                data-i18n="auth.tab.register"
+              >
+                Rejestracja
+              </button>
+            </div>
+            <div data-auth="spinner" class="auth-spinner-inline" aria-live="polite" data-i18n="auth.status.spinner" hidden>Łączenie...</div>
+          </div>
+
+          <button
+            id="sosToggle"
+            class="nav-modern__sos"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="sosModal"
+            data-i18n="header.sosToggle"
+          >
+            ⚠️ SOS
+          </button>
+
+          <button
+            id="btnOpenCart"
+            type="button"
+            aria-label="Koszyk"
+            data-i18n-attrs="aria-label:shop.cart.aria"
+          >
+            🛒
+            <span id="cartCount" class="cart-count" hidden>0</span>
+          </button>
+
+          <div class="language-pill-group" data-language-toggle aria-label="Language selector" data-i18n-attrs="aria-label:language.switcher.label">
+            <button type="button" class="language-pill" data-language-pill="pl" aria-pressed="false">PL</button>
+            <button type="button" class="language-pill" data-language-pill="en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </div>
+
+</header>
+<aside class="ce-site-menu" id="ce-site-menu" aria-label="Menu"><div class="ce-menu-heading"><strong data-ce-label="menu">Menu</strong><button type="button" class="ce-menu-close" data-ce-close aria-label="Zamknij menu">×</button></div><nav><a class="ce-nav-link" href="/index.html" data-ce-route="map" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"/></svg><span data-ce-label="map">Mapa</span></a><a class="ce-nav-link" href="/plan.html?catalog=saved" data-ce-panel="saved"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v19l-6-4-6 4z"/></svg><span data-ce-label="saved">Zapisane</span></a><button class="ce-nav-link" data-ce-cart><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l1 14H3z M8 7V5a4 4 0 0 1 8 0v2"/></svg><span data-ce-label="cart">Koszyk</span></button><section class="ce-nav-group" data-ce-group="book"><h2 data-ce-label="book">Rezerwuj</h2><a class="ce-nav-link" href="/trips.html" data-ce-route="trips" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 17-8-4-8 4z"/></svg><span data-ce-label="trips">Wycieczki</span></a><a class="ce-nav-link" href="/hotels.html" data-ce-route="hotels" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V3h16v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6"/></svg><span data-ce-label="hotels">Hotele</span></a><a class="ce-nav-link" href="/car.html" data-ce-route="cars" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l2-6h12l2 6 M3 10h18v8H3z M5 18v3 M19 18v3 M6 14h2 M16 14h2"/></svg><span data-ce-label="cars">Wynajem auta</span></a><a class="ce-nav-link" href="/transport.html" data-ce-route="transport" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14V4H5z M5 9h14 M7 17v3 M17 17v3 M8 13h1 M15 13h1"/></svg><span data-ce-label="transport">Transport</span></a></section><section class="ce-nav-group" data-ce-group="discover"><h2 data-ce-label="discover">Odkrywaj</h2><a class="ce-nav-link" href="/recommendations.html" data-ce-route="recommendations" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z"/></svg><span data-ce-label="recommendations">Polecane miejsca</span></a><a class="ce-nav-link" href="/community.html" data-ce-route="community" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0z"/></svg><span data-ce-label="community">Społeczność</span></a><a class="ce-nav-link" href="/blog" data-ce-route="blog" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h7l2 2 2-2h7v16h-7l-2 2-2-2H3z M12 6v16"/></svg><span data-ce-label="blog">Poradniki i blog</span></a><a class="ce-nav-link" href="/shop.html" data-ce-route="shop" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l1 14H3z M8 7V5a4 4 0 0 1 8 0v2"/></svg><span data-ce-label="shop">Sklep</span></a></section><section class="ce-nav-group" data-ce-group="plan"><h2 data-ce-label="plan">Zaplanuj</h2><a class="ce-nav-link" href="/plan.html" data-ce-route="planner" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v16H4z M8 2v6 M16 2v6 M4 10h16"/></svg><span data-ce-label="planner">Planer podróży</span></a><a class="ce-nav-link" href="/packing.html" data-ce-route="packing" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l2 14H4z M9 7V3h6v4 M8 13h8"/></svg><span data-ce-label="packing">Lista pakowania</span></a><a class="ce-nav-link" href="/tasks.html" data-ce-route="tasks" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h12 M9 12h12 M9 19h12 M2 5l2 2 3-4 M2 12l2 2 3-4 M2 19l2 2 3-4"/></svg><span data-ce-label="tasks">Zadania</span></a></section><section class="ce-nav-group" data-ce-group="more"><h2 data-ce-label="more">Więcej</h2><a class="ce-nav-link" href="/achievements.html" data-ce-route="achievements" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z"/></svg><span data-ce-label="achievements">Osiągnięcia</span></a><a class="ce-nav-link" href="/advertise.html" data-ce-route="advertise" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z"/></svg><span data-ce-label="advertise">Współpraca</span></a></section></nav></aside><button class="ce-menu-backdrop" data-ce-close tabindex="-1" aria-label="Zamknij menu" hidden></button><nav class="ce-service-strip" aria-label="Usługi"><a class="ce-nav-link" href="/trips.html" data-ce-route="trips" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 17-8-4-8 4z"/></svg><span data-ce-label="trips">Wycieczki</span></a><a class="ce-nav-link" href="/hotels.html" data-ce-route="hotels" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V3h16v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6"/></svg><span data-ce-label="hotels">Hotele</span></a><a class="ce-nav-link" href="/car.html" data-ce-route="cars" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l2-6h12l2 6 M3 10h18v8H3z M5 18v3 M19 18v3 M6 14h2 M16 14h2"/></svg><span data-ce-label="cars">Wynajem auta</span></a><a class="ce-nav-link" href="/transport.html" data-ce-route="transport" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14V4H5z M5 9h14 M7 17v3 M17 17v3 M8 13h1 M15 13h1"/></svg><span data-ce-label="transport">Transport</span></a></nav><nav class="ce-bottom-nav" aria-label="Menu"><a class="ce-nav-link" href="/index.html" data-ce-route="map" ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"/></svg><span data-ce-label="map">Mapa</span></a><button data-ce-menu data-ce-services aria-expanded="false" aria-controls="ce-site-menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span data-ce-label="services">Usługi</span></button><a href="/plan.html?catalog=saved" data-ce-panel="saved"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v19l-6-4-6 4z"/></svg><span data-ce-label="saved">Zapisane</span></a><button data-ce-account><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3"/></svg><span data-ce-account-label data-ce-label="account">Konto</span></button><button data-ce-menu aria-expanded="false" aria-controls="ce-site-menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18 M3 12h18 M3 18h18"/></svg><span data-ce-label="menu">Menu</span></button></nav>
+<!-- CE:NAV:END -->
+
+  <div id="notificationsPanel" class="notifications-panel" hidden aria-live="polite">
+    <div class="notifications-panel-header">
+      <h3 data-i18n="notifications.title">Powiadomienia</h3>
+      <div class="notifications-panel-actions">
+        <button type="button" class="ghost" id="notificationsMarkAll" data-i18n="notifications.markAll">
+          Oznacz wszystkie jako przeczytane
+        </button>
+        <button
+          type="button"
+          class="ghost notifications-close"
+          id="notificationsClose"
+          aria-label="Zamknij powiadomienia"
+          data-i18n="notifications.close"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+    <p id="notificationsPanelEmpty" class="notifications-empty" data-i18n="notifications.empty">
+      Zaloguj się, aby zobaczyć swoje powiadomienia.
+    </p>
+    <ul id="notificationsPanelList" class="notifications-list" role="list"></ul>
+  </div>
+
+  <main id="main-content">
+    <h1 class="sr-only" data-i18n="home.pageTitle">CyprusEye Save &amp; Travel – interaktywny przewodnik po Cyprze</h1>
+    <div class="layout app-view" id="adventureView" role="tabpanel" aria-labelledby="headerAdventureTab">
+      <div class="primary-column">
+        <section id="current-objective" class="map-panel" data-tour-target="map-section">
+          <h2 id="currentObjectiveHeading" class="sr-only" tabindex="-1" data-i18n="objective.title">
+            Aktualna lokalizacja
+          </h2>
+          <div class="map-accessibility-actions">
+            <a class="map-skip-link" href="#mapSkipTarget" data-i18n="map.skipLink">
+              Pomiń interaktywną mapę
+            </a>
+          </div>
+          
+          <!-- Map Container (Background) -->
+          <div id="map" role="region" aria-label="Interaktywna mapa atrakcji"></div>
+          
+          <p
+            id="mapSkipTarget"
+            class="sr-only map-skip-target"
+            tabindex="-1"
+            data-i18n="map.skipTarget"
+          >
+            Pominięto mapę. Przejdź do kolejnych informacji o lokalizacji.
+          </p>
+          
+          <!-- Floating Details Card -->
+          <div class="current-place-section" id="currentPlaceSection" data-tour-target="current-place">
+            <!-- Navigation (Arrows & Counter) -->
+            <div class="current-place-navigation">
+              <button
+                type="button"
+                id="prevPlaceBtn"
+                onclick="navigatePlace(-1)"
+                aria-label="Poprzednie"
+                data-i18n-attrs="aria-label:currentPlace.prev"
+              >
+                ←
+              </button>
+              <span class="current-place-heading" id="placeCounter">X / Y</span>
+              <button
+                type="button"
+                id="nextPlaceBtn"
+                onclick="navigatePlace(1)"
+                aria-label="Następne"
+                data-i18n-attrs="aria-label:currentPlace.next"
+              >
+                →
+              </button>
+            </div>
+            <div
+              id="mapFilterInline"
+              class="map-filter-inline-host"
+              role="group"
+              aria-label="Map filters"
+              data-i18n-attrs="aria-label:map.filter.aria"
+            ></div>
+            <p id="currentPlaceFilterHint" class="current-place-filter-hint" aria-live="polite"></p>
+            
+            <div class="current-place-content" id="currentPlaceContent">
+              <!-- Badges Row (Added for new design) -->
+              <div class="place-badges">
+                <div class="place-badges-left">
+                  <span class="badge-pill badge-type" data-i18n="badges.landmark">LANDMARK</span>
+                  <span class="badge-pill badge-xp" id="currentPlaceXPBadge">+0 XP</span>
+                  <span class="badge-pill badge-trophy" id="currentPlaceTrophyBadge" style="display:none;">🏆 <span id="trophyName"></span></span>
+                </div>
+                <button
+                  type="button"
+                  id="currentPlaceSaveBtn"
+                  class="ce-save-star"
+                  data-ce-save="1"
+                  data-item-type="poi"
+                  data-ref-id=""
+                  aria-label="Zapisz"
+                  title="Zapisz"
+                  data-i18n-attrs="aria-label:common.save,title:common.save"
+                  onclick="event.preventDefault(); event.stopPropagation();"
+                >☆</button>
+              </div>
+
+              <h3 id="currentPlaceName" data-i18n="currentPlace.loading">Loading...</h3>
+              <p id="currentPlaceDescription">...</p>
+              
+              <!-- Actions Grid -->
+              <div class="current-place-actions">
+                <button
+                  id="currentPlaceCheckInBtn"
+                  class="btn primary"
+                  onclick="checkInAtPlace(window.currentPlaceId)"
+                >
+                  <span class="btn-icon">✓</span> <span data-i18n="currentPlace.checkIn">Check</span>
+                </button>
+                <a
+                  id="currentPlaceGoogleMapsBtn"
+                  class="btn secondary current-place-google-maps-btn"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  hidden
+                >
+                  <span class="btn-icon">📍</span> <span data-google-maps-label data-i18n="poi.googleMaps.open">Google Maps</span>
+                </a>
+                <button
+                  id="currentPlaceCommentsBtn"
+                  class="btn secondary"
+                  onclick="openCurrentPlaceDetails()"
+                >
+                  <span class="btn-icon">ℹ️</span> <span data-i18n="currentPlace.info">Info</span>
+                </button>
+                <button
+                  id="currentPlaceNavigateBtn"
+                  class="btn secondary"
+                  onclick="focusCurrentMapItem()"
+                >
+                  <span class="btn-icon">➤</span> <span data-i18n="currentPlace.map">Nav</span>
+                </button>
+              </div>
+              <p id="currentPlaceCheckInStatus" class="current-place-checkin-status" aria-live="polite"></p>
+            </div>
+          </div>
+          
+          <!-- Old fallback objective div hidden but kept for logic compatibility if needed -->
+          <div class="current-objective" id="currentObjective" hidden></div>
+        </section>
+
+        <!-- Home panels: 2 columns (Trips + Hotels) under the map -->
+        <section class="grid home-panels-2col" aria-label="Oferty i zakwaterowania">
+          <!-- Trips Section -->
+          <div
+            class="adventure-shortcut-card card surface-card trips-home-section"
+            id="tripsHomeSection"
+            data-tour-target="trips-section"
+            style="grid-column: auto;"
+          >
+            <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.trips.title">🚤 Wycieczki</h2>
+            <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="home.trips.description">
+              Wybierz miasto i przeglądaj najlepsze wycieczki na Cyprze
+            </p>
+            <div id="tripsHomeTabs" class="trips-home-tabs" style="display: flex; gap: 12px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 8px;">
+              <!-- Tabs will be dynamically generated by JS -->
+            </div>
+            <div class="home-carousel-container">
+              <button
+                class="home-carousel-nav prev"
+                aria-label="Poprzednie"
+                data-target="#tripsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.prev"
+              >
+                ‹
+              </button>
+              <button
+                class="home-carousel-nav next"
+                aria-label="Następne"
+                data-target="#tripsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.next"
+              >
+                ›
+              </button>
+            </div>
+            <div id="tripsHomeGrid" class="home-carousel" style="gap: 16px; margin-bottom: 20px;">
+              <div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: #9ca3af;" data-i18n="home.trips.loading">
+                Ładowanie wycieczek...
+              </div>
+            </div>
+            <a
+              href="trips.html"
+              class="btn btn-cta-blue"
+              style="width: 100%; text-align: center; padding: 12px; font-weight: 600;"
+              data-i18n="home.trips.cta"
+            >
+              Zobacz wszystkie wycieczki →
+            </a>
+          </div>
+
+          <!-- Hotels Section on Home (mirrors trips panel) -->
+          <div
+            class="adventure-shortcut-card card surface-card hotels-home-section"
+            id="hotelsHomeSection"
+            data-tour-target="hotels-section"
+            style="grid-column: auto;"
+          >
+            <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.hotels.title">🏨 Zakwaterowania</h2>
+            <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="home.hotels.description">
+              Odkryj najlepsze hotele, wille i apartamenty na Cyprze
+            </p>
+            <div id="hotelsHomeTabs" style="display: flex; gap: 12px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 8px;"></div>
+            <div class="home-carousel-container">
+              <button
+                class="home-carousel-nav prev"
+                aria-label="Poprzednie"
+                data-target="#hotelsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.prev"
+              >
+                ‹
+              </button>
+              <button
+                class="home-carousel-nav next"
+                aria-label="Następne"
+                data-target="#hotelsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.next"
+              >
+                ›
+              </button>
+            </div>
+            <div id="hotelsHomeGrid" class="home-carousel" style="gap: 16px; margin-bottom: 20px;">
+              <div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: #9ca3af;" data-i18n="home.hotels.loading">
+                Ładowanie hoteli...
+              </div>
+            </div>
+            <a
+              href="hotels.html"
+              class="btn btn-cta-blue"
+              style="width: 100%; text-align: center; padding: 12px; font-weight: 600;"
+              data-i18n="home.hotels.cta"
+            >
+              Zobacz wszystkie hotele →
+            </a>
+          </div>
+        </section>
+
+        <!-- Cars and vehicles section -->
+        <section class="cars-home-section" data-tour-target="cars-section" aria-label="Wynajem pojazdów" style="margin-top: 24px;">
+          <div class="adventure-shortcut-card card surface-card cars-home-panel">
+            <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.cars.title">🚗 Wynajem pojazdów</h2>
+            <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="home.cars.description">
+              Wybierz trasę i porównaj dostępne samochody, buggy, quady, skutery i rowery
+            </p>
+
+            <div id="carsHomeFinder" class="home-cars-finder" aria-live="polite"></div>
+
+            <div id="carsHomeTabsRow" class="recommendations-home-tabs-row" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px;" hidden>
+              <div id="carsHomeTabs" class="recommendations-home-tabs" style="display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px;"></div>
+            </div>
+
+            <div id="carsHomeCarouselNav" class="home-carousel-container" hidden>
+              <button
+                class="home-carousel-nav prev"
+                aria-label="Poprzednie"
+                data-target="#carsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.prev"
+              >
+                ‹
+              </button>
+              <button
+                class="home-carousel-nav next"
+                aria-label="Następne"
+                data-target="#carsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.next"
+              >
+                ›
+              </button>
+            </div>
+            <div id="carsHomeGrid" class="home-carousel" style="gap: 16px; margin-bottom: 20px;" hidden></div>
+
+            <a
+              href="car.html"
+              class="btn btn-cta-blue"
+              style="width: 100%; text-align: center; padding: 12px; font-weight: 600;"
+              data-i18n="home.cars.cta"
+            >
+              Zobacz wszystkie auta →
+            </a>
+          </div>
+        </section>
+
+        <!-- Transport Section - Rezerwacja transportu -->
+        <section
+          class="home-transport-section"
+          data-tour-target="transport-section"
+          aria-label="Transport booking panel"
+          data-i18n-attrs="aria-label:transport.booking.homePanel.aria"
+          style="margin-top: 24px;"
+        >
+          <div id="homeTransportBookingPanel" class="adventure-shortcut-card card surface-card home-transport-panel">
+            <div class="home-transport-panel__intro">
+              <h2 class="home-transport-panel__title" data-i18n="transport.booking.homePanel.title">🚕 Rezerwacja transportu</h2>
+              <p class="home-transport-panel__subtitle" data-i18n="transport.booking.homePanel.description">
+                Wypełnij 4 kroki i zarezerwuj przejazd bez wychodzenia ze strony głównej.
+              </p>
+            </div>
+
+            <div class="home-transport-wizard-progress" role="group" aria-label="Transport booking steps" data-i18n-attrs="aria-label:transport.booking.wizard.progressAria">
+              <button type="button" class="home-transport-wizard-progress__item is-active" data-home-transport-progress="1" aria-current="step">
+                <span class="home-transport-wizard-progress__index">1</span>
+                <span data-i18n="transport.booking.wizard.step.route">Trasa i harmonogram</span>
+              </button>
+              <button type="button" class="home-transport-wizard-progress__item" data-home-transport-progress="2">
+                <span class="home-transport-wizard-progress__index">2</span>
+                <span data-i18n="transport.booking.wizard.step.passengers">Pasażerowie i dodatki</span>
+              </button>
+              <button type="button" class="home-transport-wizard-progress__item" data-home-transport-progress="3">
+                <span class="home-transport-wizard-progress__index">3</span>
+                <span data-i18n="transport.booking.wizard.step.contact">Kontakt i notatki</span>
+              </button>
+              <button type="button" class="home-transport-wizard-progress__item" data-home-transport-progress="4">
+                <span class="home-transport-wizard-progress__index">4</span>
+                <span data-i18n="transport.booking.wizard.step.quote">Podsumowanie i rezerwacja</span>
+              </button>
+            </div>
+
+            <p id="homeTransportWizardStatus" class="home-transport-wizard-status" data-i18n="transport.booking.wizard.status.step1">
+              Krok 1 z 4: Trasa i harmonogram
+            </p>
+            <p id="homeTransportWizardError" class="home-transport-wizard-error" hidden></p>
+
+            <section class="transport-booking-shell home-transport-shell" aria-label="Transport booking form" data-i18n-attrs="aria-label:transport.booking.panel.aria">
+              <form id="transportBookingForm" class="transport-booking-form home-transport-form" novalidate>
+                <div id="transportStepRoute" class="home-transport-step is-active" data-home-transport-step="1">
+                  <section class="transport-section">
+                    <h2 data-i18n="transport.booking.step1.title">1. Route and schedule</h2>
+                    <p class="transport-section__hint" data-i18n="transport.booking.step1.hint">Step 1/3: choose route and time first. If you select Round trip, complete both outbound and return schedules here.</p>
+                    <div class="transport-field-grid">
+                      <div class="transport-field">
+                        <label for="transportOrigin" data-i18n="transport.booking.fields.origin.label">Pickup location *</label>
+                        <select id="transportOrigin" required>
+                          <option value="" data-i18n="transport.booking.fields.origin.placeholder">Select pickup</option>
+                        </select>
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportDestination" data-i18n="transport.booking.fields.destination.label">Destination *</label>
+                        <select id="transportDestination" required>
+                          <option value="" data-i18n="transport.booking.fields.destination.placeholder">Select destination</option>
+                        </select>
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportTravelDate" data-i18n="transport.booking.fields.travelDate.label">Travel date *</label>
+                        <input id="transportTravelDate" type="date" required />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportTravelTime" data-i18n="transport.booking.fields.travelTime.label">Travel time *</label>
+                        <input id="transportTravelTime" type="time" value="12:00" required />
+                      </div>
+                      <div class="transport-field transport-field--wide">
+                        <label for="transportTripType" data-i18n="transport.booking.fields.tripType.label">Trip type</label>
+                        <select id="transportTripType">
+                          <option value="one_way" data-i18n="transport.booking.fields.tripType.oneWay">One way</option>
+                          <option value="round_trip" data-i18n="transport.booking.fields.tripType.roundTrip">Round trip</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div id="transportReturnLegSection" class="transport-return-leg" hidden>
+                      <h3 data-i18n="transport.booking.returnLeg.title">Return leg</h3>
+                      <p class="transport-section__hint" data-i18n="transport.booking.returnLeg.hint">Set return pickup, destination, date and time. Address and flight details for return are completed in step 3.</p>
+                      <div class="transport-field-grid">
+                        <div class="transport-field">
+                          <label for="transportReturnOrigin" data-i18n="transport.booking.fields.returnOrigin.label">Return pickup *</label>
+                          <select id="transportReturnOrigin">
+                            <option value="" data-i18n="transport.booking.fields.returnOrigin.placeholder">Select return pickup</option>
+                          </select>
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnDestination" data-i18n="transport.booking.fields.returnDestination.label">Return destination *</label>
+                          <select id="transportReturnDestination">
+                            <option value="" data-i18n="transport.booking.fields.returnDestination.placeholder">Select return destination</option>
+                          </select>
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnDate" data-i18n="transport.booking.fields.returnDate.label">Return date *</label>
+                          <input id="transportReturnDate" type="date" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnTime" data-i18n="transport.booking.fields.returnTime.label">Return time *</label>
+                          <input id="transportReturnTime" type="time" />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <div class="home-transport-step-nav">
+                    <button type="button" class="home-transport-btn home-transport-btn--primary" data-home-transport-next>
+                      <span data-i18n="transport.booking.wizard.next">Dalej</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="transportStepPassengers" class="home-transport-step" data-home-transport-step="2" hidden>
+                  <section class="transport-section">
+                    <h2 data-i18n="transport.booking.step2.title">2. Passengers and extras</h2>
+                    <p class="transport-section__hint" data-i18n="transport.booking.step2.hint">Step 2/3: set passengers and extras. Price updates automatically after every change.</p>
+                    <div class="transport-field-grid">
+                      <div class="transport-field">
+                        <label for="transportPassengers" data-i18n="transport.booking.fields.passengers.label">Passengers *</label>
+                        <input id="transportPassengers" type="number" min="1" step="1" value="2" required />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportBags" data-i18n="transport.booking.fields.bags.label">Small backpacks</label>
+                        <input id="transportBags" type="number" min="0" step="1" value="2" />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportOversizeBags" data-i18n="transport.booking.fields.oversizeBags.label">Large bags (15kg+)</label>
+                        <input id="transportOversizeBags" type="number" min="0" step="1" value="0" />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportChildSeats" data-i18n="transport.booking.fields.childSeats.label">Child seats</label>
+                        <input id="transportChildSeats" type="number" min="0" step="1" value="0" />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportBoosterSeats" data-i18n="transport.booking.fields.boosterSeats.label">Booster seats</label>
+                        <input id="transportBoosterSeats" type="number" min="0" step="1" value="0" />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportWaitingMinutes" data-i18n="transport.booking.fields.waitingMinutes.label">Driver waiting (minutes)</label>
+                        <input id="transportWaitingMinutes" type="number" min="0" step="1" value="0" />
+                      </div>
+                    </div>
+
+                    <div id="transportReturnExtrasMode" class="transport-return-extras-mode" hidden>
+                      <label class="transport-return-extras-toggle" for="transportReturnSameExtras">
+                        <input id="transportReturnSameExtras" type="checkbox" checked />
+                        <span class="transport-return-extras-toggle__text">
+                          <strong data-i18n="transport.booking.returnExtras.toggle.title">Use the same passengers and extras for return trip</strong>
+                          <small data-i18n="transport.booking.returnExtras.toggle.hint">Uncheck if return trip should have different values (second transport setup inside the same booking).</small>
+                        </span>
+                      </label>
+                    </div>
+
+                    <div id="transportReturnExtrasSection" class="transport-return-extras" hidden>
+                      <h3 data-i18n="transport.booking.returnExtras.title">Return passengers and extras</h3>
+                      <p class="transport-section__hint" data-i18n="transport.booking.returnExtras.hint">Use this only when return trip differs from outbound values.</p>
+                      <div class="transport-field-grid">
+                        <div class="transport-field">
+                          <label for="transportReturnPassengers" data-i18n="transport.booking.fields.returnPassengers.label">Return passengers *</label>
+                          <input id="transportReturnPassengers" type="number" min="1" step="1" value="2" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnBags" data-i18n="transport.booking.fields.returnBags.label">Return small backpacks</label>
+                          <input id="transportReturnBags" type="number" min="0" step="1" value="2" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnOversizeBags" data-i18n="transport.booking.fields.returnOversizeBags.label">Return large bags (15kg+)</label>
+                          <input id="transportReturnOversizeBags" type="number" min="0" step="1" value="0" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnChildSeats" data-i18n="transport.booking.fields.returnChildSeats.label">Return child seats</label>
+                          <input id="transportReturnChildSeats" type="number" min="0" step="1" value="0" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnBoosterSeats" data-i18n="transport.booking.fields.returnBoosterSeats.label">Return booster seats</label>
+                          <input id="transportReturnBoosterSeats" type="number" min="0" step="1" value="0" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnWaitingMinutes" data-i18n="transport.booking.fields.returnWaitingMinutes.label">Return driver waiting (minutes)</label>
+                          <input id="transportReturnWaitingMinutes" type="number" min="0" step="1" value="0" />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <div class="home-transport-step-nav">
+                    <button type="button" class="home-transport-btn home-transport-btn--ghost" data-home-transport-back>
+                      <span data-i18n="transport.booking.wizard.back">Wstecz</span>
+                    </button>
+                    <button type="button" class="home-transport-btn home-transport-btn--primary" data-home-transport-next>
+                      <span data-i18n="transport.booking.wizard.next">Dalej</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="transportStepContact" class="home-transport-step" data-home-transport-step="3" hidden>
+                  <section class="transport-section">
+                    <h2 data-i18n="transport.booking.step3.title">3. Contact and trip notes</h2>
+                    <p class="transport-section__hint" data-i18n="transport.booking.step3.hint">Step 3/3: add contact details and exact trip instructions. Required address/flight fields change automatically based on selected locations.</p>
+                    <div class="transport-field-grid">
+                      <div class="transport-field">
+                        <label for="transportCustomerName" data-i18n="transport.booking.fields.customerName.label">Full name *</label>
+                        <input id="transportCustomerName" type="text" maxlength="120" required />
+                      </div>
+                      <div class="transport-field">
+                        <label for="transportCustomerPhone" data-i18n="transport.booking.fields.customerPhone.label">Phone *</label>
+                        <input id="transportCustomerPhone" type="tel" maxlength="40" required />
+                      </div>
+                      <div class="transport-field transport-field--wide">
+                        <label for="transportCustomerEmail" data-i18n="transport.booking.fields.customerEmail.label">Email *</label>
+                        <input id="transportCustomerEmail" type="email" maxlength="160" required />
+                      </div>
+                    </div>
+
+                    <div class="transport-detail-card" aria-label="Outbound trip contact details" data-i18n-attrs="aria-label:transport.booking.outboundCard.aria">
+                      <h3 class="transport-detail-card__title" data-i18n="transport.booking.outboundCard.title">Outbound trip details</h3>
+                      <p id="transportOutboundContactHint" class="transport-detail-card__hint" data-i18n="transport.booking.outboundCard.hint">
+                        Add exact location details for outbound trip. Requirements are updated from selected route.
+                      </p>
+                      <div class="transport-field-grid">
+                        <div class="transport-field transport-field--wide">
+                          <label for="transportPickupAddress" data-i18n="transport.booking.fields.pickupAddress.label">Outbound pickup address</label>
+                          <input id="transportPickupAddress" type="text" maxlength="240" placeholder="Where driver should pick you up (hotel, street, terminal)" data-i18n-attrs="placeholder:transport.booking.fields.pickupAddress.placeholder" />
+                        </div>
+                        <div class="transport-field transport-field--wide">
+                          <label for="transportDropoffAddress" data-i18n="transport.booking.fields.dropoffAddress.label">Outbound drop-off address</label>
+                          <input id="transportDropoffAddress" type="text" maxlength="240" placeholder="Where driver should drop you off" data-i18n-attrs="placeholder:transport.booking.fields.dropoffAddress.placeholder" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportFlightNumber" data-i18n="transport.booking.fields.flightNumber.label">Outbound flight number</label>
+                          <input id="transportFlightNumber" type="text" maxlength="40" placeholder="Required if outbound includes airport" data-i18n-attrs="placeholder:transport.booking.fields.flightNumber.placeholder" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div id="transportReturnContactSection" class="transport-detail-card transport-detail-card--return" aria-label="Return trip contact details" data-i18n-attrs="aria-label:transport.booking.returnCard.aria" hidden>
+                      <h3 class="transport-detail-card__title" data-i18n="transport.booking.returnCard.title">Return trip details</h3>
+                      <p id="transportReturnContactHint" class="transport-detail-card__hint" data-i18n="transport.booking.returnCard.hint">
+                        Add exact location details for return trip. Requirements are updated from selected return route.
+                      </p>
+                      <div class="transport-field-grid">
+                        <div class="transport-field transport-field--wide">
+                          <label for="transportReturnPickupAddress" data-i18n="transport.booking.fields.returnPickupAddress.label">Return pickup address</label>
+                          <input id="transportReturnPickupAddress" type="text" maxlength="240" placeholder="Where driver should pick you up for return trip" data-i18n-attrs="placeholder:transport.booking.fields.returnPickupAddress.placeholder" />
+                        </div>
+                        <div class="transport-field transport-field--wide">
+                          <label for="transportReturnDropoffAddress" data-i18n="transport.booking.fields.returnDropoffAddress.label">Return drop-off address</label>
+                          <input id="transportReturnDropoffAddress" type="text" maxlength="240" placeholder="Where driver should drop you off for return trip" data-i18n-attrs="placeholder:transport.booking.fields.returnDropoffAddress.placeholder" />
+                        </div>
+                        <div class="transport-field">
+                          <label for="transportReturnFlightNumber" data-i18n="transport.booking.fields.returnFlightNumber.label">Return flight number</label>
+                          <input id="transportReturnFlightNumber" type="text" maxlength="40" placeholder="Required if return includes airport" data-i18n-attrs="placeholder:transport.booking.fields.returnFlightNumber.placeholder" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="transport-field-grid">
+                      <div class="transport-field transport-field--wide">
+                        <label for="transportNotes" data-i18n="transport.booking.fields.notes.label">Extra notes</label>
+                        <textarea id="transportNotes" maxlength="1200" placeholder="Any instructions for dispatch or driver" data-i18n-attrs="placeholder:transport.booking.fields.notes.placeholder"></textarea>
+                      </div>
+                    </div>
+                  </section>
+
+                  <div class="home-transport-step-nav">
+                    <button type="button" class="home-transport-btn home-transport-btn--ghost" data-home-transport-back>
+                      <span data-i18n="transport.booking.wizard.back">Wstecz</span>
+                    </button>
+                    <button type="button" class="home-transport-btn home-transport-btn--primary" data-home-transport-next>
+                      <span data-i18n="transport.booking.wizard.toQuote">Podsumowanie</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="homeTransportStepSummary" class="home-transport-step" data-home-transport-step="4" hidden>
+                  <section id="transportQuotePanel" class="transport-quote" aria-label="Total quote" data-i18n-attrs="aria-label:transport.booking.quote.panel.aria">
+                    <div class="transport-quote__head">
+                      <h2 data-i18n="transport.booking.quote.title">Total quote</h2>
+                      <p class="transport-section__hint" data-i18n="transport.booking.quote.hint">Review full price calculation before you reserve transport.</p>
+                    </div>
+                    <div id="transportQuoteStatus" class="transport-status" hidden></div>
+                    <div id="transportRouteMeta" class="transport-route-meta" hidden></div>
+
+                    <ul class="transport-breakdown">
+                      <li id="transportQuoteRowOutbound" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.outbound">Outbound leg total</span><strong id="transportQuoteOutbound">—</strong></li>
+                      <li id="transportQuoteRowReturn" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.return">Return leg total</span><strong id="transportQuoteReturn">—</strong></li>
+                      <li id="transportQuoteRowBase" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.base">Base fare</span><strong id="transportQuoteBase">—</strong></li>
+                      <li id="transportQuoteRowPassengers" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.extraPassengers">Extra passengers</span><strong id="transportQuotePassengers">—</strong></li>
+                      <li id="transportQuoteRowBags" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.extraBags">Extra small backpacks</span><strong id="transportQuoteBags">—</strong></li>
+                      <li id="transportQuoteRowOversize" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.oversize">Extra large bags (15kg+)</span><strong id="transportQuoteOversize">—</strong></li>
+                      <li id="transportQuoteRowSeats" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.seats">Child + booster seats</span><strong id="transportQuoteSeats">—</strong></li>
+                      <li id="transportQuoteRowWaiting" class="transport-breakdown__row" hidden><span data-i18n="transport.booking.quote.rows.waiting">Waiting fee</span><strong id="transportQuoteWaiting">—</strong></li>
+                      <li id="transportQuoteRowCoupon" class="transport-breakdown__row" hidden><span>Coupon discount</span><strong id="transportQuoteCoupon">—</strong></li>
+                    </ul>
+
+                    <div class="transport-total">
+                      <span data-i18n="transport.booking.quote.total">Total</span>
+                      <strong id="transportQuoteTotal">—</strong>
+                    </div>
+
+                    <div class="transport-coupon-box">
+                      <label for="transportCouponCode">Coupon code</label>
+                      <div class="transport-coupon-box__row">
+                        <input id="transportCouponCode" type="text" maxlength="64" autocomplete="off" placeholder="Enter coupon code" />
+                        <button id="transportApplyCoupon" type="button" class="btn-secondary">Apply</button>
+                        <button id="transportClearCoupon" type="button" class="btn-secondary" hidden>Clear</button>
+                      </div>
+                      <p id="transportCouponStatus" class="transport-coupon-box__status" hidden></p>
+                    </div>
+                    <div id="transportDepositNotice" class="transport-deposit-note" hidden>
+                      <p class="transport-deposit-note__title" data-i18n="transport.booking.quote.deposit.title">To confirm this booking</p>
+                      <p class="transport-deposit-note__text">
+                        <span data-i18n="transport.booking.quote.deposit.line1">After driver availability is confirmed, check your email for a payment link.</span>
+                        <span data-i18n="transport.booking.quote.deposit.line2.prefix">Pay</span>
+                        <strong id="transportQuoteDeposit">—</strong>
+                        <span data-i18n="transport.booking.quote.deposit.line2.suffix">to confirm your reservation.</span>
+                        <span data-i18n="transport.booking.quote.deposit.line3.prefix">Remaining</span>
+                        <strong id="transportQuoteRemainingDue">—</strong>
+                        <span data-i18n="transport.booking.quote.deposit.line3.suffix">will be paid in cash to the driver on-site.</span>
+                      </p>
+                    </div>
+
+                    <ul id="transportQuoteWarnings" class="transport-warning-list"></ul>
+                  </section>
+
+                  <div class="transport-submit-row">
+                    <button id="transportSubmitBooking" class="transport-submit-btn" type="submit" disabled data-i18n="transport.booking.submit.button">Reserve transport</button>
+                    <label class="transport-policy-check" for="transportConfirmQuote">
+                      <input id="transportConfirmQuote" type="checkbox" />
+                      <span data-i18n="transport.booking.submit.confirmQuote">I reviewed full quote and final total before booking.</span>
+                    </label>
+                    <label class="transport-policy-check" for="transportAgreePolicy">
+                      <input id="transportAgreePolicy" type="checkbox" required />
+                      <span data-i18n="transport.booking.submit.consent">I confirm the data is correct and agree to be contacted about this booking.</span>
+                    </label>
+                    <p id="transportSubmitHint" class="transport-submit-hint" data-i18n="transport.booking.submit.hint.reviewQuote">Review full quote and confirm it below to unlock booking.</p>
+                  </div>
+
+                  <div class="home-transport-step-nav home-transport-step-nav--summary">
+                    <button type="button" class="home-transport-btn home-transport-btn--ghost" data-home-transport-back>
+                      <span data-i18n="transport.booking.wizard.backToEdit">Wróć do edycji</span>
+                    </button>
+                  </div>
+
+                  <div id="transportSubmitSuccess" class="transport-success" hidden></div>
+                </div>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <!-- Recommendations Section - Nasze Rekomendacje -->
+        <section class="recommendations-home-section" data-tour-target="recommendations-section" aria-label="Nasze rekomendacje" style="margin-top: 24px;">
+          <div class="adventure-shortcut-card card surface-card recommendations-home-panel">
+            <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="recommendations.home.title">✨ Nasze Rekomendacje</h2>
+            <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="recommendations.home.subtitle">
+              Sprawdzone miejsca, które kochamy na Cyprze – z ekskluzywnymi zniżkami
+            </p>
+
+            <div class="recommendations-home-tabs-row" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px;">
+              <div id="categoriesFiltersHome" class="recommendations-home-tabs" style="display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px;"></div>
+              <button
+                id="clearFiltersHome"
+                class="btn-text"
+                type="button"
+                onclick="clearFiltersHome()"
+                style="display:none; background: none; border: none; color: #667eea; font-weight: 500; cursor: pointer; font-size: 13px; padding: 6px 10px; border-radius: 6px; transition: all 0.2s;"
+                data-i18n="recommendations.home.filters.clear"
+              >
+                Wyczyść filtry
+              </button>
+            </div>
+
+            <div class="home-carousel-container">
+              <button
+                class="home-carousel-nav prev"
+                aria-label="Poprzednie"
+                data-target="#recommendationsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.prev"
+              >
+                ‹
+              </button>
+              <button
+                class="home-carousel-nav next"
+                aria-label="Następne"
+                data-target="#recommendationsHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.next"
+              >
+                ›
+              </button>
+            </div>
+            <div id="recommendationsHomeGrid" class="home-carousel" style="gap: 16px; margin-bottom: 20px;">
+              <div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: #9ca3af;" data-i18n="recommendations.home.loading">
+                Ładowanie rekomendacji...
+              </div>
+            </div>
+
+            <a
+              href="recommendations.html"
+              class="btn btn-cta-blue"
+              style="width: 100%; text-align: center; padding: 12px; font-weight: 600;"
+              data-i18n="recommendations.home.cta"
+            >
+              Zobacz wszystkie rekomendacje →
+            </a>
+          </div>
+        </section>
+
+        <section class="home-blog-section" data-tour-target="blog-section" aria-label="Blog CyprusEye" style="margin-top: 24px;">
+          <div class="adventure-shortcut-card card surface-card home-blog-panel">
+            <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.blog.title">📰 Z bloga CyprusEye</h2>
+            <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="home.blog.description">
+              Najnowsze przewodniki, porady i praktyczne wpisy, które możesz od razu otworzyć i przeczytać.
+            </p>
+
+            <div class="home-carousel-container">
+              <button
+                class="home-carousel-nav prev"
+                aria-label="Poprzednie"
+                data-target="#blogHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.prev"
+              >
+                ‹
+              </button>
+              <button
+                class="home-carousel-nav next"
+                aria-label="Następne"
+                data-target="#blogHomeGrid"
+                data-i18n-attrs="aria-label:home.carousel.next"
+              >
+                ›
+              </button>
+            </div>
+            <div id="blogHomeGrid" class="home-carousel" style="gap: 16px; margin-bottom: 20px;">
+              <div style="flex: 0 0 100%; text-align: center; padding: 40px 20px; color: #9ca3af;" data-i18n="home.blog.loading">
+                Ładowanie wpisów bloga...
+              </div>
+            </div>
+
+            <a
+              href="/blog"
+              class="btn btn-cta-blue"
+              style="width: 100%; text-align: center; padding: 12px; font-weight: 600;"
+              data-i18n="home.blog.cta"
+            >
+              Zobacz wszystkie wpisy →
+            </a>
+          </div>
+        </section>
+
+        <!-- Shortcuts Grid Section -->
+        <section class="shortcuts-grid" aria-label="Skróty do funkcji" data-tour-target="shortcut-grid">
+          <!-- Packing Card -->
+          <a
+            class="shortcut-compact"
+            id="openPackingFromAdventure"
+            data-tour-target="packing-card"
+            href="packing.html"
+            data-page-url="packing.html"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.packing.badge">Checklist</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">🎒</div>
+            <h2 data-i18n="shortcuts.packing.title">Packing planner</h2>
+            <p data-i18n="shortcuts.packing.description">Prepare your luggage with one clear checklist before departure.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.packing.action">Open module</span>
+          </a>
+
+          <!-- Tasks Card -->
+          <a
+            class="shortcut-compact"
+            id="openTasksFromAdventure"
+            data-tour-target="tasks-card"
+            href="tasks.html"
+            data-page-url="tasks.html"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.tasks.badge">To-do</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">✅</div>
+            <h2 data-i18n="shortcuts.tasks.title">Task list</h2>
+            <p data-i18n="shortcuts.tasks.description">Track key travel tasks and keep preparation progress in one place.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.tasks.action">Open module</span>
+          </a>
+
+          <!-- Transport Card -->
+          <a
+            class="shortcut-compact"
+            href="transport.html"
+            data-page-url="transport.html"
+            data-tour-target="coupon-card"
+            aria-labelledby="homeTransportShortcutTitle"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.transport.badge">Taxi</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">🚕</div>
+            <h2 id="homeTransportShortcutTitle" data-i18n="shortcuts.transport.title">Transport booking</h2>
+            <p data-i18n="shortcuts.transport.description">Choose route and time, get live pricing, and book in one form.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.transport.action">Open module</span>
+          </a>
+
+          <!-- Car Rental Card -->
+          <a
+            class="shortcut-compact"
+            id="openCarRentalFromAdventure"
+            data-tour-target="car-card"
+            href="car.html"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.car.badge">Rental</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">🚗</div>
+            <h2 data-i18n="shortcuts.car.title">Car rental</h2>
+            <p data-i18n="shortcuts.car.description">Compare available cars, prices, and complete reservation details online.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.car.action">Open module</span>
+          </a>
+
+          <!-- Trips Card -->
+          <a
+            class="shortcut-compact"
+            href="trips.html"
+            data-page-url="trips.html"
+            data-tour-target="trips-card"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.trips.badge">Tours</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">🧭</div>
+            <h2 data-i18n="shortcuts.trips.title">Trips</h2>
+            <p data-i18n="shortcuts.trips.description">Browse excursions, compare options, and submit your booking request.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.trips.action">Open module</span>
+          </a>
+
+          <!-- Plan Card -->
+          <a
+            class="shortcut-compact"
+            href="/plan"
+            data-page-url="plan.html"
+            data-tour-target="plan-card"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.plan.badge">Schedule</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">📅</div>
+            <h2 data-i18n="shortcuts.plan.title">Trip planner</h2>
+            <p data-i18n="shortcuts.plan.description">Build your holiday day by day with a simple, structured timeline.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.plan.action">Open module</span>
+          </a>
+
+          <!-- Blog Card -->
+          <a
+            class="shortcut-compact"
+            href="/blog"
+            data-page-url="/blog"
+            data-tour-target="blog-card"
+          >
+            <span class="shortcut-compact-badge" data-i18n="shortcuts.blog.badge">Blog</span>
+            <div class="shortcut-compact-icon" aria-hidden="true">📰</div>
+            <h2 data-i18n="shortcuts.blog.title">Blog</h2>
+            <p data-i18n="shortcuts.blog.description">Read guides, local tips and travel inspiration prepared for Cyprus visitors.</p>
+            <span class="shortcut-compact-meta" data-i18n="shortcuts.blog.action">Open module</span>
+          </a>
+        </section>
+      </div>
+
+      <aside class="sidebar-column"><!-- moved panels into primary column for full-width map layout --></aside>
+
+      <!-- Discovery grid removed; replaced by Community list -->
+
+      <!-- Community list removed per Option B -->
+
+      </div>
+
+    <!-- Dodatkowe widoki (planer, zadania, VIP) zostały przeniesione na osobne strony; -->
+  </main>
+
+  <!-- Mobile tabbar is dynamically generated by seo.js -->
+
+  <!-- Footer Referral -->
+  <div class="footer-referral" id="footerReferral" style="display:none;">
+    <p class="footer-referral-text">
+      <span style="font-size:1.25rem;">🎁</span>
+      <span data-i18n="footer.referral.invite">Zaproś znajomych i zdobądź bonusy!</span>
+    </p>
+    <div class="footer-referral-actions">
+      <button class="btn-ref btn-copy" id="footerCopyRef">
+        <span>📋</span> <span data-i18n="footer.referral.copy">Kopiuj link</span>
+      </button>
+      <button class="btn-ref btn-facebook" id="footerShareFb">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+        <span data-i18n="footer.referral.facebook">Facebook</span>
+      </button>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p class="app-footer-copy">
+      © <span data-current-year></span> CyprusEye.com •
+      <span data-i18n="footer.app.tagline">Play, explore, and plan your holidays at the same time.</span>
+    </p>
+    <div class="footer-links" style="margin-bottom: 8px;">
+       <a href="terms.html" class="footer-link" data-i18n="legal.termsLink">Terms of Service</a>
+    </div>
+    <button
+      type="button"
+      class="ghost tutorial-help-button"
+      id="tutorialHelpButton"
+      data-tour-target="help-button"
+      data-i18n="tutorial.showAgain"
+      aria-haspopup="dialog"
+    >
+      🔁 Pokaż instrukcję
+    </button>
+  </footer>
+
+  <div id="toastContainer" class="toast-container" aria-live="assertive" aria-atomic="true"></div>
+  
+
+  <!-- Home page section scripts are loaded lazily by js/home-sections-loader.js -->
+  <script src="js/forms.js" defer></script>
+  <script src="js/tutorial.js?v=2" defer></script>
+  <script src="js/mobile-nav.js?v=2" defer></script>
+  <script src="js/header-dropdown.js?v=3" defer></script>
+  <script>
+    (function () {
+      var year = String(new Date().getFullYear());
+      document.querySelectorAll('[data-current-year]').forEach(function (node) {
+        node.textContent = year;
+      });
+    })();
+  </script>
+  
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  
+  <!-- Awaryjny skrypt inicjalizacji mapy -->
+  <!-- Fallback removed - app-core.js handles all initialization -->
+  
+  <!-- Load data files first -->
+  <!-- Static data as fallback -->
+  <script src="js/data-places.js?v=3" defer></script>
+  <!-- POI Loader - Dynamic loading from Supabase (defer to wait for supabaseClient) -->
+  <script src="js/poi-loader.js?v=20261001startup1" defer></script>
+  <script src="js/data-tasks.js" defer></script>
+  <script src="js/data-packing.js" defer></script>
+  <script type="module" src="js/modalUtils.js"></script>
+  <script src="js/successPopup.js" defer></script>
+  
+  <!-- Recommendations Detail Modal -->
+  <div id="detailModal" class="recommendation-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-overlay" onclick="closeDetailModal()"></div>
+    <div class="modal-content">
+      <button class="modal-close" type="button" aria-label="Zamknij" onclick="closeDetailModal()">✕</button>
+      <div id="modalDetails" class="modal-body">
+        <!-- Modal content filled by home-recommendations.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Cars Home Modal (reservation form rendered by home-cars.js) -->
+  <div id="carHomeModal" class="recommendation-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="carHomeModalTitle">
+    <div class="modal-overlay" onclick="closeCarHomeModal()"></div>
+    <div class="modal-content">
+      <button class="modal-close" type="button" aria-label="Zamknij" onclick="closeCarHomeModal()">✕</button>
+      <div id="carHomeModalBody" class="modal-body"></div>
+    </div>
+  </div>
+  
+  <!-- Comments Modal (shared with community) -->
+  <div id="commentsModal" class="comments-modal" hidden role="dialog" aria-modal="true" aria-labelledby="commentsModalTitle">
+    <div class="comments-modal-dialog">
+      <header class="comments-modal-header">
+        <div class="comments-modal-topbar">
+          <button
+            type="button"
+            class="modal-nav-btn"
+            id="prevPoiBtn"
+            aria-label="Poprzednie miejsce"
+            title="Poprzednie miejsce"
+            data-i18n-attrs="aria-label:modal.aria.previous,title:modal.aria.previous"
+          >
+            ‹
+          </button>
+          <div class="modal-header-actions">
+            <button
+              type="button"
+              class="ce-save-star ce-save-star-sm"
+              id="modalPoiSaveBtn"
+              data-ce-save="1"
+              data-item-type="poi"
+              data-ref-id=""
+              aria-label="Zapisz"
+              title="Zapisz"
+              data-i18n-attrs="aria-label:common.save,title:common.save"
+              onclick="event.preventDefault(); event.stopPropagation();"
+            >
+              ☆
+            </button>
+            <button
+              type="button"
+              class="modal-nav-btn"
+              id="nextPoiBtn"
+              aria-label="Następne miejsce"
+              title="Następne miejsce"
+              data-i18n-attrs="aria-label:modal.aria.next,title:modal.aria.next"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+        <div class="comments-modal-title-section">
+          <h2 id="commentsModalTitle" class="comments-modal-title"></h2>
+          <p id="commentsModalLocation" class="comments-modal-location"></p>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          id="closeCommentsModal"
+          aria-label="Zamknij"
+          data-i18n-attrs="aria-label:modal.aria.close"
+        >
+          ✕
+        </button>
+      </header>
+      <div class="comments-modal-content">
+        <div class="modal-poi-description-section" id="modalPoiDescriptionSection">
+          <p id="commentsModalDescription" class="modal-poi-description"></p>
+        </div>
+
+        <!-- POI Gallery (main photos from admin) -->
+        <div class="modal-poi-gallery-section" id="modalPoiGallerySection" hidden>
+          <div class="modal-poi-gallery-header">
+            <h3 class="modal-poi-gallery-title" data-i18n="community.gallery.title">Place photos</h3>
+            <span class="modal-poi-gallery-count" id="modalPoiGalleryCount">0 photos</span>
+          </div>
+          <div class="modal-poi-gallery-track" id="modalPoiGalleryTrack"></div>
+        </div>
+
+        <!-- POI Location Map & Check-in -->
+        <div class="modal-map-section" id="modalMapSection">
+          <div id="poiMiniMap" class="poi-mini-map"></div>
+          <div class="poi-location-info">
+            <div class="poi-distance-container">
+              <span id="poiDistanceIcon" class="distance-icon">📍</span>
+              <span id="poiDistance" class="poi-distance">Loading location...</span>
+            </div>
+            <button id="modalCheckInBtn" class="btn btn-checkin" disabled data-auth-only>
+              <span class="checkin-icon">✓</span>
+              <span data-i18n="community.checkin.button">Check in</span>
+            </button>
+            <a
+              id="modalGoogleMapsBtn"
+              class="btn btn-google-maps"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              hidden
+            >
+              <span class="google-maps-icon">📍</span>
+              <span data-google-maps-label data-i18n="poi.googleMaps.open">Google Maps</span>
+            </a>
+          </div>
+          <p id="modalCheckInStatus" class="check-in-status"></p>
+        </div>
+
+        <!-- Rating Section -->
+        <div class="modal-rating-section" id="modalRatingSection">
+          <h3 data-i18n="community.rating.title">Oceń to miejsce</h3>
+          <div id="ratingDisplay"></div>
+          <div class="rating-interactive-container" id="ratingInteractive" hidden>
+            <div id="ratingStarsContainer"></div>
+            <span
+              id="ratingPrompt"
+              class="rating-prompt"
+              data-i18n="community.rating.prompt"
+            >
+              Kliknij na gwiazdki aby ocenić
+            </span>
+          </div>
+          <div id="ratingBreakdown"></div>
+        </div>
+
+        <!-- Add Comment Form -->
+        <div class="add-comment-section" id="addCommentSection">
+          <div class="auth-required-message" data-auth-required hidden>
+            <p data-i18n="community.auth.required">Musisz być zalogowany, aby dodać komentarz</p>
+            <button
+              class="btn btn-primary primary"
+              data-open-auth
+              data-auth-target="login"
+              data-i18n="header.login"
+            >
+              Zaloguj
+            </button>
+          </div>
+          <form id="addCommentForm" class="add-comment-form" data-auth-only hidden>
+            <div class="user-avatar-section">
+              <img id="currentUserAvatar" class="user-avatar" alt="" />
+              <div>
+                <strong id="currentUserName"></strong>
+                <p class="form-hint" data-i18n="community.comment.hint">Dodaj komentarz lub zdjęcia</p>
+              </div>
+            </div>
+            <textarea
+              id="commentTextarea"
+              name="content"
+              class="comment-textarea"
+              placeholder="Podziel się swoimi wrażeniami..."
+              rows="3"
+              maxlength="2000"
+              required
+              data-i18n-attrs="placeholder:community.comment.placeholder"
+            ></textarea>
+            <div class="comment-photos-preview" id="commentPhotosPreview" hidden></div>
+            <div class="add-comment-actions">
+              <label class="btn btn-secondary secondary photo-upload-label">
+                <span data-i18n="community.photo.add">📷 Dodaj zdjęcia</span>
+                <input
+                  type="file"
+                  id="photoUploadInput"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  hidden
+                />
+              </label>
+              <button
+                type="submit"
+                class="btn btn-primary primary"
+                data-i18n="community.comment.submit"
+              >
+                Opublikuj
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Comments List -->
+        <div class="comments-list" id="commentsList">
+          <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p data-i18n="community.loading">Ładowanie komentarzy...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox -->
+  <div id="photoLightbox" class="photo-lightbox" hidden>
+    <div class="lightbox-content">
+      <img id="lightboxImage" src="" alt="Zdjęcie" class="lightbox-image" />
+      <div id="lightboxPanorama" class="lightbox-panorama" hidden></div>
+      <button
+        type="button"
+        id="lightboxPanoramaHint"
+        class="lightbox-panorama-hint"
+        hidden
+      >
+        Przeciągnij, aby rozejrzeć się po zdjęciu 360°
+      </button>
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+    <div class="lightbox-controls" role="group" aria-label="Photo controls">
+      <button
+        type="button"
+        class="lightbox-nav lightbox-prev"
+        id="lightboxPrev"
+        aria-label="Poprzednie zdjęcie"
+        data-i18n-attrs="aria-label:lightbox.prev"
+      >
+        &lt;
+      </button>
+      <button
+        type="button"
+        class="lightbox-nav lightbox-next"
+        id="lightboxNext"
+        aria-label="Następne zdjęcie"
+        data-i18n-attrs="aria-label:lightbox.next"
+      >
+        &gt;
+      </button>
+      <button
+        type="button"
+        class="lightbox-close"
+        id="closeLightbox"
+        aria-label="Zamknij"
+        data-i18n-attrs="aria-label:lightbox.close"
+      >
+        X
+      </button>
+    </div>
+  </div>
+
+  <!-- Language Switcher - MUST load before other scripts that use getPoiName() -->
+  <script src="js/languageSwitcher.js?v=20260509_profile_lang1" defer></script>
+  
+  <!-- Global Language Refresh System -->
+  <script src="js/languageRefresh.js?v=3" defer></script>
+  <script src="js/hotel-pricing.js?v=20260403_1" defer></script>
+  <script src="js/hotel-booking-ui.js?v=20261210_customer_account" defer></script>
+  <script src="js/hotels-v2-seven-arches-public-pricing.js?v=20260913_114489" defer></script>
+  <script src="js/media-viewer.js?v=2" defer></script>
+  <script src="js/home-aggregation-guard.js?v=20260602_he_home1" defer></script>
+  <script src="js/home-sections-loader.js?v=20261210_customer_account" defer></script>
+  <script src="js/home-noncritical-loader.js?v=20261209_dedup" defer></script>
+  
+  <script src="js/saved-catalog.js?v=5" defer></script>
+  
+  <!-- Home transport scripts are loaded lazily by js/home-sections-loader.js -->
+  
+  <!-- Load core application (defer to wait for poi-loader) -->
+  <script src="js/map-recommendations.js?v=20261001startup1" defer></script>
+  <script src="js/map-hotels.js?v=20261001startup1" defer></script>
+  <script src="js/home-map.js?v=20261001saved2" defer></script>
+  <script src="js/app-core.js?v=20261001startup1" defer></script>
+  <!-- SOS Emergency Modal -->
+  <script src="js/sos.js?v=1" defer></script>
+  <!-- Community UI (module) for comments/ratings modal on this page -->
+  <script type="module" src="js/community/ui.js?v=9"></script>
+  <!-- Bridge to sync list, panel and map on the homepage -->
+  <script src="js/home-community-bridge.js?v=12" defer></script>
+  <script src="assets/js/modal-auth.js" defer></script>
+
+
+  <div
+    id="auth-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="auth-title"
+    aria-hidden="true"
+  >
+    <div class="modal__dialog" tabindex="-1" role="document">
+      <button
+        class="modal__close"
+        type="button"
+        aria-label="Zamknij"
+        data-close
+        data-i18n-attrs="aria-label:auth.close.label"
+      >
+        ×
+      </button>
+      <h2 id="auth-title" data-i18n="auth.title">Dołącz do przygody</h2>
+      <p class="auth-intro" data-i18n="auth.intro">Zaloguj się, utwórz konto lub graj jako gość.</p>
+      <div class="auth-modal__content" data-auth-view-root>
+        <div data-auth="login">
+          <div role="presentation">
+            <div class="auth-modal__tabs" role="tablist">
+              <button
+                type="button"
+                class="auth-modal__tab is-active"
+                role="tab"
+                id="authTabLogin"
+                aria-selected="true"
+                aria-controls="authPanelLogin"
+                data-auth-tab="login"
+                data-i18n="auth.tab.login"
+              >
+                Logowanie
+              </button>
+              <button
+                type="button"
+                class="auth-modal__tab"
+                role="tab"
+                id="authTabRegister"
+                aria-selected="false"
+                aria-controls="authPanelRegister"
+                data-auth-tab="register"
+                data-i18n="auth.tab.register"
+                tabindex="-1"
+              >
+                Rejestracja
+              </button>
+              
+            </div>
+            <div class="auth-modal__panels">
+              <section
+                id="authPanelLogin"
+                class="auth-modal__panel is-active"
+                role="tabpanel"
+                aria-labelledby="authTabLogin"
+                data-auth="login"
+                data-auth-panel="login"
+              >
+                <form id="form-login" class="auth-form" novalidate data-ce-auth-handler="supabase">
+                  <label for="loginEmail" data-i18n="auth.login.username">Email lub nazwa użytkownika</label>
+                  <input
+                    id="loginEmail"
+                    name="email"
+                    type="text"
+                    autocomplete="username"
+                    required
+                    aria-label="Email lub nazwa użytkownika"
+                    data-i18n-attrs="aria-label:auth.login.username,placeholder:auth.login.username"
+                    placeholder="Email lub nazwa użytkownika"
+                  />
+                  <label for="loginPassword" data-i18n="auth.password">Hasło</label>
+                  <input
+                    id="loginPassword"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                    aria-label="Hasło"
+                    data-i18n-attrs="aria-label:auth.password"
+                  />
+                  <div class="auth-form__actions">
+                    <button
+                      type="submit"
+                      class="btn btn--primary"
+                      data-i18n="auth.login.button"
+                      data-i18n-attrs="aria-label:auth.login.button"
+                      aria-label="Zaloguj się"
+                    >
+                      Zaloguj się
+                    </button>
+                    <button
+                      type="button"
+                      class="auth-form__link"
+                      id="loginForgotPassword"
+                      data-i18n="auth.reset.button"
+                      data-i18n-attrs="aria-label:auth.reset.button"
+                      aria-label="🔑 Resetuj hasło"
+                    >
+                      🔑 Resetuj hasło
+                    </button>
+                  </div>
+                  <div data-auth="message" aria-live="polite"></div>
+                  <p class="auth-form__meta" id="authResendVerification" hidden>
+                    Nie otrzymałeś wiadomości z potwierdzeniem?
+                    <button type="button" class="auth-form__link" id="btn-resend-verification">
+                      Wyślij ponownie link weryfikacyjny
+                    </button>
+                  </p>
+                </form>
+              </section>
+              <section
+                id="authPanelRegister"
+                class="auth-modal__panel"
+                role="tabpanel"
+                aria-labelledby="authTabRegister"
+                data-auth="login"
+                data-auth-panel="register"
+                hidden
+              >
+                <form
+                  id="form-register"
+                  class="auth-form"
+                  novalidate
+                  data-auth="register"
+                  data-ce-auth-handler="supabase"
+                >
+                  <label for="registerFirstName" data-i18n="auth.firstName">Imię</label>
+                  <input
+                    id="registerFirstName"
+                    name="firstName"
+                    type="text"
+                    autocomplete="given-name"
+                    maxlength="60"
+                    required
+                    aria-label="Imię"
+                    data-i18n-attrs="aria-label:auth.firstName"
+                  />
+                  <label for="registerUsername" data-i18n="auth.username">Nazwa użytkownika</label>
+                  <input
+                    id="registerUsername"
+                    name="username"
+                    type="text"
+                    autocomplete="username"
+                    minlength="3"
+                    maxlength="30"
+                    pattern="[a-zA-Z0-9_]+"
+                    required
+                    aria-label="Nazwa użytkownika"
+                    data-i18n-attrs="aria-label:auth.username,placeholder:auth.username.hint"
+                    placeholder="3-30 znaków, litery i cyfry"
+                  />
+                  <label for="registerEmail" data-i18n="auth.email">Adres e-mail</label>
+                  <input
+                    id="registerEmail"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    required
+                    aria-label="Adres e-mail"
+                    data-i18n-attrs="aria-label:auth.email"
+                  />
+                  <label for="registerPassword" data-i18n="auth.password">Hasło</label>
+                  <input
+                    id="registerPassword"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    required
+                    aria-label="Hasło"
+                    data-i18n-attrs="aria-label:auth.password"
+                  />
+                  <label for="registerPasswordConfirm" data-i18n="auth.confirmPassword">Powtórz hasło</label>
+                  <input
+                    id="registerPasswordConfirm"
+                    name="passwordConfirm"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    aria-label="Powtórz hasło"
+                    data-i18n-attrs="aria-label:auth.confirmPassword"
+                  />
+                  <div data-auth="message" aria-live="polite"></div>
+                  <p class="form-hint" data-i18n="auth.register.hint">
+                    Po rejestracji sprawdź skrzynkę e-mail, aby potwierdzić konto.
+                  </p>
+                  <button
+                    type="submit"
+                    class="btn btn--primary"
+                    data-i18n="auth.register.button"
+                    data-i18n-attrs="aria-label:auth.register.button"
+                    aria-label="Utwórz konto"
+                  >
+                    Utwórz konto
+                  </button>
+                </form>
+              </section>
+              
+            </div>
+            <dialog id="resetPasswordDialog" class="auth-reset-dialog">
+              <form id="form-reset-password" class="auth-form" novalidate>
+                <header class="auth-reset-dialog__header">
+                  <h2 data-i18n="auth.reset.title">Resetuj hasło</h2>
+                  <button type="button" class="auth-form__link" id="btn-reset-close" data-i18n-attrs="aria-label:auth.reset.close" aria-label="Zamknij">✖</button>
+                </header>
+                <p data-i18n="auth.reset.description">Podaj adres e-mail powiązany z kontem, a wyślemy link do zmiany hasła.</p>
+                <label for="resetEmail" data-i18n="auth.reset.emailLabel">Adres e-mail</label>
+                <input id="resetEmail" name="email" type="email" autocomplete="email" required />
+                <div class="auth-form__actions">
+                  <button type="submit" class="btn btn--primary">Wyślij link resetujący</button>
+                  <button type="button" class="auth-form__link" id="btn-reset-cancel">Anuluj</button>
+                </div>
+              </form>
+            </dialog>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="sos-modal"
+    id="sosModal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="sosTitle"
+    aria-describedby="sosDescription"
+  >
+    <div class="sos-dialog" role="document" tabindex="-1">
+      <header class="sos-header">
+        <div>
+          <h2 id="sosTitle" data-i18n="sos.title">SOS</h2>
+          <p id="sosDescription" data-i18n="sos.description">
+            Szybki dostęp do numerów alarmowych, kontaktu z ambasadą oraz wskazówek medycznych.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          id="sosClose"
+          aria-label="Zamknij SOS"
+          data-i18n="sos.close"
+        >
+          X
+        </button>
+      </header>
+
+      <div class="sos-grid" aria-describedby="sosDescription">
+        <section class="sos-card">
+          <h3 data-i18n="sos.emergency.title">🚑 Numery alarmowe na Cyprze</h3>
+          <ul>
+            <li>
+              <strong>112</strong>
+              <p data-i18n="sos.emergency.eu">
+                Uniwersalny numer alarmowy UE (policja, pogotowie, straż pożarna). <a href="tel:112">Zadzwoń teraz</a>
+              </p>
+            </li>
+            <li>
+              <strong>199</strong>
+              <p data-i18n="sos.emergency.cyprus">
+                Cypryjski numer alarmowy – działa równolegle z 112. <a href="tel:199">Połącz</a>
+              </p>
+            </li>
+            <li>
+              <strong>+357 22 802 020</strong>
+              <p data-i18n="sos.emergency.police">
+                Całodobowa linia policji (spoza Cypru wybierz pełny numer kierunkowy). <a href="tel:+35722802020">Zadzwoń</a>
+              </p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="sos-card">
+          <h3 data-i18n="sos.embassy.title">🛡️ Ambasada RP w Nikozji</h3>
+          <ul>
+            <li>
+              <strong>Telefon alarmowy</strong>
+              <p data-i18n="sos.embassy.hotline">
+                <a href="tel:+35799660451">+357 99 660 451</a> (wsparcie w nagłych wypadkach obywateli RP).
+              </p>
+            </li>
+            <li>
+              <strong>Recepcja</strong>
+              <p data-i18n="sos.embassy.reception">
+                <a href="tel:+35722751777">+357 22 751 777</a> (pon.–pt. w godz. pracy placówki).
+              </p>
+            </li>
+            <li>
+              <strong>Adres</strong>
+              <p data-i18n="sos.embassy.address">
+                14, Ifigenias Street, 2007 Nikozja • <a href="https://maps.google.com/?q=Embassy+of+Poland+in+Cyprus" target="_blank" rel="noopener">Wyznacz trasę</a>
+              </p>
+            </li>
+            <li>
+              <strong>E-mail</strong>
+              <p data-i18n="sos.embassy.email"><a href="mailto:nicosia.info@msz.gov.pl">nicosia.info@msz.gov.pl</a></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="sos-card">
+          <h3 data-i18n="sos.healthcare.title">🏥 Najbliższa pomoc medyczna</h3>
+          <ul>
+            <li>
+              <strong>Paphos General Hospital</strong>
+              <p data-i18n="sos.healthcare.hospital">
+                Całodobowa izba przyjęć, Anavargos, Pafos. <a href="tel:+35726803000">+357 26 803 000</a> •
+                <a href="https://maps.google.com/?q=Paphos+General+Hospital" target="_blank" rel="noopener">Mapa dojazdu</a>
+              </p>
+            </li>
+            <li>
+              <strong data-i18n="sos.healthcare.searchTitle">Wyszukaj szpital w pobliżu</strong>
+              <p data-i18n="sos.healthcare.search">
+                <a href="https://www.google.com/maps/search/hospital+near+me/" target="_blank" rel="noopener">Otwórz listę szpitali na Mapach Google</a>
+                i udostępnij lokalizację, aby zobaczyć najbliższe opcje.
+              </p>
+            </li>
+            <li>
+              <strong data-i18n="sos.healthcare.pharmacyTitle">Dyżurna apteka</strong>
+              <p data-i18n="sos.healthcare.pharmacy">
+                Sprawdź aktualne dyżury na <a href="https://pharmacy.dl.moh.gov.cy/" target="_blank" rel="noopener">stronie Ministerstwa Zdrowia</a>
+                lub wyszukaj <a href="https://www.google.com/maps/search/pharmacy+near+me/" target="_blank" rel="noopener">aptekę w pobliżu</a>.
+              </p>
+            </li>
+          </ul>
+          <p class="sos-note" data-i18n="sos.healthcare.note">
+            W sytuacji zagrożenia życia zawsze dzwoń pod 112 i dokładnie podaj lokalizację. W aplikacji włącz udostępnianie
+            lokalizacji, aby szybciej odnaleźć pomoc na mapie.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="account-modal"
+    id="accountModal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="accountTitle"
+    data-gated="true"
+    data-ce-account-enhanced="true"
+  >
+    <div class="account-dialog">
+      <header class="account-header">
+        <div>
+          <h2 id="accountTitle" data-i18n="account.title">Panel statystyk</h2>
+          <p id="accountSubtitle" data-i18n="account.subtitle">
+            Przeglądaj swoje postępy, zmieniaj hasło i kontroluj przygodę.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          id="accountClose"
+          aria-label="Zamknij ustawienia konta"
+          data-i18n="account.close"
+        >
+          ✕
+        </button>
+      </header>
+
+      <div class="account-body">
+        <div class="account-tabs" role="tablist">
+          <button
+            type="button"
+            class="account-tab is-active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="accountPanelStats"
+            data-account-tab="stats"
+            id="accountTabStats"
+            data-i18n="account.tabs.stats"
+          >
+            📈 Statystyki
+          </button>
+          <button
+            type="button"
+            class="account-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="accountPanelSecurity"
+            data-account-tab="security"
+            id="accountTabSecurity"
+            tabindex="-1"
+            data-i18n="account.tabs.security"
+          >
+            🔐 Bezpieczeństwo
+          </button>
+        </div>
+
+        <div class="account-status">
+          <div
+            id="accountMessage"
+            class="account-message"
+            role="status"
+            aria-live="polite"
+            data-account-message
+            hidden
+          ></div>
+          <div data-account-loading hidden>Trwa wczytywanie danych konta…</div>
+        </div>
+
+        <div data-account-content>
+          <section
+            class="account-panel is-active"
+            id="accountPanelStats"
+            role="tabpanel"
+            aria-labelledby="accountTabStats"
+            data-account-panel="stats"
+          >
+            <section class="account-card" aria-labelledby="accountProfileHeading">
+              <div>
+                <h3 id="accountProfileHeading">Twój profil</h3>
+                <p>Podstawowe informacje o koncie i postępy w przygodzie.</p>
+              </div>
+              
+              <!-- Avatar Section -->
+              <div class="profile-avatar-section">
+                <div class="profile-avatar">
+                  <img id="profileAvatarImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23e0e7ff'/%3E%3Cpath d='M50 45c8.284 0 15-6.716 15-15s-6.716-15-15-15-15 6.716-15 15 6.716 15 15 15zM20 75c0-16.569 13.431-30 30-30s30 13.431 30 30v10H20V75z' fill='%233b82f6'/%3E%3C/svg%3E" alt="Avatar" crossorigin="anonymous">
+                </div>
+                <div class="profile-avatar-actions">
+                  <input type="file" id="avatarUpload" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
+                  <button type="button" id="btnUploadAvatar" class="btn btn-secondary">
+                    📷 Zmień zdjęcie
+                  </button>
+                  <button type="button" id="btnRemoveAvatar" class="btn btn-ghost" hidden>
+                    🗑️ Usuń
+                  </button>
+                </div>
+              </div>
+              
+              <dl class="profile-grid">
+                <div>
+                  <dt>E-mail</dt>
+                  <dd data-account-email>—</dd>
+                </div>
+                <div>
+                  <dt>Nazwa użytkownika</dt>
+                  <dd data-account-username>—</dd>
+                </div>
+                <div>
+                  <dt>Imię wyświetlane</dt>
+                  <dd data-account-name>—</dd>
+                </div>
+                <div>
+                  <dt>XP</dt>
+                  <dd data-account-xp>0</dd>
+                </div>
+                <div>
+                  <dt>Poziom</dt>
+                  <dd data-account-level>0</dd>
+                </div>
+                <div>
+                  <dt>Ostatnia aktualizacja</dt>
+                  <dd data-account-updated>—</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="account-card" aria-labelledby="accountXpHeading">
+              <div>
+                <h3 id="accountXpHeading">Ostatnie zdarzenia XP</h3>
+                <p>Monitoruj, jak zdobywasz doświadczenie w CyprusEye.</p>
+              </div>
+              <p id="accountXpEmpty" data-account-xp-empty hidden>Brak zarejestrowanych zdarzeń XP.</p>
+              <ul id="accountXpEvents" class="xp-list" aria-live="polite"></ul>
+            </section>
+
+            <div class="account-stats-grid">
+              <article class="account-stat-card">
+                <h3 data-i18n="account.stats.level.title">Poziom</h3>
+                <p class="account-stat-value" id="accountStatLevel">1</p>
+                <p class="account-stat-label" data-i18n="account.stats.level.description">Aktualny poziom przygody</p>
+              </article>
+              <article class="account-stat-card">
+                <h3 data-i18n="account.stats.xp.title">Doświadczenie</h3>
+                <p class="account-stat-value" id="accountStatXp">0 XP</p>
+                <p class="account-stat-label" data-i18n="account.stats.xp.description">Łącznie zdobytych punktów</p>
+              </article>
+              <article class="account-stat-card">
+                <h3 data-i18n="account.stats.badges.title">Odznaki</h3>
+                <p class="account-stat-value" id="accountStatBadges">0</p>
+                <p class="account-stat-label" data-i18n="account.stats.badges.description">Zebrane unikalne odznaki</p>
+              </article>
+              <article class="account-stat-card">
+                <h3 data-i18n="account.stats.visited.title">Odwiedzone miejsca</h3>
+                <p class="account-stat-value" id="accountStatVisited">0</p>
+                <p class="account-stat-label" data-i18n="account.stats.visited.description">Liczba odkrytych atrakcji</p>
+              </article>
+              <article class="account-stat-card">
+                <h3 data-i18n="account.stats.tasks.title">Ukończone zadania</h3>
+                <p class="account-stat-value" id="accountStatTasks">0</p>
+                <p class="account-stat-label" data-i18n="account.stats.tasks.description">Wykonane misje i checklisty</p>
+              </article>
+              <article class="account-stat-card">
+                <h3 data-i18n="account.stats.streak.title">Passa dnia</h3>
+                <p class="account-stat-value" id="accountStatStreak">0</p>
+                <p class="account-stat-label" data-i18n="account.stats.streak.description">
+                  Aktualna / najlepsza: <span id="accountStatBestStreak">0</span>
+                </p>
+              </article>
+            </div>
+
+            <div class="account-reset-card">
+              <h3 data-i18n="account.reset.title">Wyzeruj statystyki</h3>
+              <p id="accountResetDescription" data-i18n="account.reset.description">
+                Rozpocznij przygodę od nowa – reset obejmie doświadczenie, odznaki, odwiedzone miejsca i zadania.
+              </p>
+              <button
+                type="button"
+                class="btn btn-danger danger"
+                id="accountResetProgress"
+                data-i18n="account.reset.action"
+              >
+                🔄 Zresetuj postęp
+              </button>
+            </div>
+          </section>
+
+          <section
+            class="account-panel"
+            id="accountPanelSecurity"
+            role="tabpanel"
+            aria-labelledby="accountTabSecurity"
+            data-account-panel="security"
+            hidden
+          >
+            <section class="account-card" aria-labelledby="accountUsernameHeading">
+              <div>
+                <h3 id="accountUsernameHeading">Zmień nazwę użytkownika</h3>
+                <p>Ustaw identyfikator widoczny w rankingach, komentarzach i dzienniku podróży.</p>
+              </div>
+              <form id="accountUsernameForm" class="account-form account-form--stack" novalidate>
+                <label for="accountUsernameInput">
+                  Nowa nazwa użytkownika
+                  <input
+                    id="accountUsernameInput"
+                    name="username"
+                    type="text"
+                    inputmode="text"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    placeholder="np. cyprus.explorer"
+                    minlength="3"
+                    maxlength="30"
+                    required
+                  />
+                </label>
+                <p class="account-form__hint">
+                  Dozwolone litery, cyfry, kropki, myślniki i podkreślenia (3–30 znaków).
+                </p>
+                <button type="submit">Zapisz nazwę</button>
+              </form>
+            </section>
+
+            <section class="account-card" aria-labelledby="accountNameHeading">
+              <div>
+                <h3 id="accountNameHeading">Imię wyświetlane</h3>
+                <p>To imię pojawia się w powiadomieniach oraz powitaniach w aplikacji.</p>
+              </div>
+              <form id="accountNameForm" class="account-form account-form--stack" novalidate>
+                <label for="accountNameInput">
+                  Imię
+                  <input
+                    id="accountNameInput"
+                    name="name"
+                    type="text"
+                    autocomplete="given-name"
+                    placeholder="Twoje imię"
+                    minlength="2"
+                    maxlength="60"
+                    required
+                  />
+                </label>
+                <button type="submit">Zapisz imię</button>
+              </form>
+            </section>
+
+            <section class="account-card" aria-labelledby="accountPasswordHeading">
+              <div>
+                <h3 id="accountPasswordHeading">Aktualizuj hasło</h3>
+                <p>Użyj silnego hasła, aby chronić konto przed niepowołanym dostępem.</p>
+              </div>
+              <form
+                id="accountPasswordForm"
+                class="account-form account-form--grid"
+                data-ce-account-handler="enhanced"
+                novalidate
+              >
+                <label for="accountCurrentPassword">
+                  Obecne hasło
+                  <input
+                    id="accountCurrentPassword"
+                    name="current_password"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="••••••••"
+                    required
+                  />
+                </label>
+                <label for="accountNewPassword">
+                  Nowe hasło
+                  <input
+                    id="accountNewPassword"
+                    name="new_password"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    placeholder="Minimum 8 znaków"
+                    required
+                  />
+                </label>
+                <label for="accountConfirmPassword">
+                  Powtórz nowe hasło
+                  <input
+                    id="accountConfirmPassword"
+                    name="confirm_password"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    placeholder="Potwierdź hasło"
+                    required
+                  />
+                </label>
+                <p class="account-form__hint">
+                  Hasło powinno mieć co najmniej 8 znaków i zawierać mieszankę liter oraz cyfr.
+                </p>
+                <button type="submit">Zmień hasło</button>
+              </form>
+            </section>
+
+            <p
+              class="account-guest-note"
+              id="accountGuestPasswordNote"
+              data-account-guest-note
+              data-ce-account-enhanced="true"
+              hidden
+            >
+              Goście nie posiadają haseł – zaloguj się, aby zmienić dane konta.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="assets/js/account-modal.js?v=2"></script>
+  <script type="module" src="assets/js/auth-ui.js?v=2"></script>
+
+  <!-- Fullscreen Lightbox for hotel gallery -->
+  <div class="lightbox" id="imgLightbox" hidden>
+    <div class="lightbox-content" id="lightboxContent">
+      <img id="lbImg" class="lightbox-img" alt="Preview" data-i18n-attrs="alt:lightbox.alt" />
+      <div id="lbPano" class="lightbox-panorama" hidden></div>
+      <button id="lbClose" class="lightbox-close" type="button" aria-label="Close" data-i18n-attrs="aria-label:lightbox.close">✕</button>
+      <button id="lbPrev" class="lightbox-arrow lightbox-prev" type="button" aria-label="Previous" data-i18n-attrs="aria-label:lightbox.prev">‹</button>
+      <button id="lbNext" class="lightbox-arrow lightbox-next" type="button" aria-label="Next" data-i18n-attrs="aria-label:lightbox.next">›</button>
+    </div>
+  </div>
+  <!-- Hotel Details Modal (same structure as /hotels) -->
+  <div class="trip-modal" id="hotelModal" hidden>
+    <div class="trip-modal-content">
+      <button class="trip-modal-nav prev" type="button" aria-label="Poprzednia" id="hotelModalPrev">‹</button>
+      <button class="trip-modal-nav next" type="button" aria-label="Następna" id="hotelModalNext">›</button>
+      <button class="trip-modal-close" onclick="closeHotelModal()">✕</button>
+      <img class="trip-modal-image" id="modalHotelImage" src="" alt="Hotel" />
+      <div id="modalHotelThumbs" class="gallery-thumbs"></div>
+      <div class="trip-modal-header" style="text-align:center">
+        <div class="ce-modal-title-row">
+          <h2 class="trip-modal-title" id="modalHotelTitle">Hotel</h2>
+          <button
+            type="button"
+            id="modalHotelSaveBtn"
+            class="ce-save-star"
+            data-ce-save="1"
+            data-item-type="hotel"
+            data-ref-id=""
+            aria-label="Zapisz"
+            title="Zapisz"
+            data-i18n-attrs="aria-label:common.save,title:common.save"
+            onclick="event.preventDefault(); event.stopPropagation();"
+          >☆</button>
+        </div>
+        <p class="trip-modal-subtitle" id="modalHotelSubtitle">Miasto</p>
+      </div>
+      <div class="trip-modal-body">
+        <div class="trip-section">
+          <h3 class="trip-section-title" data-i18n="modal.description">Opis</h3>
+          <div class="trip-description" id="modalHotelDescription"></div>
+          <section class="hotel-modal-amenities" id="hotelAmenitiesSection" hidden>
+            <div class="hotel-modal-amenities-head">
+              <span class="hotel-modal-amenities-kicker" id="hotelAmenitiesKicker">Udogodnienia</span>
+              <h4 class="hotel-modal-amenities-title" id="hotelAmenitiesTitle">Co znajdziesz na miejscu</h4>
+            </div>
+            <div class="hotel-amenities-chips" id="hotelAmenitiesChips" hidden></div>
+          </section>
+          <div id="hotelLocationSummary" hidden></div>
+          <div id="hotelBookingPolicySummary" hidden></div>
+        </div>
+
+        <div class="trip-section">
+          <h3 class="trip-section-title" data-i18n="modal.booking">Rezerwacja</h3>
+          <form class="booking-form" id="hotelBookingForm">
+            <div class="form-row">
+              <div class="form-field">
+                <label data-i18n="modal.form.name">Imię i nazwisko *</label>
+                <input name="name" required />
+              </div>
+              <div class="form-field">
+                <label data-i18n="modal.form.email">Email *</label>
+                <input type="email" name="email" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label data-i18n="modal.form.phone">Telefon</label>
+                <input id="hotelBookingPhone" name="phone" />
+              </div>
+              <div class="form-field">
+                <label data-i18n="modal.form.arrival">Data przyjazdu *</label>
+                <input type="date" name="arrival_date" id="hotelArrivalDate" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label data-i18n="modal.form.departure">Data wyjazdu *</label>
+                <input type="date" name="departure_date" id="hotelDepartureDate" required />
+              </div>
+              <div class="form-field">
+                <label data-i18n="modal.form.adults">Dorośli</label>
+                <input type="number" name="adults" id="hotelBookingAdults" min="1" value="2" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label data-i18n="modal.form.children">Dzieci</label>
+                <input type="number" name="children" id="hotelBookingChildren" min="0" value="0" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label data-i18n="modal.form.notes">Uwagi (opcjonalnie)</label>
+              <textarea name="notes"></textarea>
+            </div>
+            <div id="hotelRoomTypeOptions" hidden></div>
+            <div id="hotelExtraOptions" hidden></div>
+
+            <div class="trip-price-box">
+              <p class="trip-price-label" data-i18n="modal.form.price">Cena</p>
+              <p class="trip-price-value" id="modalHotelPrice">—</p>
+            </div>
+            <div id="hotelPriceNote" class="booking-message" style="display:none"></div>
+
+            <button type="submit" class="booking-submit" data-i18n="modal.form.submit">Zarezerwuj</button>
+            <div id="hotelBookingMessage" class="booking-message" style="display:none;"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Trip Details Modal (same as /trips) -->
+  <div class="trip-modal" id="tripModal" hidden>
+    <div class="trip-modal-content">
+      <button class="trip-modal-nav prev" type="button" aria-label="Poprzednia" id="tripModalPrev">‹</button>
+      <button class="trip-modal-nav next" type="button" aria-label="Następna" id="tripModalNext">›</button>
+      <button class="trip-modal-close" onclick="closeTripModal()">✕</button>
+      <div class="trip-modal-media">
+        <img class="trip-modal-image" id="modalTripImage" src="" alt="Trip" />
+        <div class="trip-modal-panorama" id="modalTripPanorama" hidden></div>
+        <div class="trip-modal-panorama-hint" id="modalTripPanoramaHint" hidden></div>
+      </div>
+      <div class="trip-modal-header">
+        <div class="ce-modal-title-row">
+          <h2 class="trip-modal-title" id="modalTripTitle">Trip Title</h2>
+          <button
+            type="button"
+            id="modalTripSaveBtn"
+            class="ce-save-star"
+            data-ce-save="1"
+            data-item-type="trip"
+            data-ref-id=""
+            aria-label="Zapisz"
+            title="Zapisz"
+            data-i18n-attrs="aria-label:common.save,title:common.save"
+            onclick="event.preventDefault(); event.stopPropagation();"
+          >☆</button>
+        </div>
+        <p class="trip-modal-subtitle" id="modalTripSubtitle">Subtitle</p>
+      </div>
+      <div class="trip-modal-body">
+        <div class="trip-section">
+          <h3 class="trip-section-title" data-i18n="modal.description">Opis</h3>
+          <div class="trip-description" id="modalTripDescription"></div>
+        </div>
+        <div class="trip-section">
+          <h3 class="trip-section-title" data-i18n="modal.booking">Rezerwacja</h3>
+          <form class="booking-form" id="bookingForm">
+            <div class="form-row">
+              <div class="form-field">
+                <label for="bookingName" data-i18n="modal.form.name">Imię i nazwisko *</label>
+                <input type="text" id="bookingName" name="name" required />
+              </div>
+              <div class="form-field">
+                <label for="bookingEmail" data-i18n="modal.form.email">Email *</label>
+                <input type="email" id="bookingEmail" name="email" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="bookingPhone" data-i18n="modal.form.phone">Telefon</label>
+                <input type="tel" id="bookingPhone" name="phone" />
+              </div>
+              <div class="form-field">
+                <label for="bookingDate" data-i18n="modal.form.tripDate">Preferowana data wycieczki</label>
+                <input type="date" id="bookingDate" name="trip_date" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="arrivalDate" data-i18n="modal.form.arrivalCyprus">Data przylotu na Cypr *</label>
+                <input type="date" id="arrivalDate" name="arrival_date" required />
+              </div>
+              <div class="form-field">
+                <label for="departureDate" data-i18n="modal.form.departureCyprus">Data wylotu z Cypru *</label>
+                <input type="date" id="departureDate" name="departure_date" required />
+              </div>
+            </div>
+            <div class="form-row" id="peopleFields">
+              <div class="form-field">
+                <label for="bookingAdults" data-i18n="modal.form.adults">Liczba dorosłych</label>
+                <input type="number" id="bookingAdults" name="adults" min="1" value="1" />
+              </div>
+              <div class="form-field">
+                <label for="bookingChildren" data-i18n="modal.form.children">Dzieci</label>
+                <input type="number" id="bookingChildren" name="children" min="0" value="0" />
+              </div>
+            </div>
+            <div class="form-row" id="timeFields" style="display:none;">
+              <div class="form-field">
+                <label for="bookingHours" data-i18n="modal.form.hours">Liczba godzin</label>
+                <input type="number" id="bookingHours" name="hours" min="1" value="1" />
+              </div>
+              <div class="form-field">
+                <label for="bookingDays" data-i18n="modal.form.days">Liczba dni</label>
+                <input type="number" id="bookingDays" name="days" min="1" value="1" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="bookingNotes" data-i18n="modal.form.notes">Uwagi (opcjonalnie)</label>
+              <textarea id="bookingNotes" name="notes"></textarea>
+            </div>
+            <div class="trip-price-box">
+              <p class="trip-price-label" data-i18n="modal.form.price">Cena</p>
+              <p class="trip-price-value" id="modalTripPrice">0.00 €</p>
+            </div>
+            <button type="submit" class="booking-submit" data-i18n="modal.form.submit">Zarezerwuj</button>
+            <div id="bookingMessage" class="booking-message" style="display:none;"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/header-stats.js?v=2" defer></script>
+  <script src="/js/compact-header.js?v=20261003profile1" defer></script>
+<script src="/js/site-navigation-labels.js?v=1" defer></script>
+<script src="/js/site-navigation.js?v=20261209_accessibility" defer></script>
+</body>
+</html>
