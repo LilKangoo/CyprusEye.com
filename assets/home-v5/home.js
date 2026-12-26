@@ -141,14 +141,16 @@
             copy.textContent = t('Wybierz kierunkowy i skopiuj ponownie','Choose the calling code and copy again','בחרו קידומת והעתיקו שוב','Επιλέξτε κωδικό και αντιγράψτε ξανά');
           }
           if (phone.value.replace(/\D/g,'') !== number.slice(1)) manual();
-        } else if (i===0 || i===3) {
+        } else if (i===0 || i===3 || phone.__cePhoneInputController) {
           try {
             const {phoneInputUtils} = await import('/js/phone-input.js');
             const dial = [4,3,2,1].map(len=>number.slice(0,len+1))
               .find(prefix=>phoneInputUtils.findPhoneCountryByDialCode(prefix));
             if (!dial) return manual();
             const formatted = dial+' '+number.slice(dial.length);
-            const setter = i===0 ? window.setHomeTripPhoneFullNumber : window.setHomeHotelPhoneFullNumber;
+            const setter = i===2
+              ? (_, value) => phone.__cePhoneInputController.setFullNumber(value)
+              : (i===0 ? window.setHomeTripPhoneFullNumber : window.setHomeHotelPhoneFullNumber);
             if (!setter) return manual();
             await setter(form,formatted);
             if (phone.value.replace(/\D/g,'') !== number.slice(1)) {
