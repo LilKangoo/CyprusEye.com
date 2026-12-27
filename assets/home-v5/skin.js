@@ -77,6 +77,16 @@ const say=make('div','feedback');
 say.setAttribute('role','status');
 say.hidden=true;root.append(say);
 let timer;
+// The native bridge also emits a toast when a refresh discovers a previous visit.
+new MutationObserver(records=>{
+ for(const record of records)for(const node of record.addedNodes){
+  if(!node.matches?.('.ce-toast'))continue;
+  const text=node.textContent.trim();
+  if(nativeCheck.classList.contains('is-visited')&&node.matches('.ce-toast--info')&&text===nativeCheck.textContent.replace(/^\s*✓\s*/,'').trim()){
+   node.style.setProperty('display','none','important');
+  }else if(text&&text===status?.textContent.trim())say.hidden=true;
+ }
+}).observe(document.body,{childList:true});
 function feedback(){
  clearTimeout(timer);
  const text=status.textContent.trim();
@@ -355,7 +365,7 @@ function labelHome(){
  const text=tr('Strona główna','Home','דף הבית');
  if(homeText.textContent!==text)homeText.textContent=text;
  homeLink.setAttribute('aria-label',text);
- homeLink.href=location.pathname+'?lang='+lang();
+ homeLink.setAttribute('href','#cyprus-v5');
 }
 if(homeText){
  labelHome();
