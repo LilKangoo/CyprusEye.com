@@ -21,6 +21,7 @@ body.v8-live #ce-start{display:none!important}
 @keyframes ceSpin14{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#ce-start .ce-spinner14{animation:none}}
 body:not(.v8-expanded) #current-objective #map,body:not(.v8-expanded) #current-objective #map *{touch-action:pan-y pinch-zoom!important}
+body.v8-live .v5-scroll>:is(.cars-home-section,.home-transport-section){opacity:1!important;transition:none!important;animation:none!important;transform:none!important}
 </style>
 <script>
 (()=>{
@@ -139,11 +140,11 @@ body:not(.v8-expanded) #current-objective #map,body:not(.v8-expanded) #current-o
   <link rel="alternate" hreflang="x-default" href="https://www.cypruseye.com/" />
   <link rel="icon" href="/assets/cyprus_logo-128.png" />
   <link rel="preload" as="style" href="/assets/home-v5/skin.css?v=11">
-  <link rel="preload" as="script" href="/assets/home-v5/skin.js?v=14">
+  <link rel="preload" as="script" href="/assets/home-v5/skin.js?v=15-cats">
   <link rel="preload" as="script" href="js/home-trips.js?v=20260701_phone1" fetchpriority="low">
   <link rel="preload" as="script" href="js/home-hotels.js?v=20261209_booking_experience" fetchpriority="low">
-  <link rel="modulepreload" href="js/home-cars.js?v=20261001filters1" fetchpriority="low">
-  <link rel="modulepreload" href="js/transport-booking.js?v=20260701_phone1" fetchpriority="low">
+  <link rel="modulepreload" href="/assets/home-v5/cars-home-fast.js?v=15">
+  <link rel="modulepreload" href="js/transport-booking.js?v=20260701_phone1">
   <link rel="preload" as="script" href="/js/referral-bootstrap.js" />
   <link rel="preload" as="script" href="js/languageSelector.js?v=20261209_early" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1588,6 +1589,11 @@ body:not(.v8-expanded) #current-objective #map,body:not(.v8-expanded) #current-o
   <script src="js/hotels-v2-seven-arches-public-pricing.js?v=20260913_114489" defer></script>
   <script src="js/media-viewer.js?v=2" defer></script>
   <script src="js/home-aggregation-guard.js?v=20260602_he_home1" defer></script>
+  <!-- Start the two booking catalogs without waiting for intersection with a hidden section.
+       Keep the loader's registry keys so it never installs a second set of handlers. -->
+  <script type="module" async data-home-lazy-src="js/home-cars.js?v=20261001filters1" src="/assets/home-v5/cars-home-fast.js?v=15"></script>
+  <script type="module" async data-home-lazy-src="js/transport-booking.js?v=20260701_phone1" src="js/transport-booking.js?v=20260701_phone1"></script>
+  <script defer data-home-lazy-src="js/home-transport-wizard.js?v=20261209_accessibility" src="js/home-transport-wizard.js?v=20261209_accessibility"></script>
   <script src="js/home-sections-loader.js?v=20261210_customer_account" defer></script>
   <script src="js/home-noncritical-loader.js?v=20261209_dedup" defer></script>
   
@@ -1598,7 +1604,7 @@ body:not(.v8-expanded) #current-objective #map,body:not(.v8-expanded) #current-o
   <!-- Load core application (defer to wait for poi-loader) -->
   <script src="js/map-recommendations.js?v=20261001startup1" defer></script>
   <script src="js/map-hotels.js?v=20261001startup1" defer></script>
-  <script src="/assets/home-v5/map.js?v=14" defer></script>
+  <script src="/assets/home-v5/map.js?v=15-cats" defer></script>
   <script src="js/app-core.js?v=20261001startup1" defer></script>
   <!-- SOS Emergency Modal -->
   <script src="js/sos.js?v=1" defer></script>
@@ -2482,6 +2488,6 @@ body:not(.v8-expanded) #current-objective #map,body:not(.v8-expanded) #current-o
   <script src="/js/compact-header.js?v=20261003profile1" defer></script>
 <script src="/js/site-navigation-labels.js?v=1" defer></script>
 <script src="/js/site-navigation.js?v=20261209_accessibility" defer></script>
-<script defer src="/assets/home-v5/skin.js?v=14"></script>
+<script defer src="/assets/home-v5/skin.js?v=15-cats"></script>
 </body>
 </html>

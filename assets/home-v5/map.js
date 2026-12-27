@@ -298,7 +298,7 @@
   // V5 projects the supplied island artwork in the native Leaflet viewport.
   // Markers, selection, geolocation and POI data remain with the live adapter.
   const points={paphos:[34.775,32.42],limassol:[34.68,33.04],nicosia:[35.17,33.38],larnaca:[34.91,33.63],ayia_napa:[34.99,34]};
-  let artwork, artworkActive=false, preset='', firstOverview=true;
+  let artwork, artworkActive=false, firstOverview=true;
   function showArtwork(){
     if(!artwork) return;
     if(activeLayer)map.removeLayer(activeLayer);
@@ -382,14 +382,20 @@ function decode(line,lat=0,lng=0){
     node.classList.add('v8-pin');
     node.style.setProperty('--pin', 'url('+JSON.stringify(src)+')');
   }
-  let v5Query="";
-  function applyView(v,categorySlug='',query='',saved=false){
-    preset=v;v5Query=query.trim();
-    state.types=v ? (v==='hotels'?['hotel']:v==='promo'?['recommendation']:['recommendation','hotel']) : [...types];
-    if(categorySlug)state.types=['poi','recommendation'];
-    state.categories=categorySlug?[categorySlug]:[];
-    state.query="";
-    state.saved=saved;
+  let v5Query="",applied=new Set(state.categories.map(s=>'cat:'+s));
+  function accepts(a,keys,query){
+    const term=normalize(query.trim()).replaceAll('ł','l');
+    if(term&&!normalize([a.name,a.city,a.category.name].join(' ')).replaceAll('ł','l').includes(term))return false;
+    return !keys.size ||
+      (a.type!=='hotel'&&keys.has('cat:'+a.category.slug)) ||
+      (keys.has('recommended')&&a.type!=='poi') ||
+      (keys.has('promo')&&a.promo) ||
+      (keys.has('hotels')&&a.type==='hotel') ||
+      (keys.has('saved')&&!!window.CE_SAVED_CATALOG?.isSaved(a.type,String(a.id)));
+  }
+  function applyView(keys=[],query=''){
+    applied=new Set(keys);v5Query=query.trim();
+    state.types=[...types];state.categories=[];state.saved=false;state.query="";
     q('#hm-search').value='';
     selectionTouched=false;
     api.refresh();
@@ -402,8 +408,7 @@ function decode(line,lat=0,lng=0){
     return {type:item.type,id:item.id,name:name(item),image:picture(item),category:category(item),xp:row?.xp,promo:!!row?.promo_code,city:row?.location_name||row?.city||''};
   }
   function matches(item) {
-    if(preset==='promo'&&!data(item)?.promo_code)return false;
-    if(v5Query && !normalize([name(item),category(item).name,data(item)?.location_name,data(item)?.city].join(' ')).includes(normalize(v5Query)))return false;
+    if((applied.size||v5Query)&&!accepts(snapshot(item),applied,v5Query))return false;
     if (!state.types.includes(item.type)) return false;
     if (
       item.type !== "hotel" &&
@@ -642,6 +647,7 @@ function decode(line,lat=0,lng=0){
     }
   }
   function reset() {
+    applied.clear();v5Query="";
     state.types = [...types];
     state.categories = [];
     state.saved = false;
@@ -843,6 +849,7 @@ function decode(line,lat=0,lng=0){
   }
   function openPoi(id) {
     if (!initialized || !id) return false;
+    applied.clear();v5Query="";
     linkedPoiId = String(id);
     api.refresh();
     // Refresh supplies the existing catalog synchronously. Render now rather
@@ -1495,7 +1502,7 @@ function decode(line,lat=0,lng=0){
   window.CE_HOME_MAP = {
     v5:{overview,applyView,setLayer,showArtwork,select,locate,
       current:()=>snapshot(selected()),all:()=>allItems.map(snapshot),visible:()=>visibleItems.map(snapshot),
-      count:()=>visibleItems.length, preset:()=>preset,
+      count:()=>visibleItems.length, filters:()=>({keys:[...applied],query:v5Query}),accepts,
       zoom:delta=>map?.setZoom(map.getZoom()+delta)},
     init,
     filterItems,

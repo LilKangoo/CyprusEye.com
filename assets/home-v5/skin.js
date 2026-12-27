@@ -145,36 +145,60 @@ function spotlight(){
  b.textContent=visited?visitedLabel():a.type==='poi'?($('#currentPlaceCheckInBtn').disabled?$('#currentPlaceCheckInBtn').textContent:tr('Check-in','Check-in','דיווח הגעה')+' · '+a.xp+' XP'):a.promo?tr('Zobacz kod','Show code','הצגת קוד'):a.type==='hotel'?tr('Noclegi','Stays','לינה'):tr('Polecane','Recommended','מומלץ');
  q('#spot .heart').classList.toggle('saved',$('#currentPlaceSaveBtn').getAttribute('aria-pressed')==='true');
 }
-function filter(v='',slug='',query='',saved=false){
- map.applyView(v,slug,query,saved);
- qa('#cats button').forEach((b,i)=>b.classList.toggle('on',!i||i===(v==='promo'?3:v?2:1)&&!slug&&!saved));
+function filter(v='',ids=[],query=''){
+ const values=v?[v]:ids;
+ map.applyView(values,query);
+ const shortcuts=['','','recommended','promo'];
+ qa('#cats button').forEach((b,i)=>{
+  b.classList.toggle('on',i===0||(!values.length?i===1:i>1&&values.includes(shortcuts[i])));
+ });
 }
-function browse(){
+function browse(event){
  const body=menu(tr('Miejsca na Cyprze','Places in Cyprus','מקומות בקפריסין'));
  const all=map.all(),input=make('input','search'),chips=make('div','options'),results=make('div','results');
  input.type='search';input.placeholder=tr('Szukaj miejsca lub miasta','Find a place or city','חיפוש מקום');
- body.append(input,chips,results);
+ const view=map.filters(),active=new Set(view.keys);
+ input.value=view.query;
+ const hint=make('p','',tr('Możesz zaznaczyć kilka kategorii.','Choose one or more categories.','אפשר לבחור כמה קטגוריות.'));
+ hint.style.cssText='font-size:13px;margin:12px 0 0;color:#416270';
+ body.append(input,hint,chips,results);
  const labels=new Map();
- all.forEach(a=>{if(a.type!=='hotel')labels.set(a.category.slug,a.category.name)});
+ all.forEach(a=>{if(a.type!=='hotel'&&a.category.slug)labels.set('cat:'+a.category.slug,a.category.name)});
  const choices=[['',tr('Wszystko','All','הכול')],['recommended',tr('Polecane','Recommended','מומלץ')],['promo',tr('Kody','Codes','קודים')],['hotels',tr('Noclegi','Stays','לינה')],['saved',tr('Zapisane','Saved','שמורים')],...labels];
- let active=map.preset()||'';
- for(const [id,title] of choices){const b=button(title,()=>{active=id;draw()},'chip');b.dataset.id=id;chips.append(b)}
- const apply=button('',()=>{modal.close();filter(active==='promo'||active==='recommended'||active==='hotels'?active:'',labels.has(active)?active:'',input.value,active==='saved')},'primary wide');
+ for(const [id,title] of choices){
+  const b=button(title,()=>{
+   if(!id){active.clear();input.value=''}
+   else if(active.has(id))active.delete(id);
+   else active.add(id);
+   draw();
+  },'chip');
+  b.dataset.id=id;b.dataset.label=title;chips.append(b);
+ }
+ function commit(){modal.close();filter('',Array.from(active),input.value)}
+ const apply=button('',commit,'primary wide');
  const foot=make('div','dock');foot.append(apply);modal.append(foot);
- const norm=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ł','l');
  function draw(){
-  [...chips.children].forEach(b=>b.classList.toggle('on',b.dataset.id===active));
-  results.replaceChildren();
-  const matches=all.filter(a=>(!active||(active==='recommended'?a.type!=='poi':active==='promo'?a.promo:active==='hotels'?a.type==='hotel':active==='saved'?window.CE_SAVED_CATALOG?.isSaved(a.type,String(a.id)):a.category.slug===active))&&norm([a.name,a.city,a.category.name].join(' ')).includes(norm(input.value.trim())));
+  for(const b of chips.children){
+   const on=b.dataset.id?active.has(b.dataset.id):!active.size;
+   b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+   b.textContent=(on?'✓ ':'')+b.dataset.label;
+  }
+  const matches=all.filter(a=>map.accepts(a,active,input.value));
   apply.textContent=tr('Pokaż na mapie','Show on map','הצגה במפה')+' · '+matches.length;
   apply.disabled=!matches.length;
+  const list=document.createDocumentFragment();
   for(const a of matches){
-   const b=button('',()=>{modal.close();filter();map.select(a);requestAnimationFrame(showCurrent)});
+   const b=button('',()=>{commit();map.select(a);requestAnimationFrame(showCurrent)});
+   b.dataset.place=a.type+':'+a.id;
    const txt=make('span','grow');txt.append(make('b','',a.name),make('small','',a.category.name));
-   b.append(img(a.image),txt,arrow.cloneNode(true));results.append(b);
+   b.append(img(a.image),txt,arrow.cloneNode(true));list.append(b);
   }
+  if(!matches.length)list.append(make('p','',tr('Brak pasujących miejsc.','No matching places.','לא נמצאו מקומות מתאימים.')));
+  results.replaceChildren(list);
  }
- input.oninput=draw;draw();input.focus();
+ input.oninput=draw;draw();
+ if(event?.currentTarget?.matches('.search,#full5 .round:first-of-type'))input.focus();
+ else input.blur();
 }
 const actions={
  'home()':()=>{if(hero.classList.contains('zoomed'))expand();filter();window.scrollTo(0,0)},
