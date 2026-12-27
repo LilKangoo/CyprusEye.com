@@ -1404,6 +1404,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
       await expect(page.locator('#viewHotel')).toBeVisible({timeout:15000});
     }else{
       const grid=page.locator(surface==='home'?'#hotelsHomeGrid':'#cityGrid');
+      if(surface==='home') await page.locator('#services [data-do*="stay"]').click();
       await grid.scrollIntoViewIfNeeded();
       const card=grid.locator(surface==='home'?'.hotel-home-card':'.city-card').filter({hasText:'7 Arches Hotel'});
       await expect(card).toBeVisible({timeout:15000});
@@ -1468,6 +1469,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await request.locator('[name="name"]').fill('Ada Lovelace');
     await request.locator('[name="email"]').fill('ada@example.invalid');
     await expect(request.locator('[data-request-total]')).toContainText('300.00');
+    await expect(request.locator('[data-request-submit]')).toBeEnabled();
     await request.evaluate((form) => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));

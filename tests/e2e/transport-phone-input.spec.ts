@@ -190,6 +190,7 @@ async function openHomeTransport(page: any, lang = 'en') {
   await prepareTransportStub(page);
   await page.goto(`/index.html?lang=${lang}`);
   await waitForSupabaseStub(page);
+  await page.locator('#services [data-do*="ride"]').click();
   await page.locator('#homeTransportBookingPanel').scrollIntoViewIfNeeded();
   await expect(page.locator('#transportOrigin option')).toHaveCount(3, { timeout: 10000 });
   await page.selectOption('#transportOrigin', 'loc-larnaca-city');

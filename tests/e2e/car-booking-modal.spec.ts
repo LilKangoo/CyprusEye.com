@@ -257,6 +257,7 @@ async function openHomePage(page: Page, language: 'pl' | 'en' | 'he' = 'pl') {
   await seedCarOffers(page);
   const errors = collectPageErrors(page);
   await page.goto(`/index.html?lang=${language}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#services [data-do*="cars"]').click();
   await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="larnaca"]')), null, { timeout: 15000 });
   return errors;
 }

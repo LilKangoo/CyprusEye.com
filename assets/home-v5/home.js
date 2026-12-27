@@ -5,7 +5,7 @@
   const sections = ['#tripsHomeSection','.cars-home-section','.home-transport-section','#hotelsHomeSection'].map($);
   if (!map || !sections.every(Boolean)) return;
 
-  const lang = () => (window.getCurrentLanguage?.() || document.documentElement.lang || 'pl').slice(0,2);
+  const lang = () => (document.documentElement.lang || 'pl').slice(0,2);
   const t = (pl,en,he,el) => ({pl,he,el}[lang()] || en);
   const names = () => [t('Wycieczki','Trips','טיולים','Εκδρομές'),t('Wynajem aut','Car rental','השכרת רכב','Ενοικίαση αυτοκινήτου'),t('Transfery','Transfers','הסעות','Μεταφορές'),t('Noclegi','Stays','לינה','Διαμονή')];
   const together = () => t('Zaplanuj razem','Plan together','תכנון משותף','Κοινός σχεδιασμός');

@@ -65,6 +65,7 @@ async function openHomeTrips(page: any, lang = 'en') {
   await prepareTripsStub(page);
   await page.goto(`/index.html?lang=${lang}`);
   await waitForSupabaseStub(page);
+  await page.locator('#services [data-do*="trips"]').click();
   await page.locator('#tripsHomeGrid').scrollIntoViewIfNeeded();
   await expect(page.locator('#tripsHomeGrid .trip-home-card, #tripsHomeGrid .city-card').first()).toBeVisible({ timeout: 15000 });
   await page.locator('#tripsHomeGrid .trip-home-card, #tripsHomeGrid .city-card').first().click();

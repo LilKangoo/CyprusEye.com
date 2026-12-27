@@ -551,6 +551,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     expect(Number((bookingRequest.booking.total_price * 0.85).toFixed(2))).toBe(416.5);
 
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="ayia-napa"]')));
     await configureHomepage(page, 'ayia-napa', 'ayia-napa', '2026-09-17');
     await expect(page.locator(`[data-car-offer-id="${THRESHOLD_OFFER}"] .ce-home-card-subtitle`)).toContainText('490.00');
@@ -684,6 +685,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     await expect(page.locator('#res_pickup_location')).toHaveValue('larnaca');
 
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="larnaca"]')));
     await configureHomepage(page, 'larnaca', 'larnaca');
     const homepage = await page.evaluate(() => {
@@ -793,6 +795,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     }));
 
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="paphos"]')));
     await configureHomepage(page, 'paphos', 'paphos');
     await expect(page.locator(`[data-car-offer-id="${MAPPED_LARNACA}"] .ce-home-card-subtitle`)).toContainText('100.00');
@@ -876,6 +879,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     const errors = ownSourceErrors(page);
     await seedHybrid(page, true, false, false);
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="paphos"]')));
     await configureHomepage(page, 'paphos', 'paphos');
     const snapshot = await page.evaluate(() => {
@@ -968,6 +972,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
     const errors = ownSourceErrors(page);
     await seedHybrid(page, true);
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="paphos"]')));
     await configureHomepage(page, 'paphos', 'paphos');
     const ids = await page.locator('#carsHomeGrid [data-car-offer-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-car-offer-id')));
@@ -995,6 +1000,7 @@ test.describe('Car Rental Multi-City Stage 2E public hybrid rendering', () => {
   test('homepage applies the same directional exclusion and never revives the mapped offer as legacy', async ({ page }) => {
     await seedHybrid(page, true);
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="paphos"]')));
     await configureHomepage(page, 'paphos', 'paphos');
     await expect(page.locator(`[data-car-offer-id="${ASYMMETRIC_LARNACA}"]`)).toHaveCount(0);

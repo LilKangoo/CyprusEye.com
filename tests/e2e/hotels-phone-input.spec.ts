@@ -71,6 +71,7 @@ async function openHomeHotels(page: any, lang = 'en') {
   await prepareHotelsStub(page);
   await page.goto(`/index.html?lang=${lang}`);
   await waitForSupabaseStub(page);
+  await page.locator('#services [data-do*="stay"]').click();
   await page.locator('#hotelsHomeGrid').scrollIntoViewIfNeeded();
   const card = page.locator('#hotelsHomeGrid .hotel-home-card').first();
   await expect(card).toBeVisible({ timeout: 15000 });

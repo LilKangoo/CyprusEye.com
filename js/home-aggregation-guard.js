@@ -11,8 +11,8 @@
   const BLOCKED_SHORTCUT_SELECTORS = [
     '#openPackingFromAdventure',
     '#openTasksFromAdventure',
-    '[data-tour-target="plan-card"]',
-    '[data-tour-target="blog-card"]',
+    '.shortcut-compact:has([data-i18n="shortcuts.plan.title"])',
+    '.shortcut-compact:has([data-i18n="shortcuts.blog.title"])',
   ];
 
   const HE_ALLOWED_DESTINATIONS = [

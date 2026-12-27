@@ -149,7 +149,8 @@ async function openCommunityHePreview(page: Page) {
 
 async function selectCurrentPlace(page: Page, poiId: string) {
   await page.evaluate((id) => {
-    (window as any).setCurrentPlace(id, { force: true, focus: false });
+    const map = (window as any).CE_HOME_MAP.v5;
+    map.select(map.all().find((item: { id: string }) => item.id === id));
   }, poiId);
 }
 
@@ -190,20 +191,24 @@ test.describe('POI Google Maps button', () => {
     await openIndex(page, 'pl');
 
     await selectCurrentPlace(page, 'poi-with-map');
-    await page.getByRole('button', { name: /^Rozwiń/ }).click();
-    const currentButton = page.locator('#currentPlaceGoogleMapsBtn');
+    await page.locator('#spot .link').click();
+    const currentButton = page.locator('#modalGoogleMapsBtn');
     await expect(currentButton).toBeVisible();
     await expect(currentButton).toHaveAttribute('href', MAP_URL);
     await expect(currentButton).toContainText('Google Maps');
-    await expectSingleLineLabel(page.locator('#currentPlaceCheckInBtn span:not(.btn-icon)'));
-    await expectSingleLineLabel(page.locator('#currentPlaceGoogleMapsBtn [data-google-maps-label]'));
+    await expectSingleLineLabel(page.locator('#spot .link'));
+    await expectSingleLineLabel(page.locator('#modalGoogleMapsBtn [data-google-maps-label]'));
 
+    await page.locator('#closeCommentsModal').click();
     await selectCurrentPlace(page, 'poi-without-map');
+    await page.locator('#spot .link').click();
     await expect(currentButton).toBeHidden();
     await expect(currentButton).not.toHaveAttribute('href', /maps\.google\.com\/\?q=35\.012567,34\.058549/);
 
+    await page.locator('#closeCommentsModal').click();
     await page.setViewportSize({ width: 390, height: 844 });
     await selectCurrentPlace(page, 'poi-with-map');
+    await page.locator('#spot .link').click();
     await expect(currentButton).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });

@@ -366,8 +366,8 @@ test.describe('hidden Hebrew rollout guard', () => {
     await expect(page.locator('.home-blog-section')).toHaveAttribute('hidden', '');
     await expect(page.locator('#openPackingFromAdventure')).toHaveAttribute('hidden', '');
     await expect(page.locator('#openTasksFromAdventure')).toHaveAttribute('hidden', '');
-    await expect(page.locator('[data-tour-target="plan-card"]')).toHaveAttribute('hidden', '');
-    await expect(page.locator('[data-tour-target="blog-card"]')).toHaveAttribute('hidden', '');
+    await expect(page.locator('.shortcut-compact:has([data-i18n="shortcuts.plan.title"])')).toHaveAttribute('hidden', '');
+    await expect(page.locator('.shortcut-compact:has([data-i18n="shortcuts.blog.title"])')).toHaveAttribute('hidden', '');
     await expectNoHorizontalOverflow(page);
 
     const rolloutConfig = await page.evaluate(() => (window as any).CE_LANGUAGE_ROLLOUT_CONFIG?.he);
@@ -1060,7 +1060,7 @@ test.describe('hidden Hebrew rollout guard', () => {
     });
 
     await page.goto('/index.html?lang=he', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(250);
+    await page.waitForFunction(() => !!(window as any).appI18n?.setLanguage && document.body.classList.contains('v8-live'));
     await expect(page.locator('html')).not.toHaveAttribute('lang', 'he');
 
     await page.evaluate(() => {

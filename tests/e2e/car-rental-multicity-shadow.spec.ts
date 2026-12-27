@@ -197,6 +197,7 @@ test.describe('Car Rental Multi-City Stage 2D public shadow', () => {
     const errors = collectOwnSourceErrors(page);
     await seedShadow(page, true);
     await page.goto('/index.html?lang=en', { waitUntil: 'domcontentloaded' });
+    await page.locator('#services [data-do*="cars"]').click();
     await page.waitForFunction(() => Boolean(document.querySelector('#carsFinderPickupLocation option[value="paphos"]')));
     await configureHomepage(page, 'paphos', 'paphos');
 

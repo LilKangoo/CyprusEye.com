@@ -35,7 +35,7 @@ test.describe('First visit language and tutorial order', () => {
     });
   });
 
-  test('waits for Polish selection before starting the tutorial', async ({ page }) => {
+  test('waits for Polish selection before showing V5 without the tutorial', async ({ page }) => {
     await page.goto('/index.html');
     await page.waitForSelector('body[data-seo-page="home"]');
 
@@ -46,11 +46,12 @@ test.describe('First visit language and tutorial order', () => {
 
     await expect(page.locator('.language-selector-overlay.is-visible')).toBeHidden();
     await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
-    await expect(page.locator('.tutorial-overlay.is-visible')).toBeVisible();
-    await expect(page.locator('.tutorial-button-next')).toContainText(/Dalej|Zakończ/);
+    await expect(page.locator('#services .service')).toHaveCount(4);
+    await expect(page.locator('.tutorial-overlay, #tutorialHelpButton')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.ce_lang)).toBe(await page.locator('html').getAttribute('lang'));
   });
 
-  test('waits for English selection before starting the tutorial', async ({ page }) => {
+  test('waits for English selection before showing V5 without the tutorial', async ({ page }) => {
     await page.goto('/index.html');
     await page.waitForSelector('body[data-seo-page="home"]');
 
@@ -61,7 +62,8 @@ test.describe('First visit language and tutorial order', () => {
 
     await expect(page.locator('.language-selector-overlay.is-visible')).toBeHidden();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('.tutorial-overlay.is-visible')).toBeVisible();
-    await expect(page.locator('.tutorial-button-next')).toContainText(/Next|Finish/);
+    await expect(page.locator('#services .service')).toHaveCount(4);
+    await expect(page.locator('.tutorial-overlay, #tutorialHelpButton')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.ce_lang)).toBe(await page.locator('html').getAttribute('lang'));
   });
 });
