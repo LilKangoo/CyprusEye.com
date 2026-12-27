@@ -123,6 +123,26 @@ function expectedHomepageMain(expected) {
     "<h2 id=\"homeTransportShortcutTitle\" data-i18n=\"shortcuts.transport.title\">"
   ]
 ];
+  // V5 retired the walkthrough. Match each removed target exactly once.
+  const retiredTargets = [
+    "map-section",
+    "current-place",
+    "trips-section",
+    "hotels-section",
+    "cars-section",
+    "transport-section",
+    "recommendations-section",
+    "blog-section",
+    "shortcut-grid",
+    "packing-card",
+    "tasks-card",
+    "coupon-card",
+    "car-card",
+    "trips-card",
+    "plan-card",
+    "blog-card",
+  ];
+  for (const id of retiredTargets) auditedChanges.push([` data-tour-target="${id}"`, ""]);
   return applyAuditedMainChanges(expected, auditedChanges, "index.html");
 }
 const packingMainChanges = [
@@ -135,7 +155,7 @@ const packingMainChanges = [
     "<h2 id=\"packingPageHeading\" data-i18n=\"packing.header.title\">"
   ]
 ];
-test("Homepage content remains byte-for-byte unchanged except for explicit audited accessibility attributes", async () => {
+test("Homepage content remains byte-for-byte unchanged except for audited accessibility changes and retired walkthrough targets", async () => {
   const before = execFileSync("git", ["show", "a876023f:index.html"], {
     encoding: "utf8",
   });
