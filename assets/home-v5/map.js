@@ -537,17 +537,7 @@ function decode(line,lat=0,lng=0){
     if (!target) return;
     map.stop();
     map.invalidateSize({ pan: false });
-    const mobile = root.clientWidth <= 600;
-    const cardHeight = q("#currentPlaceSection").getBoundingClientRect().height;
-    // getBoundsZoom clamps to the current minimum; clear it before fitting a smaller screen.
-    map.setMinZoom(0);
-    map.setMinZoom(
-      map.getBoundsZoom(
-        L.latLngBounds(island),
-        false,
-        mobile ? L.point(80, 160 + cardHeight) : L.point(60, 170),
-      ),
-    );
+    if(!islandCenter)overview(false);
     const size = map.getSize(),
       rect = root.getBoundingClientRect(),
       card = q("#currentPlaceSection").getBoundingClientRect();
@@ -586,6 +576,7 @@ function decode(line,lat=0,lng=0){
     }
     map.stop();
     map.invalidateSize({ pan: false });
+    fitting=true;
     const w=map.getSize().x, mobile=w<=720, full=document.body.classList.contains('v8-expanded');
     map.setMinZoom(0);
     map.fitBounds([[34.53,32.20],[35.72,34.65]],{
@@ -593,6 +584,8 @@ function decode(line,lat=0,lng=0){
       paddingBottomRight:full?[64,120]:mobile?[52,121]:[68,32],animate:false
     });
     map.setMinZoom(map.getZoom());
+    islandCenter=map.getCenter();
+    fitting=false;
   }
   function collapse(value) {
     if (state.collapsed === value) return;
@@ -1383,22 +1376,58 @@ function decode(line,lat=0,lng=0){
     node.dataset.hmCopy = k;
     node.textContent = t(k);
   }
-  // On a touch device, inline swipe belongs to the page. Fullscreen owns map gestures.
+  // Inline, the page owns vertical swipes. Leaflet handles two fingers and mouse input.
+  const touchScreen=matchMedia('(pointer:coarse)');
+  let islandCenter=null, fitting=false, correcting=false;
   function syncGestures(){
     const full=document.body.classList.contains('v8-expanded');
     const touch=touchScreen.matches||navigator.maxTouchPoints>0;
-    for(const handler of [map.dragging,map.touchZoom,map.doubleClickZoom,map.boxZoom,map.tapHold]){
+    for(const handler of [map.dragging,map.boxZoom,map.tapHold]){
       if(handler)handler[full||!touch?'enable':'disable']();
     }
-    map.scrollWheelZoom?.[full?'enable':'disable']();
+    map.touchZoom?.enable();
+    map.doubleClickZoom?.enable();
+    map.scrollWheelZoom?.enable();
+    map.options.bounceAtZoomLimits=false;
     map.options.maxBoundsViscosity=1;
+    islandCenter=null;
     map.setMaxBounds(full?[[34.43,32.10],[35.81,34.72]]:null);
   }
-  const touchScreen=matchMedia('(any-pointer:coarse), (max-width: 900px)');
+  function bindInlineTouch(){
+    const node=map.getContainer();
+    function multi(e){
+      if(e.touches.length<2||document.body.classList.contains('v8-expanded'))return;
+      if(e.cancelable)e.preventDefault();
+      root.removeAttribute('data-v5-overview');
+      cameraOnUser=false;
+    }
+    node.addEventListener('touchstart',multi,{capture:true,passive:false});
+    node.addEventListener('touchmove',multi,{capture:true,passive:false});
+    node.addEventListener('wheel',e=>{
+      if(!document.body.classList.contains('v8-expanded') && e.deltaY>0 && map.getZoom()<=map.getMinZoom()+0.001 && !e.ctrlKey){
+        // At the overview, allow the next downward wheel tick to scroll the page.
+        e.stopImmediatePropagation();
+        return;
+      }
+      root.removeAttribute('data-v5-overview');
+    },{capture:true,passive:true});
+    map.on('moveend',()=>{
+      if(fitting||correcting||!islandCenter||cameraOnUser)return;
+      const c=map.getCenter();
+      let target;
+      if(map.getZoom()<=map.getMinZoom()+0.001)target=islandCenter;
+      else if(!document.body.classList.contains('v8-expanded')&&navigator.maxTouchPoints)
+        target=L.latLng(Math.min(35.72,Math.max(34.53,c.lat)),Math.min(34.65,Math.max(32.20,c.lng)));
+      if(!target||map.project(c).distanceTo(map.project(target))<1)return;
+      correcting=true;
+      try{map.setView(target,map.getZoom(),{animate:false})}finally{correcting=false}
+    });
+  }
   function init(instance, adapter) {
     if (initialized) return;
     map = instance;
     syncGestures();
+    bindInlineTouch();
     touchScreen.addEventListener('change',syncGestures);
     window.addEventListener('ce:map-mode',syncGestures);
     map.options.zoomSnap=0.05;
