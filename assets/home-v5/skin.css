@@ -157,3 +157,35 @@ dialog{width:min(528px,94vw);max-height:91dvh;border:0;border-radius:26px;paddin
 @media(max-width:850px){header #nav{display:none}}
 @media(max-width:540px){header .wrap{gap:4px}header .logo{margin-inline-end:auto}#actions .lang9{font-size:12px;padding:7px}.hamb9{padding:3px 1px}#actions{gap:4px}}
 @media(max-width:374px){header .logo>span{display:none}}
+
+.languages10,.moves10,.language10,.turn10{display:flex;align-items:center;justify-content:center;gap:6px}
+.languages10{background:#f5f9fa;padding:3px;gap:1px;border-radius:14px;border:1px solid #e1ecec;direction:ltr}
+.language10{font:800 12px M,system-ui;color:#264855;border-radius:11px;padding:8px;white-space:nowrap;direction:ltr}
+.flag10{font-size:16px;line-height:1}
+.language10[aria-pressed=true],.language10:hover{background:white;box-shadow:0 2px 6px #11344714;color:#006e65}
+.short10,#actions .ava[hidden],.turn10[hidden]{display:none!important}
+#sections{min-width:0}
+#sections .rail10{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 54px)/4);gap:18px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#97cfc9 #eef7f7;padding:2px 0 12px;margin:0}
+#sections .tile{min-width:0;width:auto;scroll-snap-align:start}
+#sections .tile h3 button{white-space:normal;text-align:start}
+#sections .tile .photo{width:100%}
+#sections .moves10{flex:none}
+.turn10{width:34px;height:34px;border-radius:50%;border:1px solid #dfe9e8;color:#006b62;font:23px/1 system-ui}
+.turn10:hover{background:#e5f6f3}
+.turn10:disabled{opacity:.38;cursor:default}
+.moves10 .link{margin-inline-start:7px}
+:host-context([dir=rtl]) .moves10 button,:host-context([dir=rtl]) .link svg{transform:scaleX(-1)}
+@media(max-width:1110px){#sections .rail10{grid-auto-columns:calc((100% - 28px)/3);gap:14px}}
+@media(max-width:940px){.compact10 .languages10,.languages10{display:none}.short10{display:flex!important;font-size:12px;padding:6px}}
+@media(max-width:760px){#sections .rail10{grid-auto-columns:44%;gap:12px}}
+@media(max-width:590px){#sections .rail10{grid-auto-columns:78%}#sections .section>.bar{flex-wrap:wrap;gap:6px}#sections .moves10 .turn10{display:none}#sections .moves10 .link{margin:0}.short10{padding:3px;font-size:11px}}
+@media(max-width:550px){
+ header .wrap{justify-content:space-between;gap:3px}
+ header .logo{margin-inline-end:0;gap:3px;font-size:17px}
+ header .logo img{width:28px;height:28px}
+ #actions{flex-shrink:0;gap:3px}
+ #actions .short10{font-size:11px;padding:3px}
+ #actions .round{height:33px;width:33px}
+ #actions .sos{font-size:11px;padding:6px}
+}
+@media(max-width:398px){header .logo>span{display:none!important}}

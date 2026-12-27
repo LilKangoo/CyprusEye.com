@@ -209,3 +209,26 @@ body.v8-live .g9-box .ce-v2-code-panel label{display:block;margin:8px 0}
 body.v8-live .g9-box .ce-v2-code-panel summary{cursor:pointer;color:#00665d;font-weight:700}
 @media(max-width:355px){body.v8-live .g9-box.g9-box .g9-card form[data-modern-booking]>.offer-form{grid-template-columns:1fr!important}}
 #cyprus-v5 #map .v8-pin::after{background:var(--pin) center/cover,radial-gradient(circle,#fff 0 15%,#00786e 17% 36%,#cef1ea 38%)}
+
+body.v8-live #cyprus-v5 .ce-site-header[slot=site-account]{display:contents!important}
+body.v8-live #cyprus-v5 .ce-site-header[slot]>:not(.compact-header__profile){display:none!important}
+html:not([data-auth-state=authenticated]) body.v8-live #cyprus-v5 .ce-site-header[slot] .compact-header__profile{display:none!important}
+html[data-auth-state=authenticated] body.v8-live #cyprus-v5 .ce-site-header .compact-header__profile:not([hidden]){display:flex!important;font-family:M,system-ui,sans-serif}
+body.v8-live #cyprus-v5 .compact-profile__menu{font-family:M,system-ui,sans-serif;text-align:start}
+body.v8-live #cyprus-v5 .compact-profile__menu:not([hidden]){max-height:calc(100dvh - 105px);overflow-y:auto;z-index:3000}
+@media(max-width:1100px){
+body.v8-live #cyprus-v5 .ce-site-header .compact-profile__summary,body.v8-live #cyprus-v5 .ce-site-header .compact-profile__chevron{display:none!important}
+body.v8-live #cyprus-v5 .ce-site-header .compact-profile__trigger{display:flex!important;padding:2px!important;min-height:36px!important;min-width:36px!important;border-radius:50%!important}
+}
+@media(max-width:767px){
+body.v8-live #cyprus-v5 .ce-site-header .compact-profile__menu:not([hidden]){position:fixed!important;top:66px!important;bottom:auto!important;inset-inline-end:12px!important;inset-inline-start:auto!important;width:min(340px,calc(100vw - 24px))!important;transform:none!important}
+}
+body.v8-live #cyprus-v5 .ce-site-header[slot=site-account]>.nav-modern__top{display:contents!important}
+body.v8-live #cyprus-v5 .ce-site-header[slot=site-account] .nav-modern__top>:not(.compact-header__profile){display:none!important}
+@media(max-width:1100px){
+body.v8-live #cyprus-v5 .ce-site-header .compact-profile__trigger{height:36px!important;width:36px!important;justify-content:center;box-sizing:border-box}
+body.v8-live #cyprus-v5 .ce-site-header .compact-profile__trigger img{width:30px!important;height:30px!important}
+}
+@media(max-width:1100px){
+body.v8-live #cyprus-v5 .ce-site-header .compact-header__profile{flex:0 0 36px!important;min-width:36px!important;width:36px!important;max-width:36px!important;overflow:visible!important}
+}
