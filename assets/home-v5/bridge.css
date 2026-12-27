@@ -1,6 +1,6 @@
 html:has(body.v8-live){scrollbar-gutter:auto!important;background:#fff!important}
 html body.v8-live{display:block!important;max-width:none!important;margin:0!important;padding:0!important;background:white!important;overflow-x:clip!important}
-body.v8-live :is(.ce-site-header,.ce-service-strip,.ce-site-menu,.ce-menu-backdrop,.ce-bottom-nav,.app-footer),body.v8-live #main-content{display:none!important}
+body.v8-live :is(.ce-site-header,.ce-service-strip,.ce-bottom-nav,.app-footer),body.v8-live #main-content{display:none!important}
 body.v8-live #cyprus-v5{width:100%;margin:0;padding:0;max-width:none}
 body.v8-live.v8-expanded{overflow:hidden!important}
 body.v8-live #cyprus-v5 #current-objective.map-panel{position:absolute!important;inset:0!important;min-height:0!important;height:100%!important;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;background:none!important}
@@ -67,3 +67,145 @@ body.v8-live .v5-scroll #tripsHomeGrid .trip-home-card:focus,body.v8-live .v5-sc
  body.v8-live .v5-scroll .home-transport-wizard-progress__item:not(.is-active) span:not(.home-transport-wizard-progress__index){display:none}
  body.v8-live .v5-scroll .home-transport-wizard-progress__item.is-active{flex:3}
 }
+
+/* V5 booking surfaces for index2 only */
+body.v8-live{--g9:#00786e;--ink9:#102f40;--line9:#dfe8e8;--mint9:#eaf8f5}
+body.v8-live .ce-site-menu{font-family:M,system-ui,sans-serif}
+body.v8-live.v8-expanded .ce-site-menu{display:none!important}
+body.v8-live :is(.g9-park,.g9-mask[hidden],.g9-round[hidden]){display:none!important}
+body.group-open{overflow:hidden!important}
+body.v8-live :is(.g9-mask:not([hidden]),.v5-shade:not([hidden]),.trip-modal.active,#carHomeModal[style*="flex"]){background:#092d4080!important;backdrop-filter:blur(6px)}
+body.v8-live .g9-mask:not([hidden]){display:grid;place-items:center;position:fixed;inset:0;z-index:3400;padding:12px}
+.g9-box,.g9-box *{box-sizing:border-box}
+body.v8-live :is(.g9-box,.v5-box,.trip-modal-content,.recommendation-modal .modal-content,.comments-modal-content){color-scheme:light;color:var(--ink9)!important;background:#fff!important;border-radius:25px!important;box-shadow:0 24px 80px #092d4029!important;border:none!important;font:500 14px/1.5 M,system-ui,sans-serif!important;max-height:92dvh!important;width:min(650px,calc(100vw - 24px))!important;max-width:650px!important}
+body.v8-live .g9-box{display:flex;flex-direction:column;overflow:hidden;width:min(560px,calc(100vw - 24px))!important}
+.g9-body{padding:18px 20px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.g9-head,.g9-foot,.g9-line{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.g9-head,.g9-foot{padding:14px 20px;border-bottom:1px solid var(--line9);flex:none}
+.g9-foot{border-bottom:0;border-top:1px solid var(--line9);padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.g9-line{flex-wrap:wrap}
+.g9-line+.g9-line{margin-top:12px}
+.g9-box .g9-head h2,body.v8-live #v5-title{color:var(--ink9);font:800 21px/1.22 M,system-ui,sans-serif;letter-spacing:-.045em;flex:1;margin:0}
+.g9-box h3,.g9-box p{font:700 16px/1.42 M,system-ui,sans-serif;color:var(--ink9);margin:0;overflow-wrap:anywhere}
+.g9-box p,.g9-box small{font-size:13px;font-weight:600;color:#415c69}
+.g9-box .g9-caption{margin:8px 0 12px}
+.g9-box .g9-notice:not(:empty){padding:10px 20px;background:#fff3e7;color:#863907}
+.g9-box .g9-tip{padding:12px;border-radius:14px;background:var(--mint9);margin-top:12px}
+.g9-box .g9-card{border:1px solid var(--line9);border-radius:18px;padding:14px;margin:0 0 14px;background:#fff;min-width:0}
+.g9-text{flex:1;min-width:125px}
+.g9-price,.g9-sum strong{font:800 18px/1.35 M,sans-serif;color:#006e64;display:block}
+.g9-grid,.g9-body .v5-contact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.g9-body .v5-contact label{min-width:0;margin:0}
+.g9-body .v5-contact label:nth-child(2){grid-column:1/-1;grid-row:2}
+body.v8-live :is(.g9-primary,.g9-round,.g9-link,.g9-light,.g9-remove,.v5-step button,.v5-close){font:750 14px/1.3 M,system-ui,sans-serif!important;box-shadow:none!important;border:none!important;background:transparent;color:var(--g9);cursor:pointer;min-height:40px;padding:6px;border-radius:13px;text-decoration:none}
+body.v8-live :is(.g9-round,.v5-close,.trip-modal-close,.modal-close){display:grid;place-items:center;border:1px solid var(--line9)!important;background:white!important;color:var(--ink9)!important;width:38px!important;height:38px!important;min-height:38px!important;padding:0!important;border-radius:50%!important;font:500 22px/1 system-ui!important}
+body.v8-live :is(.g9-remove){color:#9e342c}
+body.v8-live :is(.g9-light,.v5-copy,.v5-step button){background:var(--mint9)!important;color:#00695e!important;padding:10px 13px}
+body.v8-live :is(.g9-primary,.v5-box .home-transport-btn--primary,.v5-box .btn-cta-blue,.v5-box .transport-submit-btn,.trip-modal [type=submit],#carHomeModal [type=submit]){background:var(--g9)!important;color:white!important;border-radius:14px!important;font:750 15px/1.3 M,system-ui,sans-serif!important;padding:13px 17px!important;min-height:48px!important;box-shadow:none!important;border:none!important}
+body.v8-live .g9-add{margin:10px 0 6px;grid-column:1/-1;width:100%}
+body.v8-live .g9-add+[type=submit]{background:var(--mint9)!important;color:#006156!important;width:100%}
+body.v8-live :is(.g9-primary,.g9-light,.g9-link):hover{filter:brightness(.93)}
+body.v8-live .g9-primary:disabled{opacity:.55}
+body.v8-live .g9-box :is(.g9-add,[type=submit],[data-preview-notice],.v5-copy,.g9-contact-field,.auto-form-section:has(#res_full_name) .auto-form-section__header){display:none!important}
+body.v8-live .g9-box form:not(.v5-contact){margin:14px 0;padding:0;min-width:0;max-width:100%}
+body.v8-live .g9-box :is(.form-row,.auto-form-columns,.auto-form-date-row,form[data-modern-booking]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g9-box :is(.form-field,.auto-field,.ce-v2-date-label,.form-row>*,.auto-form-columns>*,.auto-form-date-row>*,label){min-width:0;max-width:100%}
+.g9-box :is(.offer-span-full,.form-row:has(>:only-child)>*){grid-column:1/-1}
+body.v8-live :is(.g9-box,.trip-modal-content,.v5-box,#carHomeModalBody) :is(.auto-form-section,.transport-section,.home-cars-finder-panel,.home-cars-finder-accordion,.rental-finder-grid,.trip-section,.ce-car-home-modal,.booking-form,.auto-reservation-form,.home-transport-panel,.ce-v2-booking,.rental-ui,.home-transport-wizard-progress){background:#fff!important;color:var(--ink9)!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0 0 14px!important;min-width:0!important}
+body.v8-live :is(.g9-box,.trip-modal-content,.v5-box,#carHomeModalBody,.recommendation-modal) :is(label,.city-caption,.form-label,.block-heading,.ce-v2-date-label){color:#173746!important;font:700 13px/1.45 M,system-ui,sans-serif!important}
+body.v8-live :is(.g9-box,.trip-modal-content,.v5-box,#carHomeModalBody) :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[aria-hidden=true],.rental-native,.service-native-control,.transport-native-control,.ce-v2-stepper input),textarea,select:not(.service-native-control,.transport-native-control,.rental-native,[aria-hidden=true]),.service-picker-trigger,.transport-picker-trigger,.city-trigger,.date-open){color-scheme:light;background:#fff!important;box-sizing:border-box!important;border:1px solid #c6d5d4!important;border-radius:14px!important;box-shadow:none!important;min-height:48px!important;max-width:100%!important;width:100%;min-width:0!important;color:var(--ink9)!important;font:700 15px/1.35 M,system-ui,sans-serif!important;padding:10px 12px!important}
+body.v8-live :is(.g9-box,.trip-modal-content,.v5-box,#carHomeModalBody) :is(button,input,select,textarea):focus-visible{outline:2px solid #008479!important;outline-offset:1px}
+body.v8-live :is(.g9-box,.trip-modal-content,.v5-box,#carHomeModalBody) :is(.trip-price,.ce-v2-quote,.auto-estimated-price,.transport-quote,.transport-quote-card,.auto-price-summary,.v5-step){background:#effaf8!important;color:#093e38!important;border:1px solid #d5eeea!important;box-shadow:none!important;border-radius:15px!important;padding:12px!important}
+body.v8-live :is(.v5-box,.trip-modal-content,#carHomeModalBody) [data-preview-notice]{background:#edf8f7!important;color:#17504a!important;font:600 12px/1.45 M,sans-serif!important}
+body.v8-live .v5-box .v5-step{padding:8px 10px!important;gap:8px;min-height:50px}
+body.v8-live .v5-box .v5-step button{min-height:32px!important;width:32px!important;height:32px!important;font-size:19px!important;border-radius:50%;padding:0!important;background:#dcf4ef!important}
+body.v8-live .v5-box .v5-step output{font:800 16px M,sans-serif;color:var(--ink9)}
+body.v8-live .v5-box :is(.ce-home-pill,.home-transport-wizard-progress__item){color:#143545!important;border:1px solid #dfebea!important;border-radius:20px!important;background:white!important;box-shadow:none!important}
+body.v8-live .v5-box :is(.ce-home-pill.active,.ce-home-pill[aria-pressed=true],.home-transport-wizard-progress__item.is-active){background:#00786e!important;color:white!important}
+body.v8-live .v5-box .home-transport-wizard-progress__item.is-active span{color:white!important;background:transparent!important}
+body.v8-live :is(.trip-modal-content,.modal-content) .trip-modal-header{text-align:start;padding:16px 20px!important}
+body.v8-live :is(.trip-modal-content,.modal-content) :is(.trip-modal-title,.trip-section-title,.auto-reservation-title,.ce-car-home-hero-title){font:800 21px/1.3 M,sans-serif!important;letter-spacing:-.045em!important;color:var(--ink9)!important}
+body.v8-live #carHomeModalBody .ce-car-home-hero :is(.ce-car-home-hero-title,.ce-car-home-hero-price,.ce-car-home-hero-meta){color:white!important;text-shadow:0 1px 5px #002034}
+body.v8-live .trip-modal-content :is(.trip-modal-media,.trip-modal-image){max-height:215px!important}
+body.v8-live .trip-modal-content .trip-modal-body{padding:0 20px 20px!important}
+body.v8-live :is(.trip-modal-content,.modal-content,.g9-body) :is(.trip-description,.trip-modal-subtitle,.auto-reservation-description){color:#385667!important;line-height:1.55!important}
+body.v8-live .v5-box #hotelsHomeGrid{display:grid!important;grid-template-columns:1fr!important}
+body.v8-live .v5-box #hotelsHomeGrid article{width:100%!important;max-width:none!important;border-radius:17px!important}
+body.v8-live :is(.trip-modal-content,.g9-box,.v5-box,.modal-content) button[hidden]{display:none!important}
+@media(max-width:680px){
+ body.v8-live .g9-mask:not([hidden]),body.v8-live .v5-shade:not([hidden]){align-items:end;padding:0}
+ body.v8-live :is(.g9-box,.v5-box,.trip-modal-content,.recommendation-modal .modal-content){border-radius:23px 23px 0 0!important;max-height:94dvh!important;width:100%!important;max-width:100vw!important}
+ body.v8-live .trip-modal.active,body.v8-live #carHomeModal[style*="flex"]{align-items:end!important;padding:0!important}
+ .g9-body,.g9-head,.g9-foot{padding:13px}
+ .g9-box .g9-card{padding:12px}
+ body.v8-live .g9-box :is(.form-row,.auto-form-columns,.auto-form-date-row){grid-template-columns:minmax(0,1fr)}
+ body.v8-live :is(.g9-box,.trip-modal-content,.v5-box,#carHomeModalBody) :is(input,textarea,select){font-size:16px!important}
+ .g9-box .g9-head h2{font-size:19px}
+ body.v8-live .g9-foot .g9-primary{font-size:14px!important;padding:12px!important}
+}
+body.v8-live .g9-box.g9-box{width:min(560px,calc(100vw - 24px))!important}
+body.v8-live :is(.g9-box,.v5-box) .transport-submit-row{display:flex!important;flex-direction:column!important;gap:12px!important;align-items:stretch!important}
+body.v8-live :is(.g9-box,.v5-box) label.transport-policy-check{display:flex!important;align-items:center!important;padding:12px!important;gap:10px!important;background:#f1faf8!important;border:1px solid #d5eeea!important;border-radius:15px!important}
+body.v8-live :is(.g9-box,.v5-box) label.transport-policy-check input{flex:0 0 21px;accent-color:#00786e;height:21px;width:21px}
+body.v8-live :is(.v5-box,.g9-box) #homeTransportWizardStatus{display:none!important}
+body.v8-live :is(.v5-box,.g9-box) :is(.transport-coupon-box__row,.auto-coupon-row){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+body.v8-live :is(.v5-box,.g9-box) :is(.transport-coupon-box__row,.auto-coupon-row)>input{flex:1;min-width:100px!important}
+body.v8-live :is(.v5-box,.g9-box,.trip-modal-content,#carHomeModalBody) :is(#transportApplyCoupon,#transportClearCoupon,#bookingApplyCoupon,#bookingClearCoupon,#btnApplyCoupon,#btnClearCoupon){background:#e2f5f2!important;color:#00665d!important;border:none!important;border-radius:12px!important;min-height:44px;padding:8px 13px!important;font:750 14px M,sans-serif!important}
+body.v8-live :is(.v5-box,.g9-box,.trip-modal-content,#carHomeModalBody) :is(button:disabled){opacity:.62}
+body.v8-live .g9-box .g9-card .g9-line:first-child{margin-bottom:10px}
+body.v8-live .g9-box .g9-card .g9-line:first-child h3{font-size:16px}
+body.v8-live .g9-box .g9-card .ce-v2-stepper{display:flex;align-items:center;gap:4px}
+body.v8-live .g9-box .g9-card .ce-v2-stepper input{width:44px!important;min-width:0!important;text-align:center}
+body.v8-live .g9-box .g9-card .ce-v2-stepper button{border:0;background:#def5f0;color:#006559;border-radius:50%;width:32px;height:32px;font-size:19px}
+body.v8-live .g9-box .g9-card .ce-v2-date-field{display:block;position:relative}
+body.v8-live .g9-box .g9-card .ce-v2-calendar-trigger{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%)}
+body.v8-live :is(.g9-box,.v5-box) .transport-quote-total strong{color:#006f64!important}
+body.v8-live .v5-box :is(#carsHomeFinder,.home-cars-finder-panel,.home-cars-finder-grid,.home-cars-finder-accordion){background:white!important;box-shadow:none!important;border:0!important}
+body.v8-live :is(.v5-box,.g9-box) :is(.transport-picker-trigger,.service-picker-trigger,.city-trigger){display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:start}
+body.v8-live .g9-box .g9-primary{font-weight:750!important}
+body.v8-live .g9-box .g9-tip{margin-block:10px}
+body.v8-live .g9-box .g9-card .form-row:empty{display:none}
+body.v8-live .g9-box .g9-card .g9-light{font-size:13px!important}
+body.v8-live .g9-box .g9-card .home-transport-step-nav{display:none!important}
+body.v8-live .g9-box .auto-form-section:has(#res_full_name) .auto-form-columns{grid-template-columns:1fr}
+body.v8-live .g9-box .g9-card :is(.booking-message,.form-error):not([hidden]){overflow-wrap:anywhere}
+body.v8-live .g9-box .g9-card .g9-summary{padding:9px 0;font:600 13px/1.6 M,sans-serif;white-space:pre-line}
+body.v8-live .trip-modal-content .trip-modal-nav{z-index:5}
+@media(max-width:680px){
+ body.v8-live .g9-box.g9-box{width:100%!important}
+ body.v8-live .g9-box .g9-card form[data-modern-booking]{grid-template-columns:minmax(0,1fr)}
+ body.v8-live .g9-box .v5-contact label{font-size:12px!important}
+ body.v8-live .g9-box .g9-card .auto-form-grid{grid-template-columns:minmax(0,1fr)!important}
+ body.v8-live .g9-box .g9-card .transport-field-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+body.v8-live #hotelModal .trip-modal-body{display:flex;flex-direction:column}
+body.v8-live #hotelModal .trip-section:has([data-modern-booking]){order:-1}
+body.v8-live #hotelModal .trip-section:has([data-modern-booking])>.trip-section-title{display:none!important}
+body.v8-live #hotelModal .ce-hotel-booking-modern{box-shadow:none!important;border:0!important;padding:0!important;background:white!important}
+body.v8-live :is(#hotelModal,.g9-box) form[data-modern-booking]>.offer-form{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body.v8-live .g9-box .offer-form>*{min-width:0}
+body.v8-live .v5-box .hotel-home-card{display:flex!important;align-items:center!important;gap:14px!important;padding:9px!important;border:1px solid #dfe8e8!important;background:white!important;height:auto!important;min-height:0!important;box-shadow:none!important}
+body.v8-live .v5-box .hotel-home-card img{position:static!important;height:104px!important;width:32%!important;border-radius:13px!important;object-fit:cover!important}
+body.v8-live .v5-box .hotel-home-card>div:last-child{position:static!important;background:none!important;padding:0!important}
+body.v8-live .v5-box .hotel-home-card :is(h3,p){color:#123445!important;text-shadow:none!important}
+body.v8-live .v5-box .hotel-home-card:after{content:'›';margin-inline-start:auto;color:#00796e;font-size:22px}
+body.v8-live .v5-box .hotel-home-card [data-ce-save]{left:15px!important;right:auto!important;top:15px!important}
+body.v8-live .v5-box :is(.v5-close,.v5-close:hover),body.v8-live .g9-box .g9-round{font:500 22px/1 system-ui!important;color:#16364c!important;border:1px solid #dfe8e8!important;box-shadow:none!important}
+body.v8-live .g9-box .g9-round[hidden],body.v8-live .v5-box .v5-close[hidden]{display:none!important}
+body.v8-live .g9-box .g9-card .g9-amount-detail{padding-top:8px;color:#0f5a53;font-size:13px;overflow-wrap:anywhere}
+body.v8-live .g9-box form[data-modern-booking] textarea{grid-column:1/-1}
+@media(max-width:390px){body.v8-live .g9-box form[data-modern-booking]>.offer-form{grid-template-columns:minmax(0,1fr)}}
+body.v8-live .g9-box .g9-card .ce-v2-calendar-trigger{background:#fff!important;border:0!important;color:#16364c;padding:4px;width:30px;height:32px;display:grid;place-items:center;cursor:pointer;border-radius:10px}
+body.v8-live .g9-box .ce-v2-calendar-trigger svg{width:18px;height:18px}
+body.v8-live .g9-box .ce-v2-date-field input[type=date]{padding:6px 32px 6px 8px!important;font-size:14px!important}
+body.v8-live .g9-box .ce-v2-date-field input::-webkit-calendar-picker-indicator{display:none}
+body.v8-live .g9-box .g9-card .ce-v2-stepper input{border:0!important;appearance:textfield;width:34px!important;color:#132f43!important;background:white!important;font:800 16px M,sans-serif}
+body.v8-live .g9-box .ce-v2-stepper input::-webkit-inner-spin-button{appearance:none}
+body.v8-live .g9-box .ce-v2-stepper{margin-top:5px;border:1px solid #dfe8e8;justify-content:space-between;border-radius:14px;padding:7px}
+body.v8-live .g9-box .ce-v2-price{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700}
+body.v8-live .g9-box .ce-v2-quote [role=status]{font-size:13px;margin-top:8px;line-height:1.55}
+body.v8-live .g9-box .ce-v2-code-panel{display:grid;gap:8px}
+body.v8-live .g9-box .ce-v2-code-panel label{display:block;margin:8px 0}
+body.v8-live .g9-box .ce-v2-code-panel summary{cursor:pointer;color:#00665d;font-weight:700}
+@media(max-width:355px){body.v8-live .g9-box.g9-box .g9-card form[data-modern-booking]>.offer-form{grid-template-columns:1fr!important}}
+#cyprus-v5 #map .v8-pin::after{background:var(--pin) center/cover,radial-gradient(circle,#fff 0 15%,#00786e 17% 36%,#cef1ea 38%)}

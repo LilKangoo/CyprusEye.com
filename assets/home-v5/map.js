@@ -523,6 +523,7 @@ function decode(line,lat=0,lng=0){
     onUser = arguments.length === 0 && cameraOnUser,
   ) {
     if (!map) return;
+    if (!onUser && root.hasAttribute('data-v5-overview')) return overview(false);
     // Keep location focus through card/layout updates until a place is explicitly selected.
     const target = onUser
       ? state.position

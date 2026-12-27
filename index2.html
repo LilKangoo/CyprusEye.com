@@ -188,9 +188,9 @@
   <script type="module" fetchpriority="low" src="/js/service-booking-controls.js?v=20261003services1"></script>
   <link rel="stylesheet" href="/assets/css/hotels-v2-request.css?v=20261210_customer_account" />
 <link rel="stylesheet" href="/assets/home-v5/home.css?v=5.3">
-<script defer src="/assets/home-v5/home.js?v=5.5"></script>
+<script defer src="/assets/home-v5/home.js?v=9.2"></script>
 <link rel="stylesheet" href="/assets/home-v5/fonts.css">
-<link rel="stylesheet" href="/assets/home-v5/bridge.css?v=8">
+<link rel="stylesheet" href="/assets/home-v5/bridge.css?v=9.2">
 </head>
 <body data-ce-page="map" data-ce-shell data-navigation="multi-page" data-initial-view="adventureView" data-seo-page="home">
   <script src="js/languageSelector.js?v=20261209_early"></script>
@@ -292,14 +292,14 @@
           </div>
         </div>
 
-        <div class="nav-modern__top-actions" data-tour-target="top-actions">
+        <div class="nav-modern__top-actions">
           <div class="nav-modern__auth">
             <div id="auth-actions" class="auth-actions-inline" aria-live="polite" data-auth="anon-only">
               <button
                 class="compact-header__auth-btn compact-header__auth-btn--primary"
                 data-open-auth
                 data-auth-target="login"
-                data-tour-target="login-button"
+               
                 data-i18n="header.login"
                 data-i18n-attrs="aria-label:auth.login.aria"
                 aria-label="Zaloguj do konta"
@@ -379,7 +379,7 @@
     <h1 class="sr-only" data-i18n="home.pageTitle">CyprusEye Save &amp; Travel – interaktywny przewodnik po Cyprze</h1>
     <div class="layout app-view" id="adventureView" role="tabpanel" aria-labelledby="headerAdventureTab">
       <div class="primary-column">
-        <section id="current-objective" class="map-panel" data-tour-target="map-section">
+        <section id="current-objective" class="map-panel">
           <h2 id="currentObjectiveHeading" class="sr-only" tabindex="-1" data-i18n="objective.title">
             Aktualna lokalizacja
           </h2>
@@ -402,7 +402,7 @@
           </p>
           
           <!-- Floating Details Card -->
-          <div class="current-place-section" id="currentPlaceSection" data-tour-target="current-place">
+          <div class="current-place-section" id="currentPlaceSection">
             <!-- Navigation (Arrows & Counter) -->
             <div class="current-place-navigation">
               <button
@@ -507,7 +507,7 @@
           <div
             class="adventure-shortcut-card card surface-card trips-home-section"
             id="tripsHomeSection"
-            data-tour-target="trips-section"
+           
             style="grid-column: auto;"
           >
             <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.trips.title">🚤 Wycieczki</h2>
@@ -554,7 +554,7 @@
           <div
             class="adventure-shortcut-card card surface-card hotels-home-section"
             id="hotelsHomeSection"
-            data-tour-target="hotels-section"
+           
             style="grid-column: auto;"
           >
             <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.hotels.title">🏨 Zakwaterowania</h2>
@@ -597,7 +597,7 @@
         </section>
 
         <!-- Cars and vehicles section -->
-        <section class="cars-home-section" data-tour-target="cars-section" aria-label="Wynajem pojazdów" style="margin-top: 24px;">
+        <section class="cars-home-section" aria-label="Wynajem pojazdów" style="margin-top: 24px;">
           <div class="adventure-shortcut-card card surface-card cars-home-panel">
             <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.cars.title">🚗 Wynajem pojazdów</h2>
             <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="home.cars.description">
@@ -644,7 +644,7 @@
         <!-- Transport Section - Rezerwacja transportu -->
         <section
           class="home-transport-section"
-          data-tour-target="transport-section"
+         
           aria-label="Transport booking panel"
           data-i18n-attrs="aria-label:transport.booking.homePanel.aria"
           style="margin-top: 24px;"
@@ -991,7 +991,7 @@
         </section>
 
         <!-- Recommendations Section - Nasze Rekomendacje -->
-        <section class="recommendations-home-section" data-tour-target="recommendations-section" aria-label="Nasze rekomendacje" style="margin-top: 24px;">
+        <section class="recommendations-home-section" aria-label="Nasze rekomendacje" style="margin-top: 24px;">
           <div class="adventure-shortcut-card card surface-card recommendations-home-panel">
             <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="recommendations.home.title">✨ Nasze Rekomendacje</h2>
             <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="recommendations.home.subtitle">
@@ -1047,7 +1047,7 @@
           </div>
         </section>
 
-        <section class="home-blog-section" data-tour-target="blog-section" aria-label="Blog CyprusEye" style="margin-top: 24px;">
+        <section class="home-blog-section" aria-label="Blog CyprusEye" style="margin-top: 24px;">
           <div class="adventure-shortcut-card card surface-card home-blog-panel">
             <h2 style="margin: 0 0 16px; font-size: 1.5rem; font-weight: 700;" data-i18n="home.blog.title">📰 Z bloga CyprusEye</h2>
             <p style="margin: 0 0 20px; color: #6b7280; font-size: 0.95rem;" data-i18n="home.blog.description">
@@ -1090,12 +1090,12 @@
         </section>
 
         <!-- Shortcuts Grid Section -->
-        <section class="shortcuts-grid" aria-label="Skróty do funkcji" data-tour-target="shortcut-grid">
+        <section class="shortcuts-grid" aria-label="Skróty do funkcji">
           <!-- Packing Card -->
           <a
             class="shortcut-compact"
             id="openPackingFromAdventure"
-            data-tour-target="packing-card"
+           
             href="packing.html"
             data-page-url="packing.html"
           >
@@ -1110,7 +1110,7 @@
           <a
             class="shortcut-compact"
             id="openTasksFromAdventure"
-            data-tour-target="tasks-card"
+           
             href="tasks.html"
             data-page-url="tasks.html"
           >
@@ -1126,7 +1126,7 @@
             class="shortcut-compact"
             href="transport.html"
             data-page-url="transport.html"
-            data-tour-target="coupon-card"
+           
             aria-labelledby="homeTransportShortcutTitle"
           >
             <span class="shortcut-compact-badge" data-i18n="shortcuts.transport.badge">Taxi</span>
@@ -1140,7 +1140,7 @@
           <a
             class="shortcut-compact"
             id="openCarRentalFromAdventure"
-            data-tour-target="car-card"
+           
             href="car.html"
           >
             <span class="shortcut-compact-badge" data-i18n="shortcuts.car.badge">Rental</span>
@@ -1155,7 +1155,7 @@
             class="shortcut-compact"
             href="trips.html"
             data-page-url="trips.html"
-            data-tour-target="trips-card"
+           
           >
             <span class="shortcut-compact-badge" data-i18n="shortcuts.trips.badge">Tours</span>
             <div class="shortcut-compact-icon" aria-hidden="true">🧭</div>
@@ -1169,7 +1169,7 @@
             class="shortcut-compact"
             href="/plan"
             data-page-url="plan.html"
-            data-tour-target="plan-card"
+           
           >
             <span class="shortcut-compact-badge" data-i18n="shortcuts.plan.badge">Schedule</span>
             <div class="shortcut-compact-icon" aria-hidden="true">📅</div>
@@ -1183,7 +1183,7 @@
             class="shortcut-compact"
             href="/blog"
             data-page-url="/blog"
-            data-tour-target="blog-card"
+           
           >
             <span class="shortcut-compact-badge" data-i18n="shortcuts.blog.badge">Blog</span>
             <div class="shortcut-compact-icon" aria-hidden="true">📰</div>
@@ -1232,16 +1232,7 @@
     <div class="footer-links" style="margin-bottom: 8px;">
        <a href="terms.html" class="footer-link" data-i18n="legal.termsLink">Terms of Service</a>
     </div>
-    <button
-      type="button"
-      class="ghost tutorial-help-button"
-      id="tutorialHelpButton"
-      data-tour-target="help-button"
-      data-i18n="tutorial.showAgain"
-      aria-haspopup="dialog"
-    >
-      🔁 Pokaż instrukcję
-    </button>
+
   </footer>
 
   <div id="toastContainer" class="toast-container" aria-live="assertive" aria-atomic="true"></div>
@@ -1249,7 +1240,7 @@
 
   <!-- Home page section scripts are loaded lazily by js/home-sections-loader.js -->
   <script src="js/forms.js" defer></script>
-  <script src="js/tutorial.js?v=2" defer></script>
+  
   <script src="js/mobile-nav.js?v=2" defer></script>
   <script src="js/header-dropdown.js?v=3" defer></script>
   <script>
@@ -1542,7 +1533,7 @@
   <!-- Load core application (defer to wait for poi-loader) -->
   <script src="js/map-recommendations.js?v=20261001startup1" defer></script>
   <script src="js/map-hotels.js?v=20261001startup1" defer></script>
-  <script src="/assets/home-v5/map.js?v=8" defer></script>
+  <script src="/assets/home-v5/map.js?v=9.2" defer></script>
   <script src="js/app-core.js?v=20261001startup1" defer></script>
   <!-- SOS Emergency Modal -->
   <script src="js/sos.js?v=1" defer></script>
@@ -2426,6 +2417,6 @@
   <script src="/js/compact-header.js?v=20261003profile1" defer></script>
 <script src="/js/site-navigation-labels.js?v=1" defer></script>
 <script src="/js/site-navigation.js?v=20261209_accessibility" defer></script>
-<script defer src="/assets/home-v5/skin.js?v=8"></script>
+<script defer src="/assets/home-v5/skin.js?v=9.2"></script>
 </body>
 </html>

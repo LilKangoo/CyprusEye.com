@@ -51,6 +51,7 @@
     if (i===4) planning = true;
     back.hidden = !planning || i===4;
     $('#v5-title').textContent = names()[i] || together();
+    if(i===4)note.after(contact);
     const node = sections[i] || plan;
     const mark = document.createComment('home panel');
     node.before(mark);
@@ -233,6 +234,7 @@
     sync();
     prices();
   }
+  window.CEGroupUI={contact,inputs,sync,show,dismiss,names,decorate,t};
   labels();
   decorate();
   new MutationObserver(labels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});

@@ -149,3 +149,11 @@ dialog{width:min(528px,94vw);max-height:91dvh;border:0;border-radius:26px;paddin
 #spot .heart{position:absolute}
 #sections .photo img{width:100%;height:100%;object-fit:cover}
 @media(max-width:720px){.hero.zoomed #full5{max-width:calc(100% - 60px);gap:4px}.hero.zoomed #full5 .chip{padding-inline:7px}}
+
+.lang9,.hamb9{border:1px solid #dce8e7;border-radius:22px;padding:8px 11px;background:white;color:#103446;white-space:nowrap;font-weight:800;font-size:13px}
+.hamb9{font-size:18px;border:0;padding:4px 6px}
+@media(min-width:1280px){.hamb9{display:none}main.wrap{width:auto;margin-inline:calc(var(--ce-nav-width,220px) + 24px) 25px}}
+@media(max-width:1150px){.phonePreview{display:none!important}}
+@media(max-width:850px){header #nav{display:none}}
+@media(max-width:540px){header .wrap{gap:4px}header .logo{margin-inline-end:auto}#actions .lang9{font-size:12px;padding:7px}.hamb9{padding:3px 1px}#actions{gap:4px}}
+@media(max-width:374px){header .logo>span{display:none}}
