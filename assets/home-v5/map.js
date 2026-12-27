@@ -326,6 +326,8 @@ function decode(line,lat=0,lng=0){
 }
   const canvas=L.DomUtil.create('canvas','leaflet-zoom-hide',map.getPanes().tilePane),ctx=canvas.getContext('2d');
   const palette={land:'#fff9ec',scrub:'#d7e9c8',forest:'#a6d7ae',residential:'#ebe6de',water:'#acdbea',reservoir:'#acdbea',tertiary:'#fff',secondary:'#fff',primary:'#fff',trunk:'#ffd481',motorway:'#efbf79'};
+  const shore=base.layers.land.reduce((a,b)=>a.length>b.length?a:b,'');
+  coastline=decode(shore,3400000,3200000).map(pair=>map.project(pair,12));
   const layers=Object.entries(palette).map(([k,color])=>[k,color,(base.layers[k]||[]).map(line=>{
     const p=new Path2D();
     for(const pair of decode(line,3400000,3200000)){const pt=map.project(pair,12);p.lineTo(pt.x,pt.y)}
@@ -586,6 +588,7 @@ function decode(line,lat=0,lng=0){
     map.setMinZoom(map.getZoom());
     islandCenter=map.getCenter();
     fitting=false;
+    updateDrag();
   }
   function collapse(value) {
     if (state.collapsed === value) return;
@@ -1376,7 +1379,39 @@ function decode(line,lat=0,lng=0){
     node.dataset.hmCopy = k;
     node.textContent = t(k);
   }
-  // Inline, the page owns vertical swipes. Leaflet handles two fingers and mouse input.
+  // The page owns vertical swipes at overview. Above it the map takes one-finger drags.
+  let coastline=[];
+  function nearIsland(center){
+    const c=L.latLng(Math.min(35.72,Math.max(34.53,center.lat)),Math.min(34.65,Math.max(32.20,center.lng)));
+    if(!coastline.length)return c;
+    // Leave room for coastal markers, but keep land inside the viewport.
+    const pt=map.project(c,12);
+    let inside=false,best=Infinity,closest;
+    for(let i=0,j=coastline.length-1;i<coastline.length;j=i++){
+      const a=coastline[j],b=coastline[i],dx=b.x-a.x,dy=b.y-a.y;
+      if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<a.x+dx*(pt.y-a.y)/dy)inside=!inside;
+      const t=Math.max(0,Math.min(1,((pt.x-a.x)*dx+(pt.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+      const x=a.x+t*dx,y=a.y+t*dy,dist=(x-pt.x)**2+(y-pt.y)**2;
+      if(dist<best){best=dist;closest=L.point(x,y)}
+    }
+    const size=map.getSize(),margin=Math.min(size.x,size.y)*0.15/map.getZoomScale(map.getZoom(),12);
+    if(inside||best<=margin*margin)return c;
+    return map.unproject(closest.add(pt.subtract(closest).multiplyBy(margin/Math.sqrt(best))),12);
+  }
+  function updateDrag(){
+    const full=document.body.classList.contains('v8-expanded');
+    const touch=touchScreen.matches||navigator.maxTouchPoints>0;
+    const pan=full||!touch||map.getZoom()>map.getMinZoom()+0.001;
+    map.getContainer().style.setProperty('--v5-map-touch',pan&&touch?'none':'pan-y');
+    map.dragging?.[pan?'enable':'disable']();
+    if(touch&&!full){
+      map.options.inertia=false;
+      const half=map.getSize().divideBy(2);
+      map.options.maxBounds=pan?L.latLngBounds(
+        map.unproject(map.project([35.72,32.20]).subtract(half)),
+        map.unproject(map.project([34.53,34.65]).add(half))):null;
+    }
+  }
   const touchScreen=matchMedia('(pointer:coarse)');
   let islandCenter=null, fitting=false, correcting=false;
   function syncGestures(){
@@ -1392,9 +1427,15 @@ function decode(line,lat=0,lng=0){
     map.options.maxBoundsViscosity=1;
     islandCenter=null;
     map.setMaxBounds(full?[[34.43,32.10],[35.81,34.72]]:null);
+    updateDrag();
   }
   function bindInlineTouch(){
     const node=map.getContainer();
+    map.on('zoomend resize',()=>{if(!fitting)updateDrag()});
+    map.on('dragstart',()=>{
+      root.removeAttribute('data-v5-overview');
+      cameraOnUser=false;
+    });
     function multi(e){
       if(e.touches.length<2||document.body.classList.contains('v8-expanded'))return;
       if(e.cancelable)e.preventDefault();
@@ -1416,8 +1457,7 @@ function decode(line,lat=0,lng=0){
       const c=map.getCenter();
       let target;
       if(map.getZoom()<=map.getMinZoom()+0.001)target=islandCenter;
-      else if(!document.body.classList.contains('v8-expanded')&&navigator.maxTouchPoints)
-        target=L.latLng(Math.min(35.72,Math.max(34.53,c.lat)),Math.min(34.65,Math.max(32.20,c.lng)));
+      else if(touchScreen.matches||navigator.maxTouchPoints)target=nearIsland(c);
       if(!target||map.project(c).distanceTo(map.project(target))<1)return;
       correcting=true;
       try{map.setView(target,map.getZoom(),{animate:false})}finally{correcting=false}
