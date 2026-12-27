@@ -1376,9 +1376,24 @@ function decode(line,lat=0,lng=0){
     node.dataset.hmCopy = k;
     node.textContent = t(k);
   }
+  // On a touch device, inline swipe belongs to the page. Fullscreen owns map gestures.
+  function syncGestures(){
+    const full=document.body.classList.contains('v8-expanded');
+    const touch=touchScreen.matches||navigator.maxTouchPoints>0;
+    for(const handler of [map.dragging,map.touchZoom,map.doubleClickZoom,map.boxZoom,map.tapHold]){
+      if(handler)handler[full||!touch?'enable':'disable']();
+    }
+    map.scrollWheelZoom?.[full?'enable':'disable']();
+    map.options.maxBoundsViscosity=1;
+    map.setMaxBounds(full?[[34.43,32.10],[35.81,34.72]]:null);
+  }
+  const touchScreen=matchMedia('(any-pointer:coarse), (max-width: 900px)');
   function init(instance, adapter) {
     if (initialized) return;
     map = instance;
+    syncGestures();
+    touchScreen.addEventListener('change',syncGestures);
+    window.addEventListener('ce:map-mode',syncGestures);
     map.options.zoomSnap=0.05;
     map.options.zoomDelta=0.75;
     api = adapter;

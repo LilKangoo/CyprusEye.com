@@ -21,10 +21,12 @@ const button=(txt,fn,cls='row')=>{const b=make('button',cls,txt);b.type='button'
 const img=src=>{const i=make('img','');i.alt='';i.loading='lazy';i.src=src||logo;i.onerror=()=>{i.onerror=null;i.src=logo};return i};
 const css=document.createElement('link');
 css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=11';
+css.onerror=()=>window.dispatchEvent(new Event('ce:load-failed'));
 css.onload=()=>{
  host.append(native);
  document.body.classList.add('v8-live');
  host.style.removeProperty('display');
+ $('#ce-start')?.remove();
  window.dispatchEvent(new Event('resize'));
  requestAnimationFrame(()=>{if(window.CE_HOME_MAP.ready&&!location.search.includes('poi='))map.overview(false);refresh()});
 };
@@ -58,6 +60,7 @@ function bookings(){
 function expand(){
  const full=hero.classList.toggle('zoomed');
  document.body.classList.toggle('v8-expanded',full);
+ window.dispatchEvent(new Event('ce:map-mode'));
  q('#tools button').setAttribute('aria-pressed',String(full));
  q('#tools button').ariaLabel=full?tr('Zamknij','Close','סגירה'):tr('Pełny ekran','Full screen','מסך מלא');
  requestAnimationFrame(()=>map.overview(false));
@@ -399,7 +402,7 @@ rail.addEventListener('click',e=>{
 },true);
 // Initial POI selection and the sidebar can change Leaflet's viewport after CSS is ready.
 let touched9=location.search.includes('poi='); if(!touched9)native.setAttribute('data-v5-overview','');
-for(const event of ['pointerdown','wheel','keydown'])hero.addEventListener(event,()=>{touched9=true;native.removeAttribute('data-v5-overview')},{once:true,passive:true});
+for(const event of ['click','keydown'])hero.addEventListener(event,()=>{touched9=true;native.removeAttribute('data-v5-overview')},{capture:true,passive:true});
 let fitted9=false;
 function fitFirst9(){
  if(touched9||fitted9||!map.current()||!map.count()||!window.CE_HOME_MAP.ready)return;
@@ -419,7 +422,7 @@ modal.addEventListener('click',()=>{touched9=true;native.removeAttribute('data-v
 const ui=window.CEGroupUI;
 if(!ui||!document.querySelector('#cyprus-v5'))return;
 const {contact,inputs,sync,names}=ui;
-const he10={"What would you like to book?": "מה תרצו להזמין?", "Your contact applies to every service. Check each booking below.": "פרטי הקשר ישמשו לכל ההזמנות. בדקו את פרטי כל שירות למטה.", "Details or price changed. Review again.": "הפרטים או המחיר השתנו. בדקו אותם שוב.", "Pending": "ממתין לחישוב", "Add to cart": "הוספה לסל", "Add another service": "הוספת שירות נוסף", "Edit service": "עריכת השירות", "Coupon code": "קוד הנחה", "Cart and bookings": "סל והזמנות", "Shop cart": "סל החנות", "This category is already in your cart. Remove the previous selection to change it.": "כבר בחרתם שירות בקטגוריה זו. הסירו אותו כדי לבחור שירות אחר.", "My bookings": "ההזמנות שלי", "Preview. No requests or payments will be made.": "תצוגה מקדימה. לא יישלחו בקשות ולא ייגבו תשלומים.", "Booking summary": "סיכום הזמנה", "Confirm each service with its provider.": "אשרו כל שירות מול הספק שלו.", "Confirm services": "אישור השירותים", "Preview complete. Nothing was sent.": "הבדיקה הסתיימה. לא נשלחו בקשות.", "Book separately →": "הזמנה בנפרד ←", "Book together": "הזמנה משותפת", "Booking checked": "ההזמנה נבדקה", "Review all": "בדיקת כל הפרטים", "Check your contact and country code for each service.": "בדקו את פרטי הקשר וקידומת הטלפון לכל שירות.", "Remove": "הסרה", "Services": "שירותים", "Complete the required fields, check dates and wait for a quote.": "מלאו את שדות החובה, בדקו את התאריכים והמתינו להצעת המחיר.", "Enter coupon code": "הזינו קוד הנחה", "Edit details": "עריכת פרטים", "Back to cart": "חזרה לסל", "Back": "חזרה", "Finish preview": "סיום הבדיקה", "Deposit included · ": "מקדמה כלולה · ", "Close": "סגירה", "Plan together": "תכנון משותף", "days": "ימים", "adults": "מבוגרים", "children": "ילדים", "h": "שעות", "guests": "אורחים", "Total": "סה״כ", "Apply": "החלה", "Clear": "ניקוי"};
+const he10={"What would you like to book?": "מה תרצו להזמין?", "Your contact applies to every service. Check each booking below.": "פרטי הקשר ישמשו לכל ההזמנות. בדקו את פרטי כל שירות למטה.", "Details or price changed. Review again.": "הפרטים או המחיר השתנו. בדקו אותם שוב.", "Pending": "ממתין לחישוב", "Add to cart": "הוספה לסל", "Add another service": "הוספת שירות נוסף", "Edit service": "עריכת השירות", "Coupon code": "קוד הנחה", "Cart and bookings": "סל והזמנות", "Shop cart": "סל החנות", "This category is already in your cart. Remove the previous selection to change it.": "כבר בחרתם שירות בקטגוריה זו. הסירו אותו כדי לבחור שירות אחר.", "My bookings": "ההזמנות שלי", "Booking summary": "סיכום הזמנה", "Confirm each service with its provider.": "אשרו כל שירות מול הספק שלו.", "Confirm services": "אישור השירותים", "Book separately →": "הזמנה בנפרד ←", "Book together": "הזמנה משותפת", "Booking checked": "ההזמנה נבדקה", "Review all": "בדיקת כל הפרטים", "Check your contact and country code for each service.": "בדקו את פרטי הקשר וקידומת הטלפון לכל שירות.", "Remove": "הסרה", "Services": "שירותים", "Complete the required fields, check dates and wait for a quote.": "מלאו את שדות החובה, בדקו את התאריכים והמתינו להצעת המחיר.", "Enter coupon code": "הזינו קוד הנחה", "Edit details": "עריכת פרטים", "Back to cart": "חזרה לסל", "Back": "חזרה", "Deposit included · ": "מקדמה כלולה · ", "Close": "סגירה", "Plan together": "תכנון משותף", "days": "ימים", "adults": "מבוגרים", "children": "ילדים", "h": "שעות", "guests": "אורחים", "Total": "סה״כ", "Apply": "החלה", "Clear": "ניקוי"};
 const t=(pl,en)=>document.documentElement.lang==='pl'?pl:document.documentElement.lang==='he'?(he10[en]||en):en;
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,c,txt)=>{const a=document.createElement(tag);a.className=c;if(txt!=null)a.textContent=txt;return a};
@@ -582,8 +585,6 @@ function combined(){
   row.append(x.form,btn(t('Edytuj usługę','Edit service'),()=>edit(x.i)));
   body.append(row);
  }
- const hint=$('[data-preview-notice]')?.textContent;
- if(hint)body.append(el('p','g9-tip',hint));
  footer(t('Sprawdź całość','Review all'),check);
 }
 async function applyContact(){
@@ -630,12 +631,9 @@ function unpark12(){
 
 let running=false, dispatching=null;
 const strings12={
- try:['Sprawdź rezerwację całości','Test booking all','בדיקת כל ההזמנות'],
  send:['Zarezerwuj wszystko','Book all','הזמנת הכול'],
  wait:['Przetwarzanie rezerwacji…','Processing requests…','ההזמנות בטיפול…'],
  done:['Wynik rezerwacji','Booking results','תוצאות ההזמנה'],
- demo:['Próba zakończona. Nie wysłano rezerwacji ani płatności.','Test complete. No bookings or payments were sent.','הבדיקה הסתיימה. לא נשלחו הזמנות או תשלומים.'],
- test:['Sprawdzono w trybie próbnym','Checked in preview','נבדק במצב תצוגה'],
  sent:['Zgłoszenie wysłane. Sprawdź potwierdzenie.','Request sent. Check your confirmation.','הבקשה נשלחה. יש לבדוק את האישור.'],
  verify:['Nie udało się potwierdzić wyniku. Sprawdź Moje rezerwacje lub skontaktuj się z nami przed kolejną próbą.','Result unknown. Check your bookings or contact us before trying again.','התוצאה אינה ברורה. יש לבדוק את ההזמנות או ליצור קשר לפני ניסיון נוסף.'],
  duplicate:['Wykryto wcześniejszą próbę. Pominięto, aby uniknąć duplikatu.','Previous attempt detected. Skipped to avoid a duplicate.','זוהה ניסיון קודם. ההזמנה לא נשלחה שוב.'],
@@ -646,21 +644,21 @@ const strings12={
 };
 const copy12=k=>strings12[k][({pl:0,he:2})[document.documentElement.lang]??1];
 const state12=x=>JSON.stringify([info(x),Array.from(x.form.elements,a=>[a.value,a.checked])]);
-async function fingerprint(x,preview){
+async function fingerprint(x){
  const {i,form}=x;
  const email=details(x)[1]?.value.trim().toLowerCase();
  const vals=selectors=>selectors.map(s=>$(s,form)?.value||'');
  const scope=[[],['[name=car]'],['#transportOrigin','#transportDestination','#transportTravelTime'],['[name=room_type_id]']][i];
  const fields=[i,email,vals(dates[i]),vals(scope),i===0?info(x).name:''];
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(fields)));
- return 'ce-batch-1:'+(preview?'test:':'live:')+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+ return 'ce-batch-1:'+'live:'+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 function previous(key){
  const data=JSON.parse(localStorage.getItem(key)||'null');
  return data&&data.expires>Date.now()?data:null;
 }
-function record(key,status,preview){
- localStorage.setItem(key,JSON.stringify({status,expires:Date.now()+(preview?60000:86400000)}));
+function record(key,status){
+ localStorage.setItem(key,JSON.stringify({status,expires:Date.now()+86400000}));
 }
 function executeNative(x){
  return new Promise(resolve=>{
@@ -707,7 +705,7 @@ function report12(entry,state){
  entry.result.className='result12'+(['verify','duplicate','blocked','skip'].includes(state)?' warn':'');
  entry.result.textContent=entry.name+' · '+copy12(state);
 }
-async function sendAll(preview){
+async function sendAll(){
  if(running||!items.size)return;
  running=true;
  const entries=Array.from(items.values(),x=>({x,name:info(x).name,initial:state12(x),result:el('div','result12','')}));
@@ -719,7 +717,7 @@ async function sendAll(preview){
  entries.forEach(e=>{e.result.setAttribute('role','status');body.append(e.result);report12(e,'skip')});
  try{
   if(!navigator.locks||!crypto.subtle)throw Error('Storage unavailable');
-  for(const entry of entries)entry.key=await fingerprint(entry.x,preview);
+  for(const entry of entries)entry.key=await fingerprint(entry.x);
   await navigator.locks.request('ce-home-bookings-v1',{ifAvailable:true},async lock=>{
    if(!lock){entries.forEach(e=>report12(e,'duplicate'));return}
    for(const e of entries)if(previous(e.key))report12(e,'duplicate');
@@ -727,13 +725,10 @@ async function sendAll(preview){
    for(const e of entries){
     const x=e.x;
     if(invalid(x)||state12(x)!==e.initial)break;
-    record(e.key,'pending',preview);
+    record(e.key,'pending');
     progress.textContent=copy12('wait')+' '+e.name;
     let result='verify';
-    if(preview){
-     await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-     result='test';
-    }else{
+    {
      result=await executeNative(x);
      if(result!=='skip'){
       x.form.dataset.ceBatchFrozen='1';
@@ -743,22 +738,21 @@ async function sendAll(preview){
     }
     report12(e,result);
     if(result==='skip')localStorage.removeItem(e.key);
-    else record(e.key,result,preview);
-    if(!['sent','test'].includes(result))break;
+    else record(e.key,result);
+    if(!(result==='sent'))break;
    }
   });
  }catch{
   const e=entries.find(e=>e.state==='skip');if(e)report12(e,'blocked');
  }finally{
   progress.remove();running=false;close.disabled=back.disabled=false;
-  mode='done';heading.textContent=preview?copy12('try'):copy12('done');
-  if(preview)body.prepend(el('p','g9-tip',copy12('demo')));
-  const hotel=entries.find(e=>e.x.i===3&&!preview&&['sent','verify'].includes(e.state));
+  mode='done';heading.textContent=copy12('done');
+  const hotel=entries.find(e=>e.x.i===3&&['sent','verify'].includes(e.state));
   if(hotel&&$('#hotelModal [data-hotel-v2-account-receipt]')){
    body.append(btn(copy12('receipt'),()=>{park(3,false);edit(3)},'g9-primary'));
   }
-  if(!preview){const orders=el('a','g9-link',t('Moje rezerwacje','My bookings'));orders.href='/yourbooking.html';body.append(orders)}
-  if(entries.every(e=>['sent','test'].includes(e.state)))foot.append(el('strong','',total));
+  {const orders=el('a','g9-link',t('Moje rezerwacje','My bookings'));orders.href='/yourbooking.html';body.append(orders)}
+  if(entries.every(e=>e.state==='sent'))foot.append(el('strong','',total));
   foot.append(btn(t('Wróć do koszyka','Back to cart'),cart,'g9-primary'));
  }
 }
@@ -783,12 +777,11 @@ async function check(){
   review=snapshot();
   screen('review',t('Podsumowanie rezerwacji','Booking summary'));
   body.append(el('h3','',inputs[0].value),el('p','',inputs[1].value+' · '+inputs[2].value));
-  const preview=!!document.documentElement.dataset.ceBookingPreview;
   function validReview(){
    if(review===snapshot()&&![...items.values()].some(invalid))return true;
    combined();notice.textContent=t('Dane lub cena uległy zmianie. Sprawdź ponownie.','Details or price changed. Review again.');return false;
   }
-  body.append(el('p','g9-tip',preview?t('Podgląd. Nie wyślemy zgłoszeń ani nie pobierzemy płatności.','Preview. No requests or payments will be made.'):copy12('note')));
+  body.append(el('p','g9-tip',copy12('note')));
   items.forEach(x=>{
    const row=card(x,false);
    const open=btn(t('Rezerwuj osobno →','Book separately →'),()=>{if(validReview())edit(x.i)},'g9-light g11-open');
@@ -796,7 +789,7 @@ async function check(){
    row.append(open);body.append(row);
   });
   body.append(btn(t('Wróć do danych','Edit details'),combined));
-  footer(preview?copy12('try'):copy12('send'),()=>{if(!running&&validReview())sendAll(preview)});
+  footer(copy12('send'),()=>{if(!running&&validReview())sendAll()});
  }finally{button.disabled=false}
 }
 function decorate(){
@@ -840,4 +833,5 @@ window.addEventListener('keydown',e=>{
  }
 },true);
 })();
+
 

@@ -1,63 +1,30 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
+<meta charset="UTF-8">
+<style>
+html{background:#fff}
+body:not(.v8-live)>:not(#ce-start):not(.language-selector-overlay):not(script):not(style){opacity:0!important;pointer-events:none!important;visibility:hidden!important}
+#ce-start{position:fixed;inset:0;z-index:199999;overflow:hidden;background:#fff;color:#123442;font:800 22px system-ui;letter-spacing:-.7px}
+body.v8-live #ce-start{display:none!important}
+#ce-start .ce-shell14{width:min(94%,1500px);margin:auto}
+#ce-start .ce-head14{display:flex;height:74px;align-items:center}
+#ce-start .ce-brand14{color:#00786f}
+#ce-start .ce-head14 img{width:37px;height:37px;object-fit:contain;margin-inline-end:7px}
+#ce-start .ce-head14 i{margin-inline-start:auto;width:36px;height:36px;border-radius:50%;background:#dbefee}
+#ce-start .ce-hero14{height:clamp(410px,49vh,540px);border-radius:24px;display:grid;place-items:center;background:linear-gradient(115deg,#eefaf9,#b6e4ec)}
+#ce-start .ce-spinner14{width:28px;height:28px;border:3px solid #fff;border-top-color:#087568;border-radius:50%;animation:ceSpin14 .85s linear infinite}
+#ce-start .ce-tiles14{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:26px}
+#ce-start .ce-tiles14 i{background:#e8f3f3;border-radius:17px;aspect-ratio:1.75}
+#ce-start a{font:700 15px system-ui;padding:14px 20px;border-radius:14px;color:#fff;background:#006f66}
+@media(max-width:720px){#ce-start .ce-tiles14{grid-template-columns:1fr 1fr}#ce-start .ce-head14{height:59px}#ce-start .ce-hero14{height:clamp(423px,52svh,510px)}}
+@keyframes ceSpin14{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#ce-start .ce-spinner14{animation:none}}
+body:not(.v8-expanded) #current-objective #map,body:not(.v8-expanded) #current-objective #map *{touch-action:pan-y pinch-zoom!important}
+</style>
 <script>
-(() => {
-  // The same HTML can become the homepage. Never enable preview restrictions there.
-  if (!/^\/index2(?:\.html)?\/?$/i.test(location.pathname)) return;
-  document.documentElement.dataset.ceBookingPreview = 'true';
-  const forms = '#bookingForm,#hotelBookingForm,#transportBookingForm,#localReservationForm,form[data-paid-form],form[data-request-form]';
-  function message() {
-    const lang = document.documentElement.lang.slice(0,2);
-    return lang === 'pl' ? 'Tryb testowy · Rezerwacje na tej stronie nie są wysyłane. Konto i XP działają na żywo. Poza tą stroną rezerwacje są prawdziwe.'
-      : lang === 'he' ? 'מצב בדיקה · הזמנות בדף זה לא נשלחות. החשבון והנקודות פעילים. בדפים אחרים ההזמנות אמיתיות.'
-      : 'Preview · Bookings on this page are blocked. Accounts and XP are live. Bookings on other pages are real.';
-  }
-  function stop(e) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    window.alert(message());
-  }
-  window.addEventListener('submit',e=>{if(e.target.matches(forms) || e.target.closest('#hotelModal')) stop(e);},true);
-  // Additional protection for the four submit endpoints, independent of the UI.
-  const fetchNative = window.fetch.bind(window);
-  window.fetch = function(input, init) {
-    const path = new URL(input instanceof Request ? input.url : input, location.href).pathname;
-    const method = String(init?.method || input?.method || 'GET').toUpperCase();
-    if (!['GET','HEAD','OPTIONS'].includes(method) &&
-        /\/(?:transport\/booking|rest\/v1\/(?:trip_bookings|hotel_bookings|rpc\/(?:submit_car_booking_request|hotel_v2_public_(?:create_.*quote_.*|begin_.*))))\/?$/i.test(path)) {
-      return Promise.reject(new Error(message()));
-    }
-    return fetchNative(input,init);
-  };
-  document.addEventListener('DOMContentLoaded',()=>{
-    document.querySelector('meta[name=robots]')?.setAttribute('content','noindex,nofollow');
-    const note = document.createElement('p');
-    note.style.cssText = 'background:#fff4d8;color:#593908;padding:10px 14px;border:1px solid #e6c982;border-radius:12px;font:600 14px/1.5 system-ui;margin:0 0 12px;grid-column:1/-1';
-    note.dataset.previewNotice='true';
-    const update = () => document.querySelectorAll('[data-preview-notice]').forEach(x=>x.textContent=message());
-    note.textContent=message();
-    document.getElementById('current-objective')?.before(note);
-    function mark() {
-      document.querySelectorAll(forms).forEach(f=>{
-        if (!f.querySelector('[data-preview-notice]')) {
-          const n=note.cloneNode(true);
-          n.textContent=message();
-          f.prepend(n);
-        }
-      });
-    }
-    mark();
-    const car = document.getElementById('carHomeModalBody');
-    for (const target of [car,document.getElementById('hotelModal')]) {
-      if(target) new MutationObserver(mark).observe(target,{childList:true,subtree:true});
-    }
-    new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  });
-})();
-</script><script>
 (()=>{
- if(document.documentElement.dataset.ceBookingPreview)return;
+
  const send=window.fetch.bind(window);
  const classify=p=>p.endsWith('/rest/v1/trip_bookings')?0:p.endsWith('/rest/v1/rpc/submit_car_booking_request')?1:p==='/transport/booking'?2:p.endsWith('/rest/v1/hotel_bookings')||/\/rest\/v1\/rpc\/hotel_v2_public_begin_/.test(p)?3:-1;
  const announce=(i,state)=>document.dispatchEvent(new CustomEvent('ce:batch-write',{detail:{i,state}}));
@@ -134,7 +101,7 @@
   })();
 </script>
 
-  <meta charset="UTF-8" />
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   
   <!-- Security: Content Security Policy -->
@@ -142,6 +109,7 @@
   
   <meta name="theme-color" content="#2563eb" />
   <meta name="robots" content="index,follow" />
+  <script>if(/^\/index2(?:\.html)?\/?$/i.test(location.pathname))document.querySelector('meta[name=robots]').content='noindex,follow';</script>
   <title data-i18n="seo.home.title">CyprusEye Save &amp; Travel – interaktywny przewodnik po Cyprze</title>
   <meta
     name="description"
@@ -170,8 +138,8 @@
   <!-- <link rel="alternate" hreflang="el" href="https://www.cypruseye.com/index.html?lang=el" /> -->
   <link rel="alternate" hreflang="x-default" href="https://www.cypruseye.com/" />
   <link rel="icon" href="/assets/cyprus_logo-128.png" />
-  <link rel="preload" as="style" href="/assets/home-v5/skin.css?v=10">
-  <link rel="preload" as="script" href="/assets/home-v5/skin.js?v=12">
+  <link rel="preload" as="style" href="/assets/home-v5/skin.css?v=11">
+  <link rel="preload" as="script" href="/assets/home-v5/skin.js?v=14">
   <link rel="preload" as="script" href="js/home-trips.js?v=20260701_phone1" fetchpriority="low">
   <link rel="preload" as="script" href="js/home-hotels.js?v=20261209_booking_experience" fetchpriority="low">
   <link rel="modulepreload" href="js/home-cars.js?v=20261001filters1" fetchpriority="low">
@@ -245,6 +213,30 @@
 <link rel="stylesheet" href="/assets/home-v5/bridge.css?v=12">
 </head>
 <body data-ce-page="map" data-ce-shell data-navigation="multi-page" data-initial-view="adventureView" data-seo-page="home">
+<div id="ce-start" role="status">
+ <div class="ce-shell14">
+  <div class="ce-head14"><img src="/assets/cyprus_logo-128.png" alt="">Cyprus<span class="ce-brand14">Eye</span><i></i></div>
+  <div class="ce-hero14"><div class="ce-spinner14"></div><a href="" hidden>Reload</a></div>
+  <div class="ce-tiles14" aria-hidden="true"><i></i><i></i><i></i></div>
+ </div>
+</div>
+<script>
+(()=>{
+ const splash=document.getElementById('ce-start');
+ let lang=new URL(location.href).searchParams.get('lang');
+ try{lang=lang||localStorage.ce_lang}catch{}
+ const retry=()=>{
+   if(!splash.isConnected)return;
+   splash.querySelector('.ce-spinner14').hidden=true;
+   const a=splash.querySelector('a');
+   a.textContent=({pl:'Odśwież stronę',he:'טעינה מחדש'})[lang]||'Reload page';
+   a.hidden=false;
+ };
+ window.addEventListener('ce:load-failed',retry,{once:true});
+ setTimeout(retry,20000);
+})();
+</script>
+<noscript><style>#ce-start .ce-hero14>*{display:none}#ce-start .ce-hero14:after{content:"Włącz JavaScript · Enable JavaScript"}</style></noscript>
   <script src="js/languageSelector.js?v=20261209_early"></script><script>
 (() => {
  const picker=window.languageSelector;
@@ -1606,7 +1598,7 @@
   <!-- Load core application (defer to wait for poi-loader) -->
   <script src="js/map-recommendations.js?v=20261001startup1" defer></script>
   <script src="js/map-hotels.js?v=20261001startup1" defer></script>
-  <script src="/assets/home-v5/map.js?v=9.2" defer></script>
+  <script src="/assets/home-v5/map.js?v=14" defer></script>
   <script src="js/app-core.js?v=20261001startup1" defer></script>
   <!-- SOS Emergency Modal -->
   <script src="js/sos.js?v=1" defer></script>
@@ -2490,6 +2482,6 @@
   <script src="/js/compact-header.js?v=20261003profile1" defer></script>
 <script src="/js/site-navigation-labels.js?v=1" defer></script>
 <script src="/js/site-navigation.js?v=20261209_accessibility" defer></script>
-<script defer src="/assets/home-v5/skin.js?v=12"></script>
+<script defer src="/assets/home-v5/skin.js?v=14"></script>
 </body>
 </html>
