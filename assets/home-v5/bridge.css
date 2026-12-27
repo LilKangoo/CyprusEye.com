@@ -1,0 +1,69 @@
+html:has(body.v8-live){scrollbar-gutter:auto!important;background:#fff!important}
+html body.v8-live{display:block!important;max-width:none!important;margin:0!important;padding:0!important;background:white!important;overflow-x:clip!important}
+body.v8-live :is(.ce-site-header,.ce-service-strip,.ce-site-menu,.ce-menu-backdrop,.ce-bottom-nav,.app-footer),body.v8-live #main-content{display:none!important}
+body.v8-live #cyprus-v5{width:100%;margin:0;padding:0;max-width:none}
+body.v8-live.v8-expanded{overflow:hidden!important}
+body.v8-live #cyprus-v5 #current-objective.map-panel{position:absolute!important;inset:0!important;min-height:0!important;height:100%!important;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;background:none!important}
+body.v8-live #cyprus-v5 #current-objective #map{height:100%!important;inset:0!important;background:radial-gradient(ellipse at 60% 48%,#a7dce5,#c6edf4)!important}
+body.v8-live #current-objective :is(.hm-tools,.hm-top,#currentPlaceSection,.hm-menu,.map-location-prompt,.hm-empty,#hm-empty){display:none!important}
+#cyprus-v5 #map .v8-pin::after{content:'';position:absolute;inset:50% auto auto 50%;background:var(--pin) center/cover white;box-sizing:border-box;width:40px;height:40px;transform:translate(-50%,-50%);border:3px solid white;box-shadow:0 3px 9px #0f39455c;border-radius:100%}
+#cyprus-v5 #map .v8-pin.hm-selected::after{border-color:#00867a;box-shadow:0 0 0 5px #00867a45,0 5px 12px #043c5566}
+#cyprus-v5 #map .v8-pin.hm-selected::before{content:attr(aria-label);position:absolute;inset:auto auto calc(50% + 24px) 50%;transform:translateX(-50%);background:#00796e;color:white;font:700 12px M,sans-serif;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;border-radius:7px}
+#cyprus-v5 #map .v8-pin>*{visibility:hidden}
+#cyprus-v5 #map .v8-pin,#cyprus-v5 #map .hm-cluster-content{border:0!important;box-shadow:none!important;background:transparent!important;position:relative}
+#cyprus-v5 #map .leaflet-marker-icon.v8-pin{position:absolute}
+#cyprus-v5 #map .hm-cluster-content strong{visibility:visible;display:grid;place-items:center;position:absolute;top:-3px;right:1px;z-index:3;background:#102e40;color:white;border:1px solid white;border-radius:20px;min-width:22px;height:22px;padding:0 4px;font:700 12px M,sans-serif}
+#cyprus-v5 #map .hm-cluster-content span{display:none}
+#cyprus-v5 #map .hm-cluster-content:not(.v8-pin) strong{top:12px;right:17px}
+@media(max-width:720px){
+ #cyprus-v5 #map .v8-pin::after{width:32px;height:32px}
+ #cyprus-v5 #map .v8-pin.hm-selected::before{display:none}
+}
+body.v8-live .v5-box,body.v8-live .trip-modal-content,body.v8-live .recommendation-modal .modal-content{font-family:M,system-ui,sans-serif!important}
+body.v8-live .v5-box{max-width:650px}
+body.v8-live .v5-box>header{padding:15px 20px}
+body.v8-live .v5-scroll .ce-home-pill{font-family:M,system-ui,sans-serif!important}
+body.v8-live .v5-box .v5-scroll{padding:16px 21px 24px;color:#102e40;background:white}
+body.v8-live .v5-scroll .v5-counts .v5-step:nth-child(n+3){grid-column:1/-1}
+body.v8-live .v5-scroll #tripsHomeTabs{margin-bottom:10px!important;padding-bottom:8px!important}
+body.v8-live .v5-scroll #tripsHomeGrid .trip-home-card>div:not(:last-child){display:none!important}
+body.v8-live .v5-scroll #tripsHomeGrid .trip-home-card img{width:26%!important}
+body.v8-live .v5-scroll :is(#tripsHomeGrid,#carsHomeGrid,#hotelsHomeGrid) button[data-ce-save]{inset:13px auto auto 13px!important;font-size:0!important;display:grid!important;place-items:center!important;padding:0!important;border:none!important;background:#fff!important;height:30px!important;width:30px!important;color:#163644!important;box-shadow:none!important;border-radius:50%!important}
+body.v8-live .v5-scroll :is(#tripsHomeGrid,#carsHomeGrid,#hotelsHomeGrid) button[data-ce-save]::before{content:'♡';font:22px/1 system-ui}
+body.v8-live .v5-scroll :is(#tripsHomeGrid,#carsHomeGrid,#hotelsHomeGrid) button.is-saved::before{content:'♥';color:#00796e}
+body.v8-live .v5-scroll :is(#carsHomeGrid,#hotelsHomeGrid):not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px!important;overflow:visible!important}
+body.v8-live .v5-scroll :is(#carsHomeGrid,#hotelsHomeGrid) a{position:relative;display:flex!important;align-items:center;gap:14px;width:100%!important;height:auto!important;min-height:0!important;min-width:0!important;max-width:none!important;background:white!important;border:1px solid #d5e5e3!important;box-shadow:none!important;border-radius:17px!important;padding:9px!important;box-sizing:border-box}
+body.v8-live .v5-scroll :is(#carsHomeGrid,#hotelsHomeGrid) a img{position:static!important;width:26%!important;height:105px!important;object-fit:cover!important;border-radius:12px!important}
+body.v8-live .v5-scroll #carsHomeGrid a img{object-fit:contain!important}
+body.v8-live .v5-scroll :is(#carsHomeGrid,#hotelsHomeGrid) a>div:last-child{position:static!important;background:none!important;color:#123445!important;text-shadow:none!important;padding:0!important;transform:none!important}
+body.v8-live .v5-scroll :is(#carsHomeGrid,#hotelsHomeGrid) a :is(h3,p){color:#123445!important;line-height:1.4;text-shadow:none!important}
+body.v8-live .v5-scroll #carsHomeGrid a .ce-home-featured-badge{top:auto;bottom:10px;font-size:10px;max-width:28%}
+body.v8-live .v5-scroll .home-carousel-container:has(.home-carousel-nav){display:none!important}
+body.v8-live .v5-scroll :is(.home-cars-finder-panel,.home-cars-finder-accordion,.transport-section){padding:0!important;border:0!important;background:white!important;box-shadow:none!important}
+body.v8-live .v5-scroll .home-cars-finder-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+body.v8-live .v5-scroll .home-cars-finder-grid .home-cars-finder-field:not(.home-cars-finder-field--extras){grid-column:auto!important;min-width:0!important}
+body.v8-live .v5-scroll .home-cars-finder-grid .home-cars-finder-field--location{order:-2!important}
+body.v8-live .v5-scroll .home-cars-finder-grid .home-cars-finder-field--extras{grid-column:1/-1!important}
+body.v8-live .v5-scroll .home-cars-finder-panel__header,body.v8-live .v5-scroll .home-transport-panel__intro{display:none!important}
+body.v8-live .v5-scroll .home-transport-wizard-progress{display:flex;gap:5px}
+body.v8-live .v5-scroll .home-transport-wizard-progress__item{flex:1;padding:8px;border-radius:12px}
+body.v8-live .v5-scroll .home-transport-wizard-progress__item.is-active{background:#00796e;color:#fff}
+body.v8-live .v5-scroll :is(.home-transport-btn--primary,.transport-submit-btn){background:#00796e;color:#fff;border-radius:14px;min-height:45px;padding:10px 20px}
+body.v8-live [data-preview-notice]{background:#e8f7f5!important;color:#12534e!important;border:0!important;font-size:12px!important}
+body.v8-live .v5-scroll .v5-step:not([hidden]){gap:9px}
+body.v8-live .v5-scroll .v5-step output{font-size:16px;font-weight:800}
+body.v8-live .v5-scroll #tripsHomeGrid .trip-home-card>div:last-child{padding-inline:0 12px!important}
+body.v8-live .v5-scroll :is(#tripsHomeGrid,#carsHomeGrid,#hotelsHomeGrid) a:after{content:'›';margin-inline-start:auto;color:#00796e;font-size:21px;position:static;background:none}
+body.v8-live .v5-scroll #tripsHomeGrid .trip-home-card:focus,body.v8-live .v5-scroll #tripsHomeGrid .trip-home-card:hover{border-color:#00796e!important;background:#f1faf8!important}
+@media(max-width:720px){
+ body.v8-live .v5-box .v5-scroll{padding:12px}
+ body.v8-live .v5-scroll .v5-step:nth-child(-n+2){display:grid;grid-template-columns:repeat(3,auto);justify-content:center;justify-items:center;gap:3px 12px}
+ body.v8-live .v5-scroll .v5-step:nth-child(-n+2) span{grid-column:1/-1}
+ body.v8-live .v5-scroll .v5-step span{font-size:12px}
+ body.v8-live .v5-scroll #tripsHomeTabs{gap:5px!important}
+ body.v8-live .v5-scroll #tripsHomeTabs button{padding:8px!important;font-size:12px!important}
+ body.v8-live .v5-scroll :is(#tripsHomeGrid,#carsHomeGrid,#hotelsHomeGrid) a img{height:80px!important}
+ body.v8-live .v5-scroll :is(#tripsHomeGrid,#carsHomeGrid,#hotelsHomeGrid) a h3{font-size:14px!important}
+ body.v8-live .v5-scroll .home-transport-wizard-progress__item:not(.is-active) span:not(.home-transport-wizard-progress__index){display:none}
+ body.v8-live .v5-scroll .home-transport-wizard-progress__item.is-active{flex:3}
+}
