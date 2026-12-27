@@ -99,19 +99,28 @@ if(status)new MutationObserver(feedback).observe(status,{childList:true,subtree:
 new MutationObserver(spotlight).observe(nativeCheck,{attributes:true,attributeFilter:['class','disabled'],childList:true,subtree:true,characterData:true});
 q('#spot .check5').setAttribute('aria-live','polite');
 function showCurrent(){
- const a=map.current();if(!a)return;
- if(a.type!=='poi')return route('#currentPlaceCommentsBtn');
- const body=menu(a.name);
- if(a.image)body.append(img(a.image));
- body.append(make('p','tag',a.category.name),make('p','',$('#currentPlaceDescription').textContent));
- const btn=$('#currentPlaceCheckInBtn');
- const g=$('#currentPlaceGoogleMapsBtn');
- if(!btn.disabled)body.append(button(tr('Check-in','Check-in','דיווח הגעה')+' · '+a.xp+' XP',check,'primary'));
- else body.append(btn.classList.contains('is-visited')?make('p','visited11',visitedLabel()):make('p','',btn.textContent));
- body.append(button(tr('Informacje i komentarze','Info and comments','מידע ותגובות'),()=>route('#currentPlaceCommentsBtn')));
- if(g&&!g.hidden)body.append(button('Google Maps ↗',()=>g.click()));
- body.append(button(tr('Zapisz / usuń z zapisanych','Toggle saved','שמירה'),()=>route('#currentPlaceSaveBtn')));
+ if(!map.current())return;
+ route('#currentPlaceCommentsBtn');
 }
+const detailsPanel=$('#commentsModal');
+const cover12=img(logo);
+cover12.className='cover12';cover12.hidden=true;
+$('#modalPoiDescriptionSection').before(cover12);
+function picture12(){
+ if(detailsPanel.hidden){cover12.hidden=true;return}
+ const title=$('#commentsModalTitle').textContent.trim();
+ const current=map.current();
+ const a=current?.name===title?current:map.all().find(x=>x.type==='poi'&&x.name===title);
+ const hasGallery=!$('#modalPoiGallerySection').hidden&&$('#modalPoiGalleryTrack').childElementCount>0;
+ cover12.hidden=!!(hasGallery||!a?.image||a.image===logo);
+ if(!cover12.hidden){cover12.alt=title;cover12.src=a.image}
+}
+const pictures=new MutationObserver(picture12);
+pictures.observe(detailsPanel,{attributes:true,attributeFilter:['hidden']});
+pictures.observe($('#commentsModalTitle'),{childList:true,subtree:true,characterData:true});
+pictures.observe($('#modalPoiGalleryTrack'),{childList:true});
+pictures.observe($('#modalPoiGallerySection'),{attributes:true,attributeFilter:['hidden']});
+
 function spotlight(){
  const a=map.current();
  const count=map.count();
@@ -290,6 +299,7 @@ const options=languages.map(([code,flag,abbr,label])=>{
  switcher.append(b);return b;
 });
 function chooseLang(code){
+ try{localStorage.setItem('ce_lang_selected','true');localStorage.setItem('ce_lang',code)}catch{}
  modal.close();
  if(lang()===code)return;
  const u=new URL(location.href);u.searchParams.set('lang',code);
@@ -432,7 +442,8 @@ function release(){
  for(const x of items.values())if(x.anchor){x.anchor.replaceWith(x.form);x.anchor=null}
 }
 function hide(){
- release();epoch++;shell.hidden=true;mode='';document.body.classList.remove('group-open');
+ if(running)return;
+ unpark12();release();epoch++;shell.hidden=true;mode='';document.body.classList.remove('group-open');
  opener?.focus?.({preventScroll:true});
 }
 function screen(key,text){
@@ -539,7 +550,8 @@ function card(x,editable){
  return row;
 }
 function cart(){
- screen('cart',t('Koszyk i rezerwacje','Cart and bookings'));
+ if(running)return;
+ unpark12();screen('cart',t('Koszyk i rezerwacje','Cart and bookings'));
  for(const x of items.values())body.append(card(x,true));
  if(items.size<4){
   body.append(el('h3','g9-caption',items.size?t('Dodaj kolejną usługę','Add another service'):t('Co chcesz zarezerwować?','What would you like to book?')));
@@ -601,6 +613,156 @@ function invalid(x){
  if(i===2&&(!$('#transportAgreePolicy').checked||!$('#transportConfirmQuote').checked||$('#homeTransportStepSummary').hidden))return true;
  return !!$( '[type=submit]:disabled',form)||!!form.querySelector('[aria-busy=true]');
 }
+let completed12=[];
+function unpark12(){
+ if(!completed12.length)return;
+ for(const x of completed12){
+  delete x.form.dataset.ceBatchFrozen;
+  if(x.i===2)continue;
+  const panel=$(panels[x.i]);
+  if(panel.classList.contains('g9-park')){
+   [window.closeTripModal,window.closeCarHomeModal,null,window.closeHotelModal][x.i]?.();
+   panel.classList.remove('g9-park');
+  }
+ }
+ completed12=[];
+}
+
+let running=false, dispatching=null;
+const strings12={
+ try:['Sprawdź rezerwację całości','Test booking all','בדיקת כל ההזמנות'],
+ send:['Zarezerwuj wszystko','Book all','הזמנת הכול'],
+ wait:['Przetwarzanie rezerwacji…','Processing requests…','ההזמנות בטיפול…'],
+ done:['Wynik rezerwacji','Booking results','תוצאות ההזמנה'],
+ demo:['Próba zakończona. Nie wysłano rezerwacji ani płatności.','Test complete. No bookings or payments were sent.','הבדיקה הסתיימה. לא נשלחו הזמנות או תשלומים.'],
+ test:['Sprawdzono w trybie próbnym','Checked in preview','נבדק במצב תצוגה'],
+ sent:['Zgłoszenie wysłane. Sprawdź potwierdzenie.','Request sent. Check your confirmation.','הבקשה נשלחה. יש לבדוק את האישור.'],
+ verify:['Nie udało się potwierdzić wyniku. Sprawdź Moje rezerwacje lub skontaktuj się z nami przed kolejną próbą.','Result unknown. Check your bookings or contact us before trying again.','התוצאה אינה ברורה. יש לבדוק את ההזמנות או ליצור קשר לפני ניסיון נוסף.'],
+ duplicate:['Wykryto wcześniejszą próbę. Pominięto, aby uniknąć duplikatu.','Previous attempt detected. Skipped to avoid a duplicate.','זוהה ניסיון קודם. ההזמנה לא נשלחה שוב.'],
+ skip:['Nie wysłano','Not sent','לא נשלח'],
+ blocked:['Nie można zabezpieczyć rezerwacji przed powtórzeniem. Sprawdź ustawienia pamięci przeglądarki.','Cannot prevent duplicate bookings. Check browser storage settings.','לא ניתן למנוע כפילויות. בדקו את הגדרות האחסון בדפדפן.'],
+ receipt:['Sprawdź status noclegu i płatność','Review stay and payment','בדיקת מצב הלינה והתשלום'],
+ note:['Jedno kliknięcie wysyła osobne zgłoszenia. Każda usługa wymaga potwierdzenia. Ewentualna płatność za nocleg odbywa się osobno.','One click sends separate requests. Each needs confirmation. Any hotel payment is separate.','לחיצה אחת שולחת בקשות נפרדות. כל שירות דורש אישור. תשלום עבור לינה מתבצע בנפרד.']
+};
+const copy12=k=>strings12[k][({pl:0,he:2})[document.documentElement.lang]??1];
+const state12=x=>JSON.stringify([info(x),Array.from(x.form.elements,a=>[a.value,a.checked])]);
+async function fingerprint(x,preview){
+ const {i,form}=x;
+ const email=details(x)[1]?.value.trim().toLowerCase();
+ const vals=selectors=>selectors.map(s=>$(s,form)?.value||'');
+ const scope=[[],['[name=car]'],['#transportOrigin','#transportDestination','#transportTravelTime'],['[name=room_type_id]']][i];
+ const fields=[i,email,vals(dates[i]),vals(scope),i===0?info(x).name:''];
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(fields)));
+ return 'ce-batch-1:'+(preview?'test:':'live:')+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+}
+function previous(key){
+ const data=JSON.parse(localStorage.getItem(key)||'null');
+ return data&&data.expires>Date.now()?data:null;
+}
+function record(key,status,preview){
+ localStorage.setItem(key,JSON.stringify({status,expires:Date.now()+(preview?60000:86400000)}));
+}
+function executeNative(x){
+ return new Promise(resolve=>{
+  const {i,form}=x;
+  const submit=form.querySelector('button[type=submit],input[type=submit]');
+  const ac=new AbortController(), options={signal:ac.signal};
+  let timer,observer;
+  function finish(state){
+   clearTimeout(timer);observer?.disconnect();ac.abort();resolve(state);
+  }
+  if(!submit||submit.disabled||!form.isConnected)return finish('skip');
+  timer=setTimeout(()=>finish('verify'),45000);
+  if(i===2){
+   document.addEventListener('ce:transport:booking-submitted',e=>{
+    finish(e.detail?.bookingId&&e.detail.bookingId!=='--------'?'sent':'verify');
+   },options);
+  }else if(i===3&&form.matches('[data-paid-form],[data-request-form]')){
+   const hotel=$(panels[3]);
+   observer=new MutationObserver(()=>{
+    const receipt=hotel.querySelector('[data-hotel-v2-account-receipt]');
+    if(receipt)finish(receipt.querySelectorAll('dd').length>1?'sent':'verify');
+   });
+   observer.observe(hotel,{childList:true,subtree:true});
+  
+  }
+  document.addEventListener('ce:batch-write',e=>{
+   if(e.detail.i===i)finish(e.detail.state);
+  },options);
+  try{
+   dispatching=form;
+   form.requestSubmit(submit);
+  }catch{finish('verify')}finally{dispatching=null}
+ });
+}
+
+window.addEventListener('submit',event=>{
+ if(!forms.some(s=>event.target.matches(s)))return;
+ if((running&&event.target!==dispatching)||event.target.dataset.ceBatchFrozen==='1'){
+  event.preventDefault();event.stopImmediatePropagation();
+ }
+},true);
+function report12(entry,state){
+ entry.state=state;
+ entry.result.className='result12'+(['verify','duplicate','blocked','skip'].includes(state)?' warn':'');
+ entry.result.textContent=entry.name+' · '+copy12(state);
+}
+async function sendAll(preview){
+ if(running||!items.size)return;
+ running=true;
+ const entries=Array.from(items.values(),x=>({x,name:info(x).name,initial:state12(x),result:el('div','result12','')}));
+ const total=euro(totals());
+ screen('sending',copy12('wait'));
+ close.disabled=back.disabled=true;
+ const progress=el('div','busy12',copy12('wait'));progress.setAttribute('role','status');
+ body.append(progress);
+ entries.forEach(e=>{e.result.setAttribute('role','status');body.append(e.result);report12(e,'skip')});
+ try{
+  if(!navigator.locks||!crypto.subtle)throw Error('Storage unavailable');
+  for(const entry of entries)entry.key=await fingerprint(entry.x,preview);
+  await navigator.locks.request('ce-home-bookings-v1',{ifAvailable:true},async lock=>{
+   if(!lock){entries.forEach(e=>report12(e,'duplicate'));return}
+   for(const e of entries)if(previous(e.key))report12(e,'duplicate');
+   if(entries.some(e=>e.state==='duplicate'))return;
+   for(const e of entries){
+    const x=e.x;
+    if(invalid(x)||state12(x)!==e.initial)break;
+    record(e.key,'pending',preview);
+    progress.textContent=copy12('wait')+' '+e.name;
+    let result='verify';
+    if(preview){
+     await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+     result='test';
+    }else{
+     result=await executeNative(x);
+     if(result!=='skip'){
+      x.form.dataset.ceBatchFrozen='1';
+      x.watch.disconnect();items.delete(x.i);completed12.push(x);
+      ui.badge(items.size);
+     }
+    }
+    report12(e,result);
+    if(result==='skip')localStorage.removeItem(e.key);
+    else record(e.key,result,preview);
+    if(!['sent','test'].includes(result))break;
+   }
+  });
+ }catch{
+  const e=entries.find(e=>e.state==='skip');if(e)report12(e,'blocked');
+ }finally{
+  progress.remove();running=false;close.disabled=back.disabled=false;
+  mode='done';heading.textContent=preview?copy12('try'):copy12('done');
+  if(preview)body.prepend(el('p','g9-tip',copy12('demo')));
+  const hotel=entries.find(e=>e.x.i===3&&!preview&&['sent','verify'].includes(e.state));
+  if(hotel&&$('#hotelModal [data-hotel-v2-account-receipt]')){
+   body.append(btn(copy12('receipt'),()=>{park(3,false);edit(3)},'g9-primary'));
+  }
+  if(!preview){const orders=el('a','g9-link',t('Moje rezerwacje','My bookings'));orders.href='/yourbooking.html';body.append(orders)}
+  if(entries.every(e=>['sent','test'].includes(e.state)))foot.append(el('strong','',total));
+  foot.append(btn(t('Wróć do koszyka','Back to cart'),cart,'g9-primary'));
+ }
+}
+
 function snapshot(){
  return JSON.stringify([...items.values()].map(x=>[info(x),[...x.form.elements].filter(a=>['INPUT','SELECT','TEXTAREA'].includes(a.tagName)).map(a=>[a.value,a.checked])]));
 }
@@ -626,7 +788,7 @@ async function check(){
    if(review===snapshot()&&![...items.values()].some(invalid))return true;
    combined();notice.textContent=t('Dane lub cena uległy zmianie. Sprawdź ponownie.','Details or price changed. Review again.');return false;
   }
-  body.append(el('p','g9-tip',preview?t('Podgląd. Nie wyślemy zgłoszeń ani nie pobierzemy płatności.','Preview. No requests or payments will be made.'):t('Potwierdź każdą usługę u jej dostawcy.','Confirm each service with its provider.')));
+  body.append(el('p','g9-tip',preview?t('Podgląd. Nie wyślemy zgłoszeń ani nie pobierzemy płatności.','Preview. No requests or payments will be made.'):copy12('note')));
   items.forEach(x=>{
    const row=card(x,false);
    const open=btn(t('Rezerwuj osobno →','Book separately →'),()=>{if(validReview())edit(x.i)},'g9-light g11-open');
@@ -634,14 +796,7 @@ async function check(){
    row.append(open);body.append(row);
   });
   body.append(btn(t('Wróć do danych','Edit details'),combined));
-  if(!preview){footer(t('Wróć do koszyka','Back to cart'),cart);return}
-  footer(t('Zakończ próbę','Finish preview'),()=>{
-   if(!validReview())return;
-   screen('done',t('Sprawdzono rezerwację','Booking checked'));
-   body.append(el('h3','',t('Usługi','Services')+' · '+items.size),el('p','',t('Próba zakończona. Niczego nie wysłano.','Preview complete. Nothing was sent.')));
-   items.forEach(x=>body.append(card(x,false)));
-   footer(t('Wróć do koszyka','Back to cart'),cart);
-  });
+  footer(preview?copy12('try'):copy12('send'),()=>{if(!running&&validReview())sendAll(preview)});
  }finally{button.disabled=false}
 }
 function decorate(){

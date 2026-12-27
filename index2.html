@@ -55,7 +55,53 @@
     new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   });
 })();
+</script><script>
+(()=>{
+ if(document.documentElement.dataset.ceBookingPreview)return;
+ const send=window.fetch.bind(window);
+ const classify=p=>p.endsWith('/rest/v1/trip_bookings')?0:p.endsWith('/rest/v1/rpc/submit_car_booking_request')?1:p==='/transport/booking'?2:p.endsWith('/rest/v1/hotel_bookings')||/\/rest\/v1\/rpc\/hotel_v2_public_begin_/.test(p)?3:-1;
+ const announce=(i,state)=>document.dispatchEvent(new CustomEvent('ce:batch-write',{detail:{i,state}}));
+ const error=()=>new Response(JSON.stringify({message:({pl:'Sprawdź poprzednią rezerwację przed kolejną próbą.',he:'בדקו את ההזמנה הקודמת לפני ניסיון נוסף.'})[document.documentElement.lang]||'Check your previous booking before retrying.'}),{status:409,headers:{'Content-Type':'application/json'}});
+ window.fetch=async function(input,init){
+  if(String(init?.method||input?.method||'GET').toUpperCase()!=='POST')return send(input,init);
+  const path=new URL(input instanceof Request?input.url:input,location.href).pathname.replace(/\/$/,'');
+  const i=classify(path);
+  if(i<0)return send(input,init);
+  let key;
+  try{
+   const obj=JSON.parse(init?.body??await input.clone().text());
+   const row=Array.isArray(obj)?obj[0]:obj.p_booking||obj;
+   const email=String(row.customer_email||row.email||row.p_customer?.email||'').trim().toLowerCase();
+   const stay=document.querySelector('#hotelModal form[data-paid-form],#hotelModal form[data-request-form]');
+   const identity=[[row.trip_id,row.trip_date],[row.car_model,row.pickup_date,row.return_date],[row.route_id,row.travel_date,row.travel_time],
+    [row.hotel_id||'v2',row.arrival_date||stay?.elements.arrival_date?.value,row.departure_date||stay?.elements.departure_date?.value,stay?.elements.room_type_id?.value]][i];
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([i,email,identity])));
+   key='ce-request-v1:'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+   const claimed=await navigator.locks.request(key,()=>{
+    if(Number(localStorage.getItem(key))>Date.now())return false;
+    localStorage.setItem(key,String(Date.now()+86400000));return true;
+   });
+   if(!claimed){announce(i,'duplicate');return error()}
+  }catch{announce(i,'blocked');return error()}
+  try{
+   const response=await send(input,init);
+   if(!response.ok){
+    if([400,401,403,422].includes(response.status)){
+     localStorage.removeItem(key);
+     if(i===0&&/PGRST204/.test(await response.clone().text()))return response;
+     announce(i,'skip');
+    }else announce(i,'verify');
+   }else if(i===0||i===3&&path.endsWith('/hotel_bookings'))announce(i,'sent');
+   else if(i===1){
+    const data=await response.clone().json(),booking=Array.isArray(data)?data[0]:data;
+    announce(i,booking?.booking_id&&/^CAR-[0-9a-f]{8}$/.test(booking.booking_reference)?'sent':'verify');
+   }
+   return response;
+  }catch(e){announce(i,'verify');throw e}
+ };
+})();
 </script>
+
 
 <!-- Google tag (gtag.js) -->
 <script>
@@ -124,6 +170,12 @@
   <!-- <link rel="alternate" hreflang="el" href="https://www.cypruseye.com/index.html?lang=el" /> -->
   <link rel="alternate" hreflang="x-default" href="https://www.cypruseye.com/" />
   <link rel="icon" href="/assets/cyprus_logo-128.png" />
+  <link rel="preload" as="style" href="/assets/home-v5/skin.css?v=10">
+  <link rel="preload" as="script" href="/assets/home-v5/skin.js?v=12">
+  <link rel="preload" as="script" href="js/home-trips.js?v=20260701_phone1" fetchpriority="low">
+  <link rel="preload" as="script" href="js/home-hotels.js?v=20261209_booking_experience" fetchpriority="low">
+  <link rel="modulepreload" href="js/home-cars.js?v=20261001filters1" fetchpriority="low">
+  <link rel="modulepreload" href="js/transport-booking.js?v=20260701_phone1" fetchpriority="low">
   <link rel="preload" as="script" href="/js/referral-bootstrap.js" />
   <link rel="preload" as="script" href="js/languageSelector.js?v=20261209_early" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -188,12 +240,33 @@
   <script type="module" fetchpriority="low" src="/js/service-booking-controls.js?v=20261003services1"></script>
   <link rel="stylesheet" href="/assets/css/hotels-v2-request.css?v=20261210_customer_account" />
 <link rel="stylesheet" href="/assets/home-v5/home.css?v=5.3">
-<script defer src="/assets/home-v5/home.js?v=9.2"></script>
+<script defer src="/assets/home-v5/home.js?v=12"></script>
 <link rel="stylesheet" href="/assets/home-v5/fonts.css">
-<link rel="stylesheet" href="/assets/home-v5/bridge.css?v=10">
+<link rel="stylesheet" href="/assets/home-v5/bridge.css?v=12">
 </head>
 <body data-ce-page="map" data-ce-shell data-navigation="multi-page" data-initial-view="adventureView" data-seo-page="home">
-  <script src="js/languageSelector.js?v=20261209_early"></script>
+  <script src="js/languageSelector.js?v=20261209_early"></script><script>
+(() => {
+ const picker=window.languageSelector;
+ if(!picker)return;
+ const valid=v=>['pl','en','he'].includes(v);
+ const remember=code=>{
+  if(!valid(code))return;
+  try {localStorage.setItem('ce_lang',code);localStorage.setItem('ce_lang_selected','true')}catch{}
+  const url=new URL(location.href);
+  if(url.searchParams.has('lang')&&url.searchParams.get('lang')!==code){
+   url.searchParams.set('lang',code);history.replaceState(history.state,'',url);
+  }
+ };
+ document.addEventListener('ce:language-selected',e=>remember(e.detail.language));
+ const choose=picker.selectLanguage.bind(picker);
+ picker.selectLanguage=code=>{if(!picker.pendingLanguage)remember(code);choose(code)};
+ if(!picker.hasSelectedLanguage())picker.show();
+ const title=document.querySelector('#languageSelectorTitle');if(title)title.textContent='Wybierz język · Choose language · בחירת שפה';
+ for(const b of document.querySelectorAll('.language-selector-option')){const code=b.dataset.language;b.lang=code;b.querySelector('.language-selector-text').textContent=({pl:'Polski',en:'English',he:'עברית'})[code]}
+})();
+</script>
+
   <!-- CE:NAV:START -->
 <header class="app-header nav-modern nav-modern--compact ce-site-header" data-site-navigation>
       <button type="button" class="ce-menu-toggle" data-ce-menu aria-expanded="false" aria-controls="ce-site-menu"><span aria-hidden="true">☰</span><span data-ce-label="menu">Menu</span></button><div class="nav-modern__top" aria-label="Global header">
@@ -2417,6 +2490,6 @@
   <script src="/js/compact-header.js?v=20261003profile1" defer></script>
 <script src="/js/site-navigation-labels.js?v=1" defer></script>
 <script src="/js/site-navigation.js?v=20261209_accessibility" defer></script>
-<script defer src="/assets/home-v5/skin.js?v=11.1"></script>
+<script defer src="/assets/home-v5/skin.js?v=12"></script>
 </body>
 </html>

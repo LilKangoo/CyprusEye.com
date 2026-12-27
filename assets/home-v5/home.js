@@ -34,7 +34,44 @@
   head.prepend(back);
   head.append(close);
   let restore, opener, active, planning = false;
+  const pending=create('div','wait12');
+  pending.setAttribute('role','status');
+  const label=create('span','');
+  pending.append(label);
+  const retry=button('','v5-copy',()=>show(active));
+  retry.className='retry12';
+  pending.append(retry);
+  pending.hidden=true;
+  area.before(pending);
+  let delay,expiry;
+  function clearLoad(){
+    clearTimeout(delay);clearTimeout(expiry);observer.disconnect();
+    pending.hidden=true;area.removeAttribute('aria-busy');
+  }
+  function ready(){
+    return [()=>!!$('#tripsHomeGrid .trip-home-card'),()=>!!$('#carsFinderPickupLocation'),
+      ()=>($('#transportOrigin')?.options.length||0)>1&&!!$('.home-transport-step.is-active'),
+      ()=>!!$('#hotelsHomeGrid .hotel-home-card')][active]?.();
+  }
+  const observer=new MutationObserver(()=>{if(ready())clearLoad()});
+  function loading(){
+    clearLoad();
+    if(active>3||ready())return;
+    area.setAttribute('aria-busy','true');
+    retry.hidden=true;
+    label.textContent=t('Ładowanie…','Loading…','טוען…');
+    observer.observe(area,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+    delay=setTimeout(()=>pending.hidden=false,90);
+    expiry=setTimeout(()=>{
+      area.removeAttribute('aria-busy');
+      label.textContent=t('Ładowanie trwa dłużej.','Still loading.','הטעינה מתארכת.');
+      retry.textContent=t('Odśwież','Reload','רענון');
+      retry.hidden=false;
+      retry.onclick=()=>{if(confirm(t('Odświeżenie usunie niezapisane dane i koszyk. Kontynuować?','Reloading clears unsaved data and the cart. Continue?','רענון ימחק את הסל והנתונים שלא נשמרו. להמשיך?')))location.reload()};
+    },18000);
+  }
   function dismiss() {
+    clearLoad();
     restore?.();
     restore = null;
     shade.hidden = true;
@@ -56,6 +93,7 @@
     const mark = document.createComment('home panel');
     node.before(mark);
     area.append(node);
+    loading();
     restore = () => mark.replaceWith(node);
     shade.hidden = false;
     document.body.classList.add('v5-open');
@@ -220,7 +258,7 @@
     back.ariaLabel=together();
     full.title=t('Pełny ekran','Full screen','מסך מלא','Πλήρης οθόνη');
     full.ariaLabel = full.title;
-    note.textContent=t('Wpisz kontakt raz. W formularzu każdej usługi wybierz „Użyj wspólnych danych”. Każdą rezerwację potwierdzasz osobno.','Enter your contact once. Choose “Use shared contact” in each form. Confirm each booking separately.','הזינו פרטי קשר פעם אחת והשתמשו בהם בכל טופס. כל הזמנה מאושרת בנפרד.','Συμπληρώστε τα στοιχεία σας μία φορά. Επιβεβαιώστε κάθε κράτηση χωριστά.');
+    note.textContent=t('Wpisz kontakt raz. W formularzu każdej usługi wybierz „Użyj wspólnych danych”. W koszyku możesz zarezerwować usługi razem lub osobno.','Enter your contact once. Choose “Use shared contact” in each form. Book together or separately in your cart.','הזינו פרטי קשר פעם אחת והשתמשו בהם בכל טופס. בסל אפשר להזמין יחד או בנפרד.','Συμπληρώστε τα στοιχεία σας μία φορά. Επιβεβαιώστε κάθε κράτηση χωριστά.');
     reset.textContent=t('Wyczyść wspólny kontakt','Clear shared contact','ניקוי פרטים','Εκκαθάριση στοιχείων');
     const fields = [t('Imię i nazwisko','Full name','שם מלא','Ονοματεπώνυμο'),'E-mail',t('Telefon','Phone','טלפון','Τηλέφωνο')];
     inputs.forEach((el,i)=>el.previousElementSibling.textContent=fields[i]);
