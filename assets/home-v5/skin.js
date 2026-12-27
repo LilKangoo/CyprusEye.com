@@ -20,7 +20,7 @@ const make=(tag,cls,txt)=>{const a=document.createElement(tag);a.className=cls;i
 const button=(txt,fn,cls='row')=>{const b=make('button',cls,txt);b.type='button';b.onclick=fn;return b};
 const img=src=>{const i=make('img','');i.alt='';i.loading='lazy';i.src=src||logo;i.onerror=()=>{i.onerror=null;i.src=logo};return i};
 const css=document.createElement('link');
-css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=10';
+css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=11';
 css.onload=()=>{
  host.append(native);
  document.body.classList.add('v8-live');
@@ -71,13 +71,23 @@ function check(){
  modal.close();route('#currentPlaceCheckInBtn');
 }
 const status=$('#currentPlaceCheckInStatus');
+const nativeCheck=$('#currentPlaceCheckInBtn');
+const visitedLabel=()=>tr('✓ Już tu byłeś','✓ Already visited','✓ כבר ביקרת כאן');
 const say=make('div','feedback');
-say.hidden=true;host.shadowRoot.append(say);
+say.setAttribute('role','status');
+say.hidden=true;root.append(say);
 let timer;
-if(status)new MutationObserver(()=>{
- const text=status.textContent.trim();if(!text)return;
- say.textContent=text;say.hidden=false;clearTimeout(timer);timer=setTimeout(()=>say.hidden=true,5500);
-}).observe(status,{childList:true,subtree:true,characterData:true});
+function feedback(){
+ clearTimeout(timer);
+ const text=status.textContent.trim();
+ say.hidden=true;
+ if(!text||nativeCheck.classList.contains('is-visited')||map.current()?.type!=='poi')return;
+ say.textContent=text;say.hidden=false;
+ timer=setTimeout(()=>say.hidden=true,5500);
+}
+if(status)new MutationObserver(feedback).observe(status,{childList:true,subtree:true,characterData:true});
+new MutationObserver(spotlight).observe(nativeCheck,{attributes:true,attributeFilter:['class','disabled'],childList:true,subtree:true,characterData:true});
+q('#spot .check5').setAttribute('aria-live','polite');
 function showCurrent(){
  const a=map.current();if(!a)return;
  if(a.type!=='poi')return route('#currentPlaceCommentsBtn');
@@ -87,7 +97,7 @@ function showCurrent(){
  const btn=$('#currentPlaceCheckInBtn');
  const g=$('#currentPlaceGoogleMapsBtn');
  if(!btn.disabled)body.append(button(tr('Check-in','Check-in','דיווח הגעה')+' · '+a.xp+' XP',check,'primary'));
- else body.append(make('p','',btn.textContent));
+ else body.append(btn.classList.contains('is-visited')?make('p','visited11',visitedLabel()):make('p','',btn.textContent));
  body.append(button(tr('Informacje i komentarze','Info and comments','מידע ותגובות'),()=>route('#currentPlaceCommentsBtn')));
  if(g&&!g.hidden)body.append(button('Google Maps ↗',()=>g.click()));
  body.append(button(tr('Zapisz / usuń z zapisanych','Toggle saved','שמירה'),()=>route('#currentPlaceSaveBtn')));
@@ -106,7 +116,11 @@ function spotlight(){
  q('#spot .eyebrow').textContent=[a.category.name,a.id==='blue-lagoon-akamas'?'Akamas':a.city].filter(Boolean).join(' · ');
  q('#spot h3').textContent=localTitle(String(a.name).split(' (')[0]);
  const b=q('#spot .check5');
- b.textContent=a.type==='poi'?($('#currentPlaceCheckInBtn').disabled?$('#currentPlaceCheckInBtn').textContent:tr('Check-in','Check-in','דיווח הגעה')+' · '+a.xp+' XP'):a.promo?tr('Zobacz kod','Show code','הצגת קוד'):a.type==='hotel'?tr('Noclegi','Stays','לינה'):tr('Polecane','Recommended','מומלץ');
+ const visited=a.type==='poi'&&nativeCheck.classList.contains('is-visited');
+ b.classList.toggle('visited11',visited);
+ b.disabled=a.type==='poi'&&nativeCheck.disabled;
+ if(visited||a.type!=='poi')say.hidden=true;
+ b.textContent=visited?visitedLabel():a.type==='poi'?($('#currentPlaceCheckInBtn').disabled?$('#currentPlaceCheckInBtn').textContent:tr('Check-in','Check-in','דיווח הגעה')+' · '+a.xp+' XP'):a.promo?tr('Zobacz kod','Show code','הצגת קוד'):a.type==='hotel'?tr('Noclegi','Stays','לינה'):tr('Polecane','Recommended','מומלץ');
  q('#spot .heart').classList.toggle('saved',$('#currentPlaceSaveBtn').getAttribute('aria-pressed')==='true');
 }
 function filter(v='',slug='',query='',saved=false){
@@ -335,6 +349,19 @@ document.addEventListener('wakacjecypr:languagechange',localFields);localFields(
 const hamburger=button('☰',()=>$('.ce-menu-toggle').click(),'hamb9');
 hamburger.ariaLabel='Menu';q('header .wrap').prepend(hamburger);
 const rail=$('#ce-site-menu');
+const homeLink=rail.querySelector('a[data-ce-route="map"]');
+const homeText=homeLink?.querySelector('[data-ce-label="map"]');
+function labelHome(){
+ const text=tr('Strona główna','Home','דף הבית');
+ if(homeText.textContent!==text)homeText.textContent=text;
+ homeLink.setAttribute('aria-label',text);
+ homeLink.href=location.pathname+'?lang='+lang();
+}
+if(homeText){
+ labelHome();
+ new MutationObserver(labelHome).observe(homeText,{childList:true,characterData:true,subtree:true});
+ new MutationObserver(labelHome).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+}
 rail.addEventListener('click',e=>{
  const a=e.target.closest('a[data-ce-route]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
  const i=['trips','cars','transport','hotels','map'].indexOf(a.dataset.ceRoute);
@@ -584,13 +611,22 @@ async function check(){
   review=snapshot();
   screen('review',t('Podsumowanie rezerwacji','Booking summary'));
   body.append(el('h3','',inputs[0].value),el('p','',inputs[1].value+' · '+inputs[2].value));
-  items.forEach(x=>body.append(card(x,false)));
-  body.append(btn(t('Wróć do danych','Edit details'),combined));
   const preview=!!document.documentElement.dataset.ceBookingPreview;
+  function validReview(){
+   if(review===snapshot()&&![...items.values()].some(invalid))return true;
+   combined();notice.textContent=t('Dane lub cena uległy zmianie. Sprawdź ponownie.','Details or price changed. Review again.');return false;
+  }
   body.append(el('p','g9-tip',preview?t('Podgląd. Nie wyślemy zgłoszeń ani nie pobierzemy płatności.','Preview. No requests or payments will be made.'):t('Potwierdź każdą usługę u jej dostawcy.','Confirm each service with its provider.')));
-  footer(preview?t('Zakończ próbę','Finish preview'):t('Potwierdź usługi','Confirm services'),()=>{
-   if(review!==snapshot()||[...items.values()].some(invalid)){combined();notice.textContent=t('Dane lub cena uległy zmianie. Sprawdź ponownie.','Details or price changed. Review again.');return}
-   if(!preview)return edit(items.keys().next().value);
+  items.forEach(x=>{
+   const row=card(x,false);
+   const open=btn(t('Rezerwuj osobno →','Book separately →'),()=>{if(validReview())edit(x.i)},'g9-light g11-open');
+   open.ariaLabel=open.textContent+' · '+info(x).name;
+   row.append(open);body.append(row);
+  });
+  body.append(btn(t('Wróć do danych','Edit details'),combined));
+  if(!preview){footer(t('Wróć do koszyka','Back to cart'),cart);return}
+  footer(t('Zakończ próbę','Finish preview'),()=>{
+   if(!validReview())return;
    screen('done',t('Sprawdzono rezerwację','Booking checked'));
    body.append(el('h3','',t('Usługi','Services')+' · '+items.size),el('p','',t('Próba zakończona. Niczego nie wysłano.','Preview complete. Nothing was sent.')));
    items.forEach(x=>body.append(card(x,false)));
