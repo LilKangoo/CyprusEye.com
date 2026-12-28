@@ -373,7 +373,7 @@ function viewer(node) {
             { day: "numeric", month: "short" },
           )
         : "";
-    const add = tr("Dodaj punkt", "Add a stop", "הוספת תחנה"),
+    const add = tr("Dodaj punkt", "Add stop", "הוספת תחנה"),
       edit = tr("Edytuj plan", "Edit plan", "עריכה"),
       create = tr("Nowy plan", "New plan", "תוכנית חדשה");
     const pic = (x) =>
@@ -440,13 +440,13 @@ function viewer(node) {
             (rail.clientWidth - pick.offsetWidth) / 2;
       });
     const card = (x, j) =>
-      `<div class="card ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", edit)}</div>`;
+      `<div class="card ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.parking?tr("Parking przy szlaku","Trail parking","חניה ליד המסלול"):x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", edit)}</div>`;
     $("#timeline").innerHTML =
-      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "sticky-note", "", "square", tr("Edytuj dzień", "Edit day", "עריכת יום"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop"><span class="idx">${j + 1}</span>${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.map((x) => btn("dayedit", x.icon, esc(x.title), "btn wide soft")).join("")}`;
+      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "sticky-note", "", "square", tr("Edytuj dzień", "Edit day", "עריכת יום"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop"><span class="idx">${j + 1}</span>${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.filter(x=>x.icon==="sticky-note").map((x) => btn("dayedit", x.icon, esc(x.title), "btn wide soft")).join("")}`;
     $("#summary").style.display = preview ? "none" : "";
     $("#summary").innerHTML = preview
       ? ""
-      : `<div class="money">${i("wallet")}</div><div class="grow"><h3>${tr("Rezerwacje podróży", "Trip bookings", "הזמנות")}</h3>${btn("services", "plus", tr("Dodaj usługę", "Add service", "הוספת שירות"), "link")}</div><b class="price">${esc(total)}</b>${btn("cost", "shopping-bag", tr("Rezerwuj razem", "Book together", "הזמנה משותפת"), "btn primary")}`;
+      : `<div class="money">${i("wallet")}</div><div class="grow"><h3>${tr("Rezerwacje podróży", "Trip bookings", "הזמנות")}</h3>${btn("cost","",tr("Zobacz usługi","View services","הצגת שירותים"),"link")}</div><b class="price">${esc(total)}</b>${btn("cost", "shopping-bag", tr("Rezerwuj razem", "Book together", "הזמנה משותפת"), "btn primary")}`;
     $("#ideas").innerHTML = ideas?.length
       ? `<div class="between"><h2>${tr("Pomysły na ten dzień", "Ideas for this day", "רעיונות ליום הזה")}</h2>${btn("add", "", tr("Wszystkie", "See all", "הכול") + i("arrow-right"), "link")}</div><div class="scroll ideas">${ideas.map((x, j) => `<div class="idea"><button data-a="idea:${j}"><img loading="lazy" src="${esc(x.image)}" alt=""><span class="round">${i("plus")}</span><b>${esc(x.title)}</b></button></div>`).join("")}</div>`
       : "";
@@ -586,6 +586,13 @@ function viewer(node) {
       rows[selected] && !all ? card(rows[selected], selected) : "";
     fit();
     used = false;
+    const trailLink=()=>{
+      if(!points.some(x=>x.parking))return;
+      const link=document.createElement('a');
+      link.textContent=tr('Avakas · Sprawdź dostępność szlaku','Avakas · Check trail status','בדיקת מצב המסלול');
+      link.href='https://www.visitcyprus.com/discover-cyprus/nature/nature-trails-2/avakas-gorge-linear-pafos-paphos-district-akamas-forest-nature-trail/';link.target='_blank';link.rel='noopener';
+      info.append(' · ',link)
+    };
     const runs = groups.flatMap((group) => {
       let a = [[]];
       for (let x of group) {
@@ -603,6 +610,7 @@ function viewer(node) {
             "Add two places to see the drive.",
             "הוסיפו שני מקומות להצגת המסלול",
           );
+      trailLink();
       return;
     }
     info.textContent = tr(
@@ -656,7 +664,7 @@ function viewer(node) {
           : "",
       ]
         .filter(Boolean)
-        .join("  ·  ");
+        .join("  ·  ");trailLink();
     })().catch(() => {
       if (turn === epoch) info.textContent = err;
     });

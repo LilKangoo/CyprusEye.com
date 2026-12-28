@@ -1,4 +1,4 @@
-import { present, overlayRoad } from '../assets/planner/ui.js?v=1';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=2';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -110,6 +110,13 @@ function getRecommendationLatLngForItem(it) {
   return null;
 }
 
+// The western trailhead is not a car destination. Keep the original POI ID for check-ins.
+const avakasParking = {lat:34.920534,lng:32.3377191}; // OSM parking aisle 639937821
+const isAvakas = id => ['avakas-gorge-west-entrance','avakas-gorge'].includes(String(id));
+function parkingPoi(p){
+  if(!isAvakas(p?.id))return p;
+  return {...p,...avakasParking,google_url:'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=34.920534,32.3377191'};
+}
 function getMapLatLngForItem(it) {
   const type = String(it?.item_type || '').trim();
   if (type === 'recommendation') return getRecommendationLatLngForItem(it);
@@ -686,7 +693,7 @@ function drawTrip(){
       const ll=getMapLatLngForItem(it);
       const time=formatPoiTimeLabel(it);
       const kind=it.item_type==='poi'?t('plan.ui.itemType.poi','Place'):t('plan.ui.catalog.recommendations','Recommended');
-      items.push({id:it.id,title:display.title,image:display.image,ll:ll?[ll.lat,ll.lng]:null,time,kind,sub:time?kind:''});
+      items.push({id:it.id,parking:isAvakas(getItemSourceRef(it)),title:display.title,image:display.image,ll:ll?[ll.lat,ll.lng]:null,time,kind,sub:time?kind:''});
     }
     return {...day,items,other};
   });
@@ -698,7 +705,7 @@ function drawTrip(){
       lastSelectedDayIdForCatalog=id;
       catalogSearch=title||'';
       catalogSavedOnly=key==='saved';
-      catalogActiveTab=catalogSavedOnly?'saved':key==='services'?'trips':'pois';
+      catalogActiveTab=catalogSavedOnly?'saved':key==='idea'?'pois':'trips';
       if(!catalogSavedOnly)lastNonSavedCatalogTab=catalogActiveTab;
       renderServiceCatalog();
     }
@@ -746,6 +753,7 @@ function renderPlanDaysUi(planId, rows) {
     }
     if (type === 'poi') {
       const d = it?.data && typeof it.data === 'object' ? it.data : {};
+      if(isAvakas(getItemSourceRef(it)))return parkingPoi({id:getItemSourceRef(it)}).google_url;
       const lat = d?.lat != null ? Number(d.lat) : null;
       const lng = d?.lng != null ? Number(d.lng) : null;
       const fallback = Number.isFinite(lat) && Number.isFinite(lng) ? `https://www.google.com/maps?q=${lat},${lng}` : '';
@@ -2016,9 +2024,9 @@ function daysBetweenInclusive(startDate, endDate) {
 }
 
 function addDays(dateStr, offsetDays) {
-  const d = new Date(`${dateStr}T00:00:00`);
+  const d = new Date(`${dateStr}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() + offsetDays);
+  d.setUTCDate(d.getUTCDate() + offsetDays);
   const iso = d.toISOString().slice(0, 10);
   return iso;
 }
@@ -2457,7 +2465,7 @@ function getServiceImageUrl(type, obj) {
   try {
     const photos = obj && Array.isArray(obj.photos) ? obj.photos : null;
     const gallery = obj && Array.isArray(obj.gallery) ? obj.gallery : null;
-    const direct = obj && (obj.cover_image_url || obj.image_url || obj.thumbnail_url || obj.main_image_url || obj.featured_image_url || obj.photo_url || obj.image || obj.cover || obj.thumbnail);
+    const direct = obj && (obj.cover_image_url || obj.main_image_url || obj.image_url || obj.thumbnail_url || obj.main_image_url || obj.featured_image_url || obj.photo_url || obj.image || obj.cover || obj.thumbnail);
     const arrFirst = (photos && photos[0]) || (gallery && gallery[0]) || null;
     const val = direct || arrFirst;
     return val ? String(val) : '';
@@ -3268,7 +3276,7 @@ async function loadServiceCatalog(planId) {
       trips: Array.isArray(tripsRes.data) ? tripsRes.data : [],
       hotels: Array.isArray(hotelsRes.data) ? hotelsRes.data : [],
       cars: Array.isArray(carsRes.data) ? carsRes.data : [],
-      pois: Array.isArray(poisRes.data) ? poisRes.data : [],
+      pois: Array.isArray(poisRes.data) ? poisRes.data.map(parkingPoi) : [],
       recommendations: Array.isArray(recsRes.data) ? recsRes.data : [],
       recommendationCategories: Array.isArray(recCatsRes.data) ? recCatsRes.data : [],
     };
@@ -3912,10 +3920,12 @@ function renderServiceCatalog() {
     });
   }
 
+  const currentItems = dayItemsByDayId.get(lastSelectedDayIdForCatalog) || [];
+  const selectedIds = new Set(currentItems.map(it=>it.item_type+':'+getItemSourceRef(it)));
+  const inDay = x => selectedIds.has((x.__itemType || (catalogActiveTab==='recommendations'?'recommendation':catalogActiveTab.slice(0,-1)))+':'+x.id);
   const rowsHtml = list.length
     ? `<div class="ce-catalog-grid">
-        ${list
-          .slice(0, 120)
+        ${list.slice().sort((a,b)=>Number(inDay(b))-Number(inDay(a)))
           .map((x) => {
             const itemType = String(x?.__itemType || (catalogActiveTab === 'recommendations' ? 'recommendation' : catalogActiveTab.slice(0, -1)));
             const tabForItemType = (t) => {
@@ -4179,6 +4189,55 @@ function renderServiceCatalog() {
     </div>
   `;
 
+  const copy = (pl,en,he) => currentLang()==='pl'?pl:currentLang()==='he'?he:en;
+  wrap.querySelectorAll('.ce-catalog-tile').forEach(tile=>{
+    const add=tile.querySelector('[data-catalog-add]');
+    if(!add)return;
+    const {itemType,refId}=add.dataset;
+    const chosen=selectedIds.has(itemType+':'+refId);
+    const head=document.createElement('button');
+    head.type='button';
+    head.className='tripOption';
+    head.setAttribute('aria-expanded','false');
+    const info=document.createElement('span');
+    info.className='tripOptionText';
+    const title=tile.querySelector('.ce-catalog-title');
+    const sub=tile.querySelector('.ce-catalog-meta');
+    const thumb=tile.querySelector('.ce-catalog-cover,.rec-card-image');
+    const plus=document.createElement('span');
+    plus.className='tripPlus';plus.textContent='+';
+    info.append(title,sub);
+    if(isAvakas(refId)){
+      const parking=document.createElement('small');parking.textContent=copy('Parking przy szlaku','Trail parking','חניה ליד המסלול');info.append(parking)
+    }
+    if(chosen){
+      const badge=document.createElement('small');badge.textContent=copy('✓ W planie dnia','✓ In this day','✓ בתוכנית היום');info.append(badge);
+      tile.classList.add('inTrip')
+    }
+    head.append(info,plus);
+    const details=document.createElement('div');
+    details.className='tripOptionDetails';details.hidden=true;
+    for(const el of Array.from(tile.children))if(el!==thumb)details.append(el);
+    if(!thumb){
+      const icon=document.createElement('span');icon.className='tripNoImage';
+      icon.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+      tile.append(icon)
+    }
+    tile.append(head,details);
+    head.onclick=()=>{
+      const opening=details.hidden;
+      details.hidden=!opening;
+      head.setAttribute('aria-expanded',String(opening));
+      plus.textContent=opening?'−':'+';
+      if(opening){
+        const picker=details.querySelector('.ce-catalog-days');
+        if(picker?.hidden){picker.hidden=false;add.textContent=copy('Dodaj do planu','Add to plan','הוספה לתוכנית')}
+        tile.scrollIntoView({block:'nearest'});
+      }
+    };
+  });
+  const selectedTab=wrap.querySelector('.ce-catalog-tab.is-active');
+  if(selectedTab)selectedTab.parentElement.scrollLeft=selectedTab.offsetLeft-selectedTab.parentElement.offsetLeft-12;
   wrap.querySelectorAll('[data-catalog-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.getAttribute('data-catalog-tab');
@@ -4187,6 +4246,7 @@ function renderServiceCatalog() {
       if (catalogActiveTab === 'saved' && catalogSavedOnly) {
         catalogSavedOnly = false;
       }
+      catalogSearch = "";
       catalogActiveTab = tab;
       lastNonSavedCatalogTab = tab;
       if (tab !== 'recommendations') {
@@ -4215,6 +4275,7 @@ function renderServiceCatalog() {
       if (catalogActiveTab === 'saved' && catalogSavedOnly) {
         catalogSavedOnly = false;
       }
+      catalogSearch = "";
       catalogActiveTab = tab;
       lastNonSavedCatalogTab = tab;
       if (tab !== 'recommendations') {
@@ -4354,6 +4415,9 @@ function renderServiceCatalog() {
         }
       }
 
+      if(btn.disabled)return;
+      btn.disabled=true;
+      try {
       if ((type === 'hotel' || type === 'car') && startSel instanceof HTMLSelectElement && endSel instanceof HTMLSelectElement) {
         await addServiceRangeToDays({
           startDayId: startSel.value,
@@ -4363,34 +4427,10 @@ function renderServiceCatalog() {
           data: baseData,
         });
 
-        if (type === 'car') {
-          const rangeWrap = row ? row.querySelector('[data-car-range]') : null;
-          if (rangeWrap instanceof HTMLElement) {
-            rangeWrap.setAttribute('hidden', '');
-          }
-          btn.textContent = t('plan.ui.catalog.addRange', 'Dodaj zakres');
-        }
-
-        if (type === 'hotel') {
-          const rangeWrap = row ? row.querySelector('[data-hotel-range]') : null;
-          if (rangeWrap instanceof HTMLElement) {
-            rangeWrap.setAttribute('hidden', '');
-          }
-          btn.textContent = t('plan.ui.catalog.addRange', 'Dodaj zakres');
-        }
-        return;
+      } else {
+        await addServiceItemToDay({ dayId, itemType: type, refId, data: baseData });
       }
-
-      await addServiceItemToDay({ dayId, itemType: type, refId, data: baseData });
-
-      // Reset per-item day picker UI for non-range items.
-      if (!isRange) {
-        if (dayPickWrap instanceof HTMLElement) {
-          dayPickWrap.setAttribute('hidden', '');
-        }
-        const defaultLabel = btn.getAttribute('data-default-label');
-        btn.textContent = defaultLabel || t('plan.catalog.addToDay', 'Add to day');
-      }
+      } finally { btn.disabled=false; }
     });
   });
 
@@ -4567,6 +4607,7 @@ function renderServiceCatalog() {
 }
 
 function getPoiLatLngForItem(it) {
+  if(isAvakas(getItemSourceRef(it)))return avakasParking;
   const d = it?.data && typeof it.data === 'object' ? it.data : null;
   const lat = d && d.lat != null ? Number(d.lat) : null;
   const lng = d && d.lng != null ? Number(d.lng) : null;
@@ -4907,6 +4948,10 @@ async function loadPlanDays(planId) {
   if (!container) return;
 
   if(planId!==currentPlan?.id)return;
+  // Normalize only the uniform legacy local-midnight shift, without writing back user data.
+  if(currentPlan.start_date && rows.length && rows.every(r=>r.date && r.date===addDays(currentPlan.start_date,Number(r.day_index)-2))){
+    for(const r of rows) r.date=addDays(currentPlan.start_date,Number(r.day_index)-1);
+  }
   planDaysById = new Map(rows.map((d) => [d.id, d]));
 
   ensureCatalogDaySelectionDefaults();
