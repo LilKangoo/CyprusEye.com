@@ -49,7 +49,7 @@ const make=(tag,cls,txt)=>{const a=document.createElement(tag);a.className=cls;i
 const button=(txt,fn,cls='row')=>{const b=make('button',cls,txt);b.type='button';b.onclick=fn;return b};
 const img=src=>{const i=make('img','');i.alt='';i.loading='lazy';i.src=src||logo;i.onerror=()=>{i.onerror=null;i.src=logo};return i};
 const css=document.createElement('link');
-css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=17';
+css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=18';
 css.onerror=()=>window.dispatchEvent(new Event('ce:load-failed'));
 css.onload=()=>{
  host.append(native);
@@ -259,7 +259,12 @@ if(progressive?.mount){
   return mount({...config,batchByViewport:{mobile:size,tablet:size,desktop:size}});
  };
 }
+for(const grid of document.querySelectorAll('#tripsHomeGrid,#recommendationsHomeGrid,#blogHomeGrid')){
+ if(grid.ceRailConfig)progressive?.mount(grid.ceRailConfig);
+}
 const positions=new Map();
+let railDeadline=false;
+setTimeout(()=>{railDeadline=true;if(q('#sections [aria-busy=true]'))sections()},15000);
 const pages=['/trips.html','/recommendations.html','/blog'];
 function sections(){
  const target=q('#sections');
@@ -272,8 +277,8 @@ function sections(){
  for(const [i,[id,selector,heading]] of groups.entries()){
   const source=$('#'+id),cards=Array.from(source.querySelectorAll(selector));
   const existing=q('#row-'+id);
-  if(!i&&$('#tripsHomeTabs [data-city=all]:not(.active)')&&existing)continue;
-  if(!cards.length){existing?.remove();continue}
+  if(!i&&$('#tripsHomeTabs [data-city=all]:not(.active)')&&existing?.querySelector('article'))continue;
+  if(existing?.querySelector('article')&&!cards.length&&!railDeadline)continue;
   const section=make('section','section'),bar=make('div','bar'),grid=make('div','grid other rail10');
   section.id='row-'+id;grid.id='rail-'+id;grid.ariaLabel=heading;grid.tabIndex=0;
   const controls=make('div','moves10'),next=button('›',()=>slide(1),'turn10'),prev=button('‹',()=>slide(-1),'turn10');
@@ -304,7 +309,20 @@ function sections(){
    const subtitle=i===2&&entry?.published_at?new Date(entry.published_at).toLocaleDateString(lang()):a.querySelector('p,.home-blog-card__meta')?.firstChild?.textContent?.trim().slice(0,60)||'';
    b.append(make('small','',heFallback?subtitle+' · מאמר באנגלית':localTitle(subtitle)),detail);tile.append(b);grid.append(tile);
   }
-  function slide(d){const gap=parseFloat(getComputedStyle(grid).columnGap)||0;
+  if(!grid.childElementCount){
+   prev.hidden=next.hidden=true;
+   grid.className='railPending';
+   grid.setAttribute('role','status');
+   const busy=!railDeadline&&!!source.querySelector('[data-i18n$=".loading"]');
+   grid.setAttribute('aria-busy',String(busy));
+   if(busy){
+    grid.ariaLabel=tr('Ładowanie','Loading','בטעינה')+' · '+heading;
+    for(let n=0;n<4;n++)grid.append(make('span','railGhost'));
+   }else{
+    grid.textContent=tr('Brak wyników. Otwórz pełną listę.','No results. Open the full list.','אין תוצאות. פתחו את הרשימה המלאה.');
+   }
+  }
+  function slide(d){if(!grid.firstElementChild)return;const gap=parseFloat(getComputedStyle(grid).columnGap)||0;
    grid.scrollBy({left:(lang()==='he'?-1:1)*d*(grid.firstElementChild.offsetWidth+gap),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
   function arrows(){
    const delta=grid.scrollWidth-grid.clientWidth, offset=Math.abs(grid.scrollLeft);
@@ -315,6 +333,7 @@ function sections(){
   grid.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();slide((e.key==='ArrowRight'?1:-1)*(lang()==='he'?-1:1))}};
   if(existing)existing.replaceWith(section);
   else target.insertBefore(section,groups.slice(i+1).map(([k])=>q('#row-'+k)).find(Boolean)||null);
+  if(!grid.classList.contains('rail10'))continue;
   grid.scrollLeft=positions.get(grid.id)||0;grid.adjust10=arrows;requestAnimationFrame(arrows);
  }
 }

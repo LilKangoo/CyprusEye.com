@@ -233,3 +233,11 @@ dialog{width:min(528px,94vw);max-height:91dvh;border:0;border-radius:26px;paddin
  #spot .turn{grid-column:3;grid-row:1/4}
  #spot .actions17{grid-column:1/3;margin:0}
 }
+.railPending{color:#315763;font-size:14px}
+.railPending[aria-busy=true]{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 54px)/4);gap:18px;overflow:hidden}
+.railGhost{display:block;aspect-ratio:1.55;border-radius:16px;background:linear-gradient(105deg,#e1f1f0 30%,#f6fbfb 48%,#e1f1f0 66%) 100% 0/250% 100%}
+@media(prefers-reduced-motion:no-preference){.railGhost{animation:railLoad 1.5s linear infinite}}
+@keyframes railLoad{to{background-position:0 0}}
+@media(max-width:1110px){.railPending[aria-busy=true]{grid-auto-columns:calc((100% - 28px)/3);gap:14px}}
+@media(max-width:760px){.railPending[aria-busy=true]{grid-auto-columns:44%;gap:12px}}
+@media(max-width:590px){.railPending[aria-busy=true]{grid-auto-columns:78%}}

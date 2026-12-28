@@ -245,27 +245,22 @@ async function loadData() {
       throw new Error('Supabase client not initialized');
     }
     
-    // Load categories
-    const { data: cats, error: catError } = await supabase
-      .from('recommendation_categories')
-      .select('*')
-      .eq('active', true)
-      .order('display_order', { ascending: true });
-    
+    const [{ data: cats, error: catError }, { data: recs, error: recError }] = await Promise.all([
+      supabase
+        .from('recommendation_categories')
+        .select('*')
+        .eq('active', true)
+        .order('display_order', { ascending: true }),
+      supabase
+        .from('recommendations')
+        .select('id,category_id,title_pl,title_en,title_el,title_he,description_pl,description_en,description_el,description_he,location_name,latitude,longitude,image_url,images,google_url,website_url,phone,email,has_promo_code,discount_text_pl,discount_text_en,discount_text_el,discount_text_he,offer_text_pl,offer_text_en,offer_text_el,offer_text_he,display_order,priority,view_count,click_count,active,featured,created_at,updated_at, recommendation_categories(name_pl, name_en, name_he, icon, color)')
+        .eq('active', true)
+        .order('featured', { ascending: false })
+        .order('display_order', { ascending: true })
+        .order('created_at', { ascending: false }),
+    ]);
     if (catError) throw catError;
-    
     allCategories = cats || [];
-    console.log('✅ Categories loaded:', allCategories.length);
-    
-    // Load recommendations
-    const { data: recs, error: recError } = await supabase
-      .from('recommendations')
-      .select('id,category_id,title_pl,title_en,title_el,title_he,description_pl,description_en,description_el,description_he,location_name,latitude,longitude,image_url,images,google_url,website_url,phone,email,has_promo_code,discount_text_pl,discount_text_en,discount_text_el,discount_text_he,offer_text_pl,offer_text_en,offer_text_el,offer_text_he,display_order,priority,view_count,click_count,active,featured,created_at,updated_at, recommendation_categories(name_pl, name_en, name_he, icon, color)')
-      .eq('active', true)
-      .order('featured', { ascending: false })
-      .order('display_order', { ascending: true })
-      .order('created_at', { ascending: false });
-    
     if (recError) throw recError;
     
     allRecommendations = recs || [];

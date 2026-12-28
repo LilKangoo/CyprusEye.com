@@ -90,6 +90,11 @@
     window.CE_HOME_PROGRESSIVE = {
       mount(config = {}) {
         const grid = config.grid;
+        // A preloaded feed can finish before the shadow UI attaches.
+        if (grid && document.querySelector('.v5-hub') &&
+            ['tripsHomeGrid','recommendationsHomeGrid','blogHomeGrid'].includes(grid.id)) {
+          grid.ceRailConfig = config;
+        }
         if (!grid) return null;
 
         let state = registry.get(grid);
@@ -209,11 +214,17 @@
     { selector: '#tripsHomeGrid', src: 'js/home-trips.js?v=20260701_phone1' },
     { selector: '#hotelsHomeGrid', src: 'js/home-hotels.js?v=20261209_booking_experience' },
     { selector: '#carsHomeFinder', src: 'js/home-cars.js?v=20261001filters1', type: 'module' },
-    { selector: '#recommendationsHomeGrid', src: 'js/home-recommendations.js?v=12', type: 'module' },
+    { selector: '#recommendationsHomeGrid', src: 'js/home-recommendations.js?v=rails18', type: 'module' },
     { selector: '#blogHomeGrid', src: 'js/home-blog.js?v=2', type: 'module' },
   ];
 
   deferredSections.forEach((entry) => {
+    // The visible rails mirror hidden grids that never intersect the viewport.
+    if (document.querySelector('.v5-hub') &&
+        ['#tripsHomeGrid', '#recommendationsHomeGrid', '#blogHomeGrid'].includes(entry.selector)) {
+      loadScriptOnce(entry);
+      return;
+    }
     whenSectionNearViewport(entry.selector, () => loadScriptOnce(entry));
   });
 
