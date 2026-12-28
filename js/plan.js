@@ -5441,8 +5441,8 @@ function wirePlannerBookingDynamicAddressRequirements() {
     for (let i = 0; i < count; i += 1) {
       const pickupSel = body.querySelector(`select[name="car_pickup_location_${i}"]`);
       const returnSel = body.querySelector(`select[name="car_return_location_${i}"]`);
-      const pickupAddr = body.querySelector(`input[name="car_pickup_address_${i}" ${x.item?.data?.plan_quote?'required':''}]`);
-      const returnAddr = body.querySelector(`input[name="car_return_address_${i}" ${x.item?.data?.plan_quote?'required':''}]`);
+      const pickupAddr = body.querySelector(`input[name="car_pickup_address_${i}"]`);
+      const returnAddr = body.querySelector(`input[name="car_return_address_${i}"]`);
 
       const pickupVal = String(pickupSel?.value || '');
       const returnVal = String(returnSel?.value || '');
