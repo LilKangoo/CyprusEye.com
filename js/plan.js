@@ -3394,6 +3394,9 @@ async function addServiceRangeToDays({ startDayId, endDayId, itemType, refId, da
 
   const min = Math.min(Number(startIndex), Number(endIndex));
   const max = Math.max(Number(startIndex), Number(endIndex));
+  if(itemType==='hotel'&&Number(endIndex)<=Number(startIndex)){
+    showToast(translated('Wybierz wyjazd po przyjeździe','Check-out must follow check-in','בחרו תאריך עזיבה אחרי ההגעה'),'error');return;
+  }
   if(itemType==='car'&&(!data?.plan_quote||end.date<=start.date||data.plan_quote.from!==start.date||data.plan_quote.to!==end.date)){
     showToast(translated('Sprawdź termin','Check rental dates','בדקו תאריכים'),'error');return;
   }
@@ -3505,32 +3508,7 @@ function renderServiceCatalog() {
   const carRow=c=>({id:c.id,title:getCarTitle(c),subtitle:base+' · '+from+' → '+to,description:getCarDescription(c),
     location:c.location,price:formatMoney(c.quote.total,c.currency||'EUR'),url:getCarLink(c),image:getServiceImageUrl('car',c),raw:c});
 
-  const dayOptions = Array.from(planDaysById.values())
-    .sort((a, b) => Number(a?.day_index || 0) - Number(b?.day_index || 0))
-    .map((d) => {
-      const dayWord = t('plan.ui.common.day', 'Day');
-      const label = d?.date ? `${dayWord} ${d.day_index} · ${d.date}` : `${dayWord} ${d.day_index}`;
-      return `<option value="${escapeHtml(d.id)}">${escapeHtml(label)}</option>`;
-    })
-    .join('');
-
-  const getDayIndexById = (id) => {
-    try {
-      const d = id ? planDaysById.get(id) : null;
-      return d && d.day_index != null ? Number(d.day_index) : null;
-    } catch (_) {
-      return null;
-    }
-  };
-
-  const getDayIdByIndex = (idx) => {
-    const want = Number(idx);
-    if (!Number.isFinite(want)) return null;
-    for (const d of planDaysById.values()) {
-      if (Number(d?.day_index) === want) return d?.id || null;
-    }
-    return null;
-  };
+  const dayOptions = buildDayOptionsHtml();
 
   const tabBtn = (key, label, count) => {
     const isActive = catalogActiveTab === key;
@@ -4508,6 +4486,10 @@ function renderServiceCatalog() {
     });
   });
 
+  wrap.querySelectorAll('[data-hotel-range]').forEach(picker=>{
+    const checkout=picker.querySelector('[data-catalog-range-end]');
+    if(days.length)checkout.value=days.at(-1).id;
+  });
   wrap.querySelectorAll('[data-car-range]').forEach(picker=>{
     picker.querySelector('[data-catalog-range-start]').value=rentalWindow.start;
     picker.querySelector('[data-catalog-range-end]').value=rentalWindow.end;
