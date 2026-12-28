@@ -1,3 +1,4 @@
+import { present, overlayRoad } from '../assets/planner/ui.js?v=1';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -671,6 +672,39 @@ function renderHotelAmenitiesChips(hotel) {
     .join('')}</div>`;
 }
 
+function drawTrip(){
+  const plan=currentPlan;
+  const summary=plan?computePlanCostSummary():null;
+  const days=Array.from(planDaysById.values()).map(day=>{
+    const items=[],other=[];
+    for(const it of dayItemsByDayId.get(day.id)||[]){
+      const display=resolveItemDisplay(it);
+      if(!['poi','recommendation'].includes(it.item_type)){
+        other.push({icon:it.item_type==='note'?'sticky-note':'calendar-days',title:display?.title||it.data?.text||it.item_type});
+        continue;
+      }
+      const ll=getMapLatLngForItem(it);
+      const time=formatPoiTimeLabel(it);
+      const kind=it.item_type==='poi'?t('plan.ui.itemType.poi','Place'):t('plan.ui.catalog.recommendations','Recommended');
+      items.push({id:it.id,title:display.title,image:display.image,ll:ll?[ll.lat,ll.lng]:null,time,kind,sub:time?kind:''});
+    }
+    return {...day,items,other};
+  });
+  const loaded=!!plan&&catalogLoadedForPlanId===plan.id;
+  const picks=loaded?catalogData.pois.map(p=>({title:getPoiTitle(p),image:getServiceImageUrl('poi',p),ll:p.lat!=null&&p.lng!=null?[+p.lat,+p.lng]:null})):[];
+  present({days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
+    open(key,id,title){
+      if(key==='overlay')return openDayMapOverlay(id,(dayItemsByDayId.get(id)||[]).filter(it=>['poi','recommendation'].includes(it.item_type)));
+      lastSelectedDayIdForCatalog=id;
+      catalogSearch=title||'';
+      catalogSavedOnly=key==='saved';
+      catalogActiveTab=catalogSavedOnly?'saved':key==='services'?'trips':'pois';
+      if(!catalogSavedOnly)lastNonSavedCatalogTab=catalogActiveTab;
+      renderServiceCatalog();
+    }
+  });
+}
+
 function renderPlanDaysUi(planId, rows) {
   const container = daysEl();
   if (!container) return;
@@ -957,12 +991,7 @@ function renderPlanDaysUi(planId, rows) {
     })
     .join('');
 
-  safeRows.forEach((d) => {
-    const items = Array.isArray(dayItemsByDayId.get(d.id)) ? dayItemsByDayId.get(d.id) : [];
-    const serviceItems = items.filter((it) => it && it.item_type && it.item_type !== 'note');
-    const mapItems = serviceItems.filter((it) => it && (it.item_type === 'poi' || it.item_type === 'recommendation'));
-    renderDayMap(d.id, mapItems);
-  });
+  drawTrip();
 
   container.querySelectorAll('[data-day-save]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -1005,6 +1034,7 @@ function renderPlanDaysUi(planId, rows) {
       if (!dayId) return;
 
       lastSelectedDayIdForCatalog = dayId;
+      document.querySelector('.planner-shell').dataset.sheet='catalog';
       if (catalogActiveTab === 'saved' && catalogSavedOnly) {
         catalogSavedOnly = false;
         catalogActiveTab = lastNonSavedCatalogTab || 'trips';
@@ -1585,6 +1615,7 @@ function openDayMapOverlay(dayId, items) {
     }
   }
 
+  overlayRoad(map, points, ceDayMapOverlayState.markers);
   const rowIcon = (type) => {
     if (type === 'poi') return '📌';
     if (type === 'recommendation') return '⭐';
@@ -3243,6 +3274,7 @@ async function loadServiceCatalog(planId) {
     };
     catalogLoadedForPlanId = planId;
     renderServiceCatalog();
+    if(currentPlan?.id===planId) {renderPlanCostSummary();drawTrip()}
   } catch (e) {
     console.error('Failed to load services catalog', e);
     const wrap = catalogEl();
@@ -4841,8 +4873,10 @@ async function selectPlanById(id, { skipListReload = false } = {}) {
     return;
   }
 
+  if(currentPlan?.id!==id){planDaysById=new Map();dayItemsByDayId=new Map()}
   currentPlan = data;
   renderPlanDetails(currentPlan);
+  drawTrip();
   await loadPlanDays(currentPlan.id);
   await loadServiceCatalog(currentPlan.id);
 
@@ -4872,17 +4906,21 @@ async function loadPlanDays(planId) {
   const container = daysEl();
   if (!container) return;
 
+  if(planId!==currentPlan?.id)return;
   planDaysById = new Map(rows.map((d) => [d.id, d]));
 
   ensureCatalogDaySelectionDefaults();
 
   if (!rows.length) {
+    drawTrip();
     container.innerHTML = `<div style="color:#64748b;">${escapeHtml(t('plan.ui.days.noDays', 'No days generated yet.'))}</div>`;
     return;
   }
 
   const dayIds = rows.map((r) => r.id).filter(Boolean);
-  dayItemsByDayId = await fetchPlanItemsForDays(dayIds);
+  const freshItems = await fetchPlanItemsForDays(dayIds);
+  if(planId!==currentPlan?.id)return;
+  dayItemsByDayId = freshItems;
 
   renderPlanDaysUi(planId, rows);
 }
@@ -5043,6 +5081,7 @@ function renderPlanDetails(plan) {
     const cat = catalogEl();
     if (cat) cat.innerHTML = '';
     planDaysById = new Map();
+    drawTrip();
     return;
   }
 
@@ -6010,6 +6049,7 @@ function wireEvents() {
 
 
 async function init() {
+  drawTrip();
   wireCeLightboxDelegation();
   const ok = await ensureSupabase();
   if (!ok) {

@@ -1,0 +1,369 @@
+body[data-ce-page="planner"] {
+  background: #f6fafb;
+  color: #112f40;
+  --ce-accent: #00796e;
+  font-family: M, system-ui, sans-serif;
+}
+body[data-ce-page="planner"] #main-content {
+  margin: 0 auto !important;
+  max-width: 1740px;
+  padding: 24px clamp(14px, 2.4vw, 48px)
+    calc(110px + env(safe-area-inset-bottom)) !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+#main-content .planner-shell,
+#main-content .planner-hero {
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  transform: none !important;
+  backdrop-filter: none !important;
+}
+#main-content .planner-hero > div:last-child {
+  margin-top: 22px;
+  min-height: 180px;
+}
+#main-content .planner-shell:not([data-sheet]) > div,
+#main-content #planDetails[hidden],
+#main-content #planDays > [hidden],
+#main-content #planSidebarDetails[hidden] {
+  display: none !important;
+}
+#main-content .planner-shell[data-sheet] #tripPanel {
+  position: fixed;
+  inset: 0;
+  margin: auto !important;
+  display: block !important;
+  box-sizing: border-box;
+  z-index: 2200;
+  background: white;
+  max-height: 88vh;
+  max-height: calc(
+    100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  height: fit-content;
+  width: min(760px, 96vw);
+  border-radius: 22px;
+  box-shadow:
+    0 12px 64px #0f304037,
+    0 0 0 200vmax #092c3d88;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #123445;
+}
+body:has(.planner-shell[data-sheet]) {
+  overflow: hidden;
+}
+.tripBar {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 13px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 19px;
+  border-bottom: 1px solid #dfe9eb;
+  z-index: 60;
+}
+.tripBar button {
+  border: 1px solid #dfe9eb;
+  border-radius: 100%;
+  cursor: pointer;
+  color: #143446;
+  background: white;
+  width: 40px;
+  height: 40px;
+  font-size: 25px;
+  line-height: 1;
+}
+#tripPanel .ce-planner-head,
+#main-content
+  .planner-shell:is(
+    [data-sheet="edit"],
+    [data-sheet="plans"],
+    [data-sheet="new"]
+  )
+  .planner-content,
+#main-content
+  .planner-shell:is(
+    [data-sheet="day"],
+    [data-sheet="catalog"],
+    [data-sheet="cost"]
+  )
+  .planner-sidebar,
+#main-content [data-sheet="day"] #planDetails > .card:not(:nth-child(2)),
+#main-content [data-sheet="catalog"] #planDetails > .card:not(:first-child),
+#main-content [data-sheet="cost"] #planDetails > .card:not(:last-child) {
+  display: none !important;
+}
+#tripPanel .btn,
+#main-content .planner-hero .btn,
+#planBookingDialog .btn {
+  border-radius: 13px;
+  min-height: 40px;
+  line-height: 1.35;
+  height: auto;
+  white-space: normal;
+}
+#tripPanel .btn.primary,
+#main-content .planner-hero .btn.primary,
+#planBookingDialog .btn.primary {
+  background: #00796e !important;
+  color: white !important;
+}
+#tripPanel input,
+#tripPanel textarea,
+#tripPanel select,
+#planBookingDialog input {
+  color: #143446;
+  background: white;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#tripPanel .card {
+  min-width: 0;
+  box-shadow: none !important;
+}
+#tripPanel [data-dnd-item-id] {
+  scroll-margin-top: 85px;
+}
+#planBookingDialog {
+  max-height: 88dvh;
+  overflow: auto;
+  background: white;
+  color: #123445;
+}
+#planBookingForm > div:first-child {
+  position: sticky;
+  top: -16px;
+  background: white;
+  z-index: 10;
+  padding: 10px 0;
+}
+#main-content #tripRoot {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  #main-content .planner-shell[data-sheet] #tripPanel {
+    width: 100%;
+    inset: auto 0 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    max-height: calc(96dvh - env(safe-area-inset-top));
+  }
+  #tripPanel input,
+  #tripPanel textarea,
+  #tripPanel select {
+    font-size: 16px !important;
+  }
+  body[data-ce-page="planner"] #main-content {
+    padding-top: 14px !important;
+  }
+}
+body[data-ce-page="planner"] .ce-service-strip,
+body[data-ce-page="planner"] .ce-site-header .brand-title,
+.tripUser {
+  display: none !important;
+}
+.tripLogo {
+  font:
+    800 21px M,
+    system-ui;
+  letter-spacing: -1px;
+  color: #112f40;
+}
+.tripLogo span {
+  color: #00796e;
+}
+.tripLinks {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-inline-end: auto;
+}
+.tripLinks > * {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #112f40;
+  text-decoration: none;
+  font:
+    750 14px M,
+    system-ui;
+  cursor: pointer;
+  background: none;
+  padding: 17px 0;
+  border: none;
+}
+.tripLinks svg,
+.tripUser svg,
+#btnOpenCart svg {
+  width: 19px;
+  height: 19px;
+}
+.tripLinks .tripCurrent {
+  border-bottom: 3px solid #00796e;
+  color: #00796e;
+}
+body[data-ce-page="planner"] .ce-site-header .nav-modern__brand-block {
+  flex: 0 0 auto;
+}
+body[data-ce-page="planner"] .ce-site-header .nav-modern__top {
+  justify-content: space-between;
+}
+body[data-ce-page="planner"] .ce-site-header .nav-modern__brand-link > img {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  object-fit: contain;
+}
+body[data-ce-page="planner"] #main-content {
+  background: #f6fafb !important;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+body[data-ce-page="planner"]:has(.planner-shell[data-sheet]) #main-content {
+  z-index: 2300;
+  position: relative;
+}
+@media (max-width: 1199px) {
+  .tripLinks {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  body[data-ce-page="planner"] .ce-menu-toggle {
+    display: flex !important;
+    border: none;
+    min-width: 30px;
+    padding: 2px;
+    color: #112f40;
+  }
+  .ce-menu-toggle [data-ce-label],
+  body[data-ce-page="planner"] .ce-bottom-nav > [data-ce-menu],
+  body[data-ce-page="planner"] .ce-bottom-nav > [data-ce-account] {
+    display: none !important;
+  }
+  body[data-ce-page="planner"] .ce-bottom-nav {
+    grid-template-columns: repeat(4, 1fr) !important;
+  }
+  .ce-bottom-nav .tripReserve {
+    order: 1;
+  }
+  .ce-bottom-nav [data-ce-panel="saved"] {
+    order: 2;
+  }
+  .ce-bottom-nav .tripCurrent {
+    order: 3;
+    color: #00796e !important;
+  }
+  .tripLogo {
+    font-size: 16px;
+  }
+  body[data-ce-page="planner"] .ce-site-header .nav-modern__brand-link > img {
+    width: 29px !important;
+    height: 30px !important;
+  }
+  body[data-ce-page="planner"] .ce-site-header .nav-modern__brand-link {
+    gap: 3px;
+  }
+  body[data-ce-page="planner"] .ce-site-header .tripUser {
+    display: grid !important;
+    place-items: center;
+    min-width: 33px;
+    width: 33px;
+    height: 33px;
+    border: 0;
+    border-radius: 50%;
+    background: #123544;
+    color: white;
+    padding: 0;
+  }
+  body[data-ce-page="planner"] .ce-site-header .compact-header__profile {
+    order: 4;
+  }
+  body[data-ce-page="planner"] .ce-site-header .nav-modern__top-actions {
+    gap: 4px !important;
+  }
+}
+@media (max-width: 385px) {
+  .tripLogo {
+    font-size: 14px;
+  }
+  body[data-ce-page="planner"] .ce-site-header .nav-modern__brand-link > img {
+    width: 24px !important;
+  }
+}
+@media (max-width: 348px) {
+  .tripLogo {
+    display: none;
+  }
+}
+#main-content .planner-shell,
+#main-content .planner-hero,
+#main-content #tripPanel,
+#main-content .planner-content .card {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+body[data-ce-page="planner"] .ce-site-header .tripUser {
+  aspect-ratio: 1;
+  border-radius: 50% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  width: 36px !important;
+}
+body[data-ce-page="planner"] .ce-site-header .nav-modern__brand-link > img {
+  padding: 0 !important;
+}
+#main-content .planner-shell:not([data-sheet]) > .planner-workspace {
+  display: none !important;
+}
+#ceDayMapOverlay .ce-map-ov__panel,
+#ceDayMapOverlay .ce-map-ov__top,
+#ceDayMapOverlay .ce-map-ov__list,
+#ceDayMapOverlay .ce-map-ov__row,
+#ceDayMapOverlay .ce-map-ov__row-focus {
+  background: #fff !important;
+  color: #112f40 !important;
+  border-color: #dde9eb !important;
+}
+#ceDayMapOverlay .ce-map-ov__title,
+#ceDayMapOverlay .ce-map-ov__list-head,
+#ceDayMapOverlay .ce-map-ov__row-title {
+  color: #112f40 !important;
+}
+#ceDayMapOverlay .ce-map-ov__pin-inner,
+#ceDayMapOverlay .ce-map-ov__row-num {
+  background: #00796e !important;
+  color: white !important;
+}
+#ceDayMapOverlay .ce-map-ov__list {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#ceDayMapOverlay .ce-map-ov__top {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+#ceDayMapOverlay .ce-map-ov__row-focus {
+  min-width: 0;
+}
+#tripPanel .tripBar .tripSwitch {
+  width: auto;
+  padding: 0 12px;
+  color: #00796e;
+  font:
+    700 12px M,
+    system-ui;
+  margin-inline-start: auto;
+  margin-inline-end: 10px;
+  border-radius: 20px;
+}

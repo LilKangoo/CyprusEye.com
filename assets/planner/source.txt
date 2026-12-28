@@ -1,0 +1,7 @@
+Cyprus road network © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+Cyprus extract by Geofabrik, 2026-12-27 21:21 UTC.
+https://download.geofabrik.de/europe/cyprus.html
+Derived database available under ODbL 1.0 at /assets/planner/cy-road-v1.bin
+Decoder and route estimates at /assets/planner/drive.js
+Travel time and road access are estimates, without live traffic, closures or checkpoint delays.
