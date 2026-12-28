@@ -3087,7 +3087,7 @@ function renderPlanCostSummary() {
       <span style="color:#0f172a; font-weight:700;">${escapeHtml(t('plan.ui.cost.total', 'Total'))}</span>
       <span style="color:#0f172a; font-weight:800;">${escapeHtml(formatMoney(s.total, s.currency))}</span>
     </div>
-    <div style="color:#64748b; font-size:12px;">${escapeHtml(t('plan.ui.cost.peopleLinePrefix', 'People'))}: ${escapeHtml(String(s.people))}. ${escapeHtml(t('plan.ui.cost.note', 'Hotels: nights = (range days − 1). Cars: minimum 3 days.'))}</div>
+    <div style="color:#64748b; font-size:12px;">${escapeHtml(t('plan.ui.cost.peopleLinePrefix', 'People'))}: ${escapeHtml(String(s.people))}. ${escapeHtml(translated('Ceny wynajmu dotyczą wybranego terminu. Godziny odbioru i zwrotu mogą zmienić cenę.', 'Rental prices reflect your dates. Changing pickup or return times may affect the price.', 'מחיר ההשכרה תלוי בתאריכים ובשעות האיסוף וההחזרה.'))}</div>
   `;
 }
 
