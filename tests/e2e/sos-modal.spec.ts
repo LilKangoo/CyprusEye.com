@@ -1,14 +1,13 @@
 import { expect, test } from './fixtures';
 import { disableTutorial } from './utils/disable-tutorial';
 
-// Skip flaky test - timing issues
-test.skip('SOS modal opens and closes via the close button and Escape key', async ({ page }) => {
+test('SOS modal opens and closes via the close button and Escape key', async ({ page }) => {
   await disableTutorial(page);
   await page.goto('/index.html');
-  await page.waitForSelector('[data-language-toggle]');
+  await page.waitForSelector('.sos:visible');
 
   const modal = page.locator('#sosModal');
-  const openButton = page.locator('#sosToggle');
+  const openButton = page.locator('.sos:visible').first();
   const closeButton = page.locator('#sosClose');
 
   await openButton.click();

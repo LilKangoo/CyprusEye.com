@@ -11,8 +11,7 @@ async function navigateWithHistory(page: Page, targetPath: string) {
   await page.waitForURL(`**${targetPath}**`, { timeout: 10000 });
 }
 
-// Skip flaky navigation tests - timing issues in CI
-test.describe.skip('Back home navigation safety', () => {
+test.describe('Back home navigation safety', () => {
   test('prefers history back when a same-origin entry exists', async ({ page }) => {
     await disableTutorial(page);
     await page.goto('/index.html');
@@ -26,7 +25,7 @@ test.describe.skip('Back home navigation safety', () => {
 
     await page.waitForTimeout(100);
     await page.goForward();
-    await expect(page).toHaveURL(/\/tasks\.html$/);
+    await expect(page).toHaveURL(/\/tasks\.html(?:\?|$)/);
     await page.goBack();
     await expect(page).toHaveURL(/\/index\.html/);
   });

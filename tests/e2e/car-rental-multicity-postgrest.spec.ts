@@ -221,6 +221,7 @@ async function loadLegacyEditorRuntime(page: any) {
   for (const relativePath of [
     'admin/admin.js',
     'admin/car-fleet-operations-core.js',
+    'admin/car-fleet-admin-order-core.js',
     'admin/special-offers.js',
     'js/car-pricing.js',
     'js/car-rental-duration-contract.js',

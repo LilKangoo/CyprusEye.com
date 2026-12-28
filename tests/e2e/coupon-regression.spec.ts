@@ -1,8 +1,7 @@
 import { expect, test } from './fixtures';
 import { disableTutorial } from './utils/disable-tutorial';
 
-// Skip flaky test - timing issues
-test.skip('coupon page highlights offer details and purchase CTA', async ({ page }) => {
+test('coupon page highlights offer details and purchase CTA', async ({ page }) => {
   await disableTutorial(page);
   await page.goto('/kupon.html');
   await page.waitForSelector('#couponTitle', { timeout: 10000 });

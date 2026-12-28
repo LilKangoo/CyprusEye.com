@@ -934,6 +934,7 @@ function createStorageBucket(bucket) {
 
 export function createClient() {
   return {
+    channel(){return {on(){return this},subscribe(){return this},unsubscribe(){}}},removeChannel(){},
     auth: {
       async getSession() {
         return { data: { session: state.currentSession }, error: null };
@@ -1165,6 +1166,11 @@ export function createClient() {
           },
         };
       }
+      if(table === 'xp_events')return {select(){return {eq(field,id){return {order(column,options){return {async limit(n){
+          const result=selectXpEventsOrdered(column,options);
+          if(field!=='user_id'||id!==state.currentSession?.user.id)return {data:[],error:null};
+          return {...result,data:result.data.slice(0,n)};
+        }}}}}}}};
       if (table === 'user_xp_events') {
         return {
           select() {

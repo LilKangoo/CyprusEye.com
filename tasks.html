@@ -388,6 +388,19 @@
   <!-- Load lightweight Tasks initializer (no module collisions) -->
   <script src="js/tasks.js?v=1"></script>
   
+  <script>
+    // Keep Forward available when the user arrived directly from Home.
+    document.getElementById('openAdventureFromTasks')?.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || history.length < 2 || !document.referrer) return;
+      const previous = new URL(document.referrer);
+      if (previous.origin !== location.origin || !['/', '/index.html'].includes(previous.pathname)) return;
+      const entries = window.navigation?.entries?.();
+      const last = entries?.[window.navigation.currentEntry.index - 1]?.url;
+      if (!last || !['/', '/index.html'].includes(new URL(last).pathname) || new URL(last).origin !== location.origin) return;
+      event.preventDefault();
+      history.back();
+    });
+  </script>
   <!-- Load tasks manager module (will be imported dynamically by app-core) -->
   <!-- <script type="module" src="js/tasks-manager.js?v=2.0"></script> -->
   

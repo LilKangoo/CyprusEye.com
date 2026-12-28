@@ -3,7 +3,7 @@ import { enableSupabaseStub, waitForSupabaseStub } from './utils/supabase';
 
 /**
  * Test Suite: Integracja Supabase na wszystkich stronach
- * 
+ *
  * Cel: Upewnić się że Supabase client i funkcje account działają
  * na każdej podstronie aplikacji
  */
@@ -27,24 +27,22 @@ const PAGES_TO_TEST = [
   { url: '/account/', name: 'Konto', hasAuth: true },
 ];
 
-// Skip flaky Supabase client tests - timing issues with stub loading
-test.describe.skip('Supabase Client - Dostępność na stronach', () => {
-  
+test.describe('Supabase Client - Dostępność na stronach', () => {
   for (const page of PAGES_TO_TEST) {
     test(`${page.name}: window.getSupabase() jest dostępne`, async ({ page: pw }) => {
       await pw.goto(page.url);
-      
+
       // Sprawdź czy klient Supabase jest załadowany
       const hasGetSupabase = await pw.evaluate(() => {
         return typeof window.getSupabase === 'function';
       });
-      
+
       expect(hasGetSupabase).toBe(true);
     });
 
     test(`${page.name}: Supabase client jest zainicjalizowany`, async ({ page: pw }) => {
       await pw.goto(page.url);
-      
+
       const clientInitialized = await pw.evaluate(() => {
         try {
           if (typeof window.getSupabase !== 'function') return false;
@@ -54,14 +52,14 @@ test.describe.skip('Supabase Client - Dostępność na stronach', () => {
           return false;
         }
       });
-      
+
       expect(clientInitialized).toBe(true);
     });
 
     test(`${page.name}: Brak błędów w konsoli związanych z Supabase`, async ({ page: pw }) => {
       const consoleErrors: string[] = [];
-      
-      pw.on('console', msg => {
+
+      pw.on('console', (msg) => {
         if (msg.type() === 'error') {
           const text = msg.text();
           // Filtruj tylko błędy Supabase
@@ -70,28 +68,26 @@ test.describe.skip('Supabase Client - Dostępność na stronach', () => {
           }
         }
       });
-      
+
       await pw.goto(page.url);
       await pw.waitForTimeout(2000); // Czekaj na inicjalizację
-      
+
       expect(consoleErrors).toHaveLength(0);
     });
   }
 });
 
-// Skip flaky header metrics tests - timing issues
-test.describe.skip('Header Metrics - Wyświetlanie statystyk', () => {
-  
+test.describe('Header Metrics - Wyświetlanie statystyk', () => {
   for (const page of PAGES_TO_TEST) {
     if (!page.hasAuth) continue;
-    
+
     test(`${page.name}: Elementy headerLevelNumber i headerXpPoints istnieją`, async ({ page: pw }) => {
       await pw.goto(page.url);
-      
+
       // Sprawdź czy elementy header metrics są w DOM
       const hasLevelEl = await pw.locator('#headerLevelNumber').count();
       const hasXpEl = await pw.locator('#headerXpPoints').count();
-      
+
       expect(hasLevelEl).toBeGreaterThan(0);
       expect(hasXpEl).toBeGreaterThan(0);
     });
@@ -100,26 +96,23 @@ test.describe.skip('Header Metrics - Wyświetlanie statystyk', () => {
 
 test.describe('Account Page - Funkcjonalność', () => {
   test.use({ serviceWorkers: 'block' });
-  
+
   test('Account page: Wszystkie sekcje są widoczne', async ({ page }) => {
     // This authenticated test uses an in-browser Supabase fixture.
     // CI has loopback-only networking, so model connectivity explicitly
     // without enabling access to any real external service.
-    await page.route('**/*', async route => {
+    await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
 
       if (
-        ['127.0.0.1', 'localhost'].includes(url.hostname)
-        || url.protocol === 'data:'
-        || url.protocol === 'blob:'
+        ['127.0.0.1', 'localhost'].includes(url.hostname) ||
+        url.protocol === 'data:' ||
+        url.protocol === 'blob:'
       ) {
         return route.fallback();
       }
 
-      if (
-        url.hostname === 'esm.sh'
-        && url.pathname.includes('@supabase/supabase-js')
-      ) {
+      if (url.hostname === 'esm.sh' && url.pathname.includes('@supabase/supabase-js')) {
         return route.fallback();
       }
 
@@ -148,13 +141,16 @@ test.describe('Account Page - Funkcjonalność', () => {
           });
           stub.setSession({ id: seeded.id, email: seeded.email, user_metadata: { name: 'QA User' } });
           // The account page is entered after sign-in has saved the browser session.
-          localStorage.setItem('ce_auth_session_v1', JSON.stringify({
-            version: 1,
-            savedAt: Date.now(),
-            session: stub.state.currentSession,
-            profile: stub.state.profiles[seeded.id],
-            displayName: 'QA User',
-          }));
+          localStorage.setItem(
+            'ce_auth_session_v1',
+            JSON.stringify({
+              version: 1,
+              savedAt: Date.now(),
+              session: stub.state.currentSession,
+              profile: stub.state.profiles[seeded.id],
+              displayName: 'QA User',
+            }),
+          );
         },
       };
     });
@@ -165,9 +161,7 @@ test.describe('Account Page - Funkcjonalność', () => {
     const fixtureState = await page.evaluate(() => ({
       nativeOnline: (window as any).__accountFixtureNativeOnline,
       effectiveOnline: navigator.onLine,
-      hasStubSession: Boolean(
-        (window as any).__supabaseStub?.state?.currentSession?.user
-      ),
+      hasStubSession: Boolean((window as any).__supabaseStub?.state?.currentSession?.user),
     }));
 
     console.log('[ACCOUNT_FIXTURE]', JSON.stringify(fixtureState));
@@ -186,7 +180,7 @@ test.describe('Account Page - Funkcjonalność', () => {
     await expect(page.locator('[data-account-email]')).toHaveText('qa@example.com');
     await expect(page.locator('[data-account-xp]')).toHaveText('120');
   });
-  
+
   test('Account page: Profile.js i xp.js są załadowane', async ({ page }) => {
     await page.addInitScript(() => {
       (window as any).__supabaseStub = {
@@ -208,26 +202,24 @@ test.describe('Account Page - Funkcjonalność', () => {
     await enableSupabaseStub(page);
     await page.goto('/account/');
     await waitForSupabaseStub(page);
-    
+
     const modulesLoaded = await page.evaluate(() => {
       // Sprawdź czy moduły zostały wykonane przez sprawdzenie side-effects
       return {
         hasGetMyProfile: typeof window.getMyProfile !== 'undefined',
-        hasMyXpEvents: typeof window.myXpEvents !== 'undefined'
+        hasMyXpEvents: typeof window.myXpEvents !== 'undefined',
       };
     });
-    
+
     // Te funkcje są w module scope, więc nie będą bezpośrednio dostępne
     // Ale jeśli strona się załadowała bez błędów, moduły są OK
     expect(modulesLoaded).toBeDefined();
   });
 });
 
-// Skip flaky console monitoring test - timing issues with multiple page loads
-test.describe.skip('Błędy konsoli - Monitoring', () => {
-  
+test.describe('Błędy konsoli - Monitoring', () => {
   test('Brak krytycznych błędów na żadnej stronie', async ({ page }) => {
-    const criticalErrors: { page: string, error: string }[] = [];
+    const criticalErrors: { page: string; error: string }[] = [];
     const missingResources: string[] = [];
 
     await page.addInitScript(() => {
@@ -238,6 +230,18 @@ test.describe.skip('Błędy konsoli - Monitoring', () => {
       }
     });
 
+    await page.addInitScript(() => {
+      (window as any).__supabaseStub = {
+        onReady(stub: any) {
+          const u = stub.seedUser({
+            email: 'monitor@example.com',
+            password: 'OfflineTest1',
+            profile: { name: 'Monitor' },
+          });
+          stub.setSession(u);
+        },
+      };
+    });
     const safeGoto = async (targetUrl: string) => {
       try {
         await page.goto(targetUrl);
@@ -267,8 +271,26 @@ test.describe.skip('Błędy konsoli - Monitoring', () => {
         // ignore
       }
     });
-    
-    page.on('console', msg => {
+
+    await page.route('https://services.arcgisonline.com/**', (r) =>
+      r.fulfill({ path: 'node_modules/leaflet/dist/images/marker-icon.png' }),
+    );
+    await page.route('https://unpkg.com/leaflet@1.9.4/dist/*', (r) =>
+      r.fulfill({
+        path: 'node_modules/leaflet/dist/' + r.request().url().split('/').pop(),
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      }),
+    );
+    await page.route(
+      /^https:\/\/(fonts.googleapis.com|www.googletagmanager.com|.*supabase.co\/storage\/)/,
+      (r) =>
+        r.fulfill({
+          status: 200,
+          body: '',
+          contentType: r.request().resourceType() === 'stylesheet' ? 'text/css' : 'application/javascript',
+        }),
+    );
+    page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text();
         if (text.includes('Failed to load resource') && text.includes('404')) {
@@ -276,64 +298,62 @@ test.describe.skip('Błędy konsoli - Monitoring', () => {
         }
         // Ignoruj znane, niegroźne błędy
         if (
-          text.includes('EventSource') && text.includes('MIME type') ||
+          (text.includes('EventSource') && text.includes('MIME type')) ||
           text.includes('Community journal stream')
         ) {
           return; // To jest oczekiwane
         }
-        
+
         criticalErrors.push({ page: page.url(), error: text });
       }
     });
-    
+
     // Test wszystkich stron
     for (const testPage of PAGES_TO_TEST) {
       await safeGoto(testPage.url);
       await page.waitForTimeout(1500);
     }
-    
+
     // Wypisz wszystkie błędy jeśli są
     if (criticalErrors.length > 0) {
       console.log('Znalezione błędy:');
-      criticalErrors.forEach(e => console.log(`  ${e.page}: ${e.error}`));
+      criticalErrors.forEach((e) => console.log(`  ${e.page}: ${e.error}`));
     }
 
     const nonFavicon404 = missingResources.filter((url) => !url.endsWith('/favicon.ico'));
     expect(nonFavicon404).toHaveLength(0);
-    
+
     expect(criticalErrors).toHaveLength(0);
   });
 });
 
-// Skip flaky network tests
-test.describe.skip('Network - Sprawdzenie zapytań API', () => {
-  
+test.describe('Network - Sprawdzenie zapytań API', () => {
   test('Żadne zapytanie do Supabase nie zwraca 404', async ({ page }) => {
     const failed404: string[] = [];
-    
-    page.on('response', response => {
+
+    page.on('response', (response) => {
       const url = response.url();
       // Sprawdź tylko requesty do Supabase
       if (url.includes('supabase.co') && response.status() === 404) {
         failed404.push(url);
       }
     });
-    
+
     // Test kilku kluczowych stron
     await page.goto('/');
     await page.waitForTimeout(1000);
-    
+
     await page.goto('/account/');
     await page.waitForTimeout(1000);
-    
+
     if (failed404.length > 0) {
       console.log('404 requests do Supabase:');
-      failed404.forEach(url => console.log(`  ${url}`));
+      failed404.forEach((url) => console.log(`  ${url}`));
     }
-    
+
     // xp_events może zwrócić 404 jeśli tabela nie istnieje - to jest OK
-    const nonXpEvents404 = failed404.filter(url => !url.includes('xp_events'));
-    
+    const nonXpEvents404 = failed404.filter((url) => !url.includes('xp_events'));
+
     expect(nonXpEvents404).toHaveLength(0);
   });
 });
