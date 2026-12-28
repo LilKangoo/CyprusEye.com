@@ -13,7 +13,9 @@ test.describe('Account stats switching', () => {
   });
 
   test('account stats refresh when switching between guest and authenticated sessions', async ({ page }) => {
+    // The local Supabase fixture is reachable even on a loopback-only CI runner.
     await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
       window.localStorage.setItem('ce_guest', JSON.stringify({ active: true, since: Date.now() }));
     });
 
@@ -57,5 +59,17 @@ test.describe('Account stats switching', () => {
     await page.waitForFunction(() => document.documentElement.dataset.authState === 'guest');
     await expect(page.locator('#headerXpPoints')).toHaveText('0');
     await expect(page.locator('#headerBadgesCount')).toHaveText('0');
+  });
+
+  test('offline guest keeps zero stats when the auth client cannot connect', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      localStorage.setItem('ce_guest', JSON.stringify({ active: true, since: Date.now() }));
+    });
+    await page.goto('/index.html');
+    await expect(page.locator('html')).toHaveAttribute('data-auth-state', 'guest');
+    await expect(page.locator('#headerXpPoints')).toHaveText('0');
+    await expect(page.locator('#headerBadgesCount')).toHaveText('0');
+    expect(await page.evaluate(() => (window as any).CE_STATE?.session?.user ?? null)).toBeNull();
   });
 });
