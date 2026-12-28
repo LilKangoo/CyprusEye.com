@@ -262,3 +262,41 @@ body.v8-live .g9-body:has(.result12)>.g9-link{padding:10px}
 .language-selector-overlay .language-selector-option{direction:ltr}
 .language-selector-overlay .language-selector-title{font:750 clamp(14px,3vw,17px)/1.45 system-ui!important;white-space:normal!important;text-align:center}
 .language-selector-overlay .language-selector-option{min-height:54px}
+
+/* Keep the sheet and its backdrop on the same visible viewport as the mobile toolbar. */
+@media(max-width:900px){
+ body.v8-live :is(#detailModal,#carHomeModal,#hotelModal,#tripModal,#commentsModal,.v5-shade,.g9-mask){
+  --sheet-top:max(12px,env(safe-area-inset-top,0px));
+  --sheet-height:calc(var(--ce-screen-height,100dvh) - var(--sheet-top));
+  position:fixed!important;top:var(--ce-screen-top,0px)!important;bottom:auto!important;
+  height:var(--ce-screen-height,100dvh)!important;max-height:none!important;
+  box-sizing:border-box!important;overflow:hidden!important;overscroll-behavior:contain;
+ }
+ body.v8-live :is(#detailModal,#carHomeModal)>.modal-overlay{position:absolute!important;inset:0!important;height:auto!important}
+ body.v8-live :is(#detailModal,#carHomeModal)>.modal-content{
+  display:flex;flex-direction:column;overflow:hidden!important;position:relative;
+ }
+ body.v8-live :is(#detailModal,#carHomeModal)>.modal-content>.modal-body{
+  overflow-y:auto;min-height:0;overscroll-behavior:contain;isolation:isolate;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+ }
+ body.v8-live :is(#detailModal,#carHomeModal) .modal-close,
+ body.v8-live :is(#hotelModal,#tripModal) .trip-modal-close{
+  position:absolute!important;inset:auto!important;top:10px!important;inset-inline-end:12px!important;
+  width:44px!important;height:44px!important;min-height:44px!important;
+  z-index:1500!important;box-shadow:0 2px 12px #112f4040;transition:none!important;
+ }
+ body.v8-live :is(#hotelModal,#tripModal) .trip-modal-close{
+  position:sticky!important;inset-inline-end:auto!important;margin:0 12px -44px auto!important;
+ }
+ body.v8-live :is(#hotelModal,#tripModal) .trip-modal-content{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
+}
+@media(max-width:680px){
+ body.v8-live :is(#detailModal,#carHomeModal,#hotelModal,#tripModal,#commentsModal,.v5-shade,.g9-mask){
+  align-items:flex-end!important;padding:var(--sheet-top) 0 0!important;margin:0!important;
+ }
+ body.v8-live :is(#detailModal,#carHomeModal,#hotelModal,#tripModal,#commentsModal,.v5-shade,.g9-mask)>:is(.modal-content,.trip-modal-content,.comments-modal-dialog,.v5-box,.g9-box){
+  margin:0!important;width:100%!important;max-width:100%!important;max-height:var(--sheet-height)!important;
+  border-radius:22px 22px 0 0!important;box-sizing:border-box;
+ }
+}

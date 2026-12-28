@@ -21,7 +21,13 @@ let frame16=0,settle16;
 function pin16(){
  frame16=0;
  if(!narrow16.matches)return;
- const edge=viewport16?viewport16.offsetTop+viewport16.height:window.innerHeight;
+ const top=viewport16?.offsetTop||0;
+ const height=viewport16?.height||window.innerHeight;
+ const edge=top+height;
+ if(height>0){
+  document.body.style.setProperty('--ce-screen-top',top+'px');
+  document.body.style.setProperty('--ce-screen-height',height+'px');
+ }
  if(edge>0)bar16.style.setProperty('--visible-end',Math.round(edge)+'px');
 }
 function follow16(){
@@ -49,7 +55,7 @@ const make=(tag,cls,txt)=>{const a=document.createElement(tag);a.className=cls;i
 const button=(txt,fn,cls='row')=>{const b=make('button',cls,txt);b.type='button';b.onclick=fn;return b};
 const img=src=>{const i=make('img','');i.alt='';i.loading='lazy';i.src=src||logo;i.onerror=()=>{i.onerror=null;i.src=logo};return i};
 const css=document.createElement('link');
-css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=18';
+css.rel='stylesheet';css.href='/assets/home-v5/skin.css?v=19';
 css.onerror=()=>window.dispatchEvent(new Event('ce:load-failed'));
 css.onload=()=>{
  host.append(native);
@@ -365,7 +371,15 @@ while(walker.nextNode()){
 for(const el of qa('[title],[aria-label]'))for(const attr of ['title','aria-label']){
  const v=el.getAttribute(attr);if(words[v])labels.push(()=>el.setAttribute(attr,tr(v,...words[v])));
 }
-function localize(){labels.forEach(fn=>fn());refresh()}
+function localize(){
+ labels.forEach(fn=>fn());
+ for(const close of document.querySelectorAll('#detailModal .modal-close,#carHomeModal .modal-close,#tripModal .trip-modal-close,#hotelModal .trip-modal-close')){
+  close.setAttribute('aria-label',tr('Zamknij','Close','סגירה'));
+ }
+ refresh();
+}
+const recDetails=$('#modalDetails');
+if(recDetails)new MutationObserver(()=>{recDetails.scrollTop=0}).observe(recDetails,{childList:true});
 new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 localize();
 const languages=[['pl','🇵🇱','PL','Polski'],['en','🇬🇧','EN','English'],['he','🇮🇱','HE','עברית']];
