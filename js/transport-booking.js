@@ -1064,6 +1064,14 @@ function applyRouteDeepLinkSelection() {
     return;
   }
 
+  const query=new URLSearchParams(window.location.search);
+  const date=query.get('plan_date'), pax=Number(query.get('plan_pax'));
+  if(els.travelDateInput && date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date>=els.travelDateInput.min){
+    const previous=els.travelDateInput.value;
+    els.travelDateInput.value=date;
+    if(!els.travelDateInput.value)els.travelDateInput.value=previous;
+  }
+  if(els.passengersInput && Number.isInteger(pax)&&pax>=1&&pax<=(Number(route.max_passengers)||99))els.passengersInput.value=String(pax);
   const originId = String(route.origin_location_id || '').trim();
   const destinationId = String(route.destination_location_id || '').trim();
   if (els.originSelect instanceof HTMLSelectElement && originId) {

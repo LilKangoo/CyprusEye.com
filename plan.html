@@ -799,7 +799,7 @@
 
                   <div style="display: grid; gap: 0.25rem;">
                     <label for="planBaseCity" data-i18n="plan.form.baseCity.label">Base city</label>
-                    <input id="planBaseCity" name="base_city" type="text" maxlength="80" placeholder="e.g. Paphos" list="ceCityOptions" data-i18n-attrs="placeholder:plan.form.baseCity.placeholder" />
+                    <select id="planBaseCity" name="base_city" required></select>
                   </div>
 
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
@@ -876,7 +876,7 @@
                     </div>
                     <div style="display: grid; gap: 0.25rem;">
                       <label for="planEditBaseCity" data-i18n="plan.edit.baseCity.label">Base city</label>
-                      <input id="planEditBaseCity" type="text" maxlength="80" list="ceCityOptions" />
+                      <select id="planEditBaseCity"></select>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                       <div style="display: grid; gap: 0.25rem;">
@@ -1086,7 +1086,7 @@
     <script src="js/poi-loader.js" defer></script>
     <script src="js/languageSwitcher.js?v=20260509_profile_lang1"></script>
     <script src="js/languageRefresh.js"></script>
-    <script type="module" src="/js/plan.js?v=trip-drive2"></script>
+    <script type="module" src="/js/plan.js?v=trip-city1"></script>
     <script src="assets/js/modal-auth.js" defer></script>
 
     <dialog id="planBookingDialog" style="border:none; border-radius: 16px; padding:0; width:min(720px, 92vw);">
