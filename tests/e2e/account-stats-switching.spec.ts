@@ -20,9 +20,12 @@ test.describe('Account stats switching', () => {
     await page.goto('/index.html');
     await page.waitForFunction(() => document.readyState === 'complete');
     await waitForSupabaseStub(page);
+    // Initial session restoration must finish before the guest signs in.
+    await page.waitForFunction(() => typeof (window as any).waitForAuthReady === 'function');
+    await page.evaluate(() => (window as any).waitForAuthReady().then(() => undefined));
     await page.evaluate(() => {
       const stub = (window as any).__supabaseStub;
-      if (!stub) return;
+      if (!stub?.seedUser) throw new Error('Missing test auth client');
       stub.reset();
       stub.seedUser({
         email: 'qa@example.com',
@@ -36,10 +39,11 @@ test.describe('Account stats switching', () => {
     await expect(page.locator('#headerBadgesCount')).toHaveText('0');
 
     await page.evaluate(async () => {
-      await (window as any).getSupabase().auth.signInWithPassword({
+      const { data, error } = await (window as any).getSupabase().auth.signInWithPassword({
         email: 'qa@example.com',
         password: 'super-secret',
       });
+      if (error || !data?.session?.user) throw new Error(error?.message || 'Missing signed-in session');
     });
 
     await page.waitForFunction(() => document.documentElement.dataset.authState === 'authenticated');

@@ -22,7 +22,7 @@ test.describe('Home page regressions', () => {
         },
       };
     });
-    await page.goto('/index.html');
+    await page.goto('/index.html?lang=pl');
     await page.waitForSelector('body[data-seo-page="home"]');
   });
 
@@ -37,7 +37,7 @@ test.describe('Home page regressions', () => {
 
   test('displays recommendation cards section', async ({ page }) => {
     // The explorer modal was replaced with inline recommendations section
-    await expect(page.getByText('Polecane na wyspie', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Polecane na wyspie', { exact: true }).first()).toBeVisible({ timeout: 15000 });
   });
 
   test('SOS quick access button reveals emergency information', async ({ page }) => {

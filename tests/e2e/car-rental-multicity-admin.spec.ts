@@ -287,15 +287,16 @@ test.describe('Car Rental Multi-City Stage 2C Admin', () => {
     for (const rowIndex of [0, 1, 2]) {
       const trigger = rows.nth(rowIndex).locator('[data-fleet-action-menu-trigger]');
       await trigger.evaluate(
-        (element: HTMLElement, index: number) => element.scrollIntoView({ block: index === 2 ? 'end' : 'center' }),
+        (element: HTMLElement, index: number) => element.scrollIntoView({ behavior: 'instant', block: index === 2 ? 'end' : 'center' }),
         rowIndex,
       );
-      await page.waitForTimeout(50);
+      // A pending scroll event closes the portal by design.
+      await trigger.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await trigger.click();
       const menu = page.locator('[data-car-fleet-action-menu-portal]');
       await expect(menu).toBeVisible();
-      const geometry = await page.evaluate(() => {
-        const portal = document.querySelector('[data-car-fleet-action-menu-portal]') as HTMLElement;
+      const geometry = await menu.evaluate((portal: HTMLElement) => {
         const rect = portal.getBoundingClientRect();
         return {
           parentIsBody: portal.parentElement === document.body,
