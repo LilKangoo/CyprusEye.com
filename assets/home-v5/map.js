@@ -407,7 +407,7 @@ function decode(line,lat=0,lng=0){
   function snapshot(item){
     if(!item)return null;
     const row=data(item);
-    return {type:item.type,id:item.id,name:name(item),image:picture(item),category:category(item),xp:row?.xp,promo:!!row?.promo_code,city:row?.location_name||row?.city||''};
+    return {type:item.type,id:item.id,name:name(item),image:picture(item),category:category(item),xp:row?.xp,promo:!!row?.has_promo_code,city:row?.location_name||row?.city||''};
   }
   function matches(item) {
     if((applied.size||v5Query)&&!accepts(snapshot(item),applied,v5Query))return false;

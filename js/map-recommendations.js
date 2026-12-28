@@ -102,25 +102,6 @@ function safeDecodeURIComponent(value) {
   }
 }
 
-async function getAuthSessionSnapshot() {
-  let session = null;
-  try {
-    if (typeof window.waitForAuthReady === 'function') {
-      const maybeSession = await window.waitForAuthReady();
-      if (maybeSession && maybeSession.user) {
-        session = maybeSession;
-      }
-    }
-  } catch (_) {}
-
-  const state = window.CE_STATE || {};
-  if (state.session && state.session.user) {
-    session = state.session;
-  }
-
-  return session;
-}
-
 function openAuthLoginGate() {
   try {
     if (window.__authModalController && typeof window.__authModalController.open === 'function') {
@@ -188,7 +169,7 @@ function ensurePromoAuthStateListener() {
 
     const payload = pendingPromoReveal;
     pendingPromoReveal = null;
-    revealRecommendationPromoCode(payload.id, payload.code);
+    void window.showRecommendationPromoCode(payload.id);
   });
 }
 
@@ -447,7 +428,7 @@ async function loadRecommendationsForMap() {
 
     const primaryQuery = await supabase
       .from('recommendations')
-      .select('*, recommendation_categories(name_pl, name_en, name_he, icon, color, poi_category_id, poi_categories(slug, name_en, name_pl, name_he, icon, color))')
+      .select('id,category_id,title_pl,title_en,title_el,title_he,description_pl,description_en,description_el,description_he,location_name,latitude,longitude,image_url,images,google_url,website_url,phone,email,has_promo_code,discount_text_pl,discount_text_en,discount_text_el,discount_text_he,offer_text_pl,offer_text_en,offer_text_el,offer_text_he,display_order,priority,view_count,click_count,active,featured,created_at,updated_at, recommendation_categories(name_pl, name_en, name_he, icon, color, poi_category_id, poi_categories(slug, name_en, name_pl, name_he, icon, color))')
       .eq('active', true)
       .not('latitude', 'is', null)
       .not('longitude', 'is', null);
@@ -459,7 +440,7 @@ async function loadRecommendationsForMap() {
       if (/poi_category_id|poi_categories|column .* does not exist|Could not find/i.test(message)) {
         const fallbackQuery = await supabase
           .from('recommendations')
-          .select('*, recommendation_categories(name_pl, name_en, name_he, icon, color)')
+          .select('id,category_id,title_pl,title_en,title_el,title_he,description_pl,description_en,description_el,description_he,location_name,latitude,longitude,image_url,images,google_url,website_url,phone,email,has_promo_code,discount_text_pl,discount_text_en,discount_text_el,discount_text_he,offer_text_pl,offer_text_en,offer_text_el,offer_text_he,display_order,priority,view_count,click_count,active,featured,created_at,updated_at, recommendation_categories(name_pl, name_en, name_he, icon, color)')
           .eq('active', true)
           .not('latitude', 'is', null)
           .not('longitude', 'is', null);
@@ -729,15 +710,15 @@ window.openRecommendationDetailModal = function(id) {
           </div>
         ` : ''}
         
-        ${(rec.promo_code && discount) ? `
+        ${rec.has_promo_code ? `
           <div class="rec-map-modal-promo">
-            <div class="rec-map-modal-promo-label">${discount}</div>
+            <div class="rec-map-modal-promo-label">${discount || recommendationText("Kupon","Coupon",lang,"קופון")}</div>
             <div class="rec-map-modal-promo-code" id="recPromoCode-${rec.id}" data-visible="false"></div>
             <button
               type="button"
               class="rec-map-modal-promo-btn"
               data-rec-id="${String(rec.id || '')}"
-              data-promo-code="${encodeURIComponent(String(rec.promo_code || ''))}"
+
             >
               ${showCodeLabel}
             </button>
@@ -781,8 +762,7 @@ window.openRecommendationDetailModal = function(id) {
       event.preventDefault();
       event.stopPropagation();
       const recId = promoBtn.dataset.recId || '';
-      const promoCode = safeDecodeURIComponent(promoBtn.dataset.promoCode || '');
-      void window.showRecommendationPromoCode(recId, promoCode);
+      void window.showRecommendationPromoCode(recId);
     });
   }
   
@@ -804,7 +784,7 @@ window.openRecommendationDetailModal = function(id) {
             attribution: '© OpenStreetMap'
           }).addTo(miniMap);
           
-          L.marker([rec.latitude, rec.longitude], { icon: greenIcon }).addTo(miniMap);
+          L.marker([rec.latitude, rec.longitude], { icon: L.divIcon({className: 'rec-pin', html: '<div style="border:3px solid white;background:#00786a;border-radius:50%;height:18px;width:18px;box-shadow:0 1px 5px #3458"></div>', iconSize:[24,24]}) }).addTo(miniMap);
         }
       } catch (e) {
         console.warn('[map-recommendations] Mini map error:', e);
@@ -836,26 +816,18 @@ window.closeRecommendationDetailModal = function() {
   }
   document.body.style.overflow = '';
   recommendationModalOpen = false;
+  pendingPromoReveal = null;
   document.removeEventListener('keydown', handleModalEscape);
 };
 
-window.showRecommendationPromoCode = async function(id, code) {
-  const normalizedId = String(id || '');
-  const promoCode = String(code || '').trim();
-  if (!normalizedId || !promoCode) {
-    return false;
-  }
-
-  const session = await getAuthSessionSnapshot();
-  const isLoggedIn = !!(session && session.user);
-  if (!isLoggedIn) {
-    ensurePromoAuthStateListener();
-    pendingPromoReveal = { id: normalizedId, code: promoCode };
-    openAuthLoginGate();
-    return false;
-  }
-
-  return revealRecommendationPromoCode(normalizedId, promoCode);
+window.showRecommendationPromoCode = async function(id) {
+  const { revealCoupon } = await import('/js/home-rewards.js?v=1');
+  return revealCoupon(window.getSupabase?.() || window.sb, id,
+    code => revealRecommendationPromoCode(id, code), () => {
+      ensurePromoAuthStateListener();
+      pendingPromoReveal = { id };
+      openAuthLoginGate();
+    });
 };
 
 // ============================================================================

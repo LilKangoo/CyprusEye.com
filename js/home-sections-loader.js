@@ -209,7 +209,7 @@
     { selector: '#tripsHomeGrid', src: 'js/home-trips.js?v=20260701_phone1' },
     { selector: '#hotelsHomeGrid', src: 'js/home-hotels.js?v=20261209_booking_experience' },
     { selector: '#carsHomeFinder', src: 'js/home-cars.js?v=20261001filters1', type: 'module' },
-    { selector: '#recommendationsHomeGrid', src: 'js/home-recommendations.js?v=11', type: 'module' },
+    { selector: '#recommendationsHomeGrid', src: 'js/home-recommendations.js?v=12', type: 'module' },
     { selector: '#blogHomeGrid', src: 'js/home-blog.js?v=2', type: 'module' },
   ];
 

@@ -1,3 +1,4 @@
+import { claimVisit } from '/js/home-rewards.js?v=1';
 import { loadComments, addComment, editComment, deleteComment, replyToComment } from './comments.js';
 import { likeComment, unlikeComment, getLikesCount, hasUserLiked } from './likes.js';
 import { uploadPhotos, deletePhoto, getCommentPhotos } from './photos.js';
@@ -2308,7 +2309,7 @@ function getUserLocationForMap(poi, poiLat, poiLng, distanceEl, distanceIcon, ch
       // Calculate distance
       const distance = haversineDistance(userLat, userLng, poiLat, poiLng);
       const distanceKm = (distance / 1000).toFixed(2);
-      const isNear = distance <= 500; // 500m radius for check-in
+      const isNear = distance <= Number(poi.radius ?? poi.raw?.radius ?? 500);
       
       // Update distance display
       if (distanceEl) {
@@ -2659,7 +2660,7 @@ function checkIfVisitedLocally(poiId) {
 }
 
 /**
- * Handle check-in from modal - uses RPC award_poi like app.js
+ * Check in with a fresh position and the authenticated award result.
  */
 async function handleModalCheckIn(poi, distance) {
   const statusEl = document.getElementById('modalCheckInStatus');
@@ -2678,7 +2679,7 @@ async function handleModalCheckIn(poi, distance) {
     return;
   }
   
-  const radius = 500; // 500m radius
+  const radius = Number(poi.radius ?? poi.raw?.radius ?? 500);
   
   if (distance > radius) {
     if (statusEl) {
@@ -2705,30 +2706,14 @@ async function handleModalCheckIn(poi, distance) {
       return;
     }
     
-    // Use RPC award_poi - same as app.js
-    console.log('📝 Calling award_poi RPC for:', poi.id);
-    const { data, error } = await sb.rpc('award_poi', { p_poi_id: poi.id });
-    
-    if (error) {
-      // Check if error means already visited
-      if (error.message?.includes('already') || error.code === '23505') {
-        console.log('ℹ️ POI already awarded:', poi.id);
-        registerVisitedPoi(poi.id);
-        markAsVisited(statusEl, checkInBtn);
-        return;
-      }
-      console.error('❌ award_poi error:', error);
-      throw error;
-    }
-    
-    console.log('✅ award_poi success:', data);
+    const result = await claimVisit(sb, poi.id, currentUser.id);
     registerVisitedPoi(poi.id);
-    
-    // Refresh header stats if function available
-    if (typeof window.refreshHeaderStats === 'function') {
-      try { window.refreshHeaderStats(); } catch (e) { /* ignore */ }
+    if (normalizePoiId(currentPoiId) !== normalizePoiId(poi.id)) return;
+    if (!result.awarded) {
+      markAsVisited(statusEl, checkInBtn);
+      return;
     }
-    
+
     // Update UI - success
     if (statusEl) {
       statusEl.textContent = t('community.checkin.success', '🎉 Checked in! You earned XP.');
@@ -2748,7 +2733,7 @@ async function handleModalCheckIn(poi, distance) {
     console.error('❌ Check-in failed:', error);
     
     if (statusEl) {
-      statusEl.textContent = t('community.checkin.failed', 'Check-in failed. Please try again.');
+      statusEl.textContent = error?.message === 'outside_radius' ? t('community.checkin.tooFar', 'Move closer to this place.') : t('community.checkin.failed', 'Check-in failed. Please try again.');
       statusEl.className = 'check-in-status error';
     }
     

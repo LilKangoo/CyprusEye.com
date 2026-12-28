@@ -4,7 +4,7 @@
  */
 
 import { supabase } from '/js/supabaseClient.js';
-import { waitForAuthReady } from '/js/authUi.js?v=4';
+import { revealCoupon } from '/js/home-rewards.js?v=1';
 
 // ============================================================================
 // STATE
@@ -260,7 +260,7 @@ async function loadData() {
     // Load recommendations
     const { data: recs, error: recError } = await supabase
       .from('recommendations')
-      .select('*, recommendation_categories(name_pl, name_en, name_he, icon, color)')
+      .select('id,category_id,title_pl,title_en,title_el,title_he,description_pl,description_en,description_el,description_he,location_name,latitude,longitude,image_url,images,google_url,website_url,phone,email,has_promo_code,discount_text_pl,discount_text_en,discount_text_el,discount_text_he,offer_text_pl,offer_text_en,offer_text_el,offer_text_he,display_order,priority,view_count,click_count,active,featured,created_at,updated_at, recommendation_categories(name_pl, name_en, name_he, icon, color)')
       .eq('active', true)
       .order('featured', { ascending: false })
       .order('display_order', { ascending: true })
@@ -474,43 +474,6 @@ function renderRecommendations() {
   console.log('✅ Rendered', filtered.length, 'recommendations');
 }
 
-async function ensureLoggedIn(onAuthenticated) {
-  try {
-    let session = null;
-    if (typeof waitForAuthReady === 'function') {
-      const maybeSession = await waitForAuthReady();
-      if (maybeSession && maybeSession.user) {
-        session = maybeSession;
-      }
-    }
-    const state = window.CE_STATE || {};
-    if (state.session && state.session.user) {
-      session = state.session;
-    }
-    const isLoggedIn = !!(session && session.user);
-    if (isLoggedIn) {
-      if (typeof onAuthenticated === 'function') {
-        onAuthenticated(session);
-      }
-      return true;
-    }
-    if (typeof window.openAuthModal === 'function') {
-      window.openAuthModal('login');
-    } else {
-      const opener = document.querySelector('[data-open-auth]');
-      if (opener instanceof HTMLElement) {
-        opener.click();
-      } else {
-        console.warn('[home-recommendations] Auth opener not found for promo code gate.');
-      }
-    }
-    return false;
-  } catch (error) {
-    console.warn('[home-recommendations] Error while checking auth state for promo code gate.', error);
-    return false;
-  }
-}
-
 function attachPromoCodeHandlers(root) {
   if (!root) return;
   const buttons = root.querySelectorAll('.rec-card-promo-toggle');
@@ -527,48 +490,31 @@ function attachPromoCodeHandlers(root) {
 }
 
 function handlePromoToggleClick(button) {
-  if (!(button instanceof HTMLButtonElement)) {
-    return;
-  }
-  const promoCode = button.dataset.promoCode || '';
-  const recId = button.dataset.recId || '';
-  if (!promoCode) {
-    return;
-  }
-  void ensureLoggedIn(() => {
-    const promoContainer = button.closest('.rec-card-promo');
-    if (!(promoContainer instanceof HTMLElement)) {
-      return;
-    }
-    const codeEl = promoContainer.querySelector('.rec-card-promo-code');
-    if (!(codeEl instanceof HTMLElement)) {
-      return;
-    }
-    if (codeEl.dataset.promoVisible === 'true') {
-      return;
-    }
-    
-    // Track promo code click
-    if (recId) {
-      trackClick(recId, 'promo_code');
-    }
-    
-    codeEl.textContent = promoCode;
-    codeEl.dataset.promoVisible = 'true';
+  const id = button.dataset.recId;
+  const output = button.closest('.rec-card-promo')?.querySelector('.rec-card-promo-code');
+  if (!id || !output || output.dataset.promoVisible === 'true') return;
+  void revealCoupon(supabase, id, code => {
+    if (!output.isConnected || output.dataset.promoVisible === 'true') return;
+    output.textContent = code;
+    output.dataset.promoVisible = 'true';
+    trackClick(id, 'promo_code');
+  }, () => {
+    if (window.openAuthModal) window.openAuthModal('login');
+    else document.querySelector('[data-open-auth]')?.click();
   });
 }
 
 function createPromoSection(rec, lang, options = {}) {
   const discount = options.discount;
-  if (!rec || !rec.promo_code || !discount) {
+  if (!rec || !rec.has_promo_code) {
     return '';
   }
   const showCodeLabel = homeRecommendationText('Pokaż kod', 'Show code', lang, 'הצג קוד');
   return `
     <div class="rec-card-promo">
-      <div class="rec-card-promo-label">${discount}</div>
+      <div class="rec-card-promo-label">${discount || ({pl:"Kupon",he:"קופון"}[lang] || "Coupon")}</div>
       <div class="rec-card-promo-code" data-promo-visible="false"></div>
-      <button type="button" class="rec-btn rec-btn-secondary rec-card-promo-toggle" data-promo-code="${rec.promo_code}" data-rec-id="${rec.id}">
+      <button type="button" class="rec-btn rec-btn-secondary rec-card-promo-toggle" data-rec-id="${rec.id}">
         ${showCodeLabel}
       </button>
     </div>

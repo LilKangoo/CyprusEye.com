@@ -1,3 +1,4 @@
+import { claimVisit } from '/js/home-rewards.js?v=1';
 import { sb } from '/js/supabaseClient.js'
 
 const xpEl  = document.querySelector('[data-xp]')
@@ -42,20 +43,10 @@ function updateUi(p){
 }
 
 // publiczne utilsy do wywołań z innych modułów
-export async function awardPoi(poiId){
-  const { data, error } = await sb.rpc('award_poi',  { p_poi_id: poiId })
-  if (error) {
-    console.error('award_poi:', error.message)
-    throw error
-  }
-  if (typeof window !== 'undefined' && typeof window.refreshHeaderStats === 'function') {
-    try {
-      window.refreshHeaderStats()
-    } catch (e) {
-      console.warn('Błąd podczas odświeżania statystyk w headerze po award_poi:', e)
-    }
-  }
-  return data
+export async function awardPoi(poiId, expectedUser) {
+  const result = await claimVisit(sb, poiId, expectedUser);
+  if (!result.awarded) throw new Error('already visited');
+  return result;
 }
 
 export async function awardTask(taskId){

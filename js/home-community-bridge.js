@@ -1753,13 +1753,13 @@
       }
 
       const distance = haversineDistance(latitude, longitude, lat, lng);
-      const radius = 350; // metry
+      const radius = Number(poi.radius ?? poi.raw?.radius ?? 500);
 
       if(distance <= radius){
         try{
-          const mod = await import('/js/xp.js');
+          const mod = await import('/js/xp.js?v=visit1');
           if(typeof mod.awardPoi === 'function'){
-            await mod.awardPoi(poi.id);
+            await mod.awardPoi(poi.id, user.id);
           }
           registerVisitedPoi(user.id, poi.id);
           setCheckInButtonVisited(btn);
