@@ -325,7 +325,7 @@ panel.addEventListener(
 function viewer(node) {
   const root = node.attachShadow({ mode: "open" });
   root.innerHTML =
-    '<link rel="stylesheet" href="/assets/planner/view.css?v=journey3"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
+    '<link rel="stylesheet" href="/assets/planner/view.css?v=timeline1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
   const $ = (s) => root.querySelector(s);
   let cityFilter="";
   let onClick = () => {};
@@ -380,7 +380,7 @@ function viewer(node) {
     const pic = (x) =>
       x.image
         ? `<img class="thumb" src="${esc(x.image)}" alt="">`
-        : '<span class="thumb row">' + i("map-pin") + "</span>";
+        : '<span class="thumb row">' + i(x.icon||"map-pin") + "</span>";
     const person = party ? party.adults + party.children : 0;
     $("#top").innerHTML = preview
       ? ""
@@ -441,9 +441,89 @@ function viewer(node) {
             (rail.clientWidth - pick.offsetWidth) / 2;
       });
     const card = (x, j) =>
-      `<div class="card ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.parking?tr("Parking przy szlaku","Trail parking","חניה ליד המסלול"):x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", edit)}</div>`;
+      `<div class="card ${x.service?"service":""} ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.parking?tr("Parking przy szlaku","Trail parking","חניה ליד המסלול"):x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", edit)}</div>`;
+    const moveLabel=tr('Przeciągnij lub użyj strzałek ↑ ↓','Drag or use arrow keys ↑ ↓','גררו או השתמשו בחצים ↑ ↓');
     $("#timeline").innerHTML =
-      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "sticky-note", "", "square", tr("Edytuj dzień", "Edit day", "עריכת יום"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop"><span class="idx">${j + 1}</span>${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.filter(x=>x.icon==="sticky-note"||x.ride).map((x) => btn("dayedit", x.ride?"calendar-days":x.icon, esc(x.title), "btn wide soft")).join("")}`;
+      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "sticky-note", "", "square", tr("Edytuj dzień", "Edit day", "עריכת יום"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop ${x.service?'paid':''}" data-index="${j}">${preview?'<span class="idx">'+(j+1)+'</span>':'<button type="button" class="handle" aria-label="'+esc(moveLabel+' · '+x.title)+'" title="'+moveLabel+'" aria-keyshortcuts="ArrowUp ArrowDown"><span class="idx">'+(j+1)+'</span><span class="grip" aria-hidden="true"></span></button>'}${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.filter(x=>x.icon==="sticky-note"||x.ride).map((x) => btn("dayedit", x.ride?"calendar-days":x.icon, esc(x.title), "btn wide soft")).join("")}`;
+    if(!preview&&rows.length>1&&model.reorder){
+      const list=$('.stops');
+      const nodes=Array.from(list.children);
+      const save=async(from,to)=>{
+        if(from===to||list.inert)return;
+        const ids=rows.map(x=>x.id);
+        ids.splice(to,0,ids.splice(from,1)[0]);
+        list.inert=true;
+        list.setAttribute('aria-busy','true');
+        selected=to;
+        const ok=await model.reorder(D.id,ids,rows[from].id);
+        list.inert=false;
+        list.removeAttribute('aria-busy');
+        if(active===D.id){
+          const handle=root.querySelectorAll('.handle')[ok?to:from];
+          handle?.focus({preventScroll:true});
+          handle?.scrollIntoView({block:'nearest'});
+        }
+      };
+      let held=false;
+      nodes.forEach((row,from)=>{
+        const h=row.querySelector('.handle');
+        h.onkeydown=e=>{
+          if(held||!['ArrowUp','ArrowDown'].includes(e.key))return;
+          e.preventDefault();
+          save(from,Math.max(0,Math.min(rows.length-1,from+(e.key==='ArrowDown'?1:-1))));
+        };
+        h.onpointerdown=e=>{
+          if(held||!e.isPrimary||e.button!==0)return;
+          held=true;
+          h.setPointerCapture(e.pointerId);
+          const origin=e.clientY,offset=origin-row.getBoundingClientRect().top;
+          let y=origin,frame,started=false,to=from;
+          function paint(){
+            if(!row.isConnected)return;
+            const r=row.getBoundingClientRect();
+            const top=y-offset;
+            const center=top+r.height/2;
+            row.style.top=(top-r.top+(parseFloat(row.style.top)||0))+'px';
+            to=from;
+            nodes.forEach((other,k)=>{
+              other.classList.remove('before','after');
+              if(k===from)return;
+              const b=other.getBoundingClientRect();
+              if(k<from&&center<b.top+b.height/2)to=Math.min(k,to);
+              if(k>from&&center>b.top+b.height/2)to=k;
+            });
+            if(to!==from)nodes[to].classList.add(to<from?'before':'after');
+            const speed=y<95?-12:y>innerHeight-65?12:0;
+            if(speed)window.scrollBy({top:speed,behavior:'instant'});
+            frame=requestAnimationFrame(paint);
+          }
+          h.onpointermove=ev=>{
+            if(ev.pointerId!==e.pointerId)return;
+            y=ev.clientY;
+            if(!started&&Math.abs(y-origin)>4){
+              started=true;
+              row.classList.add('dragging');
+              paint();
+            }
+          };
+          const finish=ev=>{
+            if(ev.pointerId!==e.pointerId)return;
+            held=false;
+            h.onpointermove=h.onpointerup=h.onpointercancel=h.onlostpointercapture=null;
+            if(started&&ev.type==='pointerup'){
+              cancelAnimationFrame(frame);
+              y=ev.clientY;
+              paint();
+            }
+            cancelAnimationFrame(frame);
+            nodes.forEach(n=>n.classList.remove('before','after','dragging'));
+            row.style.top='';
+            if(started&&ev.type==='pointerup')save(from,to);
+          };
+          h.onpointerup=h.onpointercancel=h.onlostpointercapture=finish;
+        };
+      });
+    }
     $("#summary").style.display = preview ? "none" : "";
     $("#summary").innerHTML = preview
       ? ""
@@ -613,7 +693,7 @@ function viewer(node) {
       }),
     );
     $("#peek").innerHTML =
-      rows[selected] && !all ? card(rows[selected], selected) : "";
+      rows[selected]?.ll && !all ? card(rows[selected], selected) : "";
     fit();
     used = false;
     const trailLink=()=>{
@@ -626,12 +706,13 @@ function viewer(node) {
     const runs = groups.flatMap((group) => {
       let a = [[]];
       for (let x of group) {
+        if(x.service)continue;
         if (x.ll) a.at(-1).push(x.ll);
         else a.push([]);
       }
       return a.filter((g) => g.length > 1);
     });
-    const missing = groups.some((g) => g.some((x) => !x.ll));
+    const missing = groups.some((g) => g.some((x) => !x.ll&&!x.service));
     if (!runs.length) {
       info.textContent = missing
         ? err
@@ -736,6 +817,11 @@ new MutationObserver(() => {
 });
 let saved = new URLSearchParams(location.search).get("catalog") === "saved";
 export function present(data) {
+  if(api?.plan?.id===data.plan?.id && shell.dataset.sheet==='catalog'){
+    const known=new Set(api.days.flatMap(day=>day.items.map(x=>x.id)));
+    const added=data.days.find(day=>day.items.some(x=>!known.has(x.id)));
+    if(added)active=added.id;
+  }
   api = data;
   let { plan, days, picks, open } = data;
   const count = days.reduce((a, y) => a + y.items.length + y.other.length, 0);

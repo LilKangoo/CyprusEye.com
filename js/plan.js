@@ -1,6 +1,6 @@
 import {getAllowedCarPlaceTypes} from './car-rental-flow.js';
 import {bases, cityCode, localBase, planCars} from './plan-services.js?v=journey3';
-import { present, overlayRoad } from '../assets/planner/ui.js?v=journey3';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=timeline1';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -693,6 +693,44 @@ function sameLink(a,b){
     return key(a)===key(b);
   }catch{return a===b}
 }
+const orderingDays=new Set();
+async function reorderTimeline(dayId,ids,moved){
+  const plan=currentPlan?.id;
+  if(!sb||!plan||orderingDays.has(dayId))return false;
+  const old=dayItemsByDayId.get(dayId)||[];
+  const byId=new Map(old.filter(x=>x.item_type!=='note').map(x=>[x.id,x]));
+  if(ids.length!==byId.size||new Set(ids).size!==ids.length||ids.some(id=>!byId.has(id)))return false;
+  const next=ids.map(id=>byId.get(id));
+  const index=ids.indexOf(moved);
+  orderingDays.add(dayId);
+  try{
+    async function write(row,order){
+      if(row.sort_order===order)return;
+      const {error,data}=await sb.from('user_plan_items').update({sort_order:order})
+        .eq('id',row.id).eq('plan_day_id',dayId).eq('sort_order',row.sort_order).select('id').single();
+      if(error||!data)throw error||Error('Order conflict');
+      row.sort_order=order;
+    }
+    const before=index>0?Number(next[index-1].sort_order):0;
+    const after=index+1<next.length?Number(next[index+1].sort_order):before+2048;
+    if(index>=0&&after-before>1&&after<=2147483647){
+      await write(next[index],Math.floor((before+after)/2));
+    }else{
+      for(const [j,row] of next.entries())await write(row,1000000+1024*j);
+    }
+    if(currentPlan?.id===plan){
+      dayItemsByDayId.set(dayId,[...next,...old.filter(x=>x.item_type==='note')]);
+      renderPlanDaysUi(plan,Array.from(planDaysById.values()));
+    }
+    return true;
+  }catch(error){
+    console.warn('Timeline reorder failed',error);
+    showToast(translated('Nie zapisano kolejności. Sprawdź plan.','Could not save order. Check your plan.','שמירת הסדר נכשלה'),'error');
+    if(currentPlan?.id===plan)await loadPlanDays(plan);
+    return false;
+  }finally{orderingDays.delete(dayId)}
+}
+
 function drawTrip(){
   const copy=document.getElementById('planCopy');
   if(copy)copy.textContent='© '+new Date().getFullYear()+' CyprusEye.com • '+translated('Graj, zwiedzaj i planuj wakacje jednocześnie.','Play, explore and plan your holidays at the same time.','שחקו, טיילו ותכננו את החופשה שלכם.');
@@ -702,9 +740,23 @@ function drawTrip(){
     const items=[],other=[];
     for(const it of dayItemsByDayId.get(day.id)||[]){
       const display=resolveItemDisplay(it);
+      if(it.item_type==='note'){
+        other.push({icon:'sticky-note',title:it.data?.text||display.title});
+        continue;
+      }
       if(!['poi','recommendation'].includes(it.item_type)){
-        if(rideItem(it)){other.push({ride:true,icon:'sticky-note',title:it.data.travelTime+' · '+display.title+' · '+display.price});continue}
-        other.push({icon:it.item_type==='note'?'sticky-note':'calendar-days',title:display?.title||it.data?.text||it.item_type});
+        const data=it.data||{}, quote=data.plan_quote||{};
+        const [kind,icon]=rideItem(it)?[translated('Transfer','Transfer','הסעה'),'bus']:({
+          trip:[translated('Wycieczka','Trip','טיול'),'sailboat'],
+          hotel:[translated('Nocleg','Stay','לינה'),'bed-double'],
+          car:[translated('Wynajem auta','Car rental','השכרת רכב'),'car-front']
+        })[it.item_type]||[translated('Usługa','Service','שירות'),'calendar-days'];
+        const a=data.range_start_day_index,b=data.range_end_day_index;
+        const period=a&&b&&a!==b?translated('Dni ','Days ','ימים ')+a+'–'+b:'';
+        const clock=rideItem(it)?data.travelTime:it.item_type==='car'?
+          [day.day_index===a&&quote.pickupTime,day.day_index===b&&quote.returnTime].filter(Boolean).join(' – '):'';
+        items.push({id:it.id,service:true,icon,title:display.title||data.title||kind,image:display.image||data.image,
+          kind,time:[kind,clock].filter(Boolean).join(' · '),sub:[period,display.price].filter(Boolean).join(' · ')});
         continue;
       }
       const ll=getMapLatLngForItem(it);
@@ -723,7 +775,7 @@ function drawTrip(){
       return {tab:'pois',id:p.id,title:getPoiTitle(p),image:getServiceImageUrl('poi',p),icon:p.category_icon,tags:tags?.length?tags.map(v=>localBase(v,currentLang())):['-']};
     })
   ]:[];
-  present({days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
+  present({reorder:reorderTimeline,days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
     open(key,id,title){
       if(key==='overlay')return openDayMapOverlay(id,(dayItemsByDayId.get(id)||[]).filter(it=>['poi','recommendation'].includes(it.item_type)));
       lastSelectedDayIdForCatalog=id;
@@ -1575,6 +1627,7 @@ function openDayMapOverlay(dayId, items) {
   const listEl = root.querySelector('#ceDayMapOverlayList');
   if (!(mapEl instanceof HTMLElement) || !(listEl instanceof HTMLElement)) return;
 
+  const timeline=(dayItemsByDayId.get(dayId)||[]).filter(x=>x.item_type!=='note');
   const points = (items || [])
     .map((it) => {
       const ll = getMapLatLngForItem(it);
@@ -1628,7 +1681,7 @@ function openDayMapOverlay(dayId, items) {
 
   const bounds = [];
   points.forEach((p, idx) => {
-    const num = idx + 1;
+    const num = timeline.findIndex(x=>x.id===p.id)+1||idx+1;
     const icon = L.divIcon({
       className: 'ce-map-ov__pin',
       html: `<div class="ce-map-ov__pin-inner">${num}</div>`,
@@ -1654,28 +1707,10 @@ function openDayMapOverlay(dayId, items) {
     return '•';
   };
 
-  const persistMapPointsOrder = async (nextPoints) => {
-    if (!sb || !dayId) return false;
-    const ids = Array.isArray(nextPoints) ? nextPoints.map((p) => String(p?.id || '').trim()).filter(Boolean) : [];
-    if (!ids.length) return true;
-    const base = 1500000;
-    const payloads = ids.map((id, idx) => ({ id, plan_day_id: dayId, sort_order: base + idx * 10 }));
-    try {
-      for (const p of payloads) {
-        const { error } = await sb
-          .from('user_plan_items')
-          .update({ plan_day_id: p.plan_day_id, sort_order: p.sort_order })
-          .eq('id', p.id);
-        if (error) {
-          showToast(error.message || t('plan.ui.toast.failedToUpdateItem', 'Failed to update item'), 'error');
-          return false;
-        }
-      }
-      return true;
-    } catch (e) {
-      showToast(String(e?.message || e || t('plan.ui.toast.failedToUpdateItem', 'Failed to update item')), 'error');
-      return false;
-    }
+  const persistMapPointsOrder = (nextPoints) => {
+    const mapped=new Set(points.map(x=>x.id));
+    let cursor=0;
+    return reorderTimeline(dayId,timeline.map(x=>mapped.has(x.id)?nextPoints[cursor++].id:x.id),null);
   };
 
   listEl.innerHTML = `
@@ -1683,7 +1718,7 @@ function openDayMapOverlay(dayId, items) {
     <div class="ce-map-ov__list-items">
       ${points
         .map((p, idx) => {
-          const num = idx + 1;
+          const num = timeline.findIndex(x=>x.id===p.id)+1||idx+1;
           return `
             <div class="ce-map-ov__row" style="display:flex; gap:0.5rem; align-items:center;">
               <button type="button" class="ce-map-ov__row-focus" data-ce-map-ov-focus="${escapeHtml(String(idx))}" style="display:flex; gap:0.5rem; align-items:center; flex:1 1 auto; min-width:0;">
