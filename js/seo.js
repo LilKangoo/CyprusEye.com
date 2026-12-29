@@ -214,7 +214,15 @@
     return true;
   }
 
+  function isHomePage() {
+    return document.body?.dataset?.seoPage === 'home' && ['/', '/index.html'].includes(window.location.pathname);
+  }
+
   function buildCanonicalUrl(language) {
+    if (isHomePage()) {
+      const localized = language === 'pl' || (language === HEBREW_LANGUAGE && isCurrentHeSeoAllowed());
+      return CANONICAL_ORIGIN + '/' + (localized ? '?lang=' + language : '');
+    }
     if (document.body?.dataset?.seoPage === 'plan') {
       return CANONICAL_ORIGIN + '/plan.html' + (language === 'pl' ? '?lang=pl' : '');
     }
@@ -226,7 +234,7 @@
   }
 
   function buildLanguageUrl(language) {
-    if (document.body?.dataset?.seoPage === 'plan') return buildCanonicalUrl(language);
+    if (isHomePage() || document.body?.dataset?.seoPage === 'plan') return buildCanonicalUrl(language);
     const url = new URL(window.location.pathname, CANONICAL_ORIGIN);
     const params = new URLSearchParams(window.location.search);
     params.delete('ce_he_preview');
@@ -313,6 +321,7 @@
 
     const ogImageValue =
       getTranslationString(translations, `${baseKey}.ogImage`) ||
+      (isHomePage() && fallback.ogImage) ||
       getTranslationString(translations, 'seo.ogImage') ||
       fallback.ogImage ||
       DEFAULT_IMAGE;
@@ -320,8 +329,8 @@
       meta.ogImage.setAttribute('content', toAbsoluteUrl(ogImageValue));
     }
 
-    if (pageKey === 'plan') {
-      const alt = getTranslationString(translations, 'seo.plan.ogImageAlt');
+    if (pageKey === 'plan' || isHomePage()) {
+      const alt = getTranslationString(translations, `${baseKey}.ogImageAlt`);
       if (alt) ensureMeta('property', 'og:image:alt').setAttribute('content', alt);
     }
     const localeValue =
@@ -339,7 +348,7 @@
       titleElement.setAttribute('lang', seoLanguage);
     }
 
-    if (pageKey !== 'plan') getSupportedSeoLanguages().forEach((code) => {
+    if (pageKey !== 'plan' && !isHomePage()) getSupportedSeoLanguages().forEach((code) => {
       const localizedTranslations = getTranslations(code);
       const localizedBaseKey = `seo.${pageKey}`;
       const localizedTitle =

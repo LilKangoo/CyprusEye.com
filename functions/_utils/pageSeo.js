@@ -541,7 +541,8 @@ export function buildSeoPayload({
   const heCanonicalAllowed = resolvedLanguage === 'he' && canUseHeSeo('canonical', route, heSeoContext);
   const canonicalSearch = heCanonicalAllowed ? 'lang=he' : '';
   const planner = route.seoPage === 'plan';
-  const canonicalUrl = planner ? buildLanguageUrl(canonicalPath, resolvedLanguage) : buildAbsoluteUrl(canonicalPath, canonicalSearch);
+  const home = route.seoPage === 'home';
+  const canonicalUrl = planner || (home && resolvedLanguage === 'pl') ? buildLanguageUrl(canonicalPath, resolvedLanguage) : buildAbsoluteUrl(canonicalPath, canonicalSearch);
 
   const title = getTranslationValue(translations, `${baseKey}.title`) || fallbackSeo.title || '';
   const description =
@@ -573,7 +574,11 @@ export function buildSeoPayload({
       heading: getTranslationValue(translations, 'plan.hero.title'),
       intro: getTranslationValue(translations, 'plan.hero.subtitle'),
     } } : {}),
-    ogUrl: planner ? canonicalUrl : buildAbsoluteUrl(requestPath, buildPublicSearch(requestSearch, resolvedLanguage)),
+    ...(home ? { home: {
+      alt: getTranslationValue(translations, 'seo.home.ogImageAlt'),
+      heading: getTranslationValue(translations, 'home.pageTitle'),
+    } } : {}),
+    ogUrl: planner || home ? canonicalUrl : buildAbsoluteUrl(requestPath, buildPublicSearch(requestSearch, resolvedLanguage)),
     ogImage: buildAbsoluteUrl(ogImageValue),
     ogLocale,
     ogLocaleAlternate: alternateLocale,
@@ -695,6 +700,11 @@ export function applySeoToHtml(html, payload) {
     /<link\s+rel=["']alternate["'][^>]*hreflang=["']x-default["'][^>]*>/i,
     `  <link rel="alternate" hreflang="x-default" href="${safeDefaultUrl}" />`
   );
+  if (payload.home) {
+    const { alt, heading } = payload.home;
+    if (alt) nextHtml = nextHtml.replace(/<meta property="og:image:alt"[^>]*>/i, () => `<meta property="og:image:alt" content="${escapeHtml(alt)}" />`);
+    if (heading) nextHtml = nextHtml.replace(/(data-i18n="home\.pageTitle">)[^<]*/, (_, tag) => tag + escapeHtml(heading));
+  }
   if (payload.planner) {
     const { alt, heading, intro } = payload.planner;
     if (alt) nextHtml = nextHtml.replace(/<meta property="og:image:alt"[^>]*>/i, () => `<meta property="og:image:alt" content="${escapeHtml(alt)}" />`);

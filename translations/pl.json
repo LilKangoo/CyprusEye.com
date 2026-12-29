@@ -52,17 +52,19 @@
   "auth.oauth.google.register.aria": "Zarejestruj przez Google",
   "seo.locale": "pl_PL",
   "seo.ogImage": "assets/cyprus_logo-1000x1054.png",
-  "seo.home.title": "CyprusEye Save & Travel – interaktywny przewodnik po Cyprze",
-  "seo.home.description": "Zaplanuj atrakcje na Cyprze, zarządzaj pakowaniem i zadaniami oraz śledź swoje postępy w aplikacji CyprusEye Save & Travel.",
-  "seo.home.ogTitle": "CyprusEye Save & Travel – interaktywny przewodnik po Cyprze",
-  "seo.home.ogDescription": "Odkrywaj mapę atrakcji, śledź postępy wyprawy i planuj podróż po Cyprze z CyprusEye Save & Travel.",
+  "seo.home.ogImage": "https://www.cypruseye.com/assets/home-v5/cyprus-coast.jpg",
+  "seo.home.ogImageAlt": "CyprusEye – łódź na turkusowym morzu obok skalnego łuku na wybrzeżu Cypru",
+  "seo.home.title": "Cypr – mapa atrakcji, wycieczki i wynajem aut | CyprusEye",
+  "seo.home.description": "Odkryj plaże, górskie wioski i zabytki na mapie Cypru. Zaplanuj trasę, porównaj ceny wynajmu aut, zarezerwuj wycieczkę lub transfer z lotniska.",
+  "seo.home.ogTitle": "Odkryj Cypr po swojemu z CyprusEye",
+  "seo.home.ogDescription": "Od plaż w Ayia Napa po uliczki Lefkary. Wybierz miejsca na mapie, ułóż plan podróży i zarezerwuj auto, wycieczkę lub transfer.",
   "seo.transport.title": "Rezerwacja transportu na Cyprze | CyprusEye",
   "seo.transport.description": "Zarezerwuj prywatny transport na Cyprze z natychmiastową kalkulacją ceny i prostą rezerwacją online.",
   "seo.transport.ogTitle": "Rezerwacja transportu na Cyprze | CyprusEye",
   "seo.transport.ogDescription": "Zaplanuj przejazd po Cyprze w kilka minut z czytelnym podsumowaniem ceny i szybką rezerwacją.",
   "seo.transport.locale": "pl_PL",
   "seo.transport.localeAlternate": "en_GB",
-  "home.pageTitle": "CyprusEye Save & Travel – interaktywny przewodnik po Cyprze",
+  "home.pageTitle": "CyprusEye – mapa atrakcji i przewodnik po Cyprze",
   "home.trips.title": "🚤 Wycieczki",
   "home.trips.description": "Wybierz miasto i przeglądaj najlepsze wycieczki na Cyprze",
   "home.trips.loading": "Ładowanie wycieczek...",
@@ -4295,7 +4297,7 @@
     }
   },
   "home": {
-    "pageTitle": "CyprusEye Save & Travel — interaktywny przewodnik po Cyprze"
+    "pageTitle": "CyprusEye – mapa atrakcji i przewodnik po Cyprze"
   },
   "discovery": {
     "title": "Atrakcje do odkrycia",
