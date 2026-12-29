@@ -428,12 +428,11 @@ function decode(line,lat=0,lng=0){
 ].map((path,i)=>[pinBase+path,i]));
   function pin(node,item){
     const src=picture(item);
-    if(!src) return;
+    // Keep the category marker when the external photo host rate-limits thumbnails.
+    if(!src || src === 'https://upload.wikimedia.org/wikipedia/commons/c/c6/Stravrovoini_monastry.jpg') return;
     node.classList.add('v8-pin');
     const tile = pinTiles.get(src);
-    const preview = src === 'https://upload.wikimedia.org/wikipedia/commons/c/c6/Stravrovoini_monastry.jpg'
-      ? 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Stravrovoini_monastry.jpg/120px-Stravrovoini_monastry.jpg'
-      : src;
+    const preview = src;
     const background = tile === undefined
       ? 'url('+JSON.stringify(preview)+')'
       : 'url("/assets/home-v5/pins-44-v1.webp")';

@@ -13,7 +13,7 @@
     preload.rel = 'preload';
     preload.as = 'image';
     preload.fetchPriority = 'high';
-    preload.href = '/assets/home-v5/' + (welcome ? 'welcome-coast.webp' : 'trips7.webp');
+    preload.href = '/assets/home-v5/' + (welcome ? 'welcome-small.webp' : 'trips7.webp');
     document.head.append(preload);
   })();
   </script>
@@ -167,6 +167,12 @@ body .language-selector-overlay .language-selector-dialog{box-sizing:border-box;
   <!-- <link rel="alternate" hreflang="el" href="https://www.cypruseye.com/index.html?lang=el" /> -->
   <link rel="alternate" hreflang="x-default" href="https://www.cypruseye.com/" />
   <link rel="icon" href="/assets/cyprus_logo-128.png" />
+  <link rel="preload" as="style" href="/assets/home-v5/leaflet-1.9.4.css">
+  <link rel="preload" as="style" href="/assets/css/compact-header.css?v=2">
+  <link rel="preload" as="style" href="/assets/css/site-navigation.css?v=20261209_accessibility">
+  <link rel="preload" as="style" href="/assets/home-v5/home.css?v=coast3">
+  <link rel="preload" as="style" href="/assets/home-v5/fonts.css?v=swap1">
+  <link rel="preload" as="style" href="/assets/home-v5/bridge.css?v=pin44b">
   <link rel="preload" as="style" href="/assets/home-v5/skin.css?v=20">
   <link rel="preload" as="script" href="/assets/home-v5/skin.js?v=coast3">
   <link rel="modulepreload" fetchpriority="low" href="/js/home-recommendations.js?v=rails18">
@@ -300,8 +306,8 @@ body .language-selector-overlay .language-selector-dialog{box-sizing:border-box;
  if(picker.shouldShow())picker.show();
  if(picker.isActive() && picker.dialog && !matchMedia('(max-height:560px)').matches){
   const photo=document.createElement('img');
-  photo.className='ce-welcome';photo.alt='CyprusEye';photo.width=544;photo.height=236;
-  photo.fetchPriority='high';photo.src='/assets/home-v5/welcome-coast.webp';
+  photo.className='ce-welcome';photo.alt='CyprusEye';photo.width=440;photo.height=191;
+  photo.fetchPriority='high';photo.src='/assets/home-v5/welcome-small.webp';
   photo.onerror=()=>photo.remove();
   picker.dialog.prepend(photo);
  }
@@ -1654,7 +1660,7 @@ body .language-selector-overlay .language-selector-dialog{box-sizing:border-box;
   <!-- Load core application (defer to wait for poi-loader) -->
   <script src="js/map-recommendations.js?v=rewards1" defer></script>
   <script src="js/map-hotels.js?v=20261001startup1" defer></script>
-  <script src="/assets/home-v5/map.js?v=pin44b" defer></script>
+  <script src="/assets/home-v5/map.js?v=pin45" defer></script>
   <script src="js/app-core.js?v=20261001startup1" defer></script>
   <!-- SOS Emergency Modal -->
   <script src="js/sos.js?v=1" defer></script>
