@@ -881,8 +881,6 @@ function renderPlanDaysUi(planId, rows) {
                     const url = String(resolved?.url || '');
                     const image = String(resolved?.image || '');
                     const src = resolveCatalogEntryForItem(it);
-                    const panelId = `ceDayPoiDetail_${String(it.id || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
-                    const isPanelOpen = !!expandedState[panelId];
                     const timeLabel = formatPoiTimeLabel(it);
                     const imgUrls = src ? getServiceImageUrls('poi', src) : (image ? [image] : []);
                     const imgUrlsAttr = imgUrls.length ? escapeHtml(encodeURIComponent(JSON.stringify(imgUrls))) : '';
@@ -894,14 +892,14 @@ function renderPlanDaysUi(planId, rows) {
                     const startV = it?.data && typeof it.data === 'object' ? String(it.data.start_time || '') : '';
                     const endV = it?.data && typeof it.data === 'object' ? String(it.data.end_time || '') : '';
                     const preview = description ? `<div style=\"color:#475569; font-size:12px; margin-top:0.25rem;\">${escapeHtml(description)}</div>` : '';
-                    const more = src ? renderExpandablePanel({ panelId, type: 'poi', src, resolved, open: isPanelOpen }) : '';
+                    const more = src ? renderDetailsHtml('poi',src,{...resolved,description:'',image},true) : '';
                     const qa = quickActionsHtml(it, src, resolved);
                     return `
                       <div class="ce-day-item-row ce-day-item-row--poi" data-dnd-item-id="${escapeHtml(String(it.id || ''))}" data-dnd-day-id="${escapeHtml(String(d.id || ''))}" data-dnd-kind="pois" style="display:flex; gap:0.5rem; align-items:flex-start; justify-content:space-between;">
                         ${thumb ? `<div class="ce-day-item-thumb" style="flex:0 0 auto;">${thumb}</div>` : ''}
                         <div class="ce-day-item-main" style="flex:1 1 auto; min-width:0;">
                           <div style="display:flex; gap:0.5rem; align-items:baseline; flex-wrap:wrap;">
-                            <div style="color:#0f172a; font-weight:600;">${escapeHtml(title || t('plan.ui.days.placeFallback', 'Place'))}</div>
+                            <div style="color:#0f172a; font-weight:600;">${placeIcon(src)}${escapeHtml(title || t('plan.ui.days.placeFallback', 'Place'))}</div>
                             ${timeLabel ? `<div style=\"color:#64748b; font-size:12px;\">${escapeHtml(timeLabel)}</div>` : ''}
                           </div>
                           ${preview}
@@ -1902,7 +1900,15 @@ async function loadPoisForCatalog() {
   if (ok) return { data: window.PLACES_DATA, error: null };
 
   if (!sb) return { data: [], error: null };
-  return sb.from('pois').select('*').eq('status', 'published').order('created_at', { ascending: false }).range(0, 199);
+  const [pois,categories]=await Promise.all([
+    sb.from('pois').select('*').eq('status', 'published').order('created_at', { ascending: false }).range(0, 199),
+    sb.from('poi_categories').select('id,slug,icon,name_en,name_pl').eq('active',true)
+  ]);
+  if(pois.data)pois.data=pois.data.map(p=>{
+    const category=categories.data?.find(c=>c.id===p.category_id)||categories.data?.find(c=>c.slug===p.category);
+    return category?{...p,category_icon:category.icon,category_name_pl:category.name_pl,category_name_en:category.name_en}:p;
+  });
+  return pois;
 }
 
 function formatPlanLabel(plan) {
@@ -2298,6 +2304,8 @@ function getCarDescription(car) {
 function getPoiTitle(poi) {
   const raw = poi && typeof poi === 'object' && poi.raw && typeof poi.raw === 'object' ? poi.raw : null;
   {
+    const translatedValue=(raw || poi)?.name_i18n?.[currentLang()];
+    if(typeof translatedValue==='string' && translatedValue.trim())return translatedValue.trim();
     const direct = pickLocalizedField(raw || poi, 'name', '');
     if (direct && String(direct).trim()) return String(direct);
   }
@@ -2308,10 +2316,20 @@ function getPoiTitle(poi) {
 function getPoiDescription(poi) {
   const raw = poi && typeof poi === 'object' && poi.raw && typeof poi.raw === 'object' ? poi.raw : null;
   {
+    const translatedValue=(raw || poi)?.description_i18n?.[currentLang()];
+    if(typeof translatedValue==='string' && translatedValue.trim())return translatedValue.trim();
     const direct = pickLocalizedField(raw || poi, 'description', '');
     if (direct && String(direct).trim()) return String(direct);
   }
   return pickI18nValue((raw && raw.description_i18n) || poi?.description_i18n, (raw && raw.description) || poi?.description || '');
+}
+
+function placeIcon(poi) {
+  const icon=poi?.category_icon || '📍';
+  const label=(currentLang()==='pl' && poi?.category_name_pl) || poi?.category_name_en;
+  const accessible=label && label!==poi?.category
+    ? `role="img" aria-label="${escapeHtml(label)}"` : 'aria-hidden="true"';
+  return `<span class="tripCategoryIcon" ${accessible}>${escapeHtml(icon)}</span> `;
 }
 
 function getPoiCategory(poi) {
@@ -2654,16 +2672,17 @@ function wireCeLightboxDelegation() {
   });
 }
 
-function renderDetailsHtml(type, src, resolved) {
+function renderDetailsHtml(type, src, resolved, inline=false) {
   const safeType = String(type || '').trim();
   const s = src && typeof src === 'object' ? src : {};
   const r = resolved && typeof resolved === 'object' ? resolved : {};
   const title = String(r.title || '').trim();
-  const desc = String(r.description || '').trim();
+  const desc = inline && r.description===title ? '' : String(r.description || '').trim();
 
   const techDetails = (rowsHtml) => {
     const inner = String(rowsHtml || '').trim();
     if (!inner) return '';
+    if(inline)return inner;
     const label = t('plan.ui.details.technical', 'Technical details');
     return `<details class="ce-detail-tech"><summary>${escapeHtml(label)}</summary><div class="ce-detail-tech__body">${inner}</div></details>`;
   };
@@ -2688,21 +2707,21 @@ function renderDetailsHtml(type, src, resolved) {
   };
 
   const images = getServiceImageUrls(safeType, s);
-  const gallery = renderGalleryHtml(images, { alt: title });
+  const gallery = renderGalleryHtml(inline ? images.filter(url=>url!==r.image) : images, { alt: title });
 
   if (safeType === 'car') {
     const features = (typeof window !== 'undefined' && typeof window.getCarFeatures === 'function') ? window.getCarFeatures(s) : (Array.isArray(s.features) ? s.features : []);
     const model = (typeof window !== 'undefined' && typeof window.getCarName === 'function') ? window.getCarName(s) : String(s.car_model || '');
-    const carType = (typeof window !== 'undefined' && typeof window.getCarType === 'function') ? window.getCarType(s) : String(s.car_type || '');
+    const carType = (typeof window !== 'undefined' && typeof window.getCarType === 'function') ? window.getCarType(s) : pickI18nValue(s.car_type,s.car_type);
     const from = getCarFromPricePerDay(s);
     const fromText = from != null ? `${Number(from).toFixed(0)}€ ${t('plan.ui.pricing.perDay', '/ day')}` : '';
     return `
       ${gallery}
       ${desc ? `<div class="ce-detail-desc">${escapeHtml(desc)}</div>` : ''}
       <div class="ce-detail-grid">
-        ${kv(t('plan.ui.details.location', 'Location'), s.location)}
-        ${kv(t('plan.ui.details.fromPrice', 'From'), fromText)}
-        ${kv(t('plan.ui.details.model', 'Model'), model)}
+        ${inline ? '' : kv(t('plan.ui.details.location', 'Location'), s.location)}
+        ${inline ? '' : kv(t('plan.ui.details.fromPrice', 'From'), fromText)}
+        ${inline ? '' : kv(t('plan.ui.details.model', 'Model'), model)}
         ${kv(t('plan.ui.details.type', 'Type'), carType)}
         ${kv(t('plan.ui.details.deposit', 'Deposit'), s.deposit)}
         ${kv(t('plan.ui.details.transmission', 'Transmission'), s.transmission || s.gearbox)}
@@ -2720,10 +2739,10 @@ function renderDetailsHtml(type, src, resolved) {
     const amenitiesHtml = renderHotelAmenitiesChips(s);
     return `
       ${gallery}
-      <div class="ce-hotel-head">
+      ${inline ? '' : `<div class="ce-hotel-head">
         ${title ? `<div class="ce-hotel-title">${escapeHtml(title)}</div>` : ''}
         ${city ? `<div class="ce-hotel-city">${escapeHtml(city)}</div>` : ''}
-      </div>
+      </div>`}
       ${descHtml ? `<div class="ce-hotel-section"><div class="ce-hotel-section__title">${escapeHtml(descTitle)}</div><div class="ce-detail-desc">${descHtml}</div></div>` : ''}
       ${amenitiesHtml}
     `;
@@ -2740,9 +2759,9 @@ function renderDetailsHtml(type, src, resolved) {
       ${gallery}
       ${descHtml ? `<div class="ce-detail-section"><div class="ce-detail-section__title">${escapeHtml(descTitle)}</div><div class="ce-detail-desc">${descHtml}</div></div>` : ''}
       <div class="ce-detail-grid">
-        ${kv(t('plan.ui.details.startCity', 'Start city'), startCity)}
+        ${inline ? '' : kv(t('plan.ui.details.startCity', 'Start city'), startCity)}
         ${kv(t('plan.ui.details.duration', 'Duration'), duration)}
-        ${kv(t('plan.ui.details.price', 'Price'), r.price)}
+        ${inline ? '' : kv(t('plan.ui.details.price', 'Price'), r.price)}
       </div>
       ${typeof includes === 'string' && includes.trim() ? `<div class="ce-detail-section"><div class="ce-detail-section__title">${escapeHtml(t('plan.ui.details.included', 'Included'))}</div><div class="ce-detail-desc">${escapeHtml(includes)}</div></div>` : ''}
       ${typeof excludes === 'string' && excludes.trim() ? `<div class="ce-detail-section"><div class="ce-detail-section__title">${escapeHtml(t('plan.ui.details.notIncluded', 'Not included'))}</div><div class="ce-detail-desc">${escapeHtml(excludes)}</div></div>` : ''}
@@ -2805,7 +2824,7 @@ function renderDetailsHtml(type, src, resolved) {
   return `
     ${gallery}
     ${desc ? `<div class="ce-detail-desc">${escapeHtml(desc)}</div>` : ''}
-    ${poiCategory ? `<div class="ce-detail-badges"><span class="ce-detail-badge">${escapeHtml(poiCategory)}</span></div>` : ''}
+    ${!inline && poiCategory ? `<div class="ce-detail-badges"><span class="ce-detail-badge">${escapeHtml(poiCategory)}</span></div>` : ''}
     ${tech}
   `;
 }
@@ -4058,16 +4077,7 @@ function renderServiceCatalog() {
                    <img src="${escapeHtml(x.image)}" alt="" loading="lazy" style="width:100%; height:120px; object-fit:cover; border-radius:10px; border:1px solid #e2e8f0;" />
                  </button>`
               : '';
-            const panelId = `ceCatDetail_${rowTab}_${String(x.id || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
-            const preview =
-              rowTab === 'pois'
-                ? (() => {
-                  const prefix = t('plan.ui.poi.areaPrefix', 'Area Of:');
-                  const line = x.subtitle ? `${prefix} ${x.subtitle}` : '';
-                  return line ? `<div class="ce-catalog-preview">${escapeHtml(line)}</div>` : '';
-                })()
-                : ((rowTab === 'hotels' || rowTab === 'trips') ? '' : (x.description ? `<div class="ce-catalog-preview">${escapeHtml(x.description)}</div>` : ''));
-            const more = raw ? renderExpandablePanel({ panelId, type: itemType, src: raw, resolved: x }) : '';
+            const details = renderDetailsHtml(itemType,raw,x,true);
             const showSubtitleMeta = rowTab !== 'pois';
 
             const saved = isCatalogItemSaved({ itemType, refId: x.id });
@@ -4080,21 +4090,15 @@ function renderServiceCatalog() {
             const saveBtn = `<button type="button" class="ce-qa" style="${saveBtnStyle}" data-catalog-save="1" data-item-type="${escapeHtml(itemType)}" data-ref-id="${escapeHtml(String(x.id || ''))}" aria-label="${escapeHtml(saveLabel)}" title="${escapeHtml(saveLabel)}">${star}</button>`;
             const savedStyle = saved ? 'background: rgba(34,197,94,.08); border-color: rgba(34,197,94,.35);' : '';
 
-            const price = String(x.price || '').trim();
-            const priceHtml = price
-              ? `<div style="font-size:12px; color:#64748b;">${escapeHtml(isRange ? `${t('plan.ui.catalog.from', 'From')} ${price}` : price)}</div>`
-              : '';
-
             return `
               <div class="card ce-catalog-tile" style="padding:0.65rem; border:1px solid #e2e8f0; ${savedStyle}">
                 ${img}
-                <div class="ce-catalog-title">${escapeHtml(x.title)}</div>
+                <div class="ce-catalog-title">${itemType==='poi'?placeIcon(raw):''}${escapeHtml(x.title)}</div>
                 <div class="ce-catalog-meta">
                   ${showSubtitleMeta && x.subtitle ? `<span class=\"ce-catalog-sub\">${escapeHtml(x.subtitle)}</span>` : ''}
                   ${x.price ? `<span class=\"ce-catalog-price\">${escapeHtml(x.price)}</span>` : ''}
                 </div>
-                ${preview}
-                ${more}
+                ${details}
                 <div class="ce-catalog-actions">
                   <div class="ce-catalog-actions__top">
                     <button type="button" class="btn btn-sm btn-primary primary ce-catalog-add" data-default-label="${addLabel}" ${addAttr}${poiAttrs}>${addLabel}</button>
@@ -4201,7 +4205,8 @@ function renderServiceCatalog() {
     const thumb=tile.querySelector('.ce-catalog-cover,.rec-card-image');
     const plus=document.createElement('span');
     plus.className='tripPlus';plus.textContent='+';
-    info.append(title,sub);
+    info.append(title);
+    if(sub.textContent.trim())info.append(sub);else sub.remove();
     if(isAvakas(refId)){
       const parking=document.createElement('small');parking.textContent=copy('Parking przy szlaku','Trail parking','חניה ליד המסלול');info.append(parking)
     }
@@ -4496,65 +4501,7 @@ function renderServiceCatalog() {
     picker.querySelector('.ce-catalog-days__inner').style.display='none';
   });
 
-  // Expand / collapse details panels (modern UI)
-  wrap.querySelectorAll('[data-expand-toggle]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-expand-toggle');
-      if (!target) return;
-      const panel = wrap.querySelector(`#${CSS.escape(target)}`);
-      if (!(panel instanceof HTMLElement)) return;
-      const isHidden = panel.hasAttribute('hidden');
-      if (isHidden) {
-        panel.removeAttribute('hidden');
-        panel.classList.add('ce-expand-panel--open');
-        panel.style.maxHeight = '0px';
-        panel.offsetHeight;
-        const inner = panel.querySelector('.ce-expand-panel__inner');
-        const h = inner instanceof HTMLElement ? inner.scrollHeight : panel.scrollHeight;
-        panel.style.maxHeight = `${Math.max(120, h)}px`;
-        window.setTimeout(() => {
-          if (panel.classList.contains('ce-expand-panel--open')) {
-            panel.style.maxHeight = 'none';
-          }
-        }, 220);
-      } else {
-        const inner = panel.querySelector('.ce-expand-panel__inner');
-        const h = inner instanceof HTMLElement ? inner.scrollHeight : panel.scrollHeight;
-        panel.style.maxHeight = `${Math.max(120, h)}px`;
-        panel.offsetHeight;
-        panel.style.maxHeight = '0px';
-        window.setTimeout(() => {
-          panel.classList.remove('ce-expand-panel--open');
-          panel.setAttribute('hidden', '');
-        }, 180);
-      }
-      btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-      const icon = btn.querySelector('.ce-expand-btn__icon');
-      if (icon instanceof HTMLElement) icon.textContent = isHidden ? '−' : '+';
-    });
-  });
 
-  wrap.addEventListener('click', (e) => {
-    const t = e.target;
-    if (!(t instanceof HTMLElement)) return;
-    const btn = t.closest('[data-ce-gallery-item]');
-    if (!(btn instanceof HTMLElement)) return;
-    const gallery = btn.closest('.ce-detail-gallery');
-    if (!(gallery instanceof HTMLElement)) return;
-    const imgs = Array.from(gallery.querySelectorAll('img'));
-    const urls = imgs.map((im) => (im instanceof HTMLImageElement ? im.currentSrc || im.src : '')).filter(Boolean);
-    if (!urls.length) return;
-    const clickedImg = btn.querySelector('img');
-    const clickedSrc = clickedImg instanceof HTMLImageElement ? (clickedImg.currentSrc || clickedImg.src) : '';
-    let idx = clickedSrc ? urls.indexOf(clickedSrc) : -1;
-    if (idx < 0) idx = 0;
-    ceLightboxState = { urls, index: idx };
-    const lb = ensureCeLightbox();
-    if (!lb) return;
-    document.body.classList.add('ce-lightbox-open');
-    lb.hidden = false;
-    if (typeof lb.__ceShow === 'function') lb.__ceShow();
-  });
 }
 
 function getPoiLatLngForItem(it) {
