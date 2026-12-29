@@ -1,5 +1,5 @@
 import { plannerFares } from "./transport-booking.js?v=ride-day1";
-import { cityCode } from "./plan-services.js?v=1";
+import { cityCode } from "./plan-services.js?v=journey3";
 
 const style = `
 #tripPanel #planCatalog .ridePlan input[type=text]{max-width:none!important}
@@ -92,12 +92,12 @@ export async function mount(
     field = (k) => $("#rp" + k);
   field("Day").value = selected || days[0]?.id;
   field("Back").value = days.at(-1)?.id;
-  const base = loc.find((p) => cityCode(p.code) === cityCode(city));
-  const airport = loc.find(
-    (p) => p.code === base?.code + "_airport" && api.find(p.id, base.id),
-  );
-  field("To").value = base ? name(base) : "";
-  field("From").value = airport ? name(airport) : "";
+  const base = loc.find(p=>cityCode(p.code)===cityCode(city));
+  const usable=(a,b)=>a&&b&&a.id!==b.id&&api.find(a.id,b.id);
+  const origins=loc.filter(a=>loc.some(b=>usable(a,b)));
+  const start=origins.find(a=>a.code.endsWith('_airport')&&usable(a,base))||origins.find(a=>usable(a,base))||origins[0];
+  field("From").value=start?name(start):'';
+  field("To").value=usable(start,base)?name(base):'';
   let round = false,
     busy = false,
     draw = () => {};
@@ -118,6 +118,14 @@ export async function mount(
     const a = location("From"),
       b = location("To"),
       r = api.find(a?.id, b?.id);
+    field('To').disabled=!origins.includes(a);
+    field('Swap').disabled=!usable(b,a)||!r;
+    const canReturn=!!(r&&api.allowsReturn(r)&&usable(b,a));
+    field('Two').disabled=!canReturn;
+    if(round&&!canReturn){
+      round=false;field('Return').hidden=true;
+      field('One').setAttribute('aria-pressed','true');field('Two').setAttribute('aria-pressed','false');
+    }
     draw(a, r ? b : null);
     const info = field("Info"),
       price = field("Price"),
@@ -225,7 +233,7 @@ export async function mount(
       const a = location("From");
       list.replaceChildren();
       for (const p of loc) {
-        if (key === "To" && a && !api.find(a.id, p.id)) continue;
+        if(key==='From'?!origins.includes(p):!usable(a,p))continue;
         if (
           filter &&
           ![name(p), p.name, p.name_local, p.code].some(
@@ -239,6 +247,7 @@ export async function mount(
         btn.setAttribute("role", "option");
         btn.onclick = () => {
           input.value = name(p);
+          if(key==='From'&&!usable(p,location('To')))field('To').value='';
           close();
           update();
         };
@@ -255,7 +264,16 @@ export async function mount(
       input.select();
       open("");
     };
-    input.oninput = () => open(input.value.trim());
+    input.oninput = () => {
+      if(key==='From')field('To').value='';
+      open(input.value.trim());
+    };
+    input.onblur=()=>{
+      const p=location(key);
+      if(key==='From'?!origins.includes(p):!usable(location('From'),p))input.value='';
+      else input.value=name(p);
+      update();
+    };
     input.onkeydown = (e) => {
       if (e.key === "ArrowDown") {
         e.preventDefault();

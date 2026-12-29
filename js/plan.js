@@ -1,5 +1,6 @@
-import {bases, cityCode, localBase, planCars} from './plan-services.js?v=1';
-import { present, overlayRoad } from '../assets/planner/ui.js?v=ride-day2';
+import {getAllowedCarPlaceTypes} from './car-rental-flow.js';
+import {bases, cityCode, localBase, planCars} from './plan-services.js?v=journey3';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=journey3';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -322,7 +323,7 @@ async function emailPlanToUser() {
     const btn = el('planEmailBtn');
     if (btn instanceof HTMLButtonElement) {
       btn.disabled = true;
-      btn.textContent = t('plan.ui.email.sending', 'Sending…');
+      btn.textContent = t('plan.ui.email.sending', translated('Wysyłanie…','Sending…','שולח…'));
     }
     const { data, error } = await sb.functions.invoke('send-plan-email', {
       body: { plan_id: String(currentPlan.id), lang: currentLang() },
@@ -680,7 +681,21 @@ function renderHotelAmenitiesChips(hotel) {
     .join('')}</div>`;
 }
 
+function sameLink(a,b){
+  if(!a||!b)return false;
+  try{
+    const key=x=>{
+      const u=new URL(x,location.origin);
+      const q=u.searchParams.get('q')||u.searchParams.get('query');
+      if(q&&/google\./.test(u.hostname)&&/^-?[\d.]+,\s*-?[\d.]+$/.test(q))return q.split(',').map(Number).join(',');
+      return u.host.replace(/^www\./,'')+u.pathname.replace(/\/$/,'')+u.search+u.hash;
+    };
+    return key(a)===key(b);
+  }catch{return a===b}
+}
 function drawTrip(){
+  const copy=document.getElementById('planCopy');
+  if(copy)copy.textContent='© '+new Date().getFullYear()+' CyprusEye.com • '+translated('Graj, zwiedzaj i planuj wakacje jednocześnie.','Play, explore and plan your holidays at the same time.','שחקו, טיילו ותכננו את החופשה שלכם.');
   const plan=currentPlan;
   const summary=plan?computePlanCostSummary():null;
   const days=Array.from(planDaysById.values()).map(day=>{
@@ -700,14 +715,23 @@ function drawTrip(){
     return {...day,items,other};
   });
   const loaded=!!plan&&catalogLoadedForPlanId===plan.id;
-  const picks=loaded?catalogData.pois.map(p=>({title:getPoiTitle(p),image:getServiceImageUrl('poi',p),ll:p.lat!=null&&p.lng!=null?[+p.lat,+p.lng]:null})):[];
+  const picks=loaded?[
+    ...catalogData.trips.map(t=>({tab:'trips',id:t.id,title:getTripTitle(t),image:getServiceImageUrl('trip',t),icon:'⛵'})),
+    ...catalogData.recommendations.map(r=>({tab:'recommendations',id:r.id,title:pickLocalizedField(r,'title',''),image:r.image_url,icon:'⭐'})),
+    ...catalogData.pois.map(p=>{
+      const tags=p.raw?.tags||p.tags;
+      return {tab:'pois',id:p.id,title:getPoiTitle(p),image:getServiceImageUrl('poi',p),icon:p.category_icon,tags:tags?.length?tags.map(v=>localBase(v,currentLang())):['-']};
+    })
+  ]:[];
   present({days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
     open(key,id,title){
       if(key==='overlay')return openDayMapOverlay(id,(dayItemsByDayId.get(id)||[]).filter(it=>['poi','recommendation'].includes(it.item_type)));
       lastSelectedDayIdForCatalog=id;
-      catalogSearch=title||'';
+      chosenIdea=key==='idea'?title:null;
+      recommendationsCategoryFilter='';recommendationsDiscountOnly=false;
+      catalogSearch='';
       catalogSavedOnly=key==='saved';
-      catalogActiveTab=catalogSavedOnly?'saved':key==='idea'?'pois':'trips';
+      catalogActiveTab=catalogSavedOnly?'saved':chosenIdea?.tab||'trips';
       if(!catalogSavedOnly)lastNonSavedCatalogTab=catalogActiveTab;
       renderServiceCatalog();
     }
@@ -742,7 +766,7 @@ function renderPlanDaysUi(planId, rows) {
   const isProbablyMapsUrl = (u) => {
     const s = String(u || '').toLowerCase();
     if (!s) return false;
-    return s.includes('google.com/maps') || s.includes('maps.app.goo.gl') || s.includes('goo.gl/maps') || s.includes('openstreetmap.org');
+    return s.includes('maps.google.') || s.includes('google.com/maps') || s.includes('maps.app.goo.gl') || s.includes('goo.gl/maps') || s.includes('openstreetmap.org');
   };
   const mapsUrlForItem = (it, src, resolved) => {
     const type = String(it?.item_type || '').trim();
@@ -776,7 +800,7 @@ function renderPlanDaysUi(planId, rows) {
   };
   const quickActionsHtml = (it, src, resolved) => {
     const mapsUrl = mapsUrlForItem(it, src, resolved);
-    const webUrl = websiteUrlForItem(it, src, resolved);
+    const web=websiteUrlForItem(it,src,resolved);const webUrl=sameLink(mapsUrl,web)?"":web;
     if (!mapsUrl && !webUrl) return '';
     return `
       <div class="ce-quick-actions" aria-label="${escapeHtml(t('plan.ui.common.actions', 'Actions'))}">
@@ -2180,6 +2204,7 @@ function getCatalogContext() {
 }
 
 function getTripTitle(trip) {
+  if(trip?.title?.[currentLang()])return trip.title[currentLang()];
   if (typeof window.getTripName === 'function') return window.getTripName(trip);
   return pickLocalizedField(trip, 'title', trip?.slug || t('plan.ui.itemType.trip', 'Trip'));
 }
@@ -2234,6 +2259,7 @@ function getTripDescriptionText(trip) {
 }
 
 function getHotelTitle(hotel) {
+  if(hotel?.title?.[currentLang()])return hotel.title[currentLang()];
   if (typeof window.getHotelName === 'function') return window.getHotelName(hotel);
   return pickLocalizedField(hotel, 'title', hotel?.slug || t('plan.ui.itemType.hotel', 'Hotel'));
 }
@@ -2303,6 +2329,11 @@ function getCarDescription(car) {
 }
 
 function getPoiTitle(poi) {
+  if(currentLang()==='en'){
+    const fixes={'Wąwóz Avakas – wejście zachodnie':'Avakas Gorge – West Entrance','Miejskie Akwarium w Limassol':'Limassol Municipal Aquarium','Muzeum Archeologiczne w Nikozji':'Archaeological Museum in Nicosia'};
+    const title=(poi?.raw||poi)?.name_i18n?.en;
+    if(Object.hasOwn(fixes,title))return fixes[title];
+  }
   const raw = poi && typeof poi === 'object' && poi.raw && typeof poi.raw === 'object' ? poi.raw : null;
   {
     const translatedValue=(raw || poi)?.name_i18n?.[currentLang()];
@@ -2315,6 +2346,11 @@ function getPoiTitle(poi) {
 }
 
 function getPoiDescription(poi) {
+  if(currentLang()==='en'){
+    const fixes={'Wąwóz Avakas – wejście zachodnie':'An alternative entrance to Avakas Gorge with a quieter hiking trail and different rock formations.','Miejskie Akwarium w Limassol':'A small educational aquarium showcasing local marine life and conservation programmes.','Muzeum Archeologiczne w Nikozji':'A collection of artefacts tracing the history of Cyprus from prehistoric times to the Middle Ages.'};
+    const title=(poi?.raw||poi)?.name_i18n?.en;
+    if(Object.hasOwn(fixes,title))return fixes[title];
+  }
   const raw = poi && typeof poi === 'object' && poi.raw && typeof poi.raw === 'object' ? poi.raw : null;
   {
     const translatedValue=(raw || poi)?.description_i18n?.[currentLang()];
@@ -2406,7 +2442,7 @@ function resolveItemDisplay(it) {
       subtitle: getHotelCity(src),
       description: getHotelDescriptionText(src),
       url: String(d.url || urlFallback).trim(),
-      price: isPlannerHotelDisplayOnly(src) ? 'Online booking is not enabled; price not quoted.' : total ? String(formatMoney(total, currency)).trim() : '',
+      price: isPlannerHotelDisplayOnly(src) ? translated('Tylko do wglądu','Information only','לצפייה בלבד') : total ? String(formatMoney(total, currency)).trim() : '',
       image: String(d.image || getServiceImageUrl('hotel', src) || '').trim(),
     };
   }
@@ -2554,9 +2590,9 @@ function ensureCeLightbox() {
   root.innerHTML = `
     <div class="ce-lightbox__backdrop" data-ce-lightbox-close="1"></div>
     <div class="ce-lightbox__panel" role="dialog" aria-modal="true">
-      <button type="button" class="ce-lightbox__close" aria-label="Close" data-ce-lightbox-close="1">×</button>
-      <button type="button" class="ce-lightbox__nav ce-lightbox__prev" aria-label="Previous" data-ce-lightbox-prev="1">‹</button>
-      <button type="button" class="ce-lightbox__nav ce-lightbox__next" aria-label="Next" data-ce-lightbox-next="1">›</button>
+      <button type="button" class="ce-lightbox__close" aria-label="${translated('Zamknij','Close','סגירה')}" data-ce-lightbox-close="1">×</button>
+      <button type="button" class="ce-lightbox__nav ce-lightbox__prev" aria-label="${translated('Poprzednie','Previous','הקודם')}" data-ce-lightbox-prev="1">‹</button>
+      <button type="button" class="ce-lightbox__nav ce-lightbox__next" aria-label="${translated('Następne','Next','הבא')}" data-ce-lightbox-next="1">›</button>
       <img class="ce-lightbox__img" alt="" />
     </div>
   `;
@@ -3443,7 +3479,7 @@ async function addServiceRangeToDays({ startDayId, endDayId, itemType, refId, da
   baseData.range_end_day_index = max;
 
   if (itemType === 'car') {
-    const pickupCity = String(currentPlan?.base_city || start?.city || '').trim();
+    const pickupCity = String(data?.plan_quote?.city || currentPlan?.base_city || start?.city || '').trim();
     if (pickupCity) {
       baseData.pickup_city = pickupCity;
     }
@@ -3481,6 +3517,26 @@ async function deleteRangeItems(rangeId) {
   return true;
 }
 
+let chosenIdea=null;
+function placeOptions(selected){
+  return bases.flatMap(([town])=>{
+    const code=cityCode(town);
+    const names={hotel:translated('Hotel','Hotel','מלון'),address:translated('Adres','Address','כתובת'),airport:translated('Lotnisko','Airport','נמל תעופה')+' '+(code==='paphos'?'PFO':'LCA')};
+    return getAllowedCarPlaceTypes(code).map(kind=>{
+      const value=code+':'+kind;
+      return `<option value="${value}" ${value===selected?'selected':''}>${escapeHtml(localBase(town,currentLang())+' · '+names[kind])}</option>`;
+    });
+  }).join('');
+}
+function rentalParams(pickup,drop,pickupTime,returnTime,fullInsurance=false){
+  const [city,pickupPlaceType]=pickup.split(':');
+  const [returnCity,returnPlaceType]=drop.split(':');
+  return {city,returnCity,pickupPlaceType,returnPlaceType,pickupTime,returnTime,fullInsurance};
+}
+function bookingLocation(value){
+  const [city,type]=value.split(':');
+  return type==='airport'?(city==='larnaca'?'airport_lca':'airport_pfo'):type==='hotel'?'hotel':'other';
+}
 let rentalWindow=null;
 let fleet=null;
 function rideItem(it){return it?.item_type==='custom'&&it.data?.kind==='transfer'}
@@ -3545,21 +3601,23 @@ function renderServiceCatalog() {
   const days=[...planDaysById.values()].sort((a,b)=>a.day_index-b.day_index);
   const scope=JSON.stringify([currentPlan?.id,ctx.city,days[0]?.date,days.at(-1)?.date,days.length]);
   if(rentalWindow?.scope!==scope||!planDaysById.has(rentalWindow.start)||!planDaysById.has(rentalWindow.end)){
-    rentalWindow={scope,start:days[0]?.id,end:days.at(-1)?.id};
+    const place=(cityCode(ctx.city)||'larnaca')+':hotel';
+    rentalWindow={scope,pickup:place,drop:place,pickupTime:'10:00',returnTime:'10:00',start:days[0]?.id,end:days.at(-1)?.id};
   }
   const startDay=planDaysById.get(rentalWindow.start);
   const endDay=planDaysById.get(rentalWindow.end);
   const from=startDay?.date,to=endDay?.date;
-  const key=JSON.stringify([scope,from,to,people,ctx.includeNorth,lang]);
+  const params=rentalParams(rentalWindow.pickup,rentalWindow.drop,rentalWindow.pickupTime,rentalWindow.returnTime);
+  const key=JSON.stringify([scope,from,to,people,ctx.includeNorth,lang,params]);
   const carTab=['cars','saved'].includes(catalogActiveTab);
   const routeTab=catalogActiveTab==='transfers';
-  const qualified=ctx.city&&from&&to&&to>from;
+  const qualified=params.city&&params.pickupTime&&params.returnTime&&from&&to&&to>from;
   if(sb&&currentPlan?.id&&catalogLoadedForPlanId===currentPlan.id){
-    if(qualified&&carTab)readServices(key,()=>planCars(sb,ctx.city,from,to,people,ctx.includeNorth,lang,catalogData.cars),v=>v?fleet=v:fleet,fleet);
+    if(qualified&&carTab)readServices(key,()=>planCars(sb,params.city,from,to,people,ctx.includeNorth,lang,catalogData.cars,params),v=>v?fleet=v:fleet,fleet);
   }
   const cars=qualified&&fleet?.key===key?fleet.rows:[];
-  const trips=catalogData.trips.filter(x=>!ctx.city||!x.start_city||isAllCitiesLabel(x.start_city)||cityMatches(x.start_city,ctx.city));
-  const carRow=c=>({id:c.id,title:getCarTitle(c),subtitle:base+' · '+from+' → '+to,description:getCarDescription(c),
+  const trips=chosenIdea?catalogData.trips:catalogData.trips.filter(x=>!ctx.city||!x.start_city||isAllCitiesLabel(x.start_city)||cityMatches(x.start_city,ctx.city));
+  const carRow=c=>({id:c.id,title:getCarTitle(c),subtitle:localBase(params.city,lang)+" · "+from+" "+params.pickupTime+" → "+localBase(params.returnCity,lang)+" · "+to+" "+params.returnTime,description:getCarDescription(c),
     location:c.location,price:formatMoney(c.quote.total,c.currency||'EUR'),url:getCarLink(c),image:getServiceImageUrl('car',c),raw:c});
 
   const dayOptions = buildDayOptionsHtml();
@@ -3831,7 +3889,7 @@ function renderServiceCatalog() {
         return { id: t?.id, title, subtitle: city, description, price, url, image, lat: null, lng: null, raw: t };
       })
       .filter((x) => {
-        if (!ctx.city) return true;
+        if (chosenIdea||!ctx.city) return true;
         if (!x.subtitle) return true;
         if (isAllCitiesLabel(x.subtitle)) return true;
         return cityMatches(x.subtitle, ctx.city);
@@ -3941,6 +3999,7 @@ function renderServiceCatalog() {
       .filter((x) => matches(`${x.title} ${x.subtitle} ${x.description}`));
   }
 
+  if(chosenIdea)list=list.filter(x=>String(x.id)===String(chosenIdea.id));
   if (catalogSavedOnly && listMode !== 'saved') {
     list = list.filter((x) => {
       const type = catalogActiveTab === 'recommendations' ? 'recommendation' : catalogActiveTab.slice(0, -1);
@@ -3971,7 +4030,7 @@ function renderServiceCatalog() {
             const isProbablyMapsUrl = (u) => {
               const s = String(u || '').toLowerCase();
               if (!s) return false;
-              return s.includes('google.com/maps') || s.includes('maps.app.goo.gl') || s.includes('goo.gl/maps') || s.includes('openstreetmap.org');
+              return s.includes('maps.google.') || s.includes('google.com/maps') || s.includes('maps.app.goo.gl') || s.includes('goo.gl/maps') || s.includes('openstreetmap.org');
             };
             const mapsUrl = (() => {
               if (itemType === 'recommendation') {
@@ -4002,7 +4061,7 @@ function renderServiceCatalog() {
             const mapsIcon = mapsUrl
               ? `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener" class="ce-qa" aria-label="${escapeHtml(t('plan.ui.recommendations.openMaps', 'Open in maps'))}">📍</a>`
               : '';
-            const linkIcon = webUrl
+            const linkIcon = webUrl && !sameLink(mapsUrl,webUrl)
               ? `<a href="${escapeHtml(webUrl)}" target="_blank" rel="noopener" class="ce-qa" aria-label="${escapeHtml(t('plan.ui.common.open', 'Open'))}">🔗</a>`
               : '';
             const dayPickWrap = isRange
@@ -4154,7 +4213,7 @@ function renderServiceCatalog() {
       </div>`
     : `<div style="color:#64748b;">${escapeHtml(t('plan.ui.catalog.noServices', 'No services found.'))}</div>`;
 
-  const recFiltersHtml = renderRecommendationsFilters();
+  const recFiltersHtml = chosenIdea?'':renderRecommendationsFilters();
   const topFiltersHtml = renderCatalogTopFilters();
   const { total: savedTotalForSelect } = getSavedTotals();
   const isSavedActive = catalogActiveTab === 'saved' && catalogSavedOnly;
@@ -4166,7 +4225,7 @@ function renderServiceCatalog() {
   };
 
   const state=fleet;
-  const notice=!ctx.city?translated('Wybierz miasto w ustawieniach planu','Select a city in Edit plan','בחרו עיר בעריכת התוכנית')
+  const notice=!params.city?translated('Wybierz miasto w ustawieniach planu','Select a city in Edit plan','בחרו עיר בעריכת התוכנית')
     :!routeTab&&!qualified?translated('Zwrot musi być po odbiorze','Return must be after pickup','ההחזרה צריכה להיות אחרי האיסוף')
     :!state||state.pending?translated('Sprawdzam dostępność…','Checking availability…','בודק זמינות…')
     :state.failed?translated('Nie udało się pobrać ofert. Odśwież.','Unable to load offers. Refresh to retry.','לא ניתן לטעון הצעות. רעננו שוב.')
@@ -4207,6 +4266,10 @@ function renderServiceCatalog() {
     ${carTab&&days.length?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
         <label>${translated('Odbiór auta','Car pickup','איסוף רכב')}<select style="width:100%;min-width:0" data-fleet="start">${dayOptions}</select></label>
         <label>${translated('Zwrot auta','Car return','החזרת רכב')}<select style="width:100%;min-width:0" data-fleet="end">${dayOptions}</select></label>
+        <label>${translated('Godzina odbioru','Pickup time','שעת איסוף')}<input type="time" data-fleet="pickupTime"></label>
+        <label>${translated('Godzina zwrotu','Return time','שעת החזרה')}<input type="time" data-fleet="returnTime"></label>
+        <label>${translated('Miejsce odbioru','Pickup location','מקום איסוף')}<select data-fleet="pickup">${placeOptions(rentalWindow.pickup)}</select></label>
+        <label>${translated('Miejsce zwrotu','Return location','מקום החזרה')}<select data-fleet="drop">${placeOptions(rentalWindow.drop)}</select></label>
       </div>`:''}
     <div class="ce-catalog-results" style="margin-top:0.75rem;">
       ${recFiltersHtml}
@@ -4215,7 +4278,7 @@ function renderServiceCatalog() {
   `;
   if(routeTab){
     const root=wrap.querySelector('.ridePlan');
-    if(days.length)import('./plan-transfer.js?v=ride-day2').then(m=>m.mount(root,{tr:translated,esc:escapeHtml,days,selected:lastSelectedDayIdForCatalog,people,city:ctx.city,lang,money:formatMoney,save:saveRides})).catch(e=>{
+    if(days.length)import('./plan-transfer.js?v=journey3').then(m=>m.mount(root,{tr:translated,esc:escapeHtml,days,selected:lastSelectedDayIdForCatalog,people,city:ctx.city,lang,money:formatMoney,save:saveRides})).catch(e=>{
       console.error(e);
       root.innerHTML=`<button type="button">${translated('Nie udało się wczytać. Spróbuj ponownie','Unable to load. Retry','טעינה נכשלה. נסו שוב')}</button>`;
       root.firstChild.onclick=()=>renderServiceCatalog();
@@ -4275,6 +4338,11 @@ function renderServiceCatalog() {
       }
     };
   });
+  if(chosenIdea){
+    const option=wrap.querySelector('.tripOption');
+    if(option){wrap.querySelector('.ce-catalog-topbar').hidden=true;option.click()}
+    chosenIdea=null;
+  }
   const selectedTab=wrap.querySelector('.ce-catalog-tab.is-active');
   if(selectedTab)selectedTab.parentElement.scrollLeft=selectedTab.offsetLeft-selectedTab.parentElement.offsetLeft-12;
   wrap.querySelectorAll('[data-catalog-tab]').forEach((btn) => {
@@ -4434,7 +4502,7 @@ function renderServiceCatalog() {
       if(type==='car'){
         const offer=cars.find(c=>String(c.id)===refId);
         if(!offer||fleet?.key!==key)return;
-        baseData.plan_quote={from,to,city:ctx.city,total:offer.quote.total};
+        baseData.plan_quote={from,to,...params,total:offer.quote.total};
       }
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
         baseData.lat = lat;
@@ -5414,8 +5482,8 @@ function wirePlannerBookingDynamicAddressRequirements() {
 
       const pickupVal = String(pickupSel?.value || '');
       const returnVal = String(returnSel?.value || '');
-      const pickupNeeds = pickupVal === 'hotel' || pickupVal === 'other';
-      const returnNeeds = returnVal === 'hotel' || returnVal === 'other';
+      const pickupNeeds = !pickupVal.endsWith(':airport');
+      const returnNeeds = !returnVal.endsWith(':airport');
 
       if (pickupAddr instanceof HTMLInputElement) pickupAddr.required = pickupNeeds;
       if (returnAddr instanceof HTMLInputElement) returnAddr.required = returnNeeds;
@@ -5510,20 +5578,26 @@ async function renderPlannerBookingForm() {
 
   const customer = await getPrefillCustomerFromSession();
 
+  const dialog=bookingDialogEl();
+  dialog.querySelector('h2').textContent=translated('Wspólna rezerwacja','Book together','הזמנה משותפת');
+  bookingCloseBtnEl().textContent='×';
+  bookingCloseBtnEl().ariaLabel=translated('Zamknij','Close','סגירה');
+  bookingSubmitBtnEl().textContent=translated('Wyślij zapytanie','Send request','שליחת בקשה');
+  dialog.scrollTop=0;
   const hasTrips = selected.trips.length > 0;
   const hasHotels = selected.hotels.length > 0;
   const hasCars = selected.cars.length > 0;
 
   if (!hasTrips && !hasHotels && !hasCars) {
     if(rideNotice()){body.innerHTML=rideNotice();const b=bookingSubmitBtnEl();if(b)b.disabled=true;return}
-    body.innerHTML = '<div style="color:#64748b;">Add at least one service to your plan to request booking.</div>';
+    body.textContent=translated('Dodaj usługę do planu.','Add a service to your plan.','הוסיפו שירות לתוכנית.');bookingSubmitBtnEl().disabled=true;
     return;
   }
 
   const tripRows = selected.trips
     .map((x, i) => {
       const t = x.trip || {};
-      const title = x.item?.data?.title || getTripTitle(t) || 'Trip';
+      const title = getTripTitle(t) || x.item?.data?.title || 'Trip';
       const date = x.date || '';
       const pm = t?.pricing_model || 'per_person';
       const showHours = pm === 'per_hour';
@@ -5531,32 +5605,32 @@ async function renderPlannerBookingForm() {
       return `
         <div class="card" style="padding:0.75rem; border:1px solid #e2e8f0;">
           <div style="font-weight:700;">${escapeHtml(title)}</div>
-          <div style="color:#64748b; font-size:12px;">${escapeHtml(date ? `Date: ${date}` : 'Date: (set in plan day)')}</div>
+          <div style="color:#64748b; font-size:12px;">${escapeHtml(date || '')}</div>
           <input type="hidden" name="trip_ref_id_${i}" value="${escapeHtml(t?.id || x.item?.ref_id || '')}" />
           <input type="hidden" name="trip_date_${i}" value="${escapeHtml(date)}" />
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Adults
+              ${translated('Dorośli','Adults','מבוגרים')}
               <input type="number" name="trip_adults_${i}" min="0" step="1" value="${escapeHtml(String(party.adults || 0))}" />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Children
+              ${translated('Dzieci','Children','ילדים')}
               <input type="number" name="trip_children_${i}" min="0" step="1" value="${escapeHtml(String(party.children || 0))}" />
             </label>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; ${showHours ? '' : 'opacity:0.6;'}">
-              Hours
+              ${translated('Godziny','Hours','שעות')}
               <input type="number" name="trip_hours_${i}" min="1" step="1" value="1" ${showHours ? '' : 'disabled'} />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; ${showDays ? '' : 'opacity:0.6;'}">
-              Days
+              ${translated('Dni','Days','ימים')}
               <input type="number" name="trip_days_${i}" min="1" step="1" value="1" ${showDays ? '' : 'disabled'} />
             </label>
           </div>
           <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; margin-top:0.5rem;">
-            Notes
-            <textarea name="trip_notes_${i}" rows="2" placeholder="Additional info"></textarea>
+            ${translated('Uwagi','Notes','הערות')}
+            <textarea name="trip_notes_${i}" rows="2" placeholder="${translated('Dodatkowe informacje','Additional info','מידע נוסף')}"></textarea>
           </label>
         </div>
       `;
@@ -5566,40 +5640,40 @@ async function renderPlannerBookingForm() {
   const hotelRows = selected.hotels
     .map((x, i) => {
       const h = x.hotel || {};
-      const title = x.item?.data?.title || (window.getHotelName ? window.getHotelName(h) : (h?.title?.pl || h?.title?.en || h?.slug)) || 'Hotel';
+      const title = getHotelTitle(h);
       if (isPlannerHotelDisplayOnly(h) || isPlannerHotelDisplayOnly({ id: x.item?.ref_id })) {
-        return `<div class="card" data-seven-arches-public-display><strong>${escapeHtml(title)}</strong><p>Accommodation information only. Online booking is not enabled. Remove this accommodation from the booking selection to request other services.</p></div>`;
+        return `<div class="card" data-seven-arches-public-display><strong>${escapeHtml(title)}</strong><p>${translated('Nocleg tylko do wglądu. Usuń go z planu, aby wysłać zapytanie o pozostałe usługi.','Information only. Remove this stay from the plan to request the other services.','לצפייה בלבד. הסירו את הלינה מהתוכנית כדי להזמין שירותים אחרים.')}</p></div>`;
       }
       const arrival = x.startDate || '';
       const departure = x.endDate || '';
       return `
         <div class="card" style="padding:0.75rem; border:1px solid #e2e8f0;">
           <div style="font-weight:700;">${escapeHtml(title)}</div>
-          <div style="color:#64748b; font-size:12px;">${escapeHtml(arrival && departure ? `Dates: ${arrival} → ${departure}` : 'Dates: (set via range in plan)')}</div>
+          <div style="color:#64748b; font-size:12px;">${escapeHtml(arrival && departure ? `${arrival} → ${departure}` : '')}</div>
           <input type="hidden" name="hotel_ref_id_${i}" value="${escapeHtml(h?.id || x.item?.ref_id || '')}" />
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Arrival
+              ${translated('Przyjazd','Arrival','הגעה')}
               <input type="date" name="hotel_arrival_${i}" value="${escapeHtml(arrival)}" required />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Departure
+              ${translated('Wyjazd','Departure','עזיבה')}
               <input type="date" name="hotel_departure_${i}" value="${escapeHtml(departure)}" required />
             </label>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Adults
+              ${translated('Dorośli','Adults','מבוגרים')}
               <input type="number" name="hotel_adults_${i}" min="0" step="1" value="${escapeHtml(String(party.adults || 0))}" />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Children
+              ${translated('Dzieci','Children','ילדים')}
               <input type="number" name="hotel_children_${i}" min="0" step="1" value="${escapeHtml(String(party.children || 0))}" />
             </label>
           </div>
           <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; margin-top:0.5rem;">
-            Notes
-            <textarea name="hotel_notes_${i}" rows="2" placeholder="Preferences, questions..."></textarea>
+            ${translated('Uwagi','Notes','הערות')}
+            <textarea name="hotel_notes_${i}" rows="2" placeholder="${translated('Preferencje i pytania','Preferences, questions...','העדפות ושאלות')}"></textarea>
           </label>
         </div>
       `;
@@ -5610,88 +5684,83 @@ async function renderPlannerBookingForm() {
     .map((x, i) => {
       const c = x.car || {};
       const title = x.item?.data?.title || c?.car_model || c?.car_type || 'Car';
-      const defaultAirport=x.item?.data?.plan_quote?'hotel':cityToCarLocation(currentPlan?.base_city)==='larnaca'?'airport_lca':'airport_pfo';
+      const q=x.item.data?.plan_quote||{};
+      const startCity=cityCode(q.city||currentPlan.base_city||c.location);
+      const pickupValue=startCity+':'+(q.pickupPlaceType||'hotel');
+      const returnValue=cityCode(q.returnCity||startCity)+':'+(q.returnPlaceType||'hotel');
       const pickup = x.startDate || '';
       const ret = x.endDate || '';
       const loc = String(c?.location || '').toLowerCase() || 'paphos';
       const people = Math.max(1, Number(currentPlan?.people_count || 1) || 1);
       return `
         <div class="card" style="padding:0.75rem; border:1px solid #e2e8f0;">
-          <div style="font-weight:700;">${escapeHtml(title)}${loc ? ` <span style="color:#64748b; font-weight:400;">(${escapeHtml(loc)})</span>` : ''}</div>
+          <div style="font-weight:700;">${escapeHtml(title)}<output data-rental-price="${i}" aria-live="polite"></output></div>
           <input type="hidden" name="car_ref_id_${i}" value="${escapeHtml(c?.id || x.item?.ref_id || '')}" />
           <input type="hidden" name="car_location_${i}" value="${escapeHtml(loc)}" />
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Pickup date
+              ${translated('Data odbioru','Pickup date','תאריך איסוף')}
               <input type="date" name="car_pickup_date_${i}" value="${escapeHtml(pickup)}" required />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Return date
+              ${translated('Data zwrotu','Return date','תאריך החזרה')}
               <input type="date" name="car_return_date_${i}" value="${escapeHtml(ret)}" required />
             </label>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Pickup time
-              <input type="time" name="car_pickup_time_${i}" value="10:00" />
+              ${translated('Godzina odbioru','Pickup time','שעת איסוף')}
+              <input type="time" name="car_pickup_time_${i}" required value="${escapeHtml(q.pickupTime||'10:00')}" />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Return time
-              <input type="time" name="car_return_time_${i}" value="10:00" />
+              ${translated('Godzina zwrotu','Return time','שעת החזרה')}
+              <input type="time" name="car_return_time_${i}" required value="${escapeHtml(q.returnTime||'10:00')}" />
             </label>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Pickup location
+              ${translated('Miejsce odbioru','Pickup location','מקום איסוף')}
               <select name="car_pickup_location_${i}">
-                ${x.item?.data?.plan_quote?'<option value="hotel">Hotel</option>':`
-                <option value="airport_pfo" ${defaultAirport === 'airport_pfo' ? 'selected' : ''}>Airport (PFO)</option>
-                <option value="airport_lca" ${defaultAirport === 'airport_lca' ? 'selected' : ''}>Airport (LCA)</option>
-                <option value="hotel" ${defaultAirport==='hotel'?'selected':''}>Hotel</option>
-                <option value="other">Other</option>`}
+                ${placeOptions(pickupValue)}
               </select>
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Return location
+              ${translated('Miejsce zwrotu','Return location','מקום החזרה')}
               <select name="car_return_location_${i}">
-                ${x.item?.data?.plan_quote?'<option value="hotel">Hotel</option>':`
-                <option value="airport_pfo" ${defaultAirport === 'airport_pfo' ? 'selected' : ''}>Airport (PFO)</option>
-                <option value="airport_lca" ${defaultAirport === 'airport_lca' ? 'selected' : ''}>Airport (LCA)</option>
-                <option value="hotel" ${defaultAirport==='hotel'?'selected':''}>Hotel</option>
-                <option value="other">Other</option>`}
+                ${placeOptions(returnValue)}
               </select>
             </label>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Pickup address ${x.item?.data?.plan_quote?escapeHtml(x.item.data.pickup_city):'(optional)'}
-              <input type="text" name="car_pickup_address_${i}" ${x.item?.data?.plan_quote?'required':''} />
+              ${translated('Adres odbioru','Pickup address','כתובת איסוף')}
+              <input type="text" name="car_pickup_address_${i}"  />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Return address ${x.item?.data?.plan_quote?escapeHtml(x.item.data.pickup_city):'(optional)'}
-              <input type="text" name="car_return_address_${i}" ${x.item?.data?.plan_quote?'required':''} />
+              ${translated('Adres zwrotu','Return address','כתובת החזרה')}
+              <input type="text" name="car_return_address_${i}"  />
             </label>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.5rem;">
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Passengers
+              ${translated('Pasażerowie','Passengers','נוסעים')}
               <input type="number" name="car_num_passengers_${i}" min="1" step="1" value="${escapeHtml(String(people))}" />
             </label>
             <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-              Child seats
+              ${translated('Foteliki dla dzieci','Child seats','מושבי ילדים')}
               <input type="number" name="car_child_seats_${i}" min="0" step="1" value="0" />
             </label>
           </div>
           <label style="display:flex; gap:0.5rem; align-items:center; margin-top:0.5rem;">
             <input type="checkbox" name="car_full_insurance_${i}" />
-            Full insurance
+            ${translated('Pełne ubezpieczenie','Full insurance','ביטוח מלא')}
           </label>
           <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; margin-top:0.5rem;">
-            Flight number (optional)
+            ${translated('Numer lotu (opcjonalnie)','Flight number (optional)','מספר טיסה (רשות)')}
             <input type="text" name="car_flight_number_${i}" />
           </label>
           <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; margin-top:0.5rem;">
-            Special requests
+            ${translated('Dodatkowe życzenia','Special requests','בקשות מיוחדות')}
             <textarea name="car_special_requests_${i}" rows="2"></textarea>
           </label>
         </div>
@@ -5701,32 +5770,32 @@ async function renderPlannerBookingForm() {
 
   body.innerHTML = `
     <div class="card" style="padding: 0.75rem; border:1px solid #e2e8f0;">
-      <div style="font-weight:700; margin-bottom:0.5rem;">Customer</div>
+      <div style="font-weight:700; margin-bottom:0.5rem;">${translated('Dane kontaktowe','Customer','פרטי קשר')}</div>
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
         <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-          Full name
+          ${translated('Imię i nazwisko','Full name','שם מלא')}
           <input name="customer_name" required value="${escapeHtml(customer.name)}" />
         </label>
         <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-          Email
+          ${translated('E-mail','Email','דוא״ל')}
           <input name="customer_email" type="email" required value="${escapeHtml(customer.email)}" />
         </label>
       </div>
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top:0.5rem;">
         <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">
-          Phone
+          ${translated('Telefon','Phone','טלפון')}
           <input name="customer_phone" required value="${escapeHtml(customer.phone)}" />
         </label>
-        ${hasCars ? `<label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">Country (for car booking)<input name="customer_country" required value="${escapeHtml(customer.country)}" /></label>` : '<span></span>'}
+        ${hasCars ? `<label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a;">${translated('Kraj zamieszkania','Country (for car booking)','מדינת מגורים')}<input name="customer_country" required value="${escapeHtml(customer.country)}" /></label>` : '<span></span>'}
       </div>
       <label style="display:grid; gap:0.25rem; font-size:12px; color:#0f172a; margin-top:0.5rem;">
-        Notes for our team (applies to all)
-        <textarea name="customer_global_notes" rows="2" placeholder="Anything important about your trip..."></textarea>
+        ${translated('Uwagi do całej rezerwacji','Notes for our team (applies to all)','הערות לכל ההזמנה')}
+        <textarea name="customer_global_notes" rows="2" placeholder="${translated('Co powinniśmy wiedzieć o podróży?','Anything important about your trip...','מה חשוב שנדע על הנסיעה?')}"></textarea>
       </label>
     </div>
-    ${hasTrips ? `<div style="font-weight:800;">Trips</div>${tripRows}` : ''}
-    ${hasHotels ? `<div style="font-weight:800;">Accommodation</div>${hotelRows}` : ''}
-    ${hasCars ? `<div style="font-weight:800;">Cars</div>${carRows}` : ''}
+    ${hasTrips ? `<div style="font-weight:800;">${translated('Wycieczki','Trips','טיולים')}</div>${tripRows}` : ''}
+    ${hasHotels ? `<div style="font-weight:800;">${translated('Noclegi','Accommodation','לינה')}</div>${hotelRows}` : ''}
+    ${hasCars ? `<div style="font-weight:800;">${translated('Wynajem aut','Cars','השכרת רכב')}</div>${carRows}` : ''}
     <input type="hidden" name="has_trips" value="${hasTrips ? '1' : ''}" />
     <input type="hidden" name="has_hotels" value="${hasHotels ? '1' : ''}" />
     <input type="hidden" name="has_cars" value="${hasCars ? '1' : ''}" />
@@ -5737,7 +5806,36 @@ async function renderPlannerBookingForm() {
   body.insertAdjacentHTML("afterbegin",rideNotice());
   const hasDisplayOnlyHotel = selected.hotels.some((x) => isPlannerHotelDisplayOnly(x.hotel) || isPlannerHotelDisplayOnly({ id: x.item?.ref_id }));
   const submitButton = bookingSubmitBtnEl();
-  if (submitButton) submitButton.disabled = hasDisplayOnlyHotel;
+  if(submitButton)submitButton.disabled=hasDisplayOnlyHotel;
+  const prices=[...body.querySelectorAll('[data-rental-price]')];
+  for(const [i,out] of prices.entries()){
+    const input=key=>body.querySelector(`[name="car_${key}_${i}"]`);
+    let revision=0,timer;
+    function refresh(){
+      const seq=++revision;
+      clearTimeout(timer);
+      delete out.dataset.amount;
+      out.textContent=translated('Wycena…','Pricing…','מחשב מחיר…');
+      submitButton.disabled=true;
+      timer=setTimeout(async()=>{
+        const val=k=>input(k).value;
+        const cfg=rentalParams(val('pickup_location'),val('return_location'),val('pickup_time'),val('return_time'),input('full_insurance').checked);
+        let match;
+        try{
+          if(cfg.pickupTime&&cfg.returnTime&&Number(val('num_passengers'))>0){
+            const result=await planCars(sb,cfg.city,val('pickup_date'),val('return_date'),+val('num_passengers'),currentPlan.include_north,currentLang(),catalogData.cars,cfg);
+            match=result.find(o=>String(o.id)===String(selected.cars[i].item.ref_id));
+          }
+        }catch(error){console.error(error)}
+        if(seq!==revision||!out.isConnected)return;
+        if(match)out.dataset.amount=match.quote.total;
+        out.textContent=match?formatMoney(match.quote.total,match.currency||'EUR'):translated('Brak dostępności dla tych danych','Unavailable for this selection','לא זמין לבחירה זו');
+        submitButton.disabled=hasDisplayOnlyHotel||prices.some(el=>!el.dataset.amount);
+      },240);
+    }
+    for(const k of ['pickup_date','return_date','pickup_location','return_location','pickup_time','return_time','num_passengers','full_insurance'])input(k).addEventListener('input',refresh);
+    refresh();
+  }
 }
 
 async function submitPlannerBookingForm(event) {
@@ -5755,7 +5853,7 @@ async function submitPlannerBookingForm(event) {
   const selected = getSelectedServicesForBooking();
   if (selected.hotels.some((x, i) => [x.hotel?.id, x.item?.ref_id, fd.get(`hotel_ref_id_${i}`)]
     .some((id) => isPlannerHotelDisplayOnly({ id })))) {
-    setStatus(statusEl, 'Online booking is not enabled for this accommodation. No booking was created.', 'error');
+    setStatus(statusEl, translated('Rezerwacja tego noclegu jest wyłączona. Nie utworzono rezerwacji.','Online booking is not enabled for this accommodation. No booking was created.','לא ניתן להזמין מקום לינה זה. לא נוצרה הזמנה.'), 'error');
     return;
   }
 
@@ -5767,20 +5865,21 @@ async function submitPlannerBookingForm(event) {
   const globalNotes = String(fd.get('customer_global_notes') || '').trim();
 
   if (!customerName || !customerEmail || !customerPhone) {
-    setStatus(statusEl, 'Please fill in customer name, email and phone.', 'error');
+    setStatus(statusEl, translated('Podaj imię i nazwisko, e-mail i telefon.','Please enter your name, email and phone.','הזינו שם, דוא״ל וטלפון.'), 'error');
     return;
   }
   if (hasCars && !customerCountry) {
-    setStatus(statusEl, 'Country is required for car booking requests.', 'error');
+    setStatus(statusEl, translated('Podaj kraj zamieszkania.','Enter your country of residence.','הזינו מדינת מגורים.'), 'error');
     return;
   }
 
   savePlannerCustomer({ name: customerName, email: customerEmail, phone: customerPhone, country: customerCountry });
 
-  if(btn?.disabled)return;
+  if(btn?.disabled||form.inert)return;
+  form.inert=true;
   if (btn instanceof HTMLButtonElement) {
     btn.disabled = true;
-    btn.textContent = 'Sending…';
+    btn.textContent = translated('Wysyłanie…','Sending…','שולח…');
   }
 
   try {
@@ -5873,8 +5972,8 @@ async function submitPlannerBookingForm(event) {
       const returnDate = String(fd.get(`car_return_date_${i}`) || x.endDate || '').trim();
       const pickupTime = String(fd.get(`car_pickup_time_${i}`) || '10:00').trim() || '10:00';
       const returnTime = String(fd.get(`car_return_time_${i}`) || '10:00').trim() || '10:00';
-      const pickupLoc = String(fd.get(`car_pickup_location_${i}`) || defaultAirport).trim() || defaultAirport;
-      const returnLoc = String(fd.get(`car_return_location_${i}`) || defaultAirport).trim() || defaultAirport;
+      const origin=String(fd.get(`car_pickup_location_${i}`));const pickupLoc=bookingLocation(origin);
+      const destination=String(fd.get(`car_return_location_${i}`));const returnLoc=bookingLocation(destination);
       const pickupAddr = String(fd.get(`car_pickup_address_${i}`) || '').trim();
       const returnAddr = String(fd.get(`car_return_address_${i}`) || '').trim();
       const passengers = Math.max(1, Math.floor(Number(fd.get(`car_num_passengers_${i}`) || 1) || 1));
@@ -5882,27 +5981,24 @@ async function submitPlannerBookingForm(event) {
       const fullInsurance = String(fd.get(`car_full_insurance_${i}`) || '') === 'on';
       const flightNumber = String(fd.get(`car_flight_number_${i}`) || '').trim();
       const special = String(fd.get(`car_special_requests_${i}`) || '').trim();
-      const mergedSpecial = [x.item?.data?.pickup_city, special, globalNotes].filter(Boolean).join('\n');
+      const mergedSpecial = [origin.split(':')[0]+' → '+destination.split(':')[0], special, globalNotes].filter(Boolean).join('\n');
       const loc = String(fd.get(`car_location_${i}`) || c?.location || 'paphos').toLowerCase() || 'paphos';
 
-      const configured=x.item?.data?.plan_quote;
-      if(configured){
-        if(cityCode(configured.city)!==cityCode(currentPlan.base_city)||pickupLoc!=='hotel'||returnLoc!=='hotel'){
-          throw Error(translated('Wybierz auto ponownie dla tego miejsca odbioru.','Choose the car again for this pickup location.','בחרו רכב מחדש למיקום זה.'));
-        }
-        if(!pickupAddr||!returnAddr)throw Error(translated('Podaj adres odbioru i zwrotu auta.','Enter both pickup and return addresses.','הזינו כתובות איסוף והחזרה.'));
-        const valid=await planCars(sb,configured.city,pickupDate,returnDate,passengers,currentPlan.include_north,currentLang(),catalogData.cars,{pickupTime,returnTime,fullInsurance});
-        if(!valid.some(o=>o.id===c.id))throw Error(translated('Auto nie pasuje do wybranych danych.','Car unavailable for these details.','הרכב אינו זמין.'));
-      }
-      const carModel=getCarTitle(c);
+      const config=rentalParams(origin,destination,pickupTime,returnTime,fullInsurance);
+      if((config.pickupPlaceType!=='airport'&&!pickupAddr)||(config.returnPlaceType!=='airport'&&!returnAddr))throw Error(translated('Podaj wymagane adresy.','Enter the required addresses.','הזינו כתובות.'));
+      const valid=await planCars(sb,config.city,pickupDate,returnDate,passengers,currentPlan.include_north,currentLang(),catalogData.cars,config);
+      const confirmed=valid.find(o=>String(o.id)===String(x.item.ref_id));
+      const shown=form.querySelector(`[data-rental-price="${i}"]`);
+      if(!confirmed||Number(shown?.dataset.amount)!==confirmed.quote.total)throw Error(translated('Sprawdź ponownie cenę i dostępność auta.','Recheck car price and availability.','בדקו מחדש מחיר וזמינות.'));
+      const carModel=getCarTitle(confirmed);
       carRows.push({
-        ...(configured?{offer_id:c.id,pickup_city_code:cityCode(configured.city),return_city_code:cityCode(configured.city)}:{}),
+        offer_id:confirmed.id,pickup_city_code:config.city,return_city_code:config.returnCity,
         full_name: customerName,
         email: customerEmail,
         phone: customerPhone,
         country: customerCountry,
         car_model: carModel,
-        location: loc,
+        location: confirmed.location||loc,
         pickup_date: pickupDate,
         pickup_time: pickupTime,
         pickup_location: pickupLoc,
@@ -5947,9 +6043,10 @@ async function submitPlannerBookingForm(event) {
     setStatus(statusEl, e?.message || t('plan.ui.toast.failedToSendRequest', 'Failed to send request.'), 'error');
     showToast(e?.message || t('plan.ui.toast.failedToSendRequest', 'Failed to send request.'), 'error');
   } finally {
+    form.inert=false;
     if (btn instanceof HTMLButtonElement) {
-      btn.disabled = false;
-      btn.textContent = t('plan.booking.dialog.submit', 'Send request');
+      btn.disabled = !!form.querySelector('[data-rental-price]:not([data-amount])');
+      btn.textContent = translated('Wyślij zapytanie','Send request','שליחת בקשה');
     }
   }
 }

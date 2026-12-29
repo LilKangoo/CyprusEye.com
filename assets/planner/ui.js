@@ -308,7 +308,7 @@ function sheet(name, j) {
   bar.lastElementChild.focus({ preventScroll: true });
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !q("dialog[open]")) hide();
+  if (e.key === "Escape" && !q("dialog[open], #ceLightbox:not([hidden])")) hide();
 });
 panel.addEventListener(
   "click",
@@ -325,8 +325,9 @@ panel.addEventListener(
 function viewer(node) {
   const root = node.attachShadow({ mode: "open" });
   root.innerHTML =
-    '<link rel="stylesheet" href="/assets/planner/view.css?v=1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
+    '<link rel="stylesheet" href="/assets/planner/view.css?v=journey3"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
   const $ = (s) => root.querySelector(s);
+  let cityFilter="";
   let onClick = () => {};
   root.addEventListener("click", (e) => onClick(e));
   let map,
@@ -447,9 +448,34 @@ function viewer(node) {
     $("#summary").innerHTML = preview
       ? ""
       : `<div class="money">${i("wallet")}</div><div class="grow"><h3>${tr("Rezerwacje podróży", "Trip bookings", "הזמנות")}</h3>${btn("cost","",tr("Zobacz usługi","View services","הצגת שירותים"),"link")}</div><b class="price">${esc(total)}</b>${btn("cost", "shopping-bag", tr("Rezerwuj razem", "Book together", "הזמנה משותפת"), "btn primary")}`;
-    $("#ideas").innerHTML = ideas?.length
-      ? `<div class="between"><h2>${tr("Pomysły na ten dzień", "Ideas for this day", "רעיונות ליום הזה")}</h2>${btn("add", "", tr("Wszystkie", "See all", "הכול") + i("arrow-right"), "link")}</div><div class="scroll ideas">${ideas.map((x, j) => `<div class="idea"><button data-a="idea:${j}"><img loading="lazy" src="${esc(x.image)}" alt=""><span class="round">${i("plus")}</span><b>${esc(x.title)}</b></button></div>`).join("")}</div>`
-      : "";
+    const blocks=[
+      ['trips',tr('Wycieczki','Trips','טיולים')],
+      ['recommendations',tr('Polecane miejsca','Recommended places','מקומות מומלצים')],
+      ['pois',tr('Miejsca do odwiedzenia','Places to see','אתרים לביקור')]
+    ];
+    const grid=$('#ideas');
+    const oldScroll=[...grid.querySelectorAll('.ideas')].map(e=>e.scrollLeft);
+    grid.innerHTML=preview?'':blocks.map(([tab,title],k)=>{
+      const rows=ideas.filter(x=>x.tab===tab);
+      if(!rows.length)return '';
+      const filters=k===2?'<select aria-label="'+tr('Miasto','City','עיר')+'"><option value="">'+tr('Wszystkie miasta','All cities','כל הערים')+'</option>'+[...new Set(rows.flatMap(r=>r.tags))].sort().map(v=>'<option value="'+esc(v)+'">'+esc(v==='-'?tr('Bez miasta','Unassigned','ללא עיר'):v)+'</option>').join('')+'</select>':'<div>'+btn('backrow:'+k,'chevron-left','','round',tr('Wstecz','Previous','הקודם'))+btn('nextrow:'+k,'chevron-right','','round',tr('Dalej','Next','הבא'))+'</div>';
+      return `<section class="inspire"><div class="between"><h2>${title} <small>${rows.length}</small></h2>${filters}</div>
+      <div class="${k===2?'allPlaces':'scroll ideas'}">${rows.map(x=>`<div class="idea" data-tags="${esc((x.tags||[]).join('|'))}"><button type="button" data-a="idea:${x.index}">${x.image?`<img loading="lazy" decoding="async" src="${esc(x.image)}" alt="">`:''}<span class="noPhoto" aria-hidden="true">${esc(x.icon||'📍')}</span><span class="round">${i('plus')}</span><b>${esc(x.title)}</b></button></div>`).join('')}</div></section>`;
+    }).join('');
+    grid.querySelectorAll('img').forEach(im=>im.onerror=()=>im.remove());
+    grid.querySelectorAll('.ideas').forEach((el,k)=>el.scrollLeft=oldScroll[k]||0);
+    const filter=grid.querySelector('select');
+    if(filter){
+      filter.value=Array.from(filter.options).some(o=>o.value===cityFilter)?cityFilter:'';
+      filter.onchange=()=>{
+        cityFilter=filter.value;
+        const cards=grid.querySelectorAll('.allPlaces .idea');
+        let count=0;
+        cards.forEach(el=>{el.hidden=!!cityFilter&&!el.dataset.tags.split('|').includes(cityFilter);if(!el.hidden)count++});
+        filter.closest('section').querySelector('small').textContent=count;
+      };
+      filter.onchange();
+    }
     const groups = (all ? days : [D]).map((y) => y.items),
       points = groups.flat().filter((x) => x.ll);
     const info = $("#info"),
@@ -464,6 +490,10 @@ function viewer(node) {
       if (!b) return;
       let [key, v] = b.dataset.a.split(":");
       v = Number(v);
+      if(key==='backrow'||key==='nextrow'){
+        const row=b.closest('section').querySelector('.ideas');
+        row.scrollBy({left:(key==='nextrow'?1:-1)*(getComputedStyle(row).direction==='rtl'?-1:1)*row.clientWidth*.85,behavior:'smooth'});return;
+      }
       if (key === "day" || key === "prev" || key === "next") {
         let n =
           key === "day"
@@ -721,19 +751,12 @@ export function present(data) {
   let d = days.findIndex((y) => y.id === active),
     items = days[d]?.items || [],
     last = items.at(-1)?.ll;
-  const dist = (x) =>
-    last && x.ll
-      ? Math.hypot(last[0] - x.ll[0], 0.82 * (last[1] - x.ll[1]))
-      : Infinity;
-  const ideas = picks
-    .filter((x) => x.image && !items.some((y) => y.title === x.title))
-    .sort((a, b) => dist(a) - dist(b))
-    .slice(0, 8);
+  const ideas=picks.map((x,index)=>({...x,index}));
   function action(key, n, j) {
     if (key === "select") return present(data);
     if (key === "overlay") return open("overlay", days[n].id);
     if (["add", "services", "idea", "saved"].includes(key)) {
-      open(key, days[n].id, ideas[j]?.title);
+      open(key,days[n].id,key==="idea"?ideas[j]:null);
       sheet("catalog", n);
     } else if (key === "item" || key === "dayedit") {
       sheet("day", n);

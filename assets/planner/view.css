@@ -2070,3 +2070,16 @@ html[dir="rtl"] .flip {
   inset: 0 !important;
   height: 100% !important;
 }
+
+.inspire{margin:28px 0 36px;min-width:0}
+.inspire .between{gap:10px;flex-wrap:wrap}
+.inspire .round{display:inline-grid;place-items:center;margin-inline-start:6px}
+.inspire h2 small{color:#006e63;font-size:13px;border-radius:20px;background:#def4ef;padding:4px 9px;vertical-align:middle}
+.inspire select{background:white;color:#163542;padding:10px 14px;border:1px solid #c8dedc;border-radius:14px;font:inherit}
+.inspire .idea{min-width:0;flex:0 0 max(215px,calc((100% - 45px)/4));scroll-snap-align:start}
+.inspire .idea img,.noPhoto{aspect-ratio:1.55;object-fit:cover;display:grid;place-items:center;width:100%;margin-bottom:9px;border-radius:16px;background:linear-gradient(125deg,#e1f7f3,#cde7f5);font-size:38px}
+.idea img+.noPhoto,.idea[hidden]{display:none}
+.inspire .ideas{scroll-snap-type:x proximity;overflow-x:auto;padding-bottom:8px}
+.allPlaces{display:grid;gap:22px 15px;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));margin-top:16px}
+.inspire b{overflow-wrap:anywhere;line-height:1.35}
+@media(max-width:600px){.allPlaces{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}.inspire .idea b{font-size:14px}.inspire .idea .round{width:30px;height:30px;top:5px;right:5px}}

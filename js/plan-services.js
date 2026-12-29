@@ -19,9 +19,9 @@ export async function planCars(sb,city,start,end,passengers,north,lang,offers,op
   const kind=await sb.from('car_vehicle_kinds').select('id').eq('is_active',true).eq('code','car').single();
   if(kind.error||!kind.data?.id)throw Error('Missing car category');
   const result=await resolveCarRentalAvailability({
-    mode:'hybrid',supabase:sb,legacyOffers:offers,pickupCityCode:code,returnCityCode:code,
+    mode:'hybrid',supabase:sb,legacyOffers:offers,pickupCityCode:code,returnCityCode:cityCode(options.returnCity||city),
     pickupDate:start,returnDate:end,pickupTime:options.pickupTime||'10:00',returnTime:options.returnTime||'10:00',fullInsurance:!!options.fullInsurance,
-    pickupPlaceType:'hotel',returnPlaceType:'hotel',passengers,language:lang,
+    pickupPlaceType:options.pickupPlaceType||'hotel',returnPlaceType:options.returnPlaceType||'hotel',passengers,language:lang,
     filters:{platform:'homepage',vehicleKindIds:[kind.data.id],...(north?{requireNorthAllowed:true}:{})}
   });
   if(result.renderMode!=='hybrid'||result.diagnostics?.some(d=>d.code==='MAPPED_READER_UNAVAILABLE'))throw Error('Availability offline');
