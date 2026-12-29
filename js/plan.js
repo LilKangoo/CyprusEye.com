@@ -1,5 +1,5 @@
-import {bases, cityCode, localBase, planCars, transferList, matchingRoutes} from './plan-services.js?v=1';
-import { present, overlayRoad } from '../assets/planner/ui.js?v=2';
+import {bases, cityCode, localBase, planCars} from './plan-services.js?v=1';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=ride-day1';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -688,6 +688,7 @@ function drawTrip(){
     for(const it of dayItemsByDayId.get(day.id)||[]){
       const display=resolveItemDisplay(it);
       if(!['poi','recommendation'].includes(it.item_type)){
+        if(rideItem(it)){other.push({ride:true,icon:'calendar-days',title:it.data.travelTime+' · '+display.title+' · '+display.price});continue}
         other.push({icon:it.item_type==='note'?'sticky-note':'calendar-days',title:display?.title||it.data?.text||it.item_type});
         continue;
       }
@@ -810,7 +811,7 @@ function renderPlanDaysUi(planId, rows) {
             <div class="ce-day-dnd-list" data-day-dnd-list="services" data-day-id="${escapeHtml(String(d.id || ''))}" style="display:grid; gap:0.5rem;">
               ${nonPoiServiceItems
                 .map((it) => {
-                  const typeLabel = getServiceTypeLabel(it.item_type);
+                  const typeLabel = rideItem(it)?translated('Transfer','Transfer','הסעה'):getServiceTypeLabel(it.item_type);
                   const resolved = resolveItemDisplay(it);
                   const title = String(resolved?.title || '');
                   const subtitle = String(resolved?.subtitle || '');
@@ -2378,6 +2379,7 @@ function resolveItemDisplay(it) {
   const rangeEnd = Number(d.range_end_day_index || 0) || 0;
   const rangeDays = rangeStart > 0 && rangeEnd > 0 ? Math.max(1, Math.abs(rangeEnd - rangeStart) + 1) : 1;
 
+  if(rideItem(it))return {title:d.title,subtitle:d.travelTime,description:translated('Pasażerowie','Passengers','נוסעים')+' · '+d.extras.passengers,price:formatMoney(d.total,'EUR'),url:rideLink(it)};
   if (itemType === 'trip' && src) {
     const total = calcTripTotal(src, { adults: party.adults, children: party.children, hours: 1, days: 1 });
     return {
@@ -3028,7 +3030,7 @@ function computePlanCostSummary() {
 
   let tripsTotal = 0;
   let hotelsTotal = 0;
-  let carsTotal = 0;
+  let carsTotal = 0, ridesTotal = 0;
 
   const byRange = new Map();
   const allItems = [];
@@ -3047,6 +3049,7 @@ function computePlanCostSummary() {
       return;
     }
 
+    if(rideItem(it))ridesTotal+=Number(d.total)||0;
     if (it.item_type === 'trip') {
       const ref = catalogData.trips.find((t) => String(t?.id) === String(it.ref_id)) || null;
       tripsTotal += calcTripTotal(ref || {}, { adults: party.adults, children: party.children, hours: 1, days: 1 });
@@ -3078,13 +3081,13 @@ function computePlanCostSummary() {
     }
   });
 
-  const total = tripsTotal + hotelsTotal + carsTotal;
+  const total = tripsTotal + hotelsTotal + carsTotal + ridesTotal;
   return {
     currency,
     people,
     tripsTotal,
     hotelsTotal,
-    carsTotal,
+    carsTotal, ridesTotal,
     total,
   };
 }
@@ -3102,6 +3105,8 @@ function renderPlanCostSummary() {
     <div style="display:flex; justify-content:space-between; gap:0.75rem;"><span style="color:#64748b;">${escapeHtml(t('plan.ui.cost.trips', 'Trips'))}</span><strong>${escapeHtml(formatMoney(s.tripsTotal, s.currency))}</strong></div>
     <div style="display:flex; justify-content:space-between; gap:0.75rem;"><span style="color:#64748b;">${escapeHtml(t('plan.ui.cost.cars', 'Cars'))}</span><strong>${escapeHtml(formatMoney(s.carsTotal, s.currency))}</strong></div>
     <div style="display:flex; justify-content:space-between; gap:0.75rem;"><span style="color:#64748b;">${escapeHtml(t('plan.ui.cost.accommodation', 'Accommodation'))}</span><strong>${escapeHtml(formatMoney(s.hotelsTotal, s.currency))}</strong></div>
+    ${s.ridesTotal? `<div style="display:flex;justify-content:space-between"><span>${translated('Transfery','Transfers','הסעות')}</span><strong>${escapeHtml(formatMoney(s.ridesTotal,'EUR'))}</strong></div>`:''}
+    ${rideNotice()}
     <div style="border-top:1px solid #e2e8f0; margin-top:0.25rem; padding-top:0.5rem; display:flex; justify-content:space-between; gap:0.75rem;">
       <span style="color:#0f172a; font-weight:700;">${escapeHtml(t('plan.ui.cost.total', 'Total'))}</span>
       <span style="color:#0f172a; font-weight:800;">${escapeHtml(formatMoney(s.total, s.currency))}</span>
@@ -3478,7 +3483,39 @@ async function deleteRangeItems(rangeId) {
 
 let rentalWindow=null;
 let fleet=null;
-let transfers=null;
+function rideItem(it){return it?.item_type==='custom'&&it.data?.kind==='transfer'}
+function rideLink(it){
+  const d=it.data;
+  const query=new URLSearchParams({lang:currentLang(),route_id:it.ref_id,plan_date:planDaysById.get(it.plan_day_id)?.date||d.date,plan_time:d.travelTime,plan_pax:d.extras.passengers});
+  for(const key of ['bags','oversizeBags','childSeats','boosterSeats','waitingMinutes'])query.set('plan_'+key,d.extras[key]);
+  return '/transport.html?'+query;
+}
+function rideNotice(){
+  const rides=[...dayItemsByDayId.values()].flat().filter(rideItem);
+  if(!rides.length)return '';
+  return `<div style="background:#eff9f7;color:#164644;border-radius:14px;padding:12px;margin:8px 0">${translated('Transfery w budżecie · rezerwuj osobno','Transfers in budget · book separately','הסעות בתקציב · הזמנה בנפרד')}${rides.map(it=>`<a style="display:block;color:#00665b;padding:6px 0" target="_blank" rel="noopener" href="${escapeHtml(rideLink(it))}">${escapeHtml(it.data.title)} · ${escapeHtml(it.data.date)} ${escapeHtml(it.data.travelTime)} · ${escapeHtml(formatMoney(it.data.total,'EUR'))} ↗</a>`).join('')}</div>`;
+}
+let savingRide=false;
+async function saveRides(legs){
+  if(savingRide||!sb||!currentPlan)return;
+  const id=currentPlan.id;
+  const rows=[];
+  for(const {dayId,routeId,...ride} of legs){
+    if(planDaysById.get(dayId)?.date!==ride.date)return;
+    if((dayItemsByDayId.get(dayId)||[]).some(it=>rideItem(it)&&it.ref_id===routeId&&it.data.travelTime===ride.travelTime)){
+      showToast(translated('Ten przejazd jest już w planie','Ride already in plan','הנסיעה כבר בתוכנית'),'info');return;
+    }
+    rows.push({plan_day_id:dayId,item_type:'custom',ref_id:routeId,data:{kind:'transfer',...ride},estimated_price:ride.total,currency:'EUR',sort_order:Math.floor(Date.now()/1000)+rows.length});
+  }
+  savingRide=true;
+  try{
+    const {error}=await sb.from('user_plan_items').insert(rows);
+    if(error)throw error;
+    if(currentPlan?.id===id)await loadPlanDays(id);
+    showToast(translated('Dodano do planu','Added to plan','נוסף לתוכנית'),'success');
+  }catch(e){console.error(e);showToast(translated('Sprawdź zapis w planie','Check your saved plan','בדקו את התוכנית'),'error')}
+  finally{savingRide=false}
+}
 function readServices(key, load, assign, current){
   if(current?.key===key)return current;
   const entry={key,pending:true,rows:[]};
@@ -3519,10 +3556,8 @@ function renderServiceCatalog() {
   const qualified=ctx.city&&from&&to&&to>from;
   if(sb&&currentPlan?.id&&catalogLoadedForPlanId===currentPlan.id){
     if(qualified&&carTab)readServices(key,()=>planCars(sb,ctx.city,from,to,people,ctx.includeNorth,lang,catalogData.cars),v=>v?fleet=v:fleet,fleet);
-    if(routeTab)readServices('routes',()=>transferList(sb),v=>v?transfers=v:transfers,transfers);
   }
   const cars=qualified&&fleet?.key===key?fleet.rows:[];
-  const routes=matchingRoutes(transfers?.rows||[],ctx.city,people);
   const trips=catalogData.trips.filter(x=>!ctx.city||!x.start_city||isAllCitiesLabel(x.start_city)||cityMatches(x.start_city,ctx.city));
   const carRow=c=>({id:c.id,title:getCarTitle(c),subtitle:base+' · '+from+' → '+to,description:getCarDescription(c),
     location:c.location,price:formatMoney(c.quote.total,c.currency||'EUR'),url:getCarLink(c),image:getServiceImageUrl('car',c),raw:c});
@@ -4130,25 +4165,20 @@ function renderServiceCatalog() {
     return `<option value="${escapeHtml(key)}" ${selected}>${escapeHtml(`${label} (${n})`)}</option>`;
   };
 
-  const state=routeTab?transfers:fleet;
+  const state=fleet;
   const notice=!ctx.city?translated('Wybierz miasto w ustawieniach planu','Select a city in Edit plan','בחרו עיר בעריכת התוכנית')
     :!routeTab&&!qualified?translated('Zwrot musi być po odbiorze','Return must be after pickup','ההחזרה צריכה להיות אחרי האיסוף')
     :!state||state.pending?translated('Sprawdzam dostępność…','Checking availability…','בודק זמינות…')
     :state.failed?translated('Nie udało się pobrać ofert. Odśwież.','Unable to load offers. Refresh to retry.','לא ניתן לטעון הצעות. רעננו שוב.')
     :!routeTab&&!cars.length?translated('Brak aut dla tego miasta i terminu.','No cars for this city and date range.','אין רכבים בעיר ובתאריכים שבחרתם'):'';
-  const routeHtml=notice||routes.map(r=>{
-    const location=p=>(lang==='he'?p.name_he:lang==='pl'?p.name_local:'')||p.name;
-    const label=location(r.from)+' → '+location(r.to);
-    const params=new URLSearchParams({route_id:r.id,lang,plan_date:planDaysById.get(lastSelectedDayIdForCatalog)?.date||from||'',plan_pax:String(people)});
-    return matches(label)?`<a style="display:flex;justify-content:space-between;padding:15px 12px;border:1px solid #d5e7e5;border-radius:14px;color:#00695c;margin:8px 0;font-weight:700" target="_blank" rel="noopener" href="/transport.html?${escapeHtml(params.toString())}">${escapeHtml(label)} <span>↗</span></a>`:'';
-  }).join('')||translated('Brak tras','No routes','אין מסלולים');
+  const routeHtml=routeTab?`<div class="ridePlan">${translated('Wczytuję trasy…','Loading routes…','טוען מסלולים…')}</div>`:'';
   wrap.innerHTML = `
     <div class="ce-catalog-topbar">
       <div class="ce-catalog-tabs" role="tablist" aria-label="${escapeHtml(t('plan.ui.catalog.tabs.label', 'Catalog tabs'))}">
         ${tabBtn('trips', t('plan.ui.catalog.tabs.trips', 'Trips'), counts.trips)}
         ${tabBtn('hotels', t('plan.ui.catalog.tabs.hotels', 'Hotels'), counts.hotels)}
         ${tabBtn('cars', t('plan.ui.catalog.tabs.cars', 'Cars'), counts.cars)}
-        ${tabBtn('transfers',translated('Transfery','Transfers','הסעות'),transfers&&!transfers.pending?routes.length:null)}
+        ${tabBtn('transfers',translated('Transfery','Transfers','הסעות'),null)}
         ${tabBtn('recommendations', t('plan.ui.catalog.tabs.recommendations', 'Recommendations'), counts.recommendations)}
         ${tabBtn('pois', t('plan.ui.catalog.tabs.pois', 'Places to see'), counts.pois)}
       </div>
@@ -4164,7 +4194,7 @@ function renderServiceCatalog() {
         </select>
       </div>
 
-      <div class="ce-catalog-tools">
+      <div class="ce-catalog-tools" ${routeTab?"hidden":""}>
         <span class="ce-catalog-city">${escapeHtml(catalogActiveTab==='pois'?translated('Cała wyspa','Entire island','כל האי'):base || t('plan.ui.catalog.allCities', 'All cities'))}${ctx.includeNorth ? ` • ${escapeHtml(t('plan.ui.catalog.north', 'north'))}` : ''}</span>
         <input id="planCatalogSearch" class="ce-catalog-search" type="text" value="${escapeHtml(catalogSearch)}" placeholder="${escapeHtml(t('plan.ui.catalog.searchPlaceholder', 'Search…'))}" />
         <div class="ce-catalog-tools__actions">
@@ -4183,6 +4213,15 @@ function renderServiceCatalog() {
       ${routeTab?routeHtml:catalogActiveTab==='cars'&&notice?notice:rowsHtml}
     </div>
   `;
+  if(routeTab){
+    const root=wrap.querySelector('.ridePlan');
+    if(days.length)import('./plan-transfer.js?v=ride-day1').then(m=>m.mount(root,{tr:translated,esc:escapeHtml,days,selected:lastSelectedDayIdForCatalog,people,city:ctx.city,lang,money:formatMoney,save:saveRides})).catch(e=>{
+      console.error(e);
+      root.innerHTML=`<button type="button">${translated('Nie udało się wczytać. Spróbuj ponownie','Unable to load. Retry','טעינה נכשלה. נסו שוב')}</button>`;
+      root.firstChild.onclick=()=>renderServiceCatalog();
+    });
+    else root.textContent=translated('Najpierw wybierz daty','Choose dates first','בחרו תאריכים');
+  }
   wrap.querySelectorAll('[data-fleet]').forEach(field=>{
     field.value=rentalWindow[field.dataset.fleet];
     field.onchange=()=>{rentalWindow[field.dataset.fleet]=field.value; renderServiceCatalog()};
@@ -4352,7 +4391,7 @@ function renderServiceCatalog() {
 
   wrap.querySelectorAll('[data-catalog-refresh]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      fleet=null;transfers=null;catalogLoadedForPlanId = null;
+      fleet=null;catalogLoadedForPlanId = null;
       await loadServiceCatalog(currentPlan?.id);
     });
   });
@@ -5476,6 +5515,7 @@ async function renderPlannerBookingForm() {
   const hasCars = selected.cars.length > 0;
 
   if (!hasTrips && !hasHotels && !hasCars) {
+    if(rideNotice()){body.innerHTML=rideNotice();const b=bookingSubmitBtnEl();if(b)b.disabled=true;return}
     body.innerHTML = '<div style="color:#64748b;">Add at least one service to your plan to request booking.</div>';
     return;
   }
@@ -5694,6 +5734,7 @@ async function renderPlannerBookingForm() {
     <input type="hidden" name="count_hotels" value="${escapeHtml(String(selected.hotels.length))}" />
     <input type="hidden" name="count_cars" value="${escapeHtml(String(selected.cars.length))}" />
   `;
+  body.insertAdjacentHTML("afterbegin",rideNotice());
   const hasDisplayOnlyHotel = selected.hotels.some((x) => isPlannerHotelDisplayOnly(x.hotel) || isPlannerHotelDisplayOnly({ id: x.item?.ref_id }));
   const submitButton = bookingSubmitBtnEl();
   if (submitButton) submitButton.disabled = hasDisplayOnlyHotel;

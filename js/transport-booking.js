@@ -1066,6 +1066,12 @@ function applyRouteDeepLinkSelection() {
 
   const query=new URLSearchParams(window.location.search);
   const date=query.get('plan_date'), pax=Number(query.get('plan_pax'));
+  const time=query.get("plan_time");
+  if(els.travelTimeInput && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) els.travelTimeInput.value=time;
+  for(const key of ["bags","oversizeBags","childSeats","boosterSeats","waitingMinutes"]){
+    const value=query.get("plan_"+key);
+    if(els[key+"Input"] && /^\d{1,5}$/.test(value)) els[key+"Input"].value=value;
+  }
   if(els.travelDateInput && date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date>=els.travelDateInput.min){
     const previous=els.travelDateInput.value;
     els.travelDateInput.value=date;
@@ -2969,6 +2975,7 @@ function exposeTransportBookingApi() {
 }
 
 async function initTransportBookingPage() {
+  if (!document.getElementById("transportBookingForm")) return;
   initElements();
   exposeTransportBookingApi();
   if (!els.form) return;
@@ -3040,4 +3047,18 @@ if (document.readyState === 'loading') {
   });
 } else {
   void initTransportBookingPage();
+}
+
+// Planner uses the same catalog and one-way leg calculation as refreshQuote.
+export async function plannerFares(){
+  await loadTransportCatalog();
+  if(!state.routes.length || !state.locations.length) throw Error('Empty transport catalog');
+  return {
+    locations:state.locations, find:findRouteByLocations, allowsReturn:routeAllowsRoundTrip,
+    quote(route,date,extras){
+      const scenario=getScenario(route,{...extras,tripType:'one_way'});
+      const q=calculateQuote(route,getBestPricingRuleForRoute(route.id,date),scenario);
+      return scenarioExceedsCapacity(q)?null:q;
+    }
+  };
 }
