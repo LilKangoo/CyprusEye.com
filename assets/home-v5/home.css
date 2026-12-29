@@ -62,10 +62,10 @@ body :is(.trip-modal-content,.recommendation-modal-content){border-radius:22px}
 .v5-scroll .trip-home-card>div:first-child:not(:last-child){font-size:10px!important;padding:3px!important}
 }
 @media(max-width:355px){.v5-counts{grid-template-columns:1fr}}
-.v5-card:nth-child(1){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/trips/rejs-indywidualny/cover-1768505006262.webp")}
-.v5-card:nth-child(2){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/blog/no-deposit-car-hire-cyprus/cover-cover-1787523201721.webp")}
-.v5-card:nth-child(3){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/blog/larnaca-airport-city-ayia-napa-protaras-transport/cover-cover-1791152437321.webp")}
-.v5-card:nth-child(4){--photo:url("https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/poi-photos/hotels/7-ukow/gallery/1764850228208-e29181.webp")}
+.v5-card:nth-child(1){--photo:url("/assets/home-v5/trips7.webp")}
+.v5-card:nth-child(2){--photo:url("/assets/home-v5/blog4.webp")}
+.v5-card:nth-child(3){--photo:url("/assets/home-v5/blog3.webp")}
+.v5-card:nth-child(4){--photo:url("/assets/home-v5/hotels0.webp")}
 .v5-shade:not([hidden]){grid-template-columns:minmax(0,1fr);box-sizing:border-box}
 .v5-shade .v5-box{width:100%;max-width:730px;min-width:0}
 .v5-scroll{min-width:0;background:#fff}
