@@ -305,7 +305,7 @@ panel.addEventListener(
 function viewer(node) {
   const root = node.attachShadow({ mode: "open" });
   root.innerHTML =
-    '<link rel="stylesheet" href="/assets/planner/view.css?v=itemedit1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
+    '<link rel="stylesheet" href="/assets/planner/view.css?v=groups1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
   const $ = (s) => root.querySelector(s);
   let cityFilter="";
   let onClick = () => {};
@@ -380,7 +380,8 @@ function viewer(node) {
       return;
     }
     if (selected >= D.items.length) selected = 0;
-    const rows = D.items;
+    const places=D.items.filter(x=>!x.service),services=D.items.filter(x=>x.service);
+    const rows=[...places,...services];
     const name = esc(D.city || day(d));
     $("#days").innerHTML = preview
       ? ""
@@ -423,18 +424,26 @@ function viewer(node) {
     const card = (x, j) =>
       `<div class="card ${x.service?"service":""} ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.parking?tr("Parking przy szlaku","Trail parking","חניה ליד המסלול"):x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", tr("Opcje","Options","אפשרויות")+" · "+x.title)}</div>`;
     const moveLabel=tr('Przeciągnij lub użyj strzałek ↑ ↓','Drag or use arrow keys ↑ ↓','גררו או השתמשו בחצים ↑ ↓');
+    const renderGroup=(group,offset)=>group.map((x, n) => {const j=offset+n;return `<div class="stop ${x.service?'paid':''}" data-index="${j}">${preview?'<span class="idx">'+(n+1)+'</span>':'<button type="button" class="handle" aria-label="'+esc(moveLabel+' · '+x.title)+'" title="'+moveLabel+'" aria-keyshortcuts="ArrowUp ArrowDown"><span class="idx">'+(n+1)+'</span><span class="grip" aria-hidden="true"></span></button>'}${card(x, j)}</div>`}).join("");
     $("#timeline").innerHTML =
-      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "pencil", "", "square", tr("Miasto i notatki","City and notes","עיר והערות"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop ${x.service?'paid':''}" data-index="${j}">${preview?'<span class="idx">'+(j+1)+'</span>':'<button type="button" class="handle" aria-label="'+esc(moveLabel+' · '+x.title)+'" title="'+moveLabel+'" aria-keyshortcuts="ArrowUp ArrowDown"><span class="idx">'+(j+1)+'</span><span class="grip" aria-hidden="true"></span></button>'}${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.filter(x=>x.icon==="sticky-note"||x.ride).map((x) => btn("note:"+D.other.indexOf(x),x.icon,esc(x.title),"btn wide soft")).join("")}`;
+      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${places.length}</div></div>${preview ? "" : btn("dayedit", "pencil", "", "square", tr("Miasto i notatki","City and notes","עיר והערות"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops routeStops">${renderGroup(places,0)}</div>${preview ? "" : btn("add", "plus", add, "btn add")}${services.length?`<section class="serviceGroup"><div class="between"><h3>${tr("Usługi tego dnia","Services for this day","שירותי היום")}</h3><span>${services.length}</span></div><div class="stops serviceStops">${renderGroup(services,places.length)}</div></section>`:""}${preview?"":D.other.filter(x=>x.icon==="sticky-note"||x.ride).map((x) => '<div class="between noteRow">'+btn("readNote:"+D.other.indexOf(x),x.icon,esc(x.title),"btn wide soft")+btn("note:"+D.other.indexOf(x),"ellipsis","","more",tr("Opcje","Options","אפשרויות"))+'</div>').join("")}`;
     const timeline=$('#timeline');
     const cancel=tr('Anuluj','Cancel','ביטול'),remove=tr('Usuń','Remove','הסרה'),close=tr('Zamknij','Close','סגירה');
     const cross=key=>btn(key,'x','','square',close);
     const clearEditor=()=>timeline.querySelector('.inlineEdit')?.remove();
     function editor(after,html,kind,id){
-      clearEditor();
-      const f=document.createElement('form');
+      const nested=after.classList.contains('entryDetails');
+      if(!nested)clearEditor();
+      const f=document.createElement(kind==='details'?'section':'form');
+      if(kind==='details')kind=null;
       f.className='inlineEdit';
       f.innerHTML=html+(kind?'<div class="editBtns">'+btn('closeInline','',cancel,'btn soft')+'<button class="btn primary" type="submit">'+tr('Zapisz','Save','שמירה')+'</button></div>':'')+'<small role="alert"></small>';
-      after.after(f);
+      if(nested){
+        f.classList.add('editFields');
+        f.querySelector(':scope > b')?.remove();
+        after.querySelector('.editToggle').hidden=true;
+        after.querySelector('.detailHead').after(f);
+      }else after.after(f);
       f.querySelectorAll('button:not([type])').forEach(b=>b.type='button');
       f.onsubmit=async e=>{
         e.preventDefault();
@@ -448,21 +457,28 @@ function viewer(node) {
         f.inert=false;
         msg.textContent=tr('Nie udało się zapisać zmian.','Could not save changes.','השמירה נכשלה');
       };
-      f.onkeydown=e=>{if(e.key==='Escape')f.remove()};
+      f.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();closePanel(f)}};
       f.scrollIntoView({block:'start'});
       return f;
+    }
+    function closePanel(f){
+      if(f?.classList.contains('editFields')){
+        const edit=f.parentElement.querySelector('.editToggle');
+        f.remove();edit.hidden=false;edit.focus();
+      }else clearEditor();
     }
     function options(v,note=false,view=false){
       const x=note?D.other[v]:rows[v],details=note?{}:model.entryDetails(D.id,x.id);
       if(!details)return;
-        const target=note?timeline.querySelector('[data-a="note:'+v+'"]'):timeline.querySelector('[data-index="'+v+'"]');
+        const target=note?timeline.querySelector('[data-a="note:'+v+'"]').parentElement:timeline.querySelector('[data-index="'+v+'"]');
         if(view){
-        const html='<div class="between"><b>'+esc(x.title)+'</b>'+cross('closeInline')+'</div>'+
+        const html='<div class="between detailHead"><b>'+esc(x.title)+'</b>'+btn('editHere','pencil',tr('Edytuj','Edit','עריכה'),'btn soft editToggle')+cross('closeInline')+'</div>'+
           '<small>'+esc([D.date,x.time,x.sub].filter(Boolean).join(' · '))+'</small>'+
           (details.fields||[]).map(([k,val])=>'<div class="ce-detail-row"><b>'+esc(k)+'</b><span>'+esc(val)+'</span></div>').join('')+
-          (details.html||'')+(details.url?'<a target="_blank" rel="noopener" href="'+esc(details.url)+'">'+tr('Otwórz','Open','פתיחה')+' ↗</a>':'')+
-          '';
-        const f=editor(target,html,null,x.id);
+          (details.html||'')+(details.url?'<a target="_blank" rel="noopener" href="'+esc(details.url)+'">'+tr('Otwórz','Open','פתיחה')+' ↗</a>':'');
+        const f=editor(target,html,'details',x.id);
+        f.classList.add('entryDetails');
+        f.querySelector('.editToggle').onclick=()=>model.startEdit(D.id,x.id,f,editor,newDay=>{active=newDay;selected=0;all=false});
         const promo=f.querySelector('[data-rec-promo-btn]');
         if(promo)promo.onclick=()=>details.promo(()=>{f.querySelector('[data-rec-promo-code]').textContent=promo.dataset.recPromoBtn;promo.hidden=true});
         f.querySelector('.square').focus({preventScroll:true});
@@ -471,44 +487,44 @@ return;
       const dlg=document.createElement('dialog');
       dlg.className='entryMenu';
       dlg.setAttribute('aria-label',x.title);
-      dlg.innerHTML='<div class="between"><strong>'+esc(x.title)+'</strong>'+cross('dismiss')+'</div><div class="menuBtns">'+btn('show','',tr('Edytuj','Edit','עריכה'),'btn primary')+btn('remove','',remove,'btn danger')+'</div><small role="alert"></small>';
+      const message=details.range?tr('Usunąć usługę ze wszystkich dni tego zakresu?','Remove this service from every day in its date range?','להסיר מכל הימים?'):tr('Usunąć z tego dnia?','Remove from this day?','להסיר מהיום?');
+      dlg.innerHTML='<div class="between"><strong>'+esc(x.title)+'</strong>'+cross('dismiss')+'</div><div class="menuBtns"><p>'+message+'</p>'+btn('dismiss','',cancel,'btn soft')+btn('confirm','',remove,'btn danger')+'</div><small role="alert"></small>';
       timeline.append(dlg);
       dlg.onclose=()=>dlg.remove();
       dlg.onclick=async e=>{
         e.stopPropagation();
         const act=e.target.closest('button')?.dataset.a;
         if(act==='dismiss'||(e.target===dlg&& !dlg.matches(":hover")))return dlg.close();
-        if(act==='remove'){
-          const message=details.range?tr('Usunąć usługę ze wszystkich dni tego zakresu?','Remove this service from every day in its date range?','להסיר מכל הימים?'):tr('Usunąć z tego dnia?','Remove from this day?','להסיר מהיום?');
-          dlg.querySelector('.menuBtns').innerHTML='<p>'+message+'</p>'+btn('dismiss','',cancel,'btn soft')+btn('confirm','',remove,'btn danger');return;
-        }
         if(act==='confirm'){
           dlg.inert=true;
           try{if(await model.editEntry(D.id,x.id,'remove',{})){dlg.close();return}}catch(err){console.error(err)}
           dlg.inert=false;
           dlg.querySelector('[role=alert]').textContent=tr('Nie udało się usunąć.','Could not remove.','ההסרה נכשלה');return;
         }
-        if(act!=='show')return;
-        dlg.close();
-        model.startEdit(D.id,x.id,target,editor,newDay=>{active=newDay;selected=0;all=false});
+
       };
       dlg.showModal();
     }
     if(!preview&&rows.length>1&&model.reorder){
-      const list=$('.stops');
+      for(const list of timeline.querySelectorAll('.stops')){
       const nodes=Array.from(list.children);
+      const offset=list.classList.contains('serviceStops')?places.length:0;
+      const group=list.classList.contains('serviceStops')?services:places;
       const save=async(from,to)=>{
         if(from===to||list.inert)return;
-        const ids=rows.map(x=>x.id);
-        ids.splice(to,0,ids.splice(from,1)[0]);
+        const order=group.map(x=>x.id);
+        order.splice(to,0,order.splice(from,1)[0]);
+        // Keep the other group's database slots intact, including interleaved legacy days.
+        let k=0;
+        const ids=D.items.map(x=>!!x.service===!!group[from].service?order[k++]:x.id);
         list.inert=true;
         list.setAttribute('aria-busy','true');
-        selected=to;
-        const ok=await model.reorder(D.id,ids,rows[from].id);
+        selected=offset+to;
+        const ok=await model.reorder(D.id,ids,group[from].id);
         list.inert=false;
         list.removeAttribute('aria-busy');
         if(active===D.id){
-          const handle=root.querySelectorAll('.handle')[ok?to:from];
+          const handle=root.querySelectorAll('.handle')[offset+(ok?to:from)];
           handle?.focus({preventScroll:true});
           handle?.scrollIntoView({block:'nearest'});
         }
@@ -519,7 +535,7 @@ return;
         h.onkeydown=e=>{
           if(held||!['ArrowUp','ArrowDown'].includes(e.key))return;
           e.preventDefault();
-          save(from,Math.max(0,Math.min(rows.length-1,from+(e.key==='ArrowDown'?1:-1))));
+          save(from,Math.max(0,Math.min(nodes.length-1,from+(e.key==='ArrowDown'?1:-1))));
         };
         h.onpointerdown=e=>{
           if(held||!e.isPrimary||e.button!==0)return;
@@ -574,6 +590,7 @@ return;
           h.onpointerup=h.onpointercancel=h.onlostpointercapture=finish;
         };
       });
+      }
     }
     $("#summary").style.display = preview ? "none" : "";
     $("#summary").innerHTML = preview
@@ -607,7 +624,7 @@ return;
       };
       filter.onchange();
     }
-    const groups = (all ? days : [D]).map((y) => y.items),
+    const groups = (all ? days : [D]).map((y) => y.items.filter(x=>!x.service)),
       points = groups.flat().filter((x) => x.ll);
     const info = $("#info"),
       err = tr(
@@ -621,9 +638,10 @@ return;
       if (!b) return;
       let [key, v] = b.dataset.a.split(":");
       v = Number(v);
-      if(b.closest('.entryMenu'))return;
-      if(key==='closeInline')return clearEditor();
+      if(b.closest('.entryMenu')||key==='editHere')return;
+      if(key==='closeInline')return closePanel(b.closest('.inlineEdit'));
       if(key==='dayedit')return editor(timeline.firstElementChild,'<label>'+tr('Miasto','City','עיר')+'<input name="city" value="'+esc(D.city||'')+'"></label><label>'+tr('Notatki','Notes','הערות')+'<textarea name="notes" rows="3">'+esc(D.notes||'')+'</textarea></label>','day');
+      if(!preview&&key==='readNote')return options(v,true,true);
       if(!preview&&(key==='item'||key==='note'))return options(v,key==='note');
       if(key==='backrow'||key==='nextrow'){
         const row=b.closest('section').querySelector('.ideas');

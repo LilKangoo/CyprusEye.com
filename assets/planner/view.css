@@ -2136,3 +2136,15 @@ html[dir="rtl"] .flip {
 .inlineEdit .rpMap img{width:auto;height:auto;border-radius:0}
 .inlineEdit{container-type:inline-size}
 @container(max-width:350px){.inlineEdit .times,.inlineEdit .ridePlan .rpGrid:not(.rpWay){grid-template-columns:minmax(0,1fr)}}
+
+.serviceGroup{margin-top:22px;border-top:1px solid #e1eaeb;padding-top:18px}
+.serviceGroup h3{margin:0;font-size:17px}
+.serviceGroup .between>span{border-radius:16px;background:#ffedd6;color:#994106;padding:3px 10px;font-weight:700}
+.serviceStops .stop:before{display:none}
+.serviceStops .idx{border-radius:9px}
+.detailHead b{flex:1;min-width:0}
+.detailHead .editToggle{min-height:44px;padding:8px 12px;flex:none}
+.detailHead .editToggle[hidden]{display:none}
+.entryDetails .editFields{margin:0;padding:0 0 14px;border:0;border-bottom:1px solid #d5e5e3;border-radius:0}
+.entryDetails:has(.editFields)>.ce-detail-row,.entryDetails:has(.editFields)>small:not([role]){display:none}
+.noteRow{margin-top:8px}
