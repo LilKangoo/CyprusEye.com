@@ -41,8 +41,11 @@ body.v8-live .v5-scroll>:is(.cars-home-section,.home-transport-section){opacity:
 body .language-selector-overlay.is-visible{z-index:2147483640!important;opacity:1;transition:none}
 body .language-selector-overlay .language-selector-backdrop{background:linear-gradient(145deg, #113d48,#106c66);backdrop-filter:none;-webkit-backdrop-filter:none}
 body .language-selector-overlay .language-selector-dialog{box-sizing:border-box;animation:none;overflow:auto;max-height:92vh;max-height:92dvh;padding:14px 16px 20px;font-family:system-ui,sans-serif}
-.language-selector-dialog .ce-welcome{display:block;width:100%;height:auto;aspect-ratio:544/236;object-fit:cover;border-radius:16px;margin-bottom:18px}
-@media(max-height:560px){.language-selector-dialog .ce-welcome{display:none}}
+@media (height > 560px){
+ body .language-selector-overlay .language-selector-dialog::before{content:"";display:block;width:100%;aspect-ratio:544/236;background:#e6f4f3 url("/assets/home-v5/welcome-small.webp") center/cover no-repeat;border-radius:16px;margin-bottom:18px}
+}
+body .language-selector-overlay .language-selector-option{box-sizing:border-box;line-height:1.35;font-family:system-ui,sans-serif}
+body .language-selector-overlay .language-selector-title{min-height:2.9em;display:grid;align-items:center;text-wrap:balance}
 </style>
 <script>
 (()=>{
@@ -304,13 +307,6 @@ body .language-selector-overlay .language-selector-dialog{box-sizing:border-box;
   }
  };
  if(picker.shouldShow())picker.show();
- if(picker.isActive() && picker.dialog && !matchMedia('(max-height:560px)').matches){
-  const photo=document.createElement('img');
-  photo.className='ce-welcome';photo.alt='CyprusEye';photo.width=440;photo.height=191;
-  photo.fetchPriority='high';photo.src='/assets/home-v5/welcome-small.webp';
-  photo.onerror=()=>photo.remove();
-  picker.dialog.prepend(photo);
- }
  const title=document.querySelector('#languageSelectorTitle');if(title)title.textContent='Wybierz język · Choose language · בחירת שפה';
  for(const b of document.querySelectorAll('.language-selector-option')){const code=b.dataset.language;b.lang=code;b.querySelector('.language-selector-text').textContent=({pl:'Polski',en:'English',he:'עברית'})[code]}
 })();
