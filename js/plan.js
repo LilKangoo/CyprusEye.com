@@ -1,6 +1,6 @@
 import {getAllowedCarPlaceTypes} from './car-rental-flow.js';
 import {bases, cityCode, localBase, planCars} from './plan-services.js?v=journey3';
-import { present, overlayRoad } from '../assets/planner/ui.js?v=timeline1';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=actions1';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -731,6 +731,55 @@ async function reorderTimeline(dayId,ids,moved){
   }finally{orderingDays.delete(dayId)}
 }
 
+async function editTimeline(dayId,id,kind,values){
+  const plan=currentPlan?.id;
+  if(!plan||!planDaysById.has(dayId)||orderingDays.has(dayId))return false;
+  const item=dayItemsByDayId.get(dayId)?.find(x=>x.id===id);
+  if(kind!=='day'&&!item)return false;
+  orderingDays.add(dayId);
+  try{
+    let ok=false;
+    if(kind==='day')ok=await updateDayField(dayId,{city:values.city.trim()||null,notes:values.notes.trim()||null});
+    if(kind==='time'&&item.item_type==='poi')ok=await updatePlanItemData(id,{...item.data,start_time:values.start||null,end_time:values.end||null});
+    if(kind==='remove'){
+      const range=item.data?.range_id;
+      const ids=range?[...dayItemsByDayId.values()].flat().filter(x=>x.item_type===item.item_type&&x.data?.range_id===range).map(x=>x.id):[id];
+      const {error,data}=await sb.from('user_plan_items').delete().in('id',ids).in('plan_day_id',[...planDaysById.keys()]).select('id');
+      ok=!error&&data?.length===ids.length;
+    }
+    if(ok&&currentPlan?.id===plan)await loadPlanDays(plan);
+    return !!ok;
+  }finally{orderingDays.delete(dayId)}
+}
+function entryDetails(dayId,id){
+  const it=dayItemsByDayId.get(dayId)?.find(x=>x.id===id);
+  if(!it)return null;
+  const data=it.data||{},type=it.item_type,src=resolveCatalogEntryForItem(it)||{};
+  const display=resolveItemDisplay(it);
+  const fields=[];
+  const add=(pl,en,he,value)=>{if(value)fields.push([translated(pl,en,he),value])};
+  if(rideItem(it)){
+    const e=data.extras||{};
+    add('Pasażerowie','Passengers','נוסעים',e.passengers);
+    add('Małe bagaże','Small bags','תיקים',e.bags);
+    add('Duże bagaże','Large bags','מזוודות',e.oversizeBags);
+    add('Foteliki','Child seats','מושבים',e.childSeats);
+    add('Podstawki','Boosters','בוסטרים',e.boosterSeats);
+    add('Oczekiwanie (min)','Waiting (min)','המתנה',e.waitingMinutes);
+  }else if(type==='car'&&data.plan_quote){
+    const c=data.plan_quote;
+    const place=(city,k)=>[localBase(city,currentLang()),({hotel:translated('Hotel','Hotel','מלון'),airport:translated('Lotnisko','Airport','שדה תעופה'),address:translated('Adres','Address','כתובת')})[k]].filter(Boolean).join(' · ');
+    add('Odbiór','Pickup','איסוף',[c.from,c.pickupTime,place(c.city,c.pickupPlaceType)].filter(Boolean).join(' · '));
+    add('Zwrot','Return','החזרה',[c.to,c.returnTime,place(c.returnCity||c.city,c.returnPlaceType)].filter(Boolean).join(' · '));
+  }else if(type==='hotel'&&data.range_id){
+    add('Pobyt','Stay','שהייה',[getPlanDateByDayIndex(data.range_start_day_index),getPlanDateByDayIndex(data.range_end_day_index)].join(' – '));
+  }
+  const url=display.url||'';
+  const html=rideItem(it)?'':renderDetailsHtml(type,src,{...display,image:''},true);
+  return {html,fields,range:!!data.range_id,poi:type==='poi',start:data.start_time,end:data.end_time,
+    url:type!=='recommendation'&&/^(https?:\/\/|\/?[\w-]+\.html\b)/i.test(url)?url:'',
+    promo:ensureLoggedInForPromo};
+}
 function drawTrip(){
   const copy=document.getElementById('planCopy');
   if(copy)copy.textContent='© '+new Date().getFullYear()+' CyprusEye.com • '+translated('Graj, zwiedzaj i planuj wakacje jednocześnie.','Play, explore and plan your holidays at the same time.','שחקו, טיילו ותכננו את החופשה שלכם.');
@@ -741,7 +790,7 @@ function drawTrip(){
     for(const it of dayItemsByDayId.get(day.id)||[]){
       const display=resolveItemDisplay(it);
       if(it.item_type==='note'){
-        other.push({icon:'sticky-note',title:it.data?.text||display.title});
+        other.push({id:it.id,icon:'sticky-note',title:it.data?.text||display.title});
         continue;
       }
       if(!['poi','recommendation'].includes(it.item_type)){
@@ -775,7 +824,7 @@ function drawTrip(){
       return {tab:'pois',id:p.id,title:getPoiTitle(p),image:getServiceImageUrl('poi',p),icon:p.category_icon,tags:tags?.length?tags.map(v=>localBase(v,currentLang())):['-']};
     })
   ]:[];
-  present({reorder:reorderTimeline,days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
+  present({editEntry:editTimeline,entryDetails,reorder:reorderTimeline,days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
     open(key,id,title){
       if(key==='overlay')return openDayMapOverlay(id,(dayItemsByDayId.get(id)||[]).filter(it=>['poi','recommendation'].includes(it.item_type)));
       lastSelectedDayIdForCatalog=id;
@@ -2699,7 +2748,7 @@ function wireCeLightboxDelegation() {
   ceLightboxWired = true;
 
   document.addEventListener('click', (e) => {
-    const t = e.target;
+    const t = e.composedPath()[0];
     if (!(t instanceof HTMLElement)) return;
 
     const coverBtn = t.closest('[data-ce-lightbox-urls]');

@@ -269,7 +269,6 @@ function sheet(name, j) {
     new: tr("Nowy plan", "New trip", "תוכנית חדשה"),
     edit: tr("Ustawienia planu", "Trip settings", "הגדרות"),
     catalog: tr("Dodaj do planu", "Add to trip", "הוספה"),
-    day: tr("Edytuj dzień", "Edit day", "עריכת יום"),
     cost: tr("Rezerwacje podróży", "Trip bookings", "הזמנות"),
   }[name];
   bar.innerHTML =
@@ -285,25 +284,6 @@ function sheet(name, j) {
   sections.forEach((s, n) => {
     s.open = ["new", "plans", "edit"][n] === name;
   });
-  Array.from(q("#planDays").children).forEach(
-    (el, n) => (el.hidden = name === "day" && n !== j),
-  );
-  if (name === "day") {
-    const toggle = document.createElement("button");
-    toggle.className = "tripSwitch";
-    let expanded = false;
-    toggle.textContent = tr("Wszystkie dni", "All days", "כל הימים");
-    toggle.onclick = () => {
-      expanded = !expanded;
-      Array.from(q("#planDays").children).forEach(
-        (el, n) => (el.hidden = !expanded && n !== j),
-      );
-      toggle.textContent = expanded
-        ? tr("Jeden dzień", "One day", "יום אחד")
-        : tr("Wszystkie dni", "All days", "כל הימים");
-    };
-    bar.lastElementChild.before(toggle);
-  }
   panel.scrollTop = 0;
   bar.lastElementChild.focus({ preventScroll: true });
 }
@@ -325,7 +305,7 @@ panel.addEventListener(
 function viewer(node) {
   const root = node.attachShadow({ mode: "open" });
   root.innerHTML =
-    '<link rel="stylesheet" href="/assets/planner/view.css?v=timeline1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
+    '<link rel="stylesheet" href="/assets/planner/view.css?v=actions1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
   const $ = (s) => root.querySelector(s);
   let cityFilter="";
   let onClick = () => {};
@@ -441,10 +421,75 @@ function viewer(node) {
             (rail.clientWidth - pick.offsetWidth) / 2;
       });
     const card = (x, j) =>
-      `<div class="card ${x.service?"service":""} ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.parking?tr("Parking przy szlaku","Trail parking","חניה ליד המסלול"):x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", edit)}</div>`;
+      `<div class="card ${x.service?"service":""} ${j === selected ? "sel" : ""}"><button data-a="focus:${j}" class="grow">${pic(x)}<span class="copy"><span class="time">${esc(x.time || x.kind)}</span><b>${esc(x.title)}</b><small>${esc(x.parking?tr("Parking przy szlaku","Trail parking","חניה ליד המסלול"):x.sub)}</small></span></button>${preview ? "" : btn("item:" + j, "ellipsis", "", "more", tr("Opcje","Options","אפשרויות")+" · "+x.title)}</div>`;
     const moveLabel=tr('Przeciągnij lub użyj strzałek ↑ ↓','Drag or use arrow keys ↑ ↓','גררו או השתמשו בחצים ↑ ↓');
     $("#timeline").innerHTML =
-      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "sticky-note", "", "square", tr("Edytuj dzień", "Edit day", "עריכת יום"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop ${x.service?'paid':''}" data-index="${j}">${preview?'<span class="idx">'+(j+1)+'</span>':'<button type="button" class="handle" aria-label="'+esc(moveLabel+' · '+x.title)+'" title="'+moveLabel+'" aria-keyshortcuts="ArrowUp ArrowDown"><span class="idx">'+(j+1)+'</span><span class="grip" aria-hidden="true"></span></button>'}${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.filter(x=>x.icon==="sticky-note"||x.ride).map((x) => btn("dayedit", x.ride?"calendar-days":x.icon, esc(x.title), "btn wide soft")).join("")}`;
+      `<div class="between"><div><h2>${name}</h2><div class="subtitle">${tr("Punkty", "Stops", "תחנות")} · ${rows.length}</div></div>${preview ? "" : btn("dayedit", "pencil", "", "square", tr("Miasto i notatki","City and notes","עיר והערות"))}</div>${D.notes ? btn("dayedit", "", esc(D.notes), "note wide") : ""}<div class="stops">${rows.map((x, j) => `<div class="stop ${x.service?'paid':''}" data-index="${j}">${preview?'<span class="idx">'+(j+1)+'</span>':'<button type="button" class="handle" aria-label="'+esc(moveLabel+' · '+x.title)+'" title="'+moveLabel+'" aria-keyshortcuts="ArrowUp ArrowDown"><span class="idx">'+(j+1)+'</span><span class="grip" aria-hidden="true"></span></button>'}${card(x, j)}</div>`).join("")}</div>${preview ? "" : btn("add", "plus", add, "btn add") + D.other.filter(x=>x.icon==="sticky-note"||x.ride).map((x) => btn("note:"+D.other.indexOf(x),x.icon,esc(x.title),"btn wide soft")).join("")}`;
+    const timeline=$('#timeline');
+    const cancel=tr('Anuluj','Cancel','ביטול'),remove=tr('Usuń','Remove','הסרה'),close=tr('Zamknij','Close','סגירה');
+    const cross=key=>btn(key,'x','','square',close);
+    const clearEditor=()=>timeline.querySelector('.inlineEdit')?.remove();
+    function editor(after,html,kind,id){
+      clearEditor();
+      const f=document.createElement('form');
+      f.className='inlineEdit';
+      f.innerHTML=html+(kind?'<div class="editBtns">'+btn('closeInline','',cancel,'btn soft')+'<button class="btn primary" type="submit">'+tr('Zapisz','Save','שמירה')+'</button></div>':'')+'<small role="alert"></small>';
+      after.after(f);
+      f.querySelectorAll('button:not([type])').forEach(b=>b.type='button');
+      f.onsubmit=async e=>{
+        e.preventDefault();
+        if(!kind)return;
+        const vals=Object.fromEntries(new FormData(f)),msg=f.querySelector('[role=alert]');
+        if(vals.end&&(!vals.start||vals.end<=vals.start)){
+          msg.textContent=tr('Wybierz początek i późniejszą godzinę zakończenia.','Enter a start time and a later end time.','בחרו שעות תקינות');return;
+        }
+        f.inert=true;
+        try{if(await model.editEntry(D.id,id,kind,vals))return}catch(err){console.error(err)}
+        f.inert=false;
+        msg.textContent=tr('Nie udało się zapisać zmian.','Could not save changes.','השמירה נכשלה');
+      };
+      f.onkeydown=e=>{if(e.key==='Escape')f.remove()};
+      f.scrollIntoView({block:'start'});
+      return f;
+    }
+    function options(v,note=false){
+      const x=note?D.other[v]:rows[v],details=note?{}:model.entryDetails(D.id,x.id);
+      if(!details)return;
+      const dlg=document.createElement('dialog');
+      dlg.className='entryMenu';
+      dlg.setAttribute('aria-label',x.title);
+      dlg.innerHTML='<div class="between"><strong>'+esc(x.title)+'</strong>'+cross('dismiss')+'</div><div class="menuBtns">'+btn('show','',tr('Wyświetl','View','הצגה'),'btn primary')+btn('remove','',remove,'btn danger')+'</div><small role="alert"></small>';
+      timeline.append(dlg);
+      dlg.onclose=()=>dlg.remove();
+      dlg.onclick=async e=>{
+        e.stopPropagation();
+        const act=e.target.closest('button')?.dataset.a;
+        if(act==='dismiss'||(e.target===dlg&& !dlg.matches(":hover")))return dlg.close();
+        if(act==='remove'){
+          const message=details.range?tr('Usunąć usługę ze wszystkich dni tego zakresu?','Remove this service from every day in its date range?','להסיר מכל הימים?'):tr('Usunąć z tego dnia?','Remove from this day?','להסיר מהיום?');
+          dlg.querySelector('.menuBtns').innerHTML='<p>'+message+'</p>'+btn('dismiss','',cancel,'btn soft')+btn('confirm','',remove,'btn danger');return;
+        }
+        if(act==='confirm'){
+          dlg.inert=true;
+          try{if(await model.editEntry(D.id,x.id,'remove',{})){dlg.close();return}}catch(err){console.error(err)}
+          dlg.inert=false;
+          dlg.querySelector('[role=alert]').textContent=tr('Nie udało się usunąć.','Could not remove.','ההסרה נכשלה');return;
+        }
+        if(act!=='show')return;
+        dlg.close();
+        const target=note?timeline.querySelector('[data-a="note:'+v+'"]'):timeline.querySelector('[data-index="'+v+'"]');
+        const html='<div class="between"><b>'+esc(x.title)+'</b>'+cross('closeInline')+'</div>'+
+          '<small>'+esc([D.date,x.time,x.sub].filter(Boolean).join(' · '))+'</small>'+
+          (details.fields||[]).map(([k,val])=>'<div class="ce-detail-row"><b>'+esc(k)+'</b><span>'+esc(val)+'</span></div>').join('')+
+          (details.html||'')+(details.url?'<a target="_blank" rel="noopener" href="'+esc(details.url)+'">'+tr('Otwórz','Open','פתיחה')+' ↗</a>':'')+
+          (details.poi?'<div class="times"><label>'+tr('Od','From','מ')+'<input type="time" name="start" value="'+esc(details.start||'')+'"></label><label>'+tr('Do','Until','עד')+'<input type="time" name="end" value="'+esc(details.end||'')+'"></label></div>':'');
+        const f=editor(target,html,details.poi?'time':null,x.id);
+        const promo=f.querySelector('[data-rec-promo-btn]');
+        if(promo)promo.onclick=()=>details.promo(()=>{f.querySelector('[data-rec-promo-code]').textContent=promo.dataset.recPromoBtn;promo.hidden=true});
+        f.querySelector('.square').focus({preventScroll:true});
+      };
+      dlg.showModal();
+    }
     if(!preview&&rows.length>1&&model.reorder){
       const list=$('.stops');
       const nodes=Array.from(list.children);
@@ -493,7 +538,9 @@ function viewer(node) {
               if(k>from&&center>b.top+b.height/2)to=k;
             });
             if(to!==from)nodes[to].classList.add(to<from?'before':'after');
-            const speed=y<95?-12:y>innerHeight-65?12:0;
+            const edge=Math.min(110,innerHeight*.19);
+            const speed=y<edge&&y<origin-8&&from>0?-Math.ceil((edge-y)/10):
+              y>innerHeight-edge&&y>origin+8&&from<nodes.length-1?Math.ceil((y-innerHeight+edge)/10):0;
             if(speed)window.scrollBy({top:speed,behavior:'instant'});
             frame=requestAnimationFrame(paint);
           }
@@ -570,6 +617,10 @@ function viewer(node) {
       if (!b) return;
       let [key, v] = b.dataset.a.split(":");
       v = Number(v);
+      if(b.closest('.entryMenu'))return;
+      if(key==='closeInline')return clearEditor();
+      if(key==='dayedit')return editor(timeline.firstElementChild,'<label>'+tr('Miasto','City','עיר')+'<input name="city" value="'+esc(D.city||'')+'"></label><label>'+tr('Notatki','Notes','הערות')+'<textarea name="notes" rows="3">'+esc(D.notes||'')+'</textarea></label>','day');
+      if(!preview&&(key==='item'||key==='note'))return options(v,key==='note');
       if(key==='backrow'||key==='nextrow'){
         const row=b.closest('section').querySelector('.ideas');
         row.scrollBy({left:(key==='nextrow'?1:-1)*(getComputedStyle(row).direction==='rtl'?-1:1)*row.clientWidth*.85,behavior:'smooth'});return;
@@ -825,7 +876,7 @@ export function present(data) {
   api = data;
   let { plan, days, picks, open } = data;
   const count = days.reduce((a, y) => a + y.items.length + y.other.length, 0);
-  if (shell.dataset.sheet === "day") hide();
+
   if (
     planId !== plan?.id ||
     (count > lastCount && shell.dataset.sheet === "catalog")
@@ -844,14 +895,6 @@ export function present(data) {
     if (["add", "services", "idea", "saved"].includes(key)) {
       open(key,days[n].id,key==="idea"?ideas[j]:null);
       sheet("catalog", n);
-    } else if (key === "item" || key === "dayedit") {
-      sheet("day", n);
-      let row =
-        q("#planDays").children[n]?.querySelectorAll("[data-dnd-item-id]");
-      const match = Array.from(row || []).find(
-        (x) => x.dataset.dndItemId === items[j]?.id,
-      );
-      if (match) match.scrollIntoView({ block: "center" });
     } else sheet(key === "share" ? "edit" : key, n);
   }
   mount({ ...data, ideas, action });

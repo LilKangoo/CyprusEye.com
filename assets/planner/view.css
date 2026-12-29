@@ -2101,3 +2101,28 @@ html[dir="rtl"] .flip {
 #timeline .after:after{bottom:0}
 #timeline .stops[aria-busy]{opacity:.66}
 @media(max-width:420px){#timeline .card .thumb{width:44px;height:48px}#timeline .card{gap:4px}#timeline .card .grow{min-width:0;gap:7px}}
+
+.entryMenu{background:#fff;margin:auto;width:min(380px,92vw);border-radius:22px;padding:18px;gap:14px;overflow:auto;overflow-wrap:anywhere}
+.entryMenu .square,.inlineEdit .square{flex:none}
+.menuBtns,.editBtns,.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.menuBtns p{grid-column:1/-1;margin:0 0 8px;line-height:1.45}
+.entryMenu .danger{background:#ffefeb;color:#ab2e16}
+.inlineEdit{margin:8px 0 14px;padding:15px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;border:1px solid #b2d8d1;background:white;border-radius:16px;overflow-wrap:anywhere;font-size:14px;line-height:1.5;scroll-margin-block:90px}
+.inlineEdit label{display:grid;gap:5px;font-weight:650;min-width:0}
+.inlineEdit :is(input,textarea){font:inherit;font-weight:450;font-size:16px;color:inherit;min-width:0;width:100%;border:1px solid #c8dcd9;padding:10px;border-radius:12px;background:white}
+.inlineEdit a,.inlineEdit .rec-btn{color:#00695e;font-weight:700}
+.inlineEdit .ce-detail-gallery{display:flex;gap:8px;overflow-x:auto}
+.inlineEdit .ce-detail-gallery button{padding:0;flex:none}
+.inlineEdit img{width:128px;height:92px;border-radius:12px;object-fit:cover}
+.inlineEdit .ce-detail-row,.inlineEdit .ce-detail-chips{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.inlineEdit .ce-detail-row{padding:6px 0;border-bottom:1px solid #edf2f2}
+.inlineEdit .ce-detail-desc{white-space:pre-line}
+.inlineEdit .ce-detail-row__k,.inlineEdit .ce-hotel-section__title{font-weight:700}
+.inlineEdit [role=alert],.entryMenu [role=alert]{color:#a72917}
+.inlineEdit [role=alert]:empty,.entryMenu [role=alert]:empty{display:none}
+#timeline .more{min-width:40px;height:44px}
+@media(pointer:coarse){
+#geo:not(.full) #map{touch-action:pan-y!important}
+#timeline .stop .card{touch-action:pan-y pinch-zoom}
+#timeline .handle{width:44px;margin-inline:-8px}
+}
