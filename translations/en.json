@@ -193,10 +193,12 @@
   "seo.hotels.description": "Browse Cyprus stays, review amenities, and book online.",
   "seo.hotels.ogTitle": "Hotels – CyprusEye",
   "seo.hotels.ogDescription": "Find a hotel, villa, or apartment in Cyprus and reserve your stay online with CyprusEye.",
-  "seo.plan.title": "CyprusEye – Trip planner",
-  "seo.plan.description": "Build a day-by-day Cyprus itinerary and keep attractions, stays, and services in one place.",
-  "seo.plan.ogTitle": "CyprusEye – Trip planner",
-  "seo.plan.ogDescription": "Plan your Cyprus holiday in one place and organise attractions, stays, and reservations with ease.",
+  "seo.plan.title": "Cyprus Trip Planner – Day-by-Day Itinerary & Map | CyprusEye",
+  "seo.plan.description": "Plan your Cyprus road trip day by day. Add beaches and villages to your map, check driving times and see the cost of car hire, tours and transfers.",
+  "seo.plan.ogImage": "https://www.cypruseye.com/assets/planner/cyprus-trip-planner.jpg",
+  "seo.plan.ogImageAlt": "CyprusEye route markers along a coastal road in Cyprus at sunset",
+  "seo.plan.ogTitle": "Plan your Cyprus road trip, day by day",
+  "seo.plan.ogDescription": "Pick your stops, map each day’s drive and check prices for car hire, tours and transfers in one place.",
   "seo.terms.title": "Terms of Service - CyprusEye Save & Travel",
   "seo.terms.description": "Read the CyprusEye Save & Travel terms of service and learn the rules for using the app, bookings, and your account.",
   "seo.terms.ogTitle": "Terms of Service - CyprusEye Save & Travel",
@@ -3644,8 +3646,8 @@
   },
   "plan": {
     "hero": {
-      "title": "Trip Planner",
-      "subtitle": "Log in to create and manage your trip plans.",
+      "title": "Cyprus Trip Planner",
+      "subtitle": "Choose your stops and check driving times on the map. Sign in to save your itinerary, add services and track costs.",
       "login": "Log in",
       "register": "Create account",
       "backToApp": "Back to app"

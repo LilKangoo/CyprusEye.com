@@ -215,6 +215,9 @@
   }
 
   function buildCanonicalUrl(language) {
+    if (document.body?.dataset?.seoPage === 'plan') {
+      return CANONICAL_ORIGIN + '/plan.html' + (language === 'pl' ? '?lang=pl' : '');
+    }
     const url = new URL(window.location.pathname, CANONICAL_ORIGIN);
     if (language === HEBREW_LANGUAGE && isCurrentHeSeoAllowed()) {
       url.searchParams.set('lang', HEBREW_LANGUAGE);
@@ -223,6 +226,7 @@
   }
 
   function buildLanguageUrl(language) {
+    if (document.body?.dataset?.seoPage === 'plan') return buildCanonicalUrl(language);
     const url = new URL(window.location.pathname, CANONICAL_ORIGIN);
     const params = new URLSearchParams(window.location.search);
     params.delete('ce_he_preview');
@@ -316,6 +320,10 @@
       meta.ogImage.setAttribute('content', toAbsoluteUrl(ogImageValue));
     }
 
+    if (pageKey === 'plan') {
+      const alt = getTranslationString(translations, 'seo.plan.ogImageAlt');
+      if (alt) ensureMeta('property', 'og:image:alt').setAttribute('content', alt);
+    }
     const localeValue =
       getTranslationString(translations, `${baseKey}.locale`) ||
       getTranslationString(translations, 'seo.locale') ||
@@ -331,7 +339,7 @@
       titleElement.setAttribute('lang', seoLanguage);
     }
 
-    getSupportedSeoLanguages().forEach((code) => {
+    if (pageKey !== 'plan') getSupportedSeoLanguages().forEach((code) => {
       const localizedTranslations = getTranslations(code);
       const localizedBaseKey = `seo.${pageKey}`;
       const localizedTitle =

@@ -540,7 +540,8 @@ export function buildSeoPayload({
   const alternateBasePath = route.preserveRequestPathForAlternates ? requestPath : route.canonicalPath;
   const heCanonicalAllowed = resolvedLanguage === 'he' && canUseHeSeo('canonical', route, heSeoContext);
   const canonicalSearch = heCanonicalAllowed ? 'lang=he' : '';
-  const canonicalUrl = buildAbsoluteUrl(canonicalPath, canonicalSearch);
+  const planner = route.seoPage === 'plan';
+  const canonicalUrl = planner ? buildLanguageUrl(canonicalPath, resolvedLanguage) : buildAbsoluteUrl(canonicalPath, canonicalSearch);
 
   const title = getTranslationValue(translations, `${baseKey}.title`) || fallbackSeo.title || '';
   const description =
@@ -567,7 +568,12 @@ export function buildSeoPayload({
     ogTitle,
     ogDescription,
     ogType: 'website',
-    ogUrl: buildAbsoluteUrl(requestPath, buildPublicSearch(requestSearch, resolvedLanguage)),
+    ...(planner ? { planner: {
+      alt: getTranslationValue(translations, 'seo.plan.ogImageAlt'),
+      heading: getTranslationValue(translations, 'plan.hero.title'),
+      intro: getTranslationValue(translations, 'plan.hero.subtitle'),
+    } } : {}),
+    ogUrl: planner ? canonicalUrl : buildAbsoluteUrl(requestPath, buildPublicSearch(requestSearch, resolvedLanguage)),
     ogImage: buildAbsoluteUrl(ogImageValue),
     ogLocale,
     ogLocaleAlternate: alternateLocale,
@@ -689,6 +695,12 @@ export function applySeoToHtml(html, payload) {
     /<link\s+rel=["']alternate["'][^>]*hreflang=["']x-default["'][^>]*>/i,
     `  <link rel="alternate" hreflang="x-default" href="${safeDefaultUrl}" />`
   );
+  if (payload.planner) {
+    const { alt, heading, intro } = payload.planner;
+    if (alt) nextHtml = nextHtml.replace(/<meta property="og:image:alt"[^>]*>/i, () => `<meta property="og:image:alt" content="${escapeHtml(alt)}" />`);
+    if (heading) nextHtml = nextHtml.replace(/(data-i18n="plan\.hero\.title">)[^<]*/, (_, tag) => tag + escapeHtml(heading));
+    if (intro) nextHtml = nextHtml.replace(/(data-i18n="plan\.hero\.subtitle">)[^<]*/, (_, tag) => tag + escapeHtml(intro));
+  }
   nextHtml = injectStructuredData(nextHtml, payload.structuredData);
 
   return nextHtml;
