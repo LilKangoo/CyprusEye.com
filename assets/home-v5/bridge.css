@@ -6,7 +6,7 @@ body.v8-live.v8-expanded{overflow:hidden!important}
 body.v8-live #cyprus-v5 #current-objective.map-panel{position:absolute!important;inset:0!important;min-height:0!important;height:100%!important;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;background:none!important}
 body.v8-live #cyprus-v5 #current-objective #map{height:100%!important;inset:0!important;background:radial-gradient(ellipse at 60% 48%,#a7dce5,#c6edf4)!important}
 body.v8-live #current-objective :is(.hm-tools,.hm-top,#currentPlaceSection,.hm-menu,.map-location-prompt,.hm-empty,#hm-empty){display:none!important}
-#cyprus-v5 #map .v8-pin::after{content:'';position:absolute;inset:50% auto auto 50%;background:var(--pin) center/cover white;box-sizing:border-box;width:40px;height:40px;transform:translate(-50%,-50%);border:3px solid white;box-shadow:0 3px 9px #0f39455c;border-radius:100%}
+#cyprus-v5 #map .v8-pin::after{content:'';position:absolute;inset:50% auto auto 50%;background:var(--pin) var(--pin-view,center/cover) white;box-sizing:border-box;width:40px;height:40px;transform:translate(-50%,-50%);border:3px solid white;box-shadow:0 3px 9px #0f39455c;border-radius:100%}
 #cyprus-v5 #map .v8-pin.hm-selected::after{border-color:#00867a;box-shadow:0 0 0 5px #00867a45,0 5px 12px #043c5566}
 #cyprus-v5 #map .v8-pin.hm-selected::before{content:attr(aria-label);position:absolute;inset:auto auto calc(50% + 24px) 50%;transform:translateX(-50%);background:#00796e;color:white;font:700 12px M,sans-serif;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;border-radius:7px}
 #cyprus-v5 #map .v8-pin>*{visibility:hidden}
@@ -208,7 +208,7 @@ body.v8-live .g9-box .ce-v2-code-panel{display:grid;gap:8px}
 body.v8-live .g9-box .ce-v2-code-panel label{display:block;margin:8px 0}
 body.v8-live .g9-box .ce-v2-code-panel summary{cursor:pointer;color:#00665d;font-weight:700}
 @media(max-width:355px){body.v8-live .g9-box.g9-box .g9-card form[data-modern-booking]>.offer-form{grid-template-columns:1fr!important}}
-#cyprus-v5 #map .v8-pin::after{background:var(--pin) center/cover,radial-gradient(circle,#fff 0 15%,#00786e 17% 36%,#cef1ea 38%)}
+#cyprus-v5 #map .v8-pin::after{background:var(--pin) var(--pin-view,center/cover),radial-gradient(circle,#fff 0 15%,#00786e 17% 36%,#cef1ea 38%)}
 
 body.v8-live #cyprus-v5 .ce-site-header[slot=site-account]{display:contents!important}
 body.v8-live #cyprus-v5 .ce-site-header[slot]>:not(.compact-header__profile){display:none!important}

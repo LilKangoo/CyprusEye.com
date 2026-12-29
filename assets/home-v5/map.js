@@ -378,11 +378,69 @@ function decode(line,lat=0,lng=0){
     const raw=row?.main_image_url||row?.image_url||row?.cover_image_url||row?.photos?.[0]||coverFallbacks[item.id]||'';
     return typeof raw==='string' && /^https?:|^\//.test(raw) ? raw.split('#')[0] : '';
   }
+  // Row-major 8 × 6 WebP contact sheet. Match complete storage keys so new uploads never inherit old photos.
+  const pinBase = 'https://daoohnbnnowmmcizgvrq.supabase.co/storage/v1/object/public/';
+  const pinTiles = new Map([
+    "images/recommendations/rec_1764575857297_2varua.png",
+    "images/recommendations/rec_1764681193825_2ooj2r.jpeg",
+    "images/recommendations/rec_1764751110882_jl8pd3.jpeg",
+    "images/recommendations/rec_1765632031491_4cqiqf.png",
+    "images/recommendations/rec_1766151003619_mjf4y9.jpg",
+    "images/recommendations/rec_1771628651197_tm1xod.jpeg",
+    "images/recommendations/rec_1771675383267_y92kiu.jpeg",
+    "images/recommendations/rec_1771679921501_o51heq.jpeg",
+    "images/recommendations/rec_1774703463450_c8rptz.jpeg",
+    "images/recommendations/rec_1775161467568_jeepe0.jpeg",
+    "images/recommendations/rec_1788638588281_b8s8b3.png",
+    "poi-photos/pois/Cyclops-Cave/cover-1772631878559-ahgc073u.webp",
+    "poi-photos/pois/Larnaca-Airport/cover-1771599212582-il4zpbw2.webp",
+    "poi-photos/pois/Love-Bridge/cover-1772631158189-yj8ddfb6.webp",
+    "poi-photos/pois/ancient-salamis-ruins/cover-1777923810709-sdio28j0.webp",
+    "poi-photos/pois/aphrodite-rock/photo-1769829918413-zawma4hp.webp",
+    "poi-photos/pois/avakas-gorge-west-entrance/photo-1770019877389-aln5yq2r.webp",
+    "poi-photos/pois/ayia-napa-sculpture-park/photo-1771599342127-0u4ooc63.webp",
+    "poi-photos/pois/ayia-thekla-chapel/cover-1777755830961-2x96jlby.webp",
+    "poi-photos/pois/cape-greco-sea-caves/cover-1769829552501-hh1cz4v7.webp",
+    "poi-photos/pois/cape-greco/photo-1771599667272-fb4yo8c0.webp",
+    "poi-photos/pois/famagusta-old-town/cover-1770020259552-wjq19bej.webp",
+    "poi-photos/pois/kantara-castle/cover-1777923758897-xwcpakq1.webp",
+    "poi-photos/pois/karpaz-golden-beach/photo-1770020426084-lut1nnxr.webp",
+    "poi-photos/pois/kourion-archaeological-site/photo-1770020556448-erj7ivj8.webp",
+    "poi-photos/pois/kykkos-monastery/cover-1770020114620-gyshkl7e.webp",
+    "poi-photos/pois/kyrenia-old-harbour/cover-1770020200407-2vq35mbc.webp",
+    "poi-photos/pois/lania-village/photo-1777757232506-agp1ffgz.webp",
+    "poi-photos/pois/larnaca-beach/photo-1771598796787-7hwb2uf2.webp",
+    "poi-photos/pois/larnaca-salt-lake-hala-sultan/photo-1771598673818-zi2s7cjo.webp",
+    "poi-photos/pois/ledra-street/cover-1770021039994-jarufq6o.webp",
+    "poi-photos/pois/lefkara-village/photo-1772640063728-7m9ifdd6.webp",
+    "poi-photos/pois/limassol-marina/photo-1772639853823-fpir0pij.webp",
+    "poi-photos/pois/molos-promenade/photo-1772639957345-xtkuzxfm.webp",
+    "poi-photos/pois/nissi-beach/photo-1772641468739-99mh3zz9.webp",
+    "poi-photos/pois/omodos-village/cover-1777752318873-bnivkp3h.webp",
+    "poi-photos/pois/plaza-mackenzie-makenzy-larnaka/cover-1772418751296-hwgmcrj2.webp",
+    "poi-photos/pois/poi-1772417739578/cover-1772418135259-r2bndrjs.webp",
+    "poi-photos/pois/poi-1777756132506/cover-1777756345490-edznqaog.webp",
+    "poi-photos/pois/saint-lazarus-church/cover-1771597810137-xlx1yhx7.webp",
+    "poi-photos/pois/st-hilarion-vantage-point/cover-1771598055647-iur1fy9f.webp",
+    "poi-photos/pois/tombs-of-the-kings/cover-1769830147899-v0g1tvpo.webp",
+    "poi-photos/pois/troodos-olympos/photo-1771597682660-p75ew2om.webp",
+    "poi-photos/pois/wrak-edro-iii/cover-1772629660194-tdjodyo1.webp"
+].map((path,i)=>[pinBase+path,i]));
   function pin(node,item){
     const src=picture(item);
     if(!src) return;
     node.classList.add('v8-pin');
-    node.style.setProperty('--pin', 'url('+JSON.stringify(src)+')');
+    const tile = pinTiles.get(src);
+    const preview = src === 'https://upload.wikimedia.org/wikipedia/commons/c/c6/Stravrovoini_monastry.jpg'
+      ? 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Stravrovoini_monastry.jpg/120px-Stravrovoini_monastry.jpg'
+      : src;
+    const background = tile === undefined
+      ? 'url('+JSON.stringify(preview)+')'
+      : 'url("/assets/home-v5/pins-44-v1.webp")';
+    const view = tile === undefined ? 'center/cover'
+      : `${tile%8*100/7}% ${Math.floor(tile/8)*20}% / 800% 600% no-repeat`;
+    if(node.style.getPropertyValue('--pin') !== background) node.style.setProperty('--pin',background);
+    if(node.style.getPropertyValue('--pin-view') !== view) node.style.setProperty('--pin-view',view);
   }
   let v5Query="",applied=new Set(state.categories.map(s=>'cat:'+s));
   function accepts(a,keys,query){

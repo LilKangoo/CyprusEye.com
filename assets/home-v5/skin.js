@@ -70,7 +70,7 @@ root.prepend(css);
 document.body.prepend(host);
 const modal=q('#modal'),hero=q('#hero'),arrow=q('#book .link svg'),heart=q('#spot .heart svg');
 q('#brand').src=logo;
-qa('#services img').forEach((el,i)=>el.src=photos[i]);
+qa('#services img').forEach((el,i)=>{if(!i)el.fetchPriority='high';el.src=photos[i]});
 const route=sel=>{modal.close();$(sel)?.click()};
 const go=i=>route(i===4?'.v5-hub .v5-link':'.v5-card:nth-child('+(i+1)+')');
 function menu(title){
