@@ -2126,3 +2126,13 @@ html[dir="rtl"] .flip {
 #timeline .stop .card{touch-action:pan-y pinch-zoom}
 #timeline .handle{width:44px;margin-inline:-8px}
 }
+
+.inlineEdit select{width:100%;min-width:0;font:inherit;font-size:16px;border:1px solid #c8dcd9;border-radius:12px;padding:10px;background:white;color:inherit}
+.inlineEdit .cover{display:flex;align-items:center;gap:10px}
+.inlineEdit .cover input{width:20px;height:20px;accent-color:#00776b}
+.inlineEdit output:not(:empty){border-radius:12px;background:#e6f6f1;color:#006458;font-weight:750;padding:12px}
+.inlineEdit button:disabled{opacity:.55;cursor:default}
+.inlineEdit .ridePlan [hidden]{display:none!important}
+.inlineEdit .rpMap img{width:auto;height:auto;border-radius:0}
+.inlineEdit{container-type:inline-size}
+@container(max-width:350px){.inlineEdit .times,.inlineEdit .ridePlan .rpGrid:not(.rpWay){grid-template-columns:minmax(0,1fr)}}

@@ -305,7 +305,7 @@ panel.addEventListener(
 function viewer(node) {
   const root = node.attachShadow({ mode: "open" });
   root.innerHTML =
-    '<link rel="stylesheet" href="/assets/planner/view.css?v=actions1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
+    '<link rel="stylesheet" href="/assets/planner/view.css?v=itemedit1"><div id="top"></div><div id="days"></div><div id="stage"><div id="timeline"></div><div id="geo"><div id="map" style="position:absolute;inset:0"></div><div id="tools"></div><div id="peek"></div></div></div><div id="info" role="status"></div><div id="summary"></div><div id="ideas"></div>';
   const $ = (s) => root.querySelector(s);
   let cityFilter="";
   let onClick = () => {};
@@ -452,13 +452,26 @@ function viewer(node) {
       f.scrollIntoView({block:'start'});
       return f;
     }
-    function options(v,note=false){
+    function options(v,note=false,view=false){
       const x=note?D.other[v]:rows[v],details=note?{}:model.entryDetails(D.id,x.id);
       if(!details)return;
+        const target=note?timeline.querySelector('[data-a="note:'+v+'"]'):timeline.querySelector('[data-index="'+v+'"]');
+        if(view){
+        const html='<div class="between"><b>'+esc(x.title)+'</b>'+cross('closeInline')+'</div>'+
+          '<small>'+esc([D.date,x.time,x.sub].filter(Boolean).join(' · '))+'</small>'+
+          (details.fields||[]).map(([k,val])=>'<div class="ce-detail-row"><b>'+esc(k)+'</b><span>'+esc(val)+'</span></div>').join('')+
+          (details.html||'')+(details.url?'<a target="_blank" rel="noopener" href="'+esc(details.url)+'">'+tr('Otwórz','Open','פתיחה')+' ↗</a>':'')+
+          '';
+        const f=editor(target,html,null,x.id);
+        const promo=f.querySelector('[data-rec-promo-btn]');
+        if(promo)promo.onclick=()=>details.promo(()=>{f.querySelector('[data-rec-promo-code]').textContent=promo.dataset.recPromoBtn;promo.hidden=true});
+        f.querySelector('.square').focus({preventScroll:true});
+return;
+        }
       const dlg=document.createElement('dialog');
       dlg.className='entryMenu';
       dlg.setAttribute('aria-label',x.title);
-      dlg.innerHTML='<div class="between"><strong>'+esc(x.title)+'</strong>'+cross('dismiss')+'</div><div class="menuBtns">'+btn('show','',tr('Wyświetl','View','הצגה'),'btn primary')+btn('remove','',remove,'btn danger')+'</div><small role="alert"></small>';
+      dlg.innerHTML='<div class="between"><strong>'+esc(x.title)+'</strong>'+cross('dismiss')+'</div><div class="menuBtns">'+btn('show','',tr('Edytuj','Edit','עריכה'),'btn primary')+btn('remove','',remove,'btn danger')+'</div><small role="alert"></small>';
       timeline.append(dlg);
       dlg.onclose=()=>dlg.remove();
       dlg.onclick=async e=>{
@@ -477,16 +490,7 @@ function viewer(node) {
         }
         if(act!=='show')return;
         dlg.close();
-        const target=note?timeline.querySelector('[data-a="note:'+v+'"]'):timeline.querySelector('[data-index="'+v+'"]');
-        const html='<div class="between"><b>'+esc(x.title)+'</b>'+cross('closeInline')+'</div>'+
-          '<small>'+esc([D.date,x.time,x.sub].filter(Boolean).join(' · '))+'</small>'+
-          (details.fields||[]).map(([k,val])=>'<div class="ce-detail-row"><b>'+esc(k)+'</b><span>'+esc(val)+'</span></div>').join('')+
-          (details.html||'')+(details.url?'<a target="_blank" rel="noopener" href="'+esc(details.url)+'">'+tr('Otwórz','Open','פתיחה')+' ↗</a>':'')+
-          (details.poi?'<div class="times"><label>'+tr('Od','From','מ')+'<input type="time" name="start" value="'+esc(details.start||'')+'"></label><label>'+tr('Do','Until','עד')+'<input type="time" name="end" value="'+esc(details.end||'')+'"></label></div>':'');
-        const f=editor(target,html,details.poi?'time':null,x.id);
-        const promo=f.querySelector('[data-rec-promo-btn]');
-        if(promo)promo.onclick=()=>details.promo(()=>{f.querySelector('[data-rec-promo-code]').textContent=promo.dataset.recPromoBtn;promo.hidden=true});
-        f.querySelector('.square').focus({preventScroll:true});
+        model.startEdit(D.id,x.id,target,editor,newDay=>{active=newDay;selected=0;all=false});
       };
       dlg.showModal();
     }
@@ -640,10 +644,12 @@ function viewer(node) {
         return;
       }
       if (key === "focus") {
+        if(!preview&&timeline.querySelector('[data-index="'+v+'"]')?.nextElementSibling?.classList.contains('inlineEdit'))return clearEditor();
         selected = v;
         all = false;
         update(model);
         if (rows[v].ll && map) map.panTo(rows[v].ll, { animate: false });
+        if(!preview)return options(v,false,true);
         return;
       }
       if (key === "whole" || key === "single") {

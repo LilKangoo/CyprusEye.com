@@ -36,7 +36,7 @@ const style = `
 }`;
 export async function mount(
   root,
-  { tr, esc, days, selected, people, city, lang, money, save },
+  { tr, esc, days, selected, people, city, lang, money, save, initial },
 ) {
   const roads = fetch("/assets/transfer-v2/roads.json")
     .then((r) => r.json())
@@ -77,7 +77,7 @@ export async function mount(
     time = tr("Godzina", "Pickup time", "שעת איסוף");
   const dateRow = (key, label) =>
     `<label>${label}<select id="rp${key}">${options}</select></label><label>${time}<input id="rp${key}Time" type="time" value="12:00" required></label>`;
-  root.innerHTML = `<style>${style}</style>
+  root.innerHTML = `<style>${initial?style.replaceAll('#planCatalog','.inlineEdit'):style}</style>
     <div class="rpMap" dir="ltr"></div><div class="rpRoute" hidden></div>
     <div class="rpGrid"><button type="button" id="rpOne" aria-pressed="true">${tr("W jedną stronę", "One way", "כיוון אחד")}</button><button type="button" id="rpTwo" aria-pressed="false">${tr("Tam i z powrotem", "Round trip", "הלוך וחזור")}</button></div>
     <div class="rpGrid rpWay"><label>${pickup}<input type="text" role="combobox" aria-controls="rpList" aria-expanded="false" autocomplete="off" id="rpFrom" placeholder="${pickup}"></label>
@@ -98,6 +98,16 @@ export async function mount(
   const start=origins.find(a=>a.code.endsWith('_airport')&&usable(a,base))||origins.find(a=>usable(a,base))||origins[0];
   field("From").value=start?name(start):'';
   field("To").value=usable(start,base)?name(base):'';
+  if(initial){
+    const a=origins.find(x=>loc.some(y=>usable(x,y)?.id===initial.ref_id));
+    const b=a&&loc.find(y=>usable(a,y)?.id===initial.ref_id);
+    field('From').value=a?name(a):'';
+    field('To').value=b?name(b):'';
+    field('DayTime').value=initial.data.travelTime;
+    for(const [key] of fields)field(key).value=initial.data.extras?.[key]??0;
+    field('One').parentElement.hidden=true;
+    $('.rpAdd').textContent=tr('Zapisz','Save','שמירה');
+  }
   let round = false,
     busy = false,
     draw = () => {};
@@ -343,7 +353,7 @@ export async function mount(
     return;
   }
   const map = L.map($(".rpMap"), {
-    scrollWheelZoom: false,
+    scrollWheelZoom: false,dragging:!initial,
     zoomSnap: 0.1,
     attributionControl: false,
   });
@@ -369,7 +379,7 @@ export async function mount(
       map.remove();
     }
   });
-  cleanup.observe(document.body, { childList: true, subtree: true });
+  cleanup.observe(root.getRootNode(), { childList: true, subtree: true });
   draw = (a, b) => {
     const code = (p) => (p?.code === "iskele_hotel" ? "iskele" : p?.code);
     const x = code(a),

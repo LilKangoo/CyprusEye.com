@@ -1,6 +1,6 @@
 import {getAllowedCarPlaceTypes} from './car-rental-flow.js';
 import {bases, cityCode, localBase, planCars} from './plan-services.js?v=journey3';
-import { present, overlayRoad } from '../assets/planner/ui.js?v=actions1';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=itemedit1';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -751,6 +751,120 @@ async function editTimeline(dayId,id,kind,values){
     return !!ok;
   }finally{orderingDays.delete(dayId)}
 }
+async function startEdit(dayId,id,target,editor,follow){
+  const it=dayItemsByDayId.get(dayId)?.find(x=>x.id===id);
+  if(!it||!currentPlan)return;
+  const plan=currentPlan, days=[...planDaysById.values()], d=it.data||{}, o=d.options||{}, q=d.plan_quote||{};
+  const type=it.item_type, car=type==='car',hotel=type==='hotel',trip=type==='trip',range=car||hotel;
+  const tr=translated,esc=escapeHtml,src=resolveCatalogEntryForItem(it),party=getPartyForPlan(plan);
+  const title='<b>'+tr('Edytuj','Edit','עריכה')+' · '+esc(resolveItemDisplay(it).title||d.text||'')+'</b>';
+  const err=tr('Nie udało się zapisać. Odśwież plan i spróbuj ponownie.','Could not save. Reload the plan and retry.','לא ניתן לשמור. נסו לרענן.');
+  let f,busy=false;
+  async function commit(first,last,data,price,ref=it.ref_id){
+    if(busy||!f.isConnected||currentPlan?.id!==plan.id)return;
+    busy=true;f.inert=true;
+    try{
+      const {error}=await sb.rpc('planner_edit_item_v1',{p_item:id,p_day:first,p_last:last,p_data:data,p_price:price??null,p_ref:ref??null,p_previous:it.data??null});
+      if(error)throw error;
+      if(currentPlan?.id===plan.id){follow(first);await loadPlanDays(plan.id)}
+    }catch(error){console.error(error);f.querySelector('[role=alert]').textContent=err}
+    finally{busy=false;f.inert=false}
+  }
+  if(rideItem(it)){
+    f=editor(target,title+'<div class="ridePlan"></div><button type="button" class="btn soft" data-a="closeInline">'+tr('Anuluj','Cancel','ביטול')+'</button>',null,id);
+    try{
+      const m=await import('./plan-transfer.js?v=itemedit1');
+      await m.mount(f.querySelector('.ridePlan'),{tr,esc,days,selected:dayId,people:d.extras?.passengers,city:plan.base_city,lang:currentLang(),money:formatMoney,initial:it,
+        save:async ([{dayId:first,routeId,...ride}])=>{
+          if((dayItemsByDayId.get(first)||[]).some(x=>x.id!==id&&rideItem(x)&&x.ref_id===routeId&&x.data.travelTime===ride.travelTime)){
+            f.querySelector('[role=alert]').textContent=tr('Ten przejazd jest już w planie','Ride already in plan','הנסיעה כבר בתוכנית');return;
+          }
+          await commit(first,first,{...d,...ride},ride.total,routeId);
+        }});
+    }catch(error){console.error(error);f.querySelector('[role=alert]').textContent=tr('Nie udało się wczytać tras','Unable to load routes','טעינת המסלולים נכשלה')}
+    return;
+  }
+  const pair=(a,b)=>'<div class="times">'+a+b+'</div>';
+  const label=(s,input)=>'<label>'+s+input+'</label>';
+  const select=(k,s,opts)=>label(s,'<select required name="'+k+'">'+opts+'</select>');
+  const day=(k,s,val)=>select(k,s,days.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===val?'selected':'')+'>'+esc(x.date)+'</option>').join(''));
+  const field=(k,s,val,t='text',attrs='')=>label(s,'<input type="'+t+'" name="'+k+'" value="'+esc(String(val??''))+'" '+attrs+'>');
+  const num=(k,s,val,min)=>field(k,s,o[k]??val,'number','required min="'+min+'" step="1"');
+  const start=tr('Od','From','מ'),end=tr('Do','Until','עד');
+  let html=title+(range?pair(day('first',start,d.range_start_day_id||dayId),day('last',end,d.range_end_day_id||dayId)):day('first',tr('Dzień','Day','יום'),dayId));
+  if(car){
+    const city=cityCode(q.city||d.pickup_city||src?.location||plan.base_city);
+    html+=pair(field('start',tr('Godzina odbioru','Pickup time','שעת איסוף'),q.pickupTime||'10:00','time','required'),field('end',tr('Godzina zwrotu','Return time','שעת החזרה'),q.returnTime||'10:00','time','required'))+
+      pair(select('pickup',tr('Odbiór','Pickup','איסוף'),placeOptions(city+':'+(q.pickupPlaceType||'hotel'))),select('drop',tr('Zwrot','Return','החזרה'),placeOptions(cityCode(q.returnCity||city)+':'+(q.returnPlaceType||'hotel'))))+
+      pair(field('pickup_address',tr('Adres odbioru','Pickup address','כתובת איסוף'),o.pickup_address),field('return_address',tr('Adres zwrotu','Return address','כתובת החזרה'),o.return_address))+
+      pair(num('num_passengers',tr('Pasażerowie','Passengers','נוסעים'),party.adults+party.children,1),num('child_seats',tr('Foteliki','Child seats','מושבים'),0,0))+
+      '<label class="cover"><input type="checkbox" name="full_insurance" '+(q.fullInsurance?'checked':'')+'>'+tr('Pełne ubezpieczenie','Full insurance','ביטוח מלא')+'</label>';
+  }else if(type!=='note'){
+    html+=pair(field('start',hotel?tr('Przyjazd','Check-in','כניסה'):start,d.start_time,'time'),field('end',hotel?tr('Wyjazd','Check-out','יציאה'):end,d.end_time,'time'));
+    if(trip||hotel)html+=pair(num('adults',tr('Dorośli','Adults','מבוגרים'),party.adults,1),num('children',tr('Dzieci','Children','ילדים'),party.children,0));
+    if(trip&&src?.pricing_model==='per_hour')html+=num('hours',tr('Liczba godzin','Hours','שעות'),src.min_hours||1,src.min_hours||1);
+    if(trip&&src?.pricing_model==='per_day')html+=num('days',tr('Liczba dni','Days','ימים'),1,1);
+  }
+  html+=label(tr('Uwagi','Notes','הערות'),'<textarea rows="2" name="notes" maxlength="2000" '+(type==='note'?'required':'')+'>'+esc(type==='note'?d.text||'':o.notes||'')+'</textarea>')+'<output aria-live="polite"></output>';
+  f=editor(target,html,'item',id);
+  const out=f.querySelector('output'),submit=f.querySelector('[type=submit]'),msg=f.querySelector('[role=alert]');
+  const invalid=tr('Sprawdź daty, godziny i liczbę osób.','Check dates, times and guests.','בדקו תאריכים, שעות ומספר אנשים');
+  const unavailable=tr('Brak wyceny dla tych ustawień.','No quote for these settings.','אין מחיר זמין');
+  let rev=0,timer;
+  async function refresh(save=false){
+    const seq=++rev;
+    clearTimeout(timer);
+    submit.disabled=true;msg.textContent='';out.textContent='';
+    if(!f.checkValidity())return;
+    const v=Object.fromEntries(new FormData(f)),a=planDaysById.get(v.first),b=range?planDaysById.get(v.last):a;
+    if(!a||!b||(range&&b.date<=a.date)||(!range&&v.end&&(!v.start||v.end<=v.start))||(+v.days>days.length-a.day_index+1)||(+v.child_seats>+v.num_passengers)){msg.textContent=invalid;return}
+    const opts={...o,notes:v.notes.trim()};
+    for(const k of ['adults','children','hours','days','num_passengers','child_seats'])if(k in v)opts[k]=+v[k];
+    const data={...d,options:opts};
+    if(type==='note')data.text=opts.notes;
+    else if(!car){data.start_time=v.start||null;data.end_time=v.end||null}
+    let price=it.estimated_price;
+    try{
+      if((trip||hotel)&&!src)throw Error('Missing catalog entry');
+      if(car){
+        const cfg=rentalParams(v.pickup,v.drop,v.start,v.end,!!v.full_insurance);
+        Object.assign(opts,{pickup_address:v.pickup_address,return_address:v.return_address,full_insurance:cfg.fullInsurance});
+        out.textContent=tr('Wycena…','Pricing…','מחשב מחיר…');
+        const offers=await planCars(sb,cfg.city,a.date,b.date,opts.num_passengers,plan.include_north,currentLang(),catalogData.cars,cfg);
+        if(seq!==rev||!f.isConnected)return;
+        price=offers.find(x=>String(x.id)===String(it.ref_id))?.quote?.total;
+        data.pickup_city=cfg.city;data.plan_quote={from:a.date,to:b.date,...cfg,total:price};
+      }else if(trip)price=calcTripTotal(src,opts);
+      else if(hotel){
+        const n=b.day_index-a.day_index,g=opts.adults+opts.children;
+        price=isPlannerHotelDisplayOnly(src)?null:(hotelPricingEngine?.calculateHotelPrice?hotelPricingEngine.calculateHotelPrice(src,g,n,{arrivalDate:a.date}):calculateHotelPrice(src,g,n))?.total;
+      }
+      if(hotel&&isPlannerHotelDisplayOnly(src))out.textContent=tr('Tylko informacyjnie','Information only','מידע בלבד');
+      else if(car||trip||hotel){
+        if(!Number.isFinite(Number(price))||!(price>0))throw Error('Quote unavailable');
+        out.textContent=tr('Łącznie','Total','סה״כ')+' · '+formatMoney(price,it.currency||'EUR');
+      }
+      if(price>0&&(range||trip))data.price=formatMoney(price,it.currency||'EUR');
+      if(save)await commit(a.id,b.id,data,price);
+      submit.disabled=false;
+    }catch(error){if(seq===rev){out.textContent='';msg.textContent=unavailable}}
+  }
+  f.oninput=e=>{
+    if(trip&&src?.pricing_model==='per_hour'){
+      const {start,end,hours}=f.elements;
+      if(e.target===end&&end.value&&start.value&&end.value>start.value){
+        hours.value=Math.max(Number(hours.min),Math.ceil((end.valueAsNumber-start.valueAsNumber)/3600000));
+      }else if(e.target===start||e.target===hours){
+        const finish=start.valueAsNumber+hours.valueAsNumber*3600000;
+        if(finish>=0&&finish<86400000)end.valueAsNumber=finish;
+        else end.value='';
+      }
+    }
+    ++rev;clearTimeout(timer);submit.disabled=true;out.textContent='…';timer=setTimeout(()=>refresh(),car?200:0)};
+  f.onsubmit=e=>{e.preventDefault();if(!busy)refresh(true)};
+  refresh();
+}
+
 function entryDetails(dayId,id){
   const it=dayItemsByDayId.get(dayId)?.find(x=>x.id===id);
   if(!it)return null;
@@ -774,6 +888,17 @@ function entryDetails(dayId,id){
   }else if(type==='hotel'&&data.range_id){
     add('Pobyt','Stay','שהייה',[getPlanDateByDayIndex(data.range_start_day_index),getPlanDateByDayIndex(data.range_end_day_index)].join(' – '));
   }
+  const opts=data.options||{};
+  add('Dorośli','Adults','מבוגרים',opts.adults);
+  add('Dzieci','Children','ילדים',opts.children);
+  add('Godziny','Hours','שעות',opts.hours);
+  add('Dni','Days','ימים',opts.days);
+  add('Pasażerowie','Passengers','נוסעים',opts.num_passengers);
+  add('Foteliki','Child seats','מושבים',opts.child_seats);
+  add('Adres odbioru','Pickup address','כתובת איסוף',opts.pickup_address);
+  add('Adres zwrotu','Return address','כתובת החזרה',opts.return_address);
+  if(data.plan_quote?.fullInsurance)add('Pełne ubezpieczenie','Full insurance','ביטוח מלא',translated('Tak','Yes','כן'));
+  add('Uwagi','Notes','הערות',opts.notes);
   const url=display.url||'';
   const html=rideItem(it)?'':renderDetailsHtml(type,src,{...display,image:''},true);
   return {html,fields,range:!!data.range_id,poi:type==='poi',start:data.start_time,end:data.end_time,
@@ -803,7 +928,7 @@ function drawTrip(){
         const a=data.range_start_day_index,b=data.range_end_day_index;
         const period=a&&b&&a!==b?translated('Dni ','Days ','ימים ')+a+'–'+b:'';
         const clock=rideItem(it)?data.travelTime:it.item_type==='car'?
-          [day.day_index===a&&quote.pickupTime,day.day_index===b&&quote.returnTime].filter(Boolean).join(' – '):'';
+          [day.day_index===a&&quote.pickupTime,day.day_index===b&&quote.returnTime].filter(Boolean).join(' – '):formatPoiTimeLabel(it);
         items.push({id:it.id,service:true,icon,title:display.title||data.title||kind,image:display.image||data.image,
           kind,time:[kind,clock].filter(Boolean).join(' · '),sub:[period,display.price].filter(Boolean).join(' · ')});
         continue;
@@ -824,7 +949,7 @@ function drawTrip(){
       return {tab:'pois',id:p.id,title:getPoiTitle(p),image:getServiceImageUrl('poi',p),icon:p.category_icon,tags:tags?.length?tags.map(v=>localBase(v,currentLang())):['-']};
     })
   ]:[];
-  present({editEntry:editTimeline,entryDetails,reorder:reorderTimeline,days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
+  present({startEdit,editEntry:editTimeline,entryDetails,reorder:reorderTimeline,days,plan,loaded,picks,total:summary?formatMoney(summary.total,summary.currency):'',party:plan?getPartyForPlan(plan):null,
     open(key,id,title){
       if(key==='overlay')return openDayMapOverlay(id,(dayItemsByDayId.get(id)||[]).filter(it=>['poi','recommendation'].includes(it.item_type)));
       lastSelectedDayIdForCatalog=id;
@@ -2501,7 +2626,7 @@ function resolveItemDisplay(it) {
 
   if(rideItem(it))return {title:d.title,subtitle:d.travelTime,description:translated('Pasażerowie','Passengers','נוסעים')+' · '+d.extras.passengers,price:formatMoney(d.total,'EUR'),url:rideLink(it)};
   if (itemType === 'trip' && src) {
-    const total = calcTripTotal(src, { adults: party.adults, children: party.children, hours: 1, days: 1 });
+    const total = calcTripTotal(src, d.options || { adults: party.adults, children: party.children, hours: 1, days: 1 });
     return {
       title: getTripTitle(src),
       subtitle: String(src?.start_city || '').trim(),
@@ -2516,8 +2641,8 @@ function resolveItemDisplay(it) {
     const nights = Math.max(1, rangeDays - 1);
     const arrivalDate = getPlanDateByDayIndex(rangeStart);
     const res = isPlannerHotelDisplayOnly(src) ? null : hotelPricingEngine?.calculateHotelPrice
-      ? hotelPricingEngine.calculateHotelPrice(src || {}, people, nights, { arrivalDate })
-      : calculateHotelPrice(src || {}, people, nights);
+      ? hotelPricingEngine.calculateHotelPrice(src || {}, d.options?.adults ? d.options.adults+(d.options.children||0) : people, nights, { arrivalDate })
+      : calculateHotelPrice(src || {}, d.options?.adults ? d.options.adults+(d.options.children||0) : people, nights);
     const total = Number(res?.total || 0) || 0;
     const slug = src?.slug ? String(src.slug) : '';
     const urlFallback = slug ? `hotel.html?slug=${encodeURIComponent(slug)}` : 'hotels.html';
@@ -3172,7 +3297,7 @@ function computePlanCostSummary() {
     if(rideItem(it))ridesTotal+=Number(d.total)||0;
     if (it.item_type === 'trip') {
       const ref = catalogData.trips.find((t) => String(t?.id) === String(it.ref_id)) || null;
-      tripsTotal += calcTripTotal(ref || {}, { adults: party.adults, children: party.children, hours: 1, days: 1 });
+      tripsTotal += calcTripTotal(ref || {}, d.options || { adults: party.adults, children: party.children, hours: 1, days: 1 });
     }
   });
 
@@ -3188,8 +3313,8 @@ function computePlanCostSummary() {
       const nights = Math.max(1, days - 1);
       const arrivalDate = getPlanDateByDayIndex(start);
       const res = hotelPricingEngine?.calculateHotelPrice
-        ? hotelPricingEngine.calculateHotelPrice(ref || {}, people, nights, { arrivalDate })
-        : calculateHotelPrice(ref || {}, people, nights);
+        ? hotelPricingEngine.calculateHotelPrice(ref || {}, d.options?.adults ? d.options.adults+(d.options.children||0) : people, nights, { arrivalDate })
+        : calculateHotelPrice(ref || {}, d.options?.adults ? d.options.adults+(d.options.children||0) : people, nights);
       hotelsTotal += Number(res.total || 0) || 0;
       return;
     }
@@ -5888,6 +6013,16 @@ async function renderPlannerBookingForm() {
     <input type="hidden" name="count_cars" value="${escapeHtml(String(selected.cars.length))}" />
   `;
   body.insertAdjacentHTML("afterbegin",rideNotice());
+  for(const kind of ['trip','hotel','car'])selected[kind+'s'].forEach(({item},i)=>{
+    const opts=item?.data?.options;
+    if(!opts)return;
+    const set=(key,value)=>{
+      const el=body.querySelector('[name="'+kind+'_'+key+'_'+i+'"]');
+      if(el&&value!=null){if(el.type==='checkbox')el.checked=!!value;else el.value=value}
+    };
+    for(const k of ['adults','children','hours','days','num_passengers','child_seats','pickup_address','return_address','full_insurance'])set(k,opts[k]);
+    set(kind==='car'?'special_requests':'notes',[formatPoiTimeLabel(item),opts.notes].filter(Boolean).join(' · '));
+  });
   const hasDisplayOnlyHotel = selected.hotels.some((x) => isPlannerHotelDisplayOnly(x.hotel) || isPlannerHotelDisplayOnly({ id: x.item?.ref_id }));
   const submitButton = bookingSubmitBtnEl();
   if(submitButton)submitButton.disabled=hasDisplayOnlyHotel;
