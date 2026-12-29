@@ -218,10 +218,14 @@
     return document.body?.dataset?.seoPage === 'home' && ['/', '/index.html'].includes(window.location.pathname);
   }
 
+  function isCarLanding() {
+    return document.body?.dataset?.seoPage === 'carRentalLanding';
+  }
+
   function buildCanonicalUrl(language) {
-    if (isHomePage()) {
+    if (isHomePage() || isCarLanding()) {
       const localized = language === 'pl' || (language === HEBREW_LANGUAGE && isCurrentHeSeoAllowed());
-      return CANONICAL_ORIGIN + '/' + (localized ? '?lang=' + language : '');
+      return CANONICAL_ORIGIN + (isCarLanding() ? '/car.html' : '/') + (localized ? '?lang=' + language : '');
     }
     if (document.body?.dataset?.seoPage === 'plan') {
       return CANONICAL_ORIGIN + '/plan.html' + (language === 'pl' ? '?lang=pl' : '');
@@ -234,7 +238,7 @@
   }
 
   function buildLanguageUrl(language) {
-    if (isHomePage() || document.body?.dataset?.seoPage === 'plan') return buildCanonicalUrl(language);
+    if (isHomePage() || isCarLanding() || document.body?.dataset?.seoPage === 'plan') return buildCanonicalUrl(language);
     const url = new URL(window.location.pathname, CANONICAL_ORIGIN);
     const params = new URLSearchParams(window.location.search);
     params.delete('ce_he_preview');
@@ -292,6 +296,7 @@
 
   function updateSeo(language) {
     const pageKey = document.body?.dataset?.seoPage || 'home';
+    if (isCarLanding() && new URLSearchParams(location.search).get('offer_id')) return;
     if (pageKey === 'trip' && document.body?.hasAttribute('data-trip-record-seo')) return;
     const seoLanguage = normalizeSeoLanguage(language);
     const translations = getTranslations(seoLanguage);
@@ -329,7 +334,7 @@
       meta.ogImage.setAttribute('content', toAbsoluteUrl(ogImageValue));
     }
 
-    if (pageKey === 'plan' || isHomePage()) {
+    if (pageKey === 'plan' || isHomePage() || isCarLanding()) {
       const alt = getTranslationString(translations, `${baseKey}.ogImageAlt`);
       if (alt) ensureMeta('property', 'og:image:alt').setAttribute('content', alt);
     }
@@ -348,7 +353,7 @@
       titleElement.setAttribute('lang', seoLanguage);
     }
 
-    if (pageKey !== 'plan' && !isHomePage()) getSupportedSeoLanguages().forEach((code) => {
+    if (pageKey !== 'plan' && !isHomePage() && !isCarLanding()) getSupportedSeoLanguages().forEach((code) => {
       const localizedTranslations = getTranslations(code);
       const localizedBaseKey = `seo.${pageKey}`;
       const localizedTitle =

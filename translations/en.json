@@ -29,7 +29,7 @@
   "trips.booking.note.default": "Price updates when you change guests or duration.",
   "trips.booking.sending": "Sending…",
   "trips.booking.error": "Booking failed.",
-  "seo.carRentalLanding.description": "Choose your route and compare vehicle rentals in Cyprus with transparent pricing and offer-specific security-deposit terms.",
+  "seo.carRentalLanding.description": "Compare rental cars in Cyprus. Choose pickup and return locations in Larnaca or Paphos, check total prices and deposit terms, and request a booking online.",
   "community": {
     "tagline": "Share your Cyprus experiences",
     "backToHome": "← Back to game",
@@ -561,10 +561,12 @@
       "localeAlternate": "pl_PL"
     },
     "carRentalLanding": {
-      "title": "Choose city – Car rental | CyprusEye",
-      "description": "Select your starting city and compare CyprusEye no-deposit car rental offers across the island.",
-      "ogTitle": "Choose city – Car rental | CyprusEye",
-      "ogDescription": "Pick Larnaca or Paphos to view dedicated fleets, price calculators, and booking options with Polish support."
+      "title": "Car Rental in Cyprus – Larnaca & Paphos | CyprusEye",
+      "description": "Compare rental cars in Cyprus. Choose pickup and return locations in Larnaca or Paphos, check total prices and deposit terms, and request a booking online.",
+      "ogTitle": "Car Rental in Cyprus – Larnaca & Paphos | CyprusEye",
+      "ogDescription": "Compare rental cars in Cyprus. Choose pickup and return locations in Larnaca or Paphos, check total prices and deposit terms, and request a booking online.",
+      "ogImage": "https://www.cypruseye.com/assets/seo/cyprus-car-hire.jpg",
+      "ogImageAlt": "White CyprusEye rental car on a coastal road in Cyprus"
     },
     "carRental": {
       "title": "CyprusEye – Car rental across Cyprus",
@@ -1706,7 +1708,7 @@
   "map.filter.aria": "Map filters",
   "map.filter.counter": "Showing {{visible}} of {{total}} points",
   "map.filter.counterBreakdown": "Visit points {{poiVisible}}/{{poiTotal}} • Recommended {{recommendationsVisible}}/{{recommendationsTotal}}",
-  "carRental.meta.title": "Choose your city – CyprusEye car rental",
+  "carRental.meta.title": "Car Rental in Cyprus – Larnaca & Paphos | CyprusEye",
   "carRental.brand.overline": "CyprusEye Save & Travel",
   "carRental.brand.title": "Car rental",
   "carRental.nav.aria": "Back navigation",
@@ -3914,7 +3916,7 @@
   "carRental.calculator.breakdown.title": "Quote includes:",
   "carRental.page.reservation.fields.youngDriver.label": "Young driver / driving < 3 years",
   "carRentalLanding.hero.stepBadge": "Step 1 • Choose your route and dates",
-  "carRentalLanding.hero.title": "Vehicle rental in Cyprus with automatic offer selection",
+  "carRentalLanding.hero.title": "Car rental in Cyprus",
   "carRentalLanding.hero.description": "Set pickup and return, and the system will show matching vehicle offers. You will see exact total prices on the cards and move straight to booking.",
   "carRentalLanding.hero.autoOfferNote": "The offer is selected automatically from your route. Paphos local cars are available only when both pickup and return stay inside the Paphos zone.",
   "carRentalLanding.hero.stats.aria": "Key information",
