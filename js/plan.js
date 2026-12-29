@@ -1,5 +1,5 @@
 import {bases, cityCode, localBase, planCars} from './plan-services.js?v=1';
-import { present, overlayRoad } from '../assets/planner/ui.js?v=ride-day1';
+import { present, overlayRoad } from '../assets/planner/ui.js?v=ride-day2';
 import { showToast } from './toast.js';
 
 let sb = typeof window !== 'undefined' && typeof window.getSupabase === 'function' ? window.getSupabase() : null;
@@ -688,7 +688,7 @@ function drawTrip(){
     for(const it of dayItemsByDayId.get(day.id)||[]){
       const display=resolveItemDisplay(it);
       if(!['poi','recommendation'].includes(it.item_type)){
-        if(rideItem(it)){other.push({ride:true,icon:'calendar-days',title:it.data.travelTime+' · '+display.title+' · '+display.price});continue}
+        if(rideItem(it)){other.push({ride:true,icon:'sticky-note',title:it.data.travelTime+' · '+display.title+' · '+display.price});continue}
         other.push({icon:it.item_type==='note'?'sticky-note':'calendar-days',title:display?.title||it.data?.text||it.item_type});
         continue;
       }
@@ -837,7 +837,7 @@ function renderPlanDaysUi(planId, rows) {
                   const more = src ? renderExpandablePanel({ panelId, type: it.item_type, src, resolved, open: isPanelOpen }) : '';
                   const qa = quickActionsHtml(it, src, resolved);
 
-                  const primaryCity = String(subtitle || '').split('•')[0].trim();
+                  const primaryCity = rideItem(it) ? '' : String(subtitle || '').split('•')[0].trim();
                   const metaLeft = [typeLabel, primaryCity].filter(Boolean).join(' • ');
                   return `
                     <div class="ce-day-item-row" data-dnd-item-id="${escapeHtml(String(it.id || ''))}" data-dnd-day-id="${escapeHtml(String(d.id || ''))}" data-dnd-kind="services" style="display:flex; gap:0.5rem; align-items:flex-start; justify-content:space-between;">
@@ -4215,7 +4215,7 @@ function renderServiceCatalog() {
   `;
   if(routeTab){
     const root=wrap.querySelector('.ridePlan');
-    if(days.length)import('./plan-transfer.js?v=ride-day1').then(m=>m.mount(root,{tr:translated,esc:escapeHtml,days,selected:lastSelectedDayIdForCatalog,people,city:ctx.city,lang,money:formatMoney,save:saveRides})).catch(e=>{
+    if(days.length)import('./plan-transfer.js?v=ride-day2').then(m=>m.mount(root,{tr:translated,esc:escapeHtml,days,selected:lastSelectedDayIdForCatalog,people,city:ctx.city,lang,money:formatMoney,save:saveRides})).catch(e=>{
       console.error(e);
       root.innerHTML=`<button type="button">${translated('Nie udało się wczytać. Spróbuj ponownie','Unable to load. Retry','טעינה נכשלה. נסו שוב')}</button>`;
       root.firstChild.onclick=()=>renderServiceCatalog();

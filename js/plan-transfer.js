@@ -2,6 +2,7 @@ import { plannerFares } from "./transport-booking.js?v=ride-day1";
 import { cityCode } from "./plan-services.js?v=1";
 
 const style = `
+#tripPanel #planCatalog .ridePlan input[type=text]{max-width:none!important}
 #planCatalog .ridePlan .rpList{max-height:180px;overflow:auto;display:grid;gap:4px;padding:5px;border:1px solid #d5e5e3;border-radius:14px}
 #planCatalog .ridePlan .rpList button{text-align:start;background:white}
 #planCatalog .ridePlan .rpList button:is(:hover,:focus){background:#e5f6f2}
