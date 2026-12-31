@@ -45,7 +45,7 @@
     d.setUTCDate(d.getUTCDate()+days);
     return d.toISOString().slice(0,10);
   }
-  function enhanceModernBookingForm(form,context,locale) {
+  function enhanceModernBookingForm(form,context,locale,calendarClient) {
     if(form.dataset.modernBooking==='true')return;
     form.dataset.modernBooking='true';
     const copy=modernCopy[locale]||modernCopy.en, today=new Date().toISOString().slice(0,10);
@@ -73,6 +73,9 @@
       const trigger=button('ce-v2-calendar-trigger','',copy.calendar+': '+(input===arrival?copy.arrival:copy.departure));
       trigger.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M8 14h2m4 0h2m-8 3h2"/></svg>';
       trigger.setAttribute('aria-haspopup','dialog');wrap.append(trigger);
+      if(context?.hotel_id==='9b6d99a0-923a-4fbc-be54-c066e856e6ca' && calendarClient?.rpc && typeof HTMLDialogElement!=='undefined' && HTMLDialogElement.prototype.showModal){
+        input.addEventListener('click',event=>{event.preventDefault();if(!form.querySelector('.ce-v2-calendar[open]'))trigger.click();});
+      }
       trigger.addEventListener('click',()=>{
         if(input.disabled)return;
         syncDates();
@@ -87,6 +90,14 @@
         const week=make('div','ce-v2-calendar-week'),days=make('div','ce-v2-calendar-days');
         for(let i=0;i<7;i++)week.append(make('span','',new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i,12)))));
         const lower=input.min||today,upper=input.max||'9999-12-31';
+        const note=make('small','ce-busy-hint');
+        note.setAttribute('role','status');
+        const msgs=({pl:['Sprawdzam dostępność…','Zajęte noce zaznaczono na czerwono.','Nie udało się pobrać terminów. Sprawdź wycenę pobytu.','Zajęte','Data wyjazdu nie może obejmować zajętej nocy.'],
+          he:['בודק זמינות…','לילות תפוסים מסומנים באדום','לא ניתן לטעון זמינות. בדקו את הצעת המחיר.','תפוס','לא ניתן לכלול לילה תפוס'],
+          en:['Checking availability…','Busy nights are marked in red.','Dates unavailable. Check your stay quote.','Busy','Check-out cannot include a busy night.']})[locale]||['…','Busy nights in red','Check your stay quote','Busy','Stay includes a busy night'];
+        const check=context?.hotel_id==='9b6d99a0-923a-4fbc-be54-c066e856e6ca' && calendarClient?.rpc;
+        let pending=!!check,blocked=new Set(),firstBusy='';
+        if(check)note.textContent=msgs[0];
         let month=new Date((input.value&&input.value>=lower?input.value:lower)+'T12:00:00Z');
         month.setUTCDate(1);
         function draw() {
@@ -100,7 +111,13 @@
           for(let day=1;day<=count;day++){
             const date=new Date(Date.UTC(y,m,day,12)),iso=date.toISOString().slice(0,10);
             const cell=button('ce-v2-calendar-day',String(day),new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'UTC'}).format(date));
-            cell.disabled=iso<lower||iso>upper;
+            const busy=input===arrival ? blocked.has(iso) : !!(arrival.value && firstBusy && iso>firstBusy);
+            cell.disabled=pending||iso<lower||iso>upper||busy;
+            if(busy && iso>=lower && iso<=upper){
+              cell.dataset.busy='true';
+              cell.style.cssText='background:#ffe0e4!important;color:#90223a!important;text-decoration:line-through;opacity:1!important;cursor:not-allowed';
+              cell.setAttribute('aria-label',cell.getAttribute('aria-label')+' · '+msgs[input===arrival?3:4]);
+            }
             cell.setAttribute('aria-pressed',String(iso===input.value));
             if(arrival.value&&departure.value&&iso>arrival.value&&iso<departure.value)cell.dataset.inStay='true';
             if(iso===today)cell.dataset.today='true';
@@ -113,6 +130,21 @@
         dialog.append(top,nav,week,days);form.append(dialog);
         dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
         draw();dialog.showModal();
+        if(check){
+          dialog.append(note);
+          (async()=>{
+            try{
+              const {data,error}=await calendarClient.rpc('ce_ical_busy_nights',{p_hotel:context.hotel_id,p_from:today,p_to:addDays(today,730)});
+              const select=form.elements.room_type_id;
+              const ids=select?.value && !select.closest('label')?.hidden ? [select.value] : context.rooms.map(r=>r.id);
+              if(error||!ids.length||ids.some(id=>!Array.isArray(data?.[id])))throw Error();
+              blocked=new Set(ids.flatMap(id=>data[id]));
+              firstBusy=[...blocked].filter(d=>d>=arrival.value).sort()[0]||'';
+              note.textContent=msgs[input===arrival?1:4];
+            }catch{note.textContent=msgs[2];}
+            finally{pending=false;if(dialog.open)draw();}
+          })();
+        }
       });
     }
     for(const name of ['adults','children']){
@@ -221,7 +253,7 @@
           codes.replaceWith(panel);
         }
         if(widget){const h=widget.querySelector('h2');if(h)h.textContent=copy.title;const intro=h?.nextElementSibling;if(intro?.tagName==='P')intro.textContent=copy.intro;}
-        enhanceModernBookingForm(real,context,lang);
+        enhanceModernBookingForm(real,context,lang,this.calendarClient);
         const account=makeAccountNote(copy.account);real.append(account);
         draft.querySelector('dialog[open]')?.close();
         draft.remove();
@@ -240,6 +272,7 @@
     if (!isPublicDisplayOnly(hotel) || !target || !supabase?.rpc) return 'unavailable';
     const experience=target.__ceBookingExperience || createBookingExperience(target,lang,hotel);
     target.__ceBookingExperience=experience;
+    experience.calendarClient=supabase;
     const contextPromise=getPublicBookingContext(supabase);
     try { await ensureModalAssets(); }
     catch (_) { experience.setFailure(modalCopy(lang).unavailable);return 'unavailable'; }
