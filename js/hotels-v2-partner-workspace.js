@@ -1073,14 +1073,87 @@
     return `<section class="partner-hotel-workspace__form" data-phw-external-calendars data-provider-stage="${html(capability.stage)}"><h3>${html(text('externalCalendars'))}</h3><p class="partner-hotel-workspace__panel-copy">${html(text('calendarUrlNeverShown'))}</p>${providerActive ? '' : `<div class="partner-hotel-workspace__status" data-tone="warning">${html(text('providerUnavailable'))}</div>`}<div class="partner-hotel-workspace__grid">${cards || `<p>${html(text('empty'))}</p>`}</div>${providerActive && capability.source_review_available ? renderCalendarWizard(roomOptions) : ''}</section>`;
   }
 
+  const monthLabels = {
+    en:['Year','Previous month','Next month','This month','Could not load this month.','Retry','Busy · iCal'],
+    pl:['Rok','Poprzedni miesiąc','Następny miesiąc','Bieżący miesiąc','Nie udało się pobrać miesiąca.','Ponów','Zajęte · iCal'],
+    he:['שנה','החודש הקודם','החודש הבא','החודש הנוכחי','לא ניתן לטעון את החודש','נסו שוב','תפוס · iCal']
+  };
+  function localMonth(){
+    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Nicosia',year:'numeric',month:'2-digit'}).formatToParts(new Date());
+    return parts.find(v=>v.type==='year').value+'-'+parts.find(v=>v.type==='month').value;
+  }
+  function shiftMonth(month,step) {
+    const d=new Date(month+'-01T12:00:00Z');
+    d.setUTCMonth(d.getUTCMonth()+step);
+    return d.toISOString().slice(0,7);
+  }
+  function monthRange(month){
+    const from=month+'-01',d=new Date(from+'T12:00:00Z');
+    d.setUTCMonth(d.getUTCMonth()+1,0);
+    return {from,to:d.toISOString().slice(0,10)};
+  }
+  let monthRead=null;
+  function calendarData(){
+    const data=monthRead?.workspace===state.workspace ? monthRead.data : null;
+    return data || state.workspace?.availability;
+  }
+  function calendarControls(rooms,selectedRoom,month) {
+    const t=monthLabels[state.language]||monthLabels.en,year=Number(month.slice(0,4));
+    const choice=(value,label,current)=>`<option value="${value}" ${value===current?'selected':''}>${html(label)}</option>`;
+    const field=(label,attr,options)=>`<label class="partner-hotel-workspace__field">${html(label)}<select ${attr}>${options}</select></label>`;
+    const names=Array.from({length:12},(_,i)=>choice(String(i+1).padStart(2,'0'),new Intl.DateTimeFormat(state.language,{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(year,i,1))),month.slice(5))).join('');
+    const years=Array.from({length:Math.min(9999,year+10)-Math.max(1000,year-10)+1},(_,i)=>Math.max(1000,year-10)+i).map(y=>choice(y,String(y),year)).join('');
+    const nav=(action,label,title)=>`<button type="button" class="btn-sm" data-ce-shift="${action}" aria-label="${html(title)}" style="min-height:40px;min-width:42px">${html(label)}</button>`;
+    return `<div class="phw-calendar-filters" style="flex-wrap:wrap;align-items:end">
+      ${field(text('room'),'data-phw-calendar-room',rooms.map(r=>choice(r.id,localized(r.name_i18n,r.code),selectedRoom)).join(''))}
+      ${field(text('month'),'data-phw-calendar-month',names)}
+      ${field(t[0],'data-phw-calendar-year',years)}
+      </div></header><div class="partner-hotel-workspace__actions" style="margin:0 0 16px;align-items:center;flex-wrap:wrap">
+      ${nav('-1','‹',t[1])}${nav('today',t[3],t[3])}${nav('1','›',t[2])}
+      <strong>${html(new Intl.DateTimeFormat(state.language,{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z')))}</strong></div>`;
+  }
+  async function requestMonth(month,force=false){
+    if(!/^\d{4}-(0[1-9]|1[012])$/.test(month)||Number(month.slice(0,4))<1000||state.loading||!state.workspace?.availability||!capability('manage_availability'))return;
+    const workspace=state.workspace,partner=state.partnerId,root=state.root;
+    if(!force && monthRead?.workspace===workspace && monthRead.month===month && !monthRead.error)return;
+    const read=monthRead={workspace,month,loading:true};
+    state.calendarMonth=month;
+    const current=()=>monthRead===read&&state.workspace===workspace&&state.partnerId===partner&&state.root===root&&!root.hidden;
+    const {from,to}=monthRange(month);
+    refreshCalendar();
+    try{
+      const {data,error}=await window.getSupabase().rpc('ce_partner_calendar_month',{p_partner:partner,p_hotel:workspace.hotel_id,p_start:from,p_access:workspace.assignment.access_snapshot_token});
+      if(!current())return;
+      if(error||data?.from!==from||data?.to!==to||data.hotel_id!==workspace.hotel_id)throw Error();
+      window.HotelsV2WorkspaceCore.normalizeAvailabilityControl(data,workspace.hotel_id);
+      read.data=data;
+    }catch{read.error=true;}
+    if(!current())return;
+    read.loading=false;
+    if(state.section==='calendar_availability')refreshCalendar();
+  }
+  function refreshCalendar(){
+    const panel=state.root.querySelector('[data-phw-panel="calendar_availability"]');
+    if(!panel)return;
+    const preview=panel.querySelector('[data-ce-calendar-content]');
+    if(!preview)return;
+    preview.innerHTML=calendarContent(state.workspace.rooms.filter(r=>r.status==='active'));
+    markMonth(preview);
+  }
+  function markMonth(panel){
+    if(monthRead?.workspace!==state.workspace||!monthRead.data)return;
+    const {from,to}=monthRead.data;
+    window.CEHotelIcal?.mark(panel,state.workspace.hotel_id,state.partnerId,state.language,from,to);
+  }
   function availabilityCalendar(availability, rooms) {
-    // Presentation only: group the returned read envelope, never infer inventory or events.
-    const months = [...new Set([availability.from.slice(0, 7), ...(availability.cells || []).map((cell) => cell.stay_date.slice(0, 7)), availability.to.slice(0, 7)])].sort();
-    const monthName = (month) => new Intl.DateTimeFormat(state.language, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`));
+    const selectedMonth=state.calendarMonth||localMonth(),months=[selectedMonth];
+    const t=monthLabels[state.language]||monthLabels.en;
+    const selectedRoom=rooms.some(r=>r.id===state.calendarRoom)?state.calendarRoom:rooms[0]?.id;
+    const header=`<section class="partner-hotel-workspace__card phw-calendar-surface"><header style="flex-wrap:wrap"><div><span class="phw-quick-icon">${icon('availability')}</span><h3>${html(text('availabilitySnapshot'))}</h3></div>${calendarControls(rooms,selectedRoom,selectedMonth)}`;
+    if(!availability)return header+(monthRead?.workspace===state.workspace && monthRead.error
+      ? `<p role="alert">${html(t[4])} <button type="button" class="btn-sm" data-ce-shift="retry">${html(t[5])}</button></p>`
+      : `<p role="status" aria-busy="true">${html(text('loading'))}</p><div class="phw-skeleton"></div>`)+'</section>';
     const weekdays = Array.from({ length: 7 }, (_, day) => new Intl.DateTimeFormat(state.language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 5 + day))));
-    const selectedRoom = rooms.some(r=>r.id===state.calendarRoom) ? state.calendarRoom : rooms[0]?.id;
-    const selectedMonth = months.includes(state.calendarMonth) ? state.calendarMonth :
-      months.find(m=>m===addDays(availability.from,Math.floor((Date.parse(availability.to)-Date.parse(availability.from))/172800000)).slice(0,7)) || months[0];
     const grids = rooms.flatMap((room, roomIndex) => months.map((month, monthIndex) => {
       const first = new Date(`${month}-01T12:00:00Z`);
       const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -1090,20 +1163,24 @@
         const cell = availability.cells.find((entry) => entry.stay_date === date && entry.room_type_id === room.id);
         const open = cell && cell.available_units > 0 && !cell.operational_closed && !cell.safety_closed;
         const inRange = date >= availability.from && date <= availability.to;
-        return `<div class="phw-calendar-day" data-ce-room="${room.id}" data-ce-night="${date}" data-ce-zero="${cell?.available_units===0}" ${cell&&!open?'style="background:#672839;color:#fff;border-color:#bc576c"':''} data-calendar-state="${cell ? open ? 'open' : 'closed' : 'unknown'}" ${inRange ? '' : 'data-outside-range'} aria-label="${html(`${date} · ${cell ? text(open ? 'open' : 'closed') : text('unknownDay')}`)}"><time datetime="${date}">${index + 1}</time>${cell ? `<span class="phw-calendar-dot" aria-hidden="true"></span><small>${html(text(open ? 'open' : 'closed'))}</small><b>${html(cell.available_units)} <span>${html(text('units'))}</span></b>` : '<span aria-hidden="true">—</span>'}</div>`;
+        return `<div class="phw-calendar-day" data-ce-room="${room.id}" data-ce-night="${date}" data-ce-zero="${cell?.available_units===0}" ${cell&&!open?'style="background:#672839;color:#fff;border-color:#bc576c"':''} data-calendar-state="${cell ? open ? 'open' : 'closed' : 'unknown'}" ${inRange ? '' : 'data-outside-range'} aria-label="${html(`${date} · ${cell ? text(open ? 'open' : 'closed') : text('unknownDay')}`)}"><time datetime="${date}">${index + 1}</time>${cell ? `<span class="phw-calendar-dot" aria-hidden="true"></span><small style="color:inherit;opacity:1">${html(text(open ? 'open' : 'closed'))}</small><b>${html(cell.available_units)} <span>${html(text('units'))}</span></b>` : '<span aria-hidden="true">—</span>'}</div>`;
       }).join('');
       return `<div data-phw-calendar-grid data-room-id="${room.id}" data-month="${month}" ${room.id !== selectedRoom || month !== selectedMonth ? 'hidden' : ''}><div class="phw-calendar-week">${weekdays.map((day) => `<span>${html(day)}</span>`).join('')}</div><div class="phw-calendar-month">${'<span aria-hidden="true"></span>'.repeat(leading)}${days}</div></div>`;
     })).join('');
-    return `<section class="partner-hotel-workspace__card phw-calendar-surface"><header><div><span class="phw-quick-icon">${icon('availability')}</span><h3>${html(text('availabilitySnapshot'))}</h3></div><div class="phw-calendar-filters"><label class="partner-hotel-workspace__field">${html(text('room'))}<select data-phw-calendar-room>${rooms.map((room) => `<option value="${room.id}" ${selectedRoom===room.id?"selected":""}>${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('month'))}<select data-phw-calendar-month>${months.map((month) => `<option value="${month}" ${month===selectedMonth?"selected":""}>${html(monthName(month))}</option>`).join('')}</select></label></div></header><div data-ce-alert role="status"></div>${grids || `<p>${html(text('empty'))}</p>`}<footer>${statusBadge(text('open'), 'success')}${statusBadge(text('closed'), 'muted')}<span>— ${html(text('unknownDay'))}</span><small>${html(availability.from)} – ${html(availability.to)}</small></footer></section>`;
+    return header + `<div data-ce-alert role="status"></div>${grids || `<p>${html(text('empty'))}</p>`}<footer><span style="color:white;background:#8c263c;padding:4px 10px;border-radius:8px">${html(t[6])}</span>${statusBadge(text('open'), 'success')}${statusBadge(text('closed'), 'muted')}<span>— ${html(text('unknownDay'))}</span><small>${html(availability.from)} – ${html(availability.to)}</small></footer></section>`;
   }
 
-  function renderAvailability() {
-    const availability = state.workspace.availability;
-    if (!availability) return '';
-    const eligibleRooms = state.workspace.rooms.filter((room) => room.status === 'active');
-    const minimumDate = availability.from > todayIso() ? availability.from : todayIso();
-    const calendar = availabilityCalendar(availability, eligibleRooms);
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="calendar_availability"><h2>${html(text('availability'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('availabilityHint'))}</p>${loadedWindowMarkup()}${calendar}${availability.to < todayIso() ? `<p>${html(operationText('pastReadOnly'))}</p>` : ''}<details class="partner-hotel-workspace__card phw-availability-editor" ${availability.to < todayIso() ? 'hidden' : ''}><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}">${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>${renderExternalCalendars()}</section>`;
+  function calendarContent(eligibleRooms){
+    const availability=monthRead?.workspace===state.workspace ? monthRead.data : null;
+    const calendar=availabilityCalendar(availability,eligibleRooms);
+    if(!availability)return calendar;
+    const minimumDate=availability.from>todayIso()?availability.from:todayIso();
+    return calendar+`${availability.to < todayIso() ? `<p>${html(operationText('pastReadOnly'))}</p>` : ''}<details class="partner-hotel-workspace__card phw-availability-editor" ${availability.to < todayIso() ? 'hidden' : ''}><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}" ${room.id===state.calendarRoom?"selected":""}>${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>`;
+  }
+  function renderAvailability(){
+    if(!state.workspace.availability)return '';
+    const eligibleRooms=state.workspace.rooms.filter(room=>room.status==='active');
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="calendar_availability"><h2>${html(text('availability'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('availabilityHint'))}</p><div data-ce-calendar-content style="display:grid;gap:16px;min-width:0">${calendarContent(eligibleRooms)}</div>${renderExternalCalendars()}</section>`;
   }
 
   function presentationMoney(value, currency) {
@@ -1366,10 +1443,9 @@
     state.root.querySelectorAll('[data-phw-panel]').forEach((panel) => { panel.hidden = panel.getAttribute('data-phw-panel') !== state.section; });
     state.root.querySelectorAll('[data-phw-panel] > h2').forEach((heading) => { heading.tabIndex = -1; });
     if(state.section==='calendar_availability' && state.workspace.availability && capability('manage_availability')){
-      const {from,to}=state.workspace.availability;
-      const args=[state.root,state.workspace.hotel_id,state.partnerId,state.language];
-      window.CEHotelIcal?.bind(...args);
-      window.CEHotelIcal?.mark(...args,from,to);
+      window.CEHotelIcal?.bind(state.root,state.workspace.hotel_id,state.partnerId,state.language);
+      if(monthRead?.workspace!==state.workspace)void requestMonth(state.calendarMonth||localMonth());
+      else markMonth(state.root);
     }
     syncPricingTargets();
     decorateHelp();
@@ -1405,7 +1481,7 @@
       && Array.isArray(response.pricing?.nightly_breakdown)
       && response.pricing.nightly_breakdown.some((night) => night.room_rate_id === roomRateId && night.stay_date === stayDate));
   }
-  function availabilityDraft(intent) { return { contract_version: Core.CONTRACTS.availabilityDraft, partner_id: state.partnerId, hotel_id: state.workspace.hotel_id, access_snapshot_token: state.workspace.assignment.access_snapshot_token, from: state.workspace.availability.from, to: state.workspace.availability.to, availability_snapshot_token: state.workspace.availability.snapshot_token, intent }; }
+  function availabilityDraft(intent) { return { contract_version: Core.CONTRACTS.availabilityDraft, partner_id: state.partnerId, hotel_id: state.workspace.hotel_id, access_snapshot_token: state.workspace.assignment.access_snapshot_token, from: calendarData().from, to: calendarData().to, availability_snapshot_token: calendarData().snapshot_token, intent }; }
   function externalCalendarDraft(intent) { return Core.buildExternalCalendarDraft(state.externalCalendar, intent); }
 
   let roomPhotoReviewInFlight = false;
@@ -1680,7 +1756,7 @@
 
   async function open(options = {}) {
     if (!Core || !Repository || !state.root) return;
-    state.calendarRoom=null; state.calendarMonth=null; state.windowFrom = null; state.requestOnlyCapability = null; Repository.resetWorkspaceSession?.();
+    monthRead=null; state.calendarRoom=null; state.calendarMonth=null; state.windowFrom = null; state.requestOnlyCapability = null; Repository.resetWorkspaceSession?.();
     state.partnerId = Core.requireCanonicalUuid(options.partnerId, 'partner_id');
     Core.requireCanonicalUuid(options.assignment?.assignment_id, 'assignment_id'); Core.requireCanonicalUuid(options.assignment?.hotel_id, 'hotel_id');
     state.assignment = options.assignment; state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -1689,7 +1765,7 @@
   }
   function close(options = {}) {
     document.body.classList.remove('phw-open');
-    state.generation += 1; state.bookingHistory = null; state.windowFrom = null; state.requestOnlyCapability = null; Repository?.resetWorkspaceSession?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    monthRead=null; state.generation += 1; state.bookingHistory = null; state.windowFrom = null; state.requestOnlyCapability = null; Repository?.resetWorkspaceSession?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     if (state.root) { state.root.hidden = true; state.root.innerHTML = ''; }
     if (options.restorePortal !== false && state.portal) state.portal.hidden = false;
     state.opener?.focus?.(); state.opener = null;
@@ -1697,12 +1773,17 @@
 
   function bindRootEvents() {
     state.root.addEventListener('change', (event) => {
-      if (!event.target.matches('[data-phw-calendar-room], [data-phw-calendar-month]')) return;
-      const calendar = event.target.closest('.phw-calendar-surface');
-      const room = calendar.querySelector('[data-phw-calendar-room]').value;
-      const month = calendar.querySelector('[data-phw-calendar-month]').value;
-      state.calendarRoom=room; state.calendarMonth=month;
-      calendar.querySelectorAll('[data-phw-calendar-grid]').forEach((grid) => { grid.hidden = grid.dataset.roomId !== room || grid.dataset.month !== month; });
+      if (!event.target.matches('[data-phw-calendar-room], [data-phw-calendar-month], [data-phw-calendar-year]')) return;
+      const calendar=event.target.closest('.phw-calendar-surface');
+      const room=calendar.querySelector('[data-phw-calendar-room]').value;
+      state.calendarRoom=room;
+      if(event.target.matches('[data-phw-calendar-room]')){
+        calendar.querySelectorAll('[data-phw-calendar-grid]').forEach(grid=>{grid.hidden=grid.dataset.roomId!==room;});
+        const editor=state.root.querySelector('[data-phw-availability] select[name="room_type_id"]');
+        if(editor)editor.value=room;
+        return;
+      }
+      void requestMonth(calendar.querySelector('[data-phw-calendar-year]').value+'-'+calendar.querySelector('[data-phw-calendar-month]').value);
     });
     state.root.addEventListener('input', (event) => {
       if (event.target.matches('[data-phw-history-search]')) { filterBookingHistory(); return; }
@@ -1718,6 +1799,11 @@
     });
     state.root.addEventListener('click', (event) => {
       const button = event.target.closest('button'); if (!button) return;
+      if(button.matches('[data-ce-shift]')){
+        const action=button.dataset.ceShift,current=state.calendarMonth||localMonth();
+        void requestMonth(action==='today'?localMonth():action==='retry'?current:shiftMonth(current,Number(action)),action==='retry'||action==='today');
+        return;
+      }
       if (button.matches('[data-phw-close]')) { close({ restorePortal: true }); return; }
       if (button.matches('[data-phw-refresh]')) { if (state.loading) return; Repository.clearReviewedPlans(); void load(); return; }
       if (button.matches('[data-phw-window]')) {
@@ -1726,7 +1812,7 @@
         try { from = requestedWindowFrom(button.dataset.phwWindow, state.workspace.availability); }
         catch (_) { setStatus(operationText('windowInvalid'), 'warning'); return; }
         if (from === state.workspace.availability.from) return;
-        state.calendarMonth=null; state.windowFrom = from;
+        state.windowFrom = from;
         closeReview(); Repository.clearReviewedPlans(); void load(); return;
       }
       if (button.matches('[data-phw-request-decline]')) {
@@ -1928,7 +2014,7 @@
         try { state.commercialPreview = await Repository.previewCommercialStay(request); state.commercialRequest = request; render(); setStatus(state.commercialPreview.ok ? text('readOnly') : text('blocked'), state.commercialPreview.ok ? 'success' : 'warning'); } catch (error) { setStatus(error.userMessage || error.message, 'error'); } return;
       }
       if (form.matches('[data-phw-availability]')) {
-        if (!state.workspace?.availability || state.workspace.availability.to < todayIso() || String(data.get('stay_date')) < todayIso()) { setStatus(operationText('pastReadOnly'), 'warning'); return; }
+        if (!state.workspace?.availability || calendarData().to < todayIso() || String(data.get('stay_date')) < todayIso()) { setStatus(operationText('pastReadOnly'), 'warning'); return; }
         const payload = { room_type_id: String(data.get('room_type_id')), stay_date: String(data.get('stay_date')) };
         const sellableMode = String(data.get('sellable_mode')); if (sellableMode !== 'no_change') { payload.sellable_units_mode = sellableMode; payload.sellable_units = sellableMode === 'clear' ? null : Number(data.get('sellable_units')); }
         const closedMode = String(data.get('closed_mode')); if (closedMode !== 'no_change') { payload.closed_mode = closedMode === 'clear' ? 'clear' : 'set'; payload.closed = closedMode === 'clear' ? null : closedMode === 'set_closed'; }
