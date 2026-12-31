@@ -6683,12 +6683,15 @@
           || row.physical_capacity !== (row.inventory_mode === 'unitized'
             ? activeUnitsByRoom.get(row.room_type_id) : room.base_inventory_count)
           || row.committed_units !== row.held_units + row.booked_units
-          || row.available_units !== (row.operational_closed || row.safety_closed ? 0 : Math.max(0,
+          // The server subtracts reviewed iCal blocks after local inventory.
+          // External nights have no local unit IDs or booking commitments.
+          || row.available_units > (row.operational_closed || row.safety_closed ? 0 : Math.max(0,
             Math.min(row.physical_capacity - row.blocked_unit_count, row.configured_sellable_units)
               - row.committed_units))
           || (row.operational_closed && !row.blocking_reasons.includes('operational_closed'))
           || (row.safety_closed && !row.blocking_reasons.includes('safety_closed'))
-          || (row.available_units < 1 && !row.blocking_reasons.includes('inventory_exhausted'))
+          || (!row.operational_closed && !row.safety_closed
+            && ((row.available_units === 0) !== row.blocking_reasons.includes('inventory_exhausted')))
           || !(row.earliest_hold_expiry === null || isExactIsoTimestamp(row.earliest_hold_expiry))
           || !isExactInteger(row.inventory_version, 0, Number.MAX_SAFE_INTEGER)
           || !hasExactKeys(row.provenance, ['capacity', 'inventory', 'commitments'])
