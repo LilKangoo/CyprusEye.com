@@ -112,6 +112,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       back:t('Lista obiektów','All properties','כל הנכסים'),refresh:t('Odśwież','Refresh','רענון'),
       empty:t('Brak nadchodzących pobytów w ostatnio pobranych rezerwacjach CyprusEye.','No upcoming stays in the latest CyprusEye bookings.','אין שהיות קרובות בהזמנות האחרונות.'),
       bad:t('Brak aktualnych danych. Spróbuj ponownie.','Current data unavailable. Try again.','הנתונים אינם זמינים. נסו שוב.'),
+      automatic:t('Automatyczne rezerwacje','Automatic bookings','הזמנות אוטומטיות'),
       title:t('Kalendarz pobytów','Stay calendar','לוח שהיות'),
       close:t('Zamknij','Close','סגירה')
     };
@@ -163,13 +164,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div class="dh-topic"><span>${icon(detail[1])}</span><div><h1 tabindex="-1">${detail[2]}</h1><p>${detail[3]}</p></div></div>
       <slot name="hotel-controls"></slot>
     </section>`:'';
-    dom.innerHTML=`<link rel="stylesheet" href="/admin/hotel-desk.css?v=20270101b">
+    dom.innerHTML=`<link rel="stylesheet" href="/admin/hotel-desk.css?v=20270101d">
     <div class="frame" dir="${lang==='he'?'rtl':'ltr'}"><nav class="rail" aria-label="Hotels">
       <div class="navtitle">${t('Noclegi','Hotels','אירוח')}</div>${nav('desk','CalendarDays')+nav('bookings','BookOpen')+nav('pricing','Tags')+nav('rooms','BedDouble')+nav('content','Images')}
       <div class="navtitle">${labels.settings}</div>${nav('sync','RefreshCw')+nav('payments','CreditCard')+nav('booking_setup','SlidersHorizontal')+nav('partner','Users')+nav('activity','History')}
       <div class="sbottom">${nav('help','CircleHelp')}<div class="spacer"></div>${nav('advanced','Settings2')}</div></nav>
       <main><div id="head"><div class="row">${ib('back',labels.back,'ArrowLeft')+btn('back',photo({gallery:property.photos})+`<span><b>${esc(api.title)}</b><small>${esc(property.city||'')} · Cyprus</small></span>`+icon('ChevronDown'),'property')}</div>
       <div class="row">${ib('refresh',labels.refresh,'RefreshCw')+ib('advanced',labels.advanced,'Settings2')}</div></div>
+      <section class="dh-policy" aria-label="${labels.automatic}"><div><b>${labels.automatic}</b><small id="policy-readout" role="status">${labels.loading}</small></div>
+        <button type="button" class="dh-switch" role="switch" aria-label="${labels.automatic}" aria-describedby="policy-readout" disabled id="policy-switch">…</button>
+      </section>
       ${detailHeading||`<div class="deskbody">
         <div class="intro between"><div><h1>${labels.title}</h1><div class="sub row">${icon('RefreshCw')}<span id="last" aria-live="polite">${labels.loading}</span></div></div>
           <div class="actions hero-actions">${btn('quote',labels.quote,'btn','Calculator','disabled')+btn('lock',labels.lock,'btn primary','LockKeyhole','disabled')}</div></div>
@@ -372,7 +376,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           form.oninput=()=>{
             report.hidden=true;report.textContent='';msg.textContent='';
             if(lock)return;
-            const bundle=guestRule()?.allocation_mode==='required_bundle';
+            const bundle=guestRule()?.allocation_mode==='required_bundle'||(!rules.length&&Number(form.elements.adults.value)+ageList().length>4);
             if(bundle&&!select.disabled){
               select.dataset.lastRoom=select.value;
               select.add(new Option(combined,'',false,true));select.disabled=true;
@@ -386,9 +390,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             if(submit.disabled)return;
             const fd=new FormData(form),room=fd.get('room_type_id'),s=start.value,e=end.value;
             report.hidden=true;
-            const together=!lock&&select.disabled&&guestRule()?.allocation_mode==='required_bundle';
+            const together=!lock&&select.disabled;
+            if(!lock&&e<add(s,2)){msg.textContent=t('Minimalny pobyt to 2 noce.','The minimum stay is 2 nights.','מינימום שני לילות.');return;}
             if(!lock&&(ageList().some(age=>!Number.isInteger(age)||age<0||age>Core.CHILD_AGE_MAX)||
-                Number(fd.get('adults'))>50||(rules.length&&!guestRule()))){
+                Number(fd.get('adults'))+ageList().length>8||(rules.length&&!guestRule()))){
               msg.textContent=t('Sprawdź liczbę osób i wiek dzieci (0–17 lat).','Check the guest count and child ages (0–17).','בדקו את מספר האורחים וגילי הילדים (0–17).');return;
             }
             if((!together&&!rooms.some(r=>r.id===room))||s<api.today()||e<=s||e>add(s,lock?62:61)||(lock&&fd.get('reason').trim().length<3)){
@@ -413,25 +418,30 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
                   payload:{room_type_id:room,stay_date,reason:fd.get('reason').trim(),closed:true,closed_mode:'set'}}));
                 await api.previewDraft(intents,review,{control,restoreViewport:true,deskOwner:el});
               }else{
-                const result=await api.previewStay(null,form,el);
-                if(!result||!el.isConnected||!alive())return;
-                if([...new FormData(form)].some(([k,v])=>v!==fd.get(k))){msg.textContent=labels.refresh;return;}
-                const {pricing,availability}=result;
-                if(!result.ok||!availability.available_for_stay||pricing.customer_total==null){
-                  const issues=pricing.blocking_reasons.map(r=>r.code).join(' ');
-                  msg.textContent=/guest|child|occupancy|capacity|allocation|room_choice/.test(issues)?
-                    t('Sprawdź liczbę gości i zasady pobytu dzieci w wybranym apartamencie.','Check guest capacity and the child policy for this apartment.','בדקו את מספר האורחים ואת מדיניות הילדים בדירה.'):
-                    /stay|restriction/.test(issues)||result.blocking_reasons.includes('product_restriction_blocked')?
-                    t('Termin nie spełnia zasad pobytu. Zmień daty.','These dates do not meet the stay rules. Try other dates.','התאריכים אינם עומדים בתנאי השהייה. בחרו תאריכים אחרים.'):
-                    t('Brak dostępnej oferty. Sprawdź daty, dostępność i ceny.','No offer available. Check dates, availability and rates.','אין הצעה זמינה. בדקו תאריכים, זמינות ומחירים.');
-                  return;
-                }
-                if(availability.rooms.length!==chosen.length||chosen.some(r=>!availability.rooms.some(a=>a.room_type_id===r.id)))throw Error('Room mismatch');
-                const amount=new Intl.NumberFormat(lang,{style:'currency',currency:pricing.currency}).format(pricing.customer_total);
+                // Use the guest preview. Never create a quote, hold or checkout here.
+                const customer=root.HotelsV2PaidBookingV1;
+                const request={hotel_id:id,room_type_id:room||null,arrival_date:s,departure_date:e,
+                  adults:Number(fd.get('adults')),child_ages:ageList(),selected_extra_ids:[]};
+                const db=await root.getSupabase();
+                const {data:context,error}=await db.rpc('hotel_v2_public_request_context_114497',{});
+                if(error||context?.hotel_id!==id)throw Error('Unavailable');
+                const session=customer.createSession(db,context);
+                const {canSubmit,quote:q}=await session.preview(request);
+                if(!el.isConnected||!alive())return;
+                const latest=new FormData(form);
+                if([...latest].some(([k,v])=>v!==fd.get(k))||[...fd].some(([k,v])=>v!==latest.get(k))){msg.textContent=labels.refresh;return;}
+                if(!q.available||!canSubmit){msg.textContent=t('Brak dostępnej oferty. Sprawdź daty, dostępność i ceny.','No offer available. Check dates, availability and rates.','אין הצעה זמינה. בדקו תאריכים, זמינות ומחירים.');return;}
+                if(q.allocation.length!==chosen.length||chosen.some(r=>!q.allocation.some(a=>a.room_type_id===r.id)))throw Error('Room mismatch');
+                const money=n=>esc(new Intl.NumberFormat(lang,{style:'currency',currency:q.currency}).format(n));
                 const total=t('Łącznie','Total','סך הכול');
-                const dates=fmt(s)+' – '+fmt(e)+' · '+t('Liczba nocy','Nights','לילות')+' '+days.length+' · '+t('Goście','Guests','אורחים')+' '+pricing.guest_count;
+                const dates=fmt(s)+' – '+fmt(e)+' · '+t('Liczba nocy','Nights','לילות')+' '+days.length+' · '+t('Goście','Guests','אורחים')+' '+(q.adults+q.child_ages.length);
+                const how=q.mode==='A'?t('Po akceptacji partnera','After partner approval','לאחר אישור השותף'):
+                  q.mode==='C'?t('Pełna płatność online','Full payment online','תשלום מלא באינטרנט'):
+                  t('Opłata rezerwacyjna online','Booking fee online','דמי הזמנה באינטרנט');
+                const split=q.mode==='C'?'':money(q.mode==='A'?q.gross-q.due_to_partner:q.due_now)+' · '+
+                  t('U partnera','At the property','במקום האירוח')+' '+money(q.due_to_partner);
                 msg.textContent='';
-                report.innerHTML='<article>'+row(chosen.map(name).join(' + '),esc(dates),chip(t('Dostępny termin','Available','זמין')))+row(total,'','<strong>'+esc(amount)+'</strong>')+'</article>';
+                report.innerHTML='<article>'+row(chosen.map(name).join(' + '),esc(dates),chip(t('Dostępny termin','Available','זמין')))+row(total,how+' '+split,'<strong>'+money(q.gross)+'</strong>')+'</article>';
                 report.hidden=false;
                 report.scrollIntoView({block:'nearest'});
               }
@@ -626,6 +636,41 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       for(const b of dom.querySelectorAll('[data-hd="sync"]'))b.disabled=true;
       load().catch(()=>{if(alive())get('#grid').textContent=labels.bad;});
     }
+    const flip=get('#policy-switch'),notice=get('#policy-readout');
+    let policy=null;
+    async function updatePolicy(change=false){
+      if(!flip||!notice||(change&&(!policy||flip.disabled)))return;
+      flip.disabled=true;flip.setAttribute?.('aria-busy','true');
+      notice.textContent=labels.loading;
+      const previous=policy;
+      try{
+        const db=await root.getSupabase();
+        const {data:v,error}=await db.rpc('ce_hotel_auto_policy',{p_hotel:id,p_enabled:change?!previous.enabled:null,p_revision:change?previous.revision:null});
+        if(!alive())return;
+        if(error||v?.hotel_id!==id||typeof v.enabled!=='boolean'||typeof v.stripe!=='boolean'||typeof v.gates!=='boolean'
+            ||!Number.isSafeInteger(v.revision)||!Array.isArray(v.rooms)
+            ||(change&&(v.enabled===previous.enabled||v.revision!==previous.revision+1)))throw Error('Policy read');
+        policy=v;
+        flip.setAttribute('aria-checked',String(v.enabled));
+        flip.textContent=v.enabled?t('Włączone','On','פעיל'):t('Wyłączone','Off','כבוי');
+        const ready=rooms.filter(r=>v.rooms.some(x=>x.id===r.id&&x.ready===true)).length;
+        const manual=t('Partner akceptuje zapytania.','The partner reviews requests.','השותף מאשר בקשות.');
+        const full=t('Cała kwota online przez Stripe.','Full payment online via Stripe.','תשלום מלא דרך Stripe.');
+        const fee=t('Opłata CyprusEye online, reszta u partnera.','CyprusEye fee online, balance at the property.','דמי הזמנה ל־CyprusEye באינטרנט והיתרה במקום האירוח.');
+        const safety=t('Niezweryfikowane daty wymagają akceptacji partnera.','Unverified dates require partner approval.','תאריכים ללא אימות דורשים אישור מהשותף.');
+        notice.textContent=!v.enabled?manual:!v.gates||!ready?
+          t('Oczekiwanie na gotowość kalendarza lub płatności. ','Waiting for calendar or payment readiness. ','ממתינים לאימות היומן או התשלום. ')+manual:
+          ready+'/'+rooms.length+' · '+(v.stripe?full:fee)+' '+safety;
+        flip.disabled=false;
+      }catch{
+        if(!alive())return;
+        policy=null;
+        notice.textContent=t('Nie udało się potwierdzić ustawienia. Odśwież panel.','Could not verify this setting. Refresh the panel.','לא ניתן לאמת את ההגדרה. רעננו את הלוח.');
+        flip.textContent='—';flip.removeAttribute?.('aria-checked');
+      }finally{flip.removeAttribute?.('aria-busy');}
+    }
+    if(flip)flip.onclick=()=>updatePolicy(true);
+    updatePolicy();
     const paymentQuery=stripe().catch(()=>{if(alive()&&get('#stripe'))get('#stripe').textContent=labels.bad;});
   }
   root.CEHotelDesk=Object.freeze({mount,range,nights,indexDays,runs});

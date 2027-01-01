@@ -33,11 +33,13 @@ test('desk renders all languages and changes dates without a write',async()=>{
   for(const lang of ['en','pl','he']){
     let click,html='',elements={},calls=[];
     const el={isConnected:true,attachShadow:()=>({
-      set innerHTML(v){html=v;},querySelector:k=>elements[k]??={},querySelectorAll:()=>[],
+      set innerHTML(v){html=v;},querySelector:k=>elements[k]??={setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}},querySelectorAll:()=>[],
       addEventListener:(k,fn)=>{click=fn;}
     })};
     ctx.document={createElement:()=>el};
-    ctx.getSupabase=()=>({rpc:(name,params)=>{calls.push([name,params]);return {data:{upper:['2027-01-02'],lower:[]}};}});
+    ctx.getSupabase=()=>({rpc:(name,params)=>{calls.push([name,params]);
+      if(name==='ce_hotel_auto_policy')return {data:{hotel_id:'test',revision:params.p_enabled===null?2:3,enabled:params.p_enabled??true,gates:true,stripe:false,rooms:['upper','lower'].map(id=>({id,ready:true}))}};
+      return {data:{upper:['2027-01-02'],lower:[]}};}});
     let rendered=0;
     const state={activeTab:'desk',calendar:{anchor_date:'2027-01-01'},workspace:{property:{id:'test'},room_types:['upper','lower'].map(id=>({status:'active',id,name_i18n:id}))}};
     const Repository={getAvailabilityControl:async()=>({cells:[]}),getExternalCalendarControl:async()=>({sources:[]}),getStripePlatformReadiness:async()=>({ready:true})};
@@ -45,11 +47,20 @@ test('desk renders all languages and changes dates without a write',async()=>{
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(html,/data-hd="quote"/);
     assert.match(elements['#grid'].innerHTML,/span:0:2027-01-02:2027-01-03/);
-    assert.equal(calls.length,1);assert.equal(calls[0][0],'ce_ical_busy_nights');
-    assert.equal(calls[0][1].p_to,'2027-01-14');
+    assert.deepEqual(calls.map(c=>c[0]).sort(),['ce_hotel_auto_policy','ce_ical_busy_nights']);
+    assert.equal(calls.find(c=>c[0]==='ce_ical_busy_nights')[1].p_to,'2027-01-14');
+    const policy=calls.find(c=>c[0]==='ce_hotel_auto_policy')[1];
+    assert.equal(policy.p_enabled,null);assert.equal(policy.p_revision,null);
+    const flip=elements['#policy-switch'];
+    assert.equal(flip['aria-checked'],'true');
+    assert.match(elements['#policy-readout'].textContent,/2\/2/);
     click({target:{closest:()=>({dataset:{hd:'next'}})}});
     assert.equal(rendered,1);
     assert.equal(state.calendar.anchor_date,'2027-01-15');
+    assert.equal(calls.length,2,'calendar navigation never writes');
+    await Promise.all([flip.onclick(),flip.onclick()]);
+    assert.equal(calls.length,3);assert.equal(calls[2][1].p_revision,2);
+    assert.equal(calls[2][1].p_enabled,false);assert.equal(flip['aria-checked'],'false');
   }
 });
 

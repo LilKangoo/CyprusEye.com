@@ -156,9 +156,9 @@
     }
   }
   const accountReceiptCopy={
-    en:{heading:'Booking received',uncertain:'Booking result not yet verified',reference:'Booking reference',guests:'Guests',total:'Total stay price',stay:'Stay dates',room:'Accommodation',manage:'My Orders & Bookings',signIn:'Sign in',register:'Create account',hint:'Use the email address from your booking. Account creation is not required to make a booking.',pending:'The property is reviewing your request.',pay:'Continue with the initial payment below.',confirmed:'Your stay is confirmed.',other:'See the current booking status below.',unverified:'Do not submit another booking. Sign in with the booking email to check whether it was saved.'},
-    pl:{heading:'Rezerwacja przyjęta',uncertain:'Wynik rezerwacji nie został jeszcze zweryfikowany',reference:'Numer rezerwacji',guests:'Goście',total:'Całkowita cena pobytu',stay:'Termin pobytu',room:'Zakwaterowanie',manage:'Moje zamówienia i rezerwacje',signIn:'Zaloguj się',register:'Utwórz konto',hint:'Użyj adresu e-mail podanego podczas rezerwacji. Konto nie jest wymagane do złożenia zamówienia.',pending:'Obiekt rozpatruje Twoje zapytanie.',pay:'Kontynuuj początkową płatność poniżej.',confirmed:'Twój pobyt został potwierdzony.',other:'Aktualny status rezerwacji znajduje się poniżej.',unverified:'Nie składaj kolejnej rezerwacji. Zaloguj się adresem e-mail rezerwacji, aby sprawdzić, czy została zapisana.'},
-    he:{heading:'ההזמנה התקבלה',uncertain:'תוצאת ההזמנה טרם אומתה',reference:'מספר הזמנה',guests:'אורחים',total:'מחיר כולל לשהייה',stay:'תאריכי השהייה',room:'מקום האירוח',manage:'ההזמנות שלי',signIn:'התחברות',register:'יצירת חשבון',hint:'השתמשו בכתובת הדוא״ל של ההזמנה. אין צורך בחשבון כדי לבצע הזמנה.',pending:'מקום האירוח בודק את הבקשה.',pay:'המשיכו לתשלום הראשוני למטה.',confirmed:'השהייה אושרה.',other:'מצב ההזמנה מוצג למטה.',unverified:'אל תבצעו הזמנה נוספת. התחברו עם כתובת הדוא״ל של ההזמנה כדי לבדוק אם נשמרה.'}
+    en:{heading:'Booking received',uncertain:'Booking result not yet verified',reference:'Booking reference',guests:'Guests',total:'Total stay price',stay:'Stay dates',room:'Accommodation',manage:'My Orders & Bookings',signIn:'Sign in',register:'Create account',hint:'Use the email address from your booking. Account creation is not required to make a booking.',pending:'The property is reviewing your request.',pay:'Use the payment link below.',confirmed:'Your stay is confirmed.',other:'See the current booking status below.',unverified:'Do not submit another booking. Sign in with the booking email to check whether it was saved.'},
+    pl:{heading:'Rezerwacja przyjęta',uncertain:'Wynik rezerwacji nie został jeszcze zweryfikowany',reference:'Numer rezerwacji',guests:'Goście',total:'Całkowita cena pobytu',stay:'Termin pobytu',room:'Zakwaterowanie',manage:'Moje zamówienia i rezerwacje',signIn:'Zaloguj się',register:'Utwórz konto',hint:'Użyj adresu e-mail podanego podczas rezerwacji. Konto nie jest wymagane do złożenia zamówienia.',pending:'Obiekt rozpatruje Twoje zapytanie.',pay:'Skorzystaj z poniższego linku do płatności.',confirmed:'Twój pobyt został potwierdzony.',other:'Aktualny status rezerwacji znajduje się poniżej.',unverified:'Nie składaj kolejnej rezerwacji. Zaloguj się adresem e-mail rezerwacji, aby sprawdzić, czy została zapisana.'},
+    he:{heading:'ההזמנה התקבלה',uncertain:'תוצאת ההזמנה טרם אומתה',reference:'מספר הזמנה',guests:'אורחים',total:'מחיר כולל לשהייה',stay:'תאריכי השהייה',room:'מקום האירוח',manage:'ההזמנות שלי',signIn:'התחברות',register:'יצירת חשבון',hint:'השתמשו בכתובת הדוא״ל של ההזמנה. אין צורך בחשבון כדי לבצע הזמנה.',pending:'מקום האירוח בודק את הבקשה.',pay:'השתמשו בקישור לתשלום למטה.',confirmed:'השהייה אושרה.',other:'מצב ההזמנה מוצג למטה.',unverified:'אל תבצעו הזמנה נוספת. התחברו עם כתובת הדוא״ל של ההזמנה כדי לבדוק אם נשמרה.'}
   };
   const customerOrdersPath='/achievements.html?section=reservations';
   function openBookingAccount(tab) {
@@ -186,9 +186,13 @@
     card.replaceChildren();
     function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=text;return n;}
     const q=result?.quote;
-    card.append(node('h3',q?copy.heading:copy.uncertain));
     const status=result?.status;
-    const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?(q?.mode==='A'?copy.hint:copy.pay):status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
+    const pendingOnline=status==='payment_pending'&&q&&q.mode!=='A';
+    const paymentNote={en:['Awaiting payment','Online payment','Balance at the property','Your stay will be confirmed after payment.','Preparing the secure payment link…'],
+      pl:['Oczekiwanie na płatność','Płatność online','Pozostało w obiekcie','Pobyt potwierdzimy po zaksięgowaniu wpłaty.','Przygotowujemy bezpieczny link do płatności…'],
+      he:['ממתינים לתשלום','תשלום מקוון','יתרה במקום האירוח','ההזמנה תאושר לאחר קבלת התשלום.','מכינים קישור מאובטח לתשלום…']}[locale];
+    card.append(node('h3',pendingOnline?paymentNote[0]:q?copy.heading:copy.uncertain));
+    const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?(q?.mode==='A'?copy.hint:paymentNote[3]+' '+(result.checkoutUrl?copy.pay:paymentNote[4])):status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
     card.append(node('p',statusLine,'ce-v2-account-receipt-status'));
     const title=hotel?.title_i18n||hotel?.title||hotel?.name;
     if(title)card.append(node('strong',typeof title==='object'?(title[locale]||title.en||title.pl||''):title));
@@ -198,7 +202,12 @@
       rows.push([copy.stay,q.arrival_date+' – '+q.departure_date],[copy.guests,String(q.adults+q.child_ages.length)]);
       const rooms=q.allocation.map(a=>{const room=context?.rooms?.find(r=>r.id===a.room_type_id);return room?.name_i18n?.[locale]||room?.name_i18n?.en||room?.name_i18n?.pl||'';}).filter(Boolean);
       if(rooms.length)rows.push([copy.room,rooms.join(', ')]);
-      rows.push([copy.total,new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(q.gross)]);
+      const money=n=>new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(n);
+      rows.push([copy.total,money(q.gross)]);
+      if(pendingOnline){
+        rows.push([paymentNote[1],money(q.due_now)]);
+        if(q.due_to_partner>0)rows.push([paymentNote[2],money(q.due_to_partner)]);
+      }
     }
     const grid=document.createElement('dl');grid.className='ce-v2-account-receipt-grid';
     for(const [label,value] of rows){const row=document.createElement('div');row.append(node('dt',label),node('dd',value));grid.append(row);}
@@ -373,7 +382,7 @@
     if (!modalAssets) {
       modalAssets = Promise.all([
         globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261210_customer_account'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20261210_customer_account'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270101fee'),
         document.querySelector('link[href*="hotels-v2-request.css?v=20261210_customer_account"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';

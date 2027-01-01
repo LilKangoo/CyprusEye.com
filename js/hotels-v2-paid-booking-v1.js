@@ -136,8 +136,8 @@
       if(current!==generation||finalized||busy)throw Error('PREVIEW_SUPERSEDED');
       if(!exactKeys(d,'contract_version,quote,route,can_submit')||d.contract_version!=='hotels_v2_paid_options_v1'||typeof d.can_submit!=='boolean'||![null,'request','paid','auto'].includes(d.route))throw Error('INVALID_OPTIONS');
       const fingerprint=validateQuote(d.quote,request,context);
-      const expected=d.quote.mode==='A'?'request':d.quote.mode==='B'?'auto':'paid';
-      if(d.can_submit!==(d.route!==null)||(d.can_submit&&(!d.quote.available||d.route!==expected||(expected==='auto'&&d.quote.due_now!==0)||(expected==='request'&&context.can_submit!==true))))throw Error('ROUTE_SCOPE');
+      const expected=d.quote.mode==='A'?'request':d.quote.mode==='B'&&d.quote.due_now===0?'auto':'paid';
+      if(d.can_submit!==(d.route!==null)||(d.can_submit&&(!d.quote.available||d.route!==expected||(expected==='paid'&&d.quote.due_now<=0)||(expected==='request'&&context.can_submit!==true))))throw Error('ROUTE_SCOPE');
       if(d.can_submit)verified={requestKey,fingerprint,route:d.route,mode:d.quote.mode};
       return {canSubmit:d.can_submit,quote:d.quote,route:d.route};
     }
@@ -276,13 +276,13 @@
         section.querySelector('[data-paid-download]').hidden=true;
         area.querySelector('p').hidden=true;
         section.querySelector('[data-paid-receipt-feedback]').textContent=({en:'Manage your booking from your account.',pl:'Zarządzaj rezerwacją na swoim koncie.',he:'נהלו את ההזמנה בחשבון שלכם.'})[locale];
-        statusButton.hidden=!(result.mode==='C'&&result.status==='payment_pending');
+        statusButton.hidden=!(result.mode!=='A'&&result.status==='payment_pending');
         if(result.mode==='A')showLink(checkout,null);
       }
     }
     function schedule(result){
       if(timer!==null){root.clearTimeout(timer);timer=null;}
-      if(result?.status==='payment_pending'&&(!experience||result.mode==='C')&&!result.checkoutUrl&&polls<10&&section.isConnected){timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},3000);}
+      if(result?.status==='payment_pending'&&(!experience||result.mode!=='A')&&!result.checkoutUrl&&polls<30&&section.isConnected){timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},3000);}
     }
     async function refreshStatus(manual=true){
       if(checking||submitting||!session.isFinalized()||!section.isConnected)return;
@@ -328,7 +328,9 @@
         if(r.quote.coupon_code)feedback.textContent+=' · '+codesCopy.discount+': −'+money(r.quote.discount_amount);
         if(!r.canSubmit){feedback.textContent+=' · '+copy.unavailable;return;}
         if(r.route!=='request'&&String(referralField?.value||'').trim()){feedback.textContent+=' · '+codesCopy.unsupported;return;}
-        submit.textContent=r.route==='request'?copy.request:r.route==='auto'?({en:'Book stay',pl:'Zarezerwuj pobyt',he:'הזמנת שהייה'}[locale]):copy.pay;submit.disabled=false;
+        submit.textContent=r.route==='request'?copy.request:r.route==='auto'?({en:'Book stay',pl:'Zarezerwuj pobyt',he:'הזמנת שהייה'}[locale]):
+          (r.quote.mode==='B'?{en:'Pay booking fee',pl:'Wpłać opłatę rezerwacyjną',he:'תשלום דמי הזמנה'}:{en:'Pay in full',pl:'Zapłać całość',he:'תשלום מלא'})[locale]+' · '+money(r.quote.due_now);
+        submit.disabled=false;
       }catch(error){if(gen===revision&&!submitting&&!session.isFinalized())feedback.textContent=errorText(error);}finally{if(activePreview===gen)activePreview=null;}
     }
     form.addEventListener('submit',async e=>{

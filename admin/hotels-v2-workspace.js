@@ -2554,7 +2554,7 @@
       tiers: sevenArchesReviewedPricingTierRows, editRates: openSevenArchesReviewedPricingEditor,
       partnerName: p => operationalAssignmentPartner(p.partner_id, p)?.name,
       sync: sourceId => openExternalCalendarAction(sourceId, 'calendar_sync', 'trigger'),
-      stripePaymentsView, previewDraft: previewAvailabilityDraft, previewStay: previewAvailabilityStayFromForm,
+      stripePaymentsView, previewDraft: previewAvailabilityDraft,
       card: adminBookingPresentationCard, rerender: showHotelDesk,
       bindCancel(overlay) {
         overlay.querySelectorAll('[data-review-booking-cancellation]').forEach(button => {
@@ -3448,7 +3448,7 @@
       <div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Published Rooms V2</span><h4>7 Kamares booking runtime</h4></div><span class="hotel-workspace-status hotel-workspace-status--${statusTone(readiness.state)}">${escapeHtml(readiness.state)}</span></div>
       <p>Publication and scoped booking routes are separate from the historical global capability ledger. Availability and the actual payment route are checked for every stay.</p>
       <dl><div><dt>Mode A · request confirmation</dt><dd>${runtime ? (runtime.request_enabled ? 'Enabled · payment after acceptance (24 hours)' : 'Disabled') : 'Unverified'}</dd></div>
-      <div><dt>Mode B · calendar-confirmed</dt><dd>${runtime ? (runtime.auto_enabled ? 'Enabled when verified calendar coverage is available · no online payment' : 'Disabled') : 'Unverified'}</dd></div>
+      <div><dt>Mode B · calendar-confirmed</dt><dd>${runtime ? (runtime.auto_enabled ? 'Booking fee online when automation and verified dates are available' : 'Disabled') : 'Unverified'}</dd></div>
       <div><dt>Mode C · calendar + Stripe</dt><dd>${runtime ? (runtime.paid_enabled ? 'Enabled when verified calendar and Stripe account are available' : 'Disabled') : 'Unverified'}</dd></div></dl>
       ${readiness.blockers.length ? `<ul class="hotel-readiness-list hotel-readiness-list--blockers">${readiness.blockers.map(code => `<li>${escapeHtml(code)}</li>`).join('')}</ul>` : ''}
       <p>Calendar connectivity and Stripe account authorization are managed in Distribution & Sync and Partner & Access; enabled routes do not establish that these integrations are connected.</p>
@@ -9110,7 +9110,7 @@
       const v=await Repository.getCalendarCoverageStage42(sourceId);
       if(state.workspace?.property?.id!==hotelId||!button.isConnected)return;
       openModal({title:'Automatic booking coverage',
-        body:`<form id="hotelCoverageForm" class="hotel-workspace-form"><p>${escapeHtml(source.code)} · ${v.current?'Current approved coverage':'No current approved coverage'}</p><p>Confirm only the dates for which this provider supplies complete availability. A successful import alone does not establish coverage. End date is exclusive.</p>${v.can_approve?'':'<p class="hotel-workspace-safety-note">Approval requires a current successful import of the exact source.</p>'}
+        body:`<form id="hotelCoverageForm" class="hotel-workspace-form"><p>${escapeHtml(source.code)} · ${v.current?'Current approved coverage':'No current manual approval'}</p><p>A current, reconciled Booking.com import may qualify automatically. Manual decisions override this default. Approve only dates for which the provider supplies complete availability. End date is exclusive.</p>${v.can_approve?'':'<p class="hotel-workspace-safety-note">Approval requires a current successful import of the exact source.</p>'}
         <label class="admin-form-field">From<input name="from" type="date" value="${escapeAttr(v.coverage_from||'')}"></label><label class="admin-form-field">Until<input name="until" type="date" value="${escapeAttr(v.coverage_until||'')}"></label>
         <label class="admin-form-field">Verified basis / reason<textarea name="basis" maxlength="1000" required></textarea></label>
         <label><input type="checkbox" name="ack" required> I reviewed the dates and source. Approval does not itself switch on automatic bookings.</label><p role="status" data-coverage-feedback></p></form>`,

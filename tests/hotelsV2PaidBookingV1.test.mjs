@@ -66,9 +66,24 @@ test('prior receipt validates exact order, mode, property and terminal states, n
  const f=fixture('C',{respond:(n,a,q)=>n===R.status?{data:receipt('C',q,{status:'compensation_required'})}:undefined});assert.equal((await api.lookup(f.client,ORDER,code)).status,'compensation_required');await assert.rejects(api.lookup(f.client,ORDER,'bad'));assert.deepEqual(f.calls.map(x=>x.name),[R.status]);assert.throws(()=>api.validateStatus(receipt('B',quote('B'),{order_id:ROOM}),ORDER));
 });
 
-test('legacy paid B preview cannot trigger a new checkout; historical B status remains readable',async()=>{
- const f=fixture('B',{respond:n=>n===R.options?{data:{contract_version:'hotels_v2_paid_options_v1',quote:quote('B'),route:'paid',can_submit:true}}:undefined});
+test('a calendar fee uses the paid quote and begin calls exactly once, never auto-confirms',async()=>{
+ const q=quote('B');
+ const f=fixture('B',{respond:n=>{
+  if(n===R.options)return {data:{contract_version:'hotels_v2_paid_options_v1',quote:q,route:'paid',can_submit:true}};
+  if(n===R.quotePaid)return {data:{quote_id:ORDER,lookup_token:code,quote:q}};
+  if(n===R.beginPaid)return {data:receipt('B',q)};
+ }});
+ assert.equal((await f.session.preview(request)).route,'paid');
+ const booking=await f.session.submit(request,customer);
+ assert.equal(booking.result.status,'payment_pending');
+ await assert.rejects(f.session.submit(request,customer));
+ assert.deepEqual(f.calls.map(x=>x.name),[R.options,R.quotePaid,R.beginPaid]);
+});
+test('a paid fee may never go through free auto-confirmation and zero fee may never start checkout',async()=>{
+ for(const [route,q] of [['auto',quote('B')],['paid',quote('B',{due_now:0,due_to_partner:200})]]){
+ const f=fixture('B',{respond:n=>n===R.options?{data:{contract_version:'hotels_v2_paid_options_v1',quote:q,route,can_submit:true}}:undefined});
  await assert.rejects(f.session.preview(request),/ROUTE_SCOPE/);await assert.rejects(f.session.submit(request,customer));assert.deepEqual(f.calls.map(x=>x.name),[R.options]);
+ }
  assert.equal(api.validateStatus(receipt('B',quote('B')),ORDER).status,'payment_pending');
  assert.throws(()=>api.validateStatus(receipt('B',quote('B',{due_now:0,due_to_partner:200}),{status:'confirmed',payment_required:false,checkout_url:'https://checkout.stripe.com/c/pay/cs_Synthetic'}),ORDER));
 });
