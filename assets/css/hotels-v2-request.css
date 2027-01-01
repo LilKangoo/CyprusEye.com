@@ -148,3 +148,116 @@
 .ce-stay-pay button{font:inherit;font-weight:700;min-height:46px;cursor:pointer}
 .ce-stay-pay button:disabled{opacity:.6;cursor:default}
 .ce-stay-pay .ce-stay-cancel{border:1px solid #d6e4e6;background:white;color:#234957;border-radius:22px}
+
+/* Guest stay details. Controls are outside the quote and calendar state. */
+.ce-hotel-booking-modern .ce-stay-rooms{min-width:0;display:grid;gap:8px;margin-block-start:-4px}
+.ce-hotel-booking-modern .ce-stay-room{display:flex;align-items:center;gap:14px;background:#f2f8f7;border-radius:14px;padding:10px 12px;min-width:0}
+.ce-stay-caption{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;font-size:.84rem;line-height:1.45;color:#354e58}
+.ce-stay-caption:empty{display:none}
+@media(max-width:720px){
+ #hotelModal:has([data-modern-booking]) .trip-modal-nav{top:105px}
+ #hotelModal:has([data-modern-booking]) .trip-modal-nav:disabled{display:none!important}
+ #hotelModal:has([data-modern-booking]) .trip-modal-body{padding-inline:14px!important}
+ #hotelModal .ce-hotel-booking-modern .offer-form label:has(input:is([name=name],[name=email])){grid-column:1/-1}
+}
+.ce-stay-caption strong{color:#133643}
+.ce-hotel-booking-modern button.ce-stay-previews,#hotelModal button.ce-stay-all,.offer-gallery-panel button.ce-stay-all{
+  display:flex;align-items:center;justify-content:center;flex:none;gap:5px;border:0;border-radius:10px;margin:0;
+  color:#006458;background:transparent;box-shadow:none;padding:0;cursor:zoom-in;
+  font-family:inherit;font-weight:700;font-size:.8rem;line-height:1.3;min-height:44px;width:auto
+}
+.ce-hotel-booking-modern button.ce-stay-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:132px}
+.ce-hotel-booking-modern button.ce-stay-previews img{width:100%;height:49px;object-fit:cover;border-radius:8px;display:block}
+.ce-stay-previews img:only-of-type,.ce-stay-previews span{grid-column:1/-1}
+.ce-stay-previews:is(:hover,:focus-visible) span,.ce-stay-all:hover{text-decoration:underline;text-underline-offset:3px}
+#hotelModal #modalHotelThumbs:has(.ce-stay-all){display:flex;flex-wrap:nowrap;align-items:center;gap:6px;max-width:100%;padding:8px 14px;overflow-x:auto;scrollbar-width:thin;box-sizing:border-box}
+#hotelModal #modalHotelThumbs:has(.ce-stay-all) img{flex:none;width:52px;height:46px;border-radius:9px;object-fit:cover}
+#hotelModal button.ce-stay-all,.offer-gallery-panel button.ce-stay-all{background:#e5f5f1;padding:6px 12px;max-width:9rem;white-space:normal;min-height:46px}
+@media(max-width:480px){
+ .ce-hotel-booking-modern .ce-stay-room{padding:9px;gap:10px}
+ .ce-hotel-booking-modern button.ce-stay-previews{width:106px;font-size:.75rem}
+ .ce-hotel-booking-modern button.ce-stay-previews img{height:44px}
+ .ce-stay-caption{font-size:.79rem}
+ #hotelModal button.ce-stay-all{max-width:108px;padding-inline:8px}
+}
+
+/* Dedicated dialog for comparing albums without editing the booking. */
+body:has(.ce-stay-viewer[open]){overflow:hidden}
+dialog.ce-stay-viewer[open]{
+  position:fixed;inset:0;box-sizing:border-box;width:min(960px,96vw);max-width:96vw;
+  height:min(800px,94vh);height:min(800px,94dvh);max-height:96dvh;margin:auto;
+  display:flex;flex-direction:column;gap:10px;padding:14px;border:0;border-radius:22px;
+  background:#102a34!important;color:#fff!important;overflow:auto;overscroll-behavior:contain;
+}
+dialog.ce-stay-viewer::backdrop{background:rgba(2,15,23,.88)}
+.ce-stay-viewer button{font:inherit;min-width:44px;min-height:44px;margin:0;box-shadow:none;background:#fff;color:#123543;cursor:pointer;border:none;border-radius:50%;padding:0}
+.ce-stay-viewer button:focus-visible{outline:3px solid #78edd8;outline-offset:1px}
+.ce-stay-viewer-top{display:flex;align-items:center;gap:12px}
+.ce-stay-viewer-top strong{flex:1;font-size:1.05rem;overflow-wrap:anywhere}
+.ce-stay-count,.ce-stay-viewer p{font-size:.8rem;color:#c1dfdf;margin:0;text-align:center;line-height:1.4}
+.ce-stay-viewer .ce-stay-x{font-size:26px}
+.ce-stay-albums,.ce-stay-film{display:flex;gap:8px;flex:none;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:3px}
+.ce-stay-viewer .ce-stay-albums button{flex:1 1 0;min-width:80px;white-space:normal;overflow-wrap:anywhere;border-radius:12px;background:#25434c;color:#fff;font-size:.84rem;font-weight:650;padding:7px 12px}
+.ce-stay-viewer .ce-stay-albums button[aria-pressed=true]{background:#c9f9ee;color:#044d46}
+.ce-stay-stage{position:relative;display:grid;place-items:center;min-height:130px;flex:1;background:#081b23;border-radius:13px;touch-action:pan-y pinch-zoom;overflow:hidden}
+.ce-stay-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ce-stay-viewer .ce-stay-stage button{position:absolute;top:50%;transform:translateY(-50%);background:#fffffff2;font-size:32px;line-height:1;box-shadow:0 2px 8px #0002}
+.ce-stay-prev{inset-inline-start:8px}
+.ce-stay-next{inset-inline-end:8px}
+.ce-stay-viewer .ce-stay-film button{flex:0 0 78px;border:2px solid transparent;overflow:hidden;background:transparent;border-radius:10px;opacity:.73}
+.ce-stay-viewer .ce-stay-film button[aria-pressed=true]{opacity:1;border-color:#78edd8}
+.ce-stay-film img{display:block;width:100%;height:54px;object-fit:cover}
+.ce-stay-viewer [hidden]{display:none!important}
+@media(max-width:580px){
+ .ce-stay-viewer .ce-stay-albums button{padding:7px 3px;font-size:.76rem;line-height:1.28}
+ .ce-stay-viewer .ce-stay-albums{gap:5px}
+ dialog.ce-stay-viewer[open]{padding:10px;gap:7px;height:min(630px,93dvh)}.ce-stay-viewer .ce-stay-film button{flex-basis:62px}.ce-stay-film img{height:46px}}
+@media(max-height:500px){dialog.ce-stay-viewer[open]{padding:5px 10px;gap:3px;height:98dvh}.ce-stay-viewer .ce-stay-film{display:none}.ce-stay-viewer .ce-stay-albums button{min-height:34px;padding:4px 9px}.ce-stay-viewer p{display:none}}
+
+/* The cart enhancer inserts its own secondary action next to submit. */
+.ce-hotel-booking-modern details.ce-v2-code-panel{padding:0;border:1px solid #dce8e7;border-radius:13px;overflow-wrap:anywhere}
+.ce-hotel-booking-modern details.ce-v2-code-panel summary{display:flex;align-items:center;gap:8px;list-style:none;padding:9px 13px;box-sizing:border-box;min-height:44px;color:#086456;cursor:pointer;font-weight:650;font-size:.84rem;line-height:1.4}
+.ce-v2-code-panel summary::-webkit-details-marker{display:none}
+.ce-hotel-booking-modern .ce-v2-code-panel summary::after{content:'';margin-inline-start:auto;width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.ce-hotel-booking-modern .ce-v2-code-panel[open] summary::after{transform:rotate(225deg)}
+.ce-hotel-booking-modern .ce-v2-code-panel[open]{padding-bottom:12px}
+.ce-hotel-booking-modern .ce-v2-code-panel>p,.ce-hotel-booking-modern .ce-v2-code-panel .ce-request-code-grid{margin:0 12px 6px}
+.ce-hotel-booking-modern .ce-stay-code-value{display:block;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px;color:#075644;background:#def4ea;padding:3px 7px;font-size:.76rem}
+.ce-hotel-booking-modern .ce-stay-actions{grid-column:1/-1;min-width:0;display:flex;align-items:stretch;gap:9px}
+.ce-hotel-booking-modern .ce-stay-actions>button{margin:0;min-width:0;min-height:48px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+.ce-hotel-booking-modern .ce-stay-actions>[type=submit]{order:-1;flex:1 1 0}
+body.v8-live #hotelModal .ce-stay-actions>[type=submit]:enabled{background:#00786b!important;color:white!important}
+body.v8-live #hotelModal .ce-stay-actions>[type=submit]:disabled{background:#e4ebee!important;color:#566877!important}
+body.v8-live #hotelModal .ce-stay-actions>.g9-add{flex:0 1 30%;width:auto;min-width:80px;margin:0!important;padding:8px 10px!important;background:#f0faf7!important;color:#056356!important;border:1px solid #b6dfd6!important;font-size:13px!important}
+.g9-box .ce-stay-actions,.ce-hotel-booking-modern .ce-stay-actions:has([type=submit][hidden]),.ce-hotel-booking-modern[data-receipt-ready=true] .ce-stay-actions{display:none!important}
+@media(max-width:480px){
+ body.v8-live #hotelModal .ce-stay-actions>[type=submit]{padding:10px 8px!important;font-size:14px!important}
+ body.v8-live #hotelModal .ce-stay-actions>.g9-add{padding:7px!important;font-size:12px!important}
+ .ce-hotel-booking-modern .ce-stay-actions{gap:7px}
+}
+
+/* Property information is separate from the selected room. */
+#hotelModal .trip-section:has(#modalHotelDescription){border-top:1px solid #dfe9e8;padding-block:20px 2px;margin:0;text-align:start}
+#hotelModal .trip-section:has(#modalHotelDescription)>.trip-section-title,
+#hotelModal #hotelAmenitiesTitle,#hotelModal #hotelLocationSummary .hotel-location-card__eyebrow{
+  display:block;font-size:1.13rem;line-height:1.35;color:#123442;letter-spacing:-.02em;text-transform:none;font-weight:750;margin:0 0 10px
+}
+#hotelModal #modalHotelDescription,#hDesc.offer-copy{font-size:.94rem;line-height:1.65;color:#415866;overflow-wrap:anywhere;margin:0}
+#hotelModal #modalHotelDescription.ce-stay-compact{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+#hotelModal .ce-stay-expand,#hotelAmenitiesCard .ce-stay-expand{display:inline-flex;align-items:center;gap:8px;min-height:44px;background:transparent;font:inherit;font-weight:650;font-size:.86rem;color:#006e62;border:0;box-shadow:none;padding:6px 0;margin-top:3px;cursor:pointer}
+.ce-stay-expand::after{content:'';border:solid currentColor;border-width:0 2px 2px 0;width:6px;height:6px;transform:rotate(45deg)}
+.ce-stay-expand[aria-expanded=true]::after{transform:rotate(225deg)}
+#hotelModal #hotelAmenitiesKicker,#hotelModal .hotel-location-card__address-label,#hotelPageLocationSummary .hotel-location-card__eyebrow{display:none}
+#hotelModal #hotelAmenitiesSection,#hotelModal #hotelLocationSummary,#hotelModal #hotelBookingPolicySummary{border-top:1px solid #dfe9e8;padding-top:18px;margin-top:16px}
+#hotelModal .hotel-modal-amenities-head{margin:0}
+:is(#hotelAmenitiesChips,#hotelPageAmenitiesSummary).hotel-amenities-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;padding:0;border:0}
+:is(#hotelAmenitiesChips,#hotelPageAmenitiesSummary).hotel-amenities-chips[hidden]{display:none}
+:is(#hotelAmenitiesChips,#hotelPageAmenitiesSummary) .amenity-chip{padding:9px 10px;display:flex;gap:8px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;min-width:0;color:#254351;border-radius:10px;background:#f4f8f8;border:0;font-weight:550;font-size:.84rem}
+:is(#hotelAmenitiesChips,#hotelPageAmenitiesSummary).ce-stay-compact .amenity-chip:nth-child(n+7){display:none}
+:is(#hotelLocationSummary,#hotelPageLocationSummary) .hotel-location-card{padding:0;margin:0 0 12px;border:0;background:transparent;gap:12px;box-shadow:none;text-align:start}
+#hotelModal .hotel-location-card__copy{gap:0}
+:is(#hotelLocationSummary,#hotelPageLocationSummary) .hotel-location-card__address-value{font-size:.92rem;line-height:1.55;color:#425b66}
+:is(#hotelLocationSummary,#hotelPageLocationSummary) .hotel-location-card__map-shell{border:1px solid #dae7e4;border-radius:15px}
+:is(#hotelLocationSummary,#hotelPageLocationSummary) .hotel-location-card__map{min-height:200px}
+:is(#hotelLocationSummary,#hotelPageLocationSummary) .hotel-location-card__map-cta{background:#006c60;color:white;border-radius:12px;min-height:44px;box-sizing:border-box}
+@media(max-width:395px){:is(#hotelAmenitiesChips,#hotelPageAmenitiesSummary) .amenity-chip{font-size:.78rem;padding:8px;gap:5px}}

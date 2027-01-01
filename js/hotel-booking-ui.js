@@ -304,6 +304,198 @@
     content.append(actions);
   }
 
+  const stayCopy={
+    en:{property:'Property photos',photos:'View photos',close:'Close gallery',previous:'Previous photo',next:'Next photo',
+      error:'Photo unavailable',preview:'Browsing photos does not change your apartment.',code:'Promo or referral code',more:'Read more',less:'Show less',all:'All amenities'},
+    pl:{property:'Zdjęcia obiektu',photos:'Zobacz zdjęcia',close:'Zamknij galerię',previous:'Poprzednie zdjęcie',next:'Następne zdjęcie',
+      error:'Zdjęcie niedostępne',preview:'Przeglądanie zdjęć nie zmienia wyboru apartamentu.',code:'Kod promocyjny lub polecający',more:'Czytaj dalej',less:'Zwiń',all:'Wszystkie udogodnienia'},
+    he:{property:'תמונות מקום האירוח',photos:'צפייה בתמונות',close:'סגירת הגלריה',previous:'התמונה הקודמת',next:'התמונה הבאה',
+      error:'התמונה לא זמינה',preview:'צפייה בתמונות אינה משנה את בחירת הדירה.',code:'קוד מבצע או קוד הפניה',more:'המשך קריאה',less:'הצגה מצומצמת',all:'כל המתקנים'}
+  };
+  function stayNode(tag,cls,text){
+    const el=document.createElement(tag);el.className=cls;
+    if(tag==='button')el.type='button';
+    if(text!=null)el.textContent=text;
+    return el;
+  }
+
+  // A native top-layer dialog stays above the hotel modal, even on mobile.
+  // Switching albums is preview-only. Nothing in the viewer edits the quote.
+  function showStayAlbum(trigger,albums,start,locale){
+    const copy=stayCopy[locale],rtl=locale==='he',create=stayNode;
+    const viewer=create('dialog','ce-stay-viewer');
+    viewer.dir=rtl?'rtl':'ltr';viewer.setAttribute('aria-label',copy.photos);
+    const top=create('div','ce-stay-viewer-top'),close=create('button','ce-stay-x','×');
+    const title=create('strong',''),counter=create('span','ce-stay-count');
+    counter.dir='ltr';counter.setAttribute('aria-live','polite');
+    close.setAttribute('aria-label',copy.close);close.autofocus=true;
+    top.append(title,counter,close);
+    const tabs=create('div','ce-stay-albums'),stage=create('div','ce-stay-stage');
+    const image=create('img',''),error=create('span','',copy.error);
+    const prev=create('button','ce-stay-prev',rtl?'›':'‹'),next=create('button','ce-stay-next',rtl?'‹':'›');
+    prev.setAttribute('aria-label',copy.previous);next.setAttribute('aria-label',copy.next);
+    stage.append(image,error,prev,next);
+    const film=create('div','ce-stay-film');
+    let index=0,album;
+    function move(to){
+      const size=album.urls.length;
+      index=(size+to)%size;
+      error.hidden=true;image.hidden=false;
+      image.alt=album.name+' · '+(index+1);image.src=album.urls[index];
+      counter.textContent=(index+1)+' / '+size;
+      [...film.children].forEach((thumb,i)=>thumb.setAttribute('aria-pressed',String(i===index)));
+      film.children[index].scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    function select(item){
+      album=item;title.textContent=item.name;
+      [...tabs.children].forEach((tab,i)=>tab.setAttribute('aria-pressed',String(albums[i]===item)));
+      prev.hidden=next.hidden=film.hidden=item.urls.length===1;
+      film.replaceChildren();
+      item.urls.forEach((url,i)=>{
+        const thumb=create('button',''),small=create('img','');
+        small.alt='';small.loading='lazy';small.src=url;
+        thumb.setAttribute('aria-label',item.name+' · '+(i+1));thumb.append(small);
+        thumb.onclick=()=>move(i);film.append(thumb);
+      });
+      move(0);
+    }
+    image.onerror=()=>{image.hidden=true;error.hidden=false;};
+    albums.forEach(item=>{
+      const tab=create('button','',item.name);
+      tab.onclick=()=>select(item);tabs.append(tab);
+    });
+    const note=create('p','',copy.preview);
+    tabs.hidden=note.hidden=albums.length<2;
+    viewer.append(top,tabs,stage,film,note);
+    const dismiss=()=>viewer.close();
+    close.onclick=dismiss;
+    viewer.onclick=e=>{if(e.target===viewer)dismiss();};
+    prev.onclick=()=>move(index-1);next.onclick=()=>move(index+1);
+    viewer.addEventListener('keydown',e=>{
+      if(!['ArrowLeft','ArrowRight','Escape'].includes(e.key))return;
+      e.stopPropagation();e.preventDefault();
+      if(e.key==='Escape')dismiss();else move(index+((e.key==='ArrowRight')!==rtl?1:-1));
+    });
+    let x,y;
+    stage.addEventListener('touchstart',e=>{
+      x=e.touches.length===1?e.touches[0].clientX:null;y=e.touches[0].clientY;
+    },{passive:true});
+    stage.addEventListener('touchend',e=>{
+      if(x===null||e.touches.length)return;
+      const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+      if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)move(index+((dx<0)!==rtl?1:-1));
+      x=null;
+    },{passive:true});
+    viewer.addEventListener('close',()=>{
+      viewer.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});
+    },{once:true});
+    document.body.append(viewer);
+    viewer.showModal();select(start);
+    tabs.children[albums.indexOf(start)]?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+
+  function setupStayMedia(form,context,client,locale){
+    const picker=form.elements.room_type_id;
+    const label=picker?.closest('label');
+    if(!label||!client?.rpc||!isPublicDisplayOnly({id:context?.hotel_id}))return;
+    const copy=stayCopy[locale],modal=form.closest('#hotelModal');
+    const strip=modal?modal.querySelector('#modalHotelThumbs'):document.querySelector('.offer-gallery-panel #gallery');
+    const urls=items=>dedupeUrls(Array.isArray(items)?items:[]).filter(url=>{
+      try{const u=new URL(url,location.href);return u.protocol==='https:'||u.origin===location.origin;}catch{return false;}
+    });
+    const property={name:copy.property,urls:urls([...(strip?.querySelectorAll('[data-src]')||[])].map(img=>img.dataset.src))};
+    const albums=property.urls.length?[property]:[];
+    const launch=(button,album)=>{
+      button.setAttribute('aria-haspopup','dialog');
+      button.onclick=()=>showStayAlbum(button,albums,album,locale);
+    };
+    strip?.querySelector('.ce-stay-all')?.remove();
+    if(strip&&property.urls.length){
+      const all=stayNode('button','ce-stay-all',copy.property+' ('+property.urls.length+')');
+      launch(all,property);strip.prepend(all);
+    }
+    // Load only after hydration. The photos endpoint never gates a booking.
+    async function readMedia(){
+      const {data,error}=await client.rpc('ce_hotel_room_media',{p_hotel:context.hotel_id});
+      if(!form.isConnected||error||!data)return;
+      const rooms=context.rooms.map(r=>({
+        id:r.id,name:r.name_i18n?.[locale]||r.name_i18n?.en||r.code,
+        description:data[r.id]?.description?.[locale]||data[r.id]?.description?.en||'',
+        urls:urls(data[r.id]?.photos)
+      }));
+      for(const room of rooms){
+        // Lead with a room-specific photo where the first image is shared.
+        const first=room.urls.findIndex(url=>!rooms.some(other=>other!==room&&other.urls.includes(url)));
+        if(first>0)room.urls.unshift(...room.urls.splice(first,1));
+        if(room.urls.length)albums.push(room);
+      }
+      const holder=stayNode('div','ce-stay-rooms offer-span-full');
+      label.after(holder);
+      let current;
+      function sync(){
+        const total=Number(form.elements.adults.value)+Number(form.elements.children.value);
+        const rule=context.allocation_rules.find(r=>r.min_guest_count<=total&&r.max_guest_count>=total);
+        const key=rule?.allocation_mode==='customer_choice'?picker.value:rule?'bundle':'';
+        if(current===key)return;
+        current=key;holder.replaceChildren();
+        for(const room of rooms){
+          if((key!=='bundle'&&key!==room.id)||(!room.description&&!room.urls.length))continue;
+          const row=stayNode('div','ce-stay-room'),text=stayNode('div','ce-stay-caption');
+          if(key==='bundle')text.append(stayNode('strong','',room.name));
+          if(room.description)text.append(stayNode('span','',room.description));
+          if(room.urls.length){
+            const button=stayNode('button','ce-stay-previews'),link=stayNode('span','',copy.photos+' ('+room.urls.length+')');
+            button.setAttribute('aria-label',room.name+' · '+link.textContent);
+            for(const url of room.urls.slice(0,2)){
+              const img=stayNode('img','');img.alt='';img.loading='lazy';img.src=url;
+              img.onerror=()=>img.remove();button.append(img);
+            }
+            button.append(link);launch(button,room);row.append(button);
+          }
+          row.append(text);holder.append(row);
+        }
+        holder.hidden=!holder.childElementCount;
+      }
+      sync();
+      for(const type of ['input','change'])form.addEventListener(type,sync);
+    }
+    void readMedia().catch(()=>{}); // The property gallery still works if the media service is offline.
+  }
+
+  function setupStayControls(form,locale,expanded){
+    const codes=form.querySelector('details.ce-request-codes');
+    if(codes){
+      codes.classList.add('ce-v2-code-panel');
+      codes.open=expanded;
+      const summary=codes.querySelector('summary'),badge=stayNode('bdi','ce-stay-code-value');
+      summary.replaceChildren(stayNode('span','',form.elements.referral_code?.closest('label')?.hidden?modernCopy[locale].promo:stayCopy[locale].code),badge);
+      const sync=()=>{
+        badge.textContent=['coupon_code','referral_code'].map(key=>form.elements[key]?.value.trim()).filter(Boolean).join(' · ');
+        badge.hidden=!badge.textContent;
+      };
+      codes.addEventListener('input',sync);sync();
+    }
+    const submit=form.querySelector('button[type=submit]');
+    if(submit){
+      const actions=stayNode('div','ce-stay-actions offer-span-full');
+      const cart=form.querySelector('.g9-add');
+      submit.before(actions);actions.append(submit);
+      if(cart)actions.append(cart);
+    }
+  }
+
+  function stayDisclosure(target,more,less){
+    const button=stayNode('button','ce-stay-expand');
+    const toggle=open=>{
+      target.classList.toggle('ce-stay-compact',!open);
+      button.setAttribute('aria-expanded',String(open));
+      button.textContent=open?less:more;
+    };
+    button.setAttribute('aria-controls',target.id);
+    button.onclick=()=>toggle(target.classList.contains('ce-stay-compact'));
+    toggle(false);target.after(button);
+  }
+
   function createBookingExperience(target,lang,hotel) {
     const locale=normalizeBookingLanguage(lang),copy=modernCopy[locale]||modernCopy.en;
     const draft=document.createElement('section');draft.className='ce-hotel-booking-modern ce-v2-booking-draft';draft.dataset.hotelV2BookingDraft='';draft.dir=locale==='he'?'rtl':'ltr';
@@ -315,7 +507,7 @@
       '<label class="offer-span-full">'+copy.room+'<select disabled><option>'+copy.roomLoading+'</option></select></label>'+
       '<label>'+copy.name+'<input name="name" autocomplete="name" maxlength="160"></label><label>'+copy.email+'<input name="email" type="email" autocomplete="email" maxlength="254"></label>'+
       '<label class="offer-span-full">'+({en:'Phone number',pl:'Numer telefonu',he:'מספר טלפון'})[locale]+'<input name="phone" type="tel" inputmode="tel" dir="ltr" required maxlength="32" autocomplete="tel" placeholder="+357 …"></label>'+
-      '<div class="offer-span-full ce-v2-code-panel"><strong>'+copy.codes+'</strong><div class="ce-request-code-grid"><label>'+copy.promo+'<input name="coupon_code" maxlength="64" autocomplete="off"></label><label>'+copy.referral+'<input name="referral_code" maxlength="64" autocomplete="off"></label></div></div>'+
+      '<details class="offer-span-full ce-request-codes"><summary>'+copy.codes+'</summary><div class="ce-request-code-grid"><label>'+copy.promo+'<input name="coupon_code" maxlength="64" autocomplete="off"></label><label>'+copy.referral+'<input name="referral_code" maxlength="64" autocomplete="off"></label></div></details>'+
       '<div class="offer-span-full ce-v2-quote"><div class="ce-v2-price"><span>'+copy.total+'</span><strong>—</strong></div><p role="status">'+copy.waiting+'</p></div>'+
       '<button class="ce-v2-primary offer-span-full" type="submit" disabled>'+copy.submit+'</button></div></form>';
     target.appendChild(draft);
@@ -323,6 +515,7 @@
     form.addEventListener('submit',e=>e.preventDefault());
     form.addEventListener('input',e=>{if(e.target.name)touched.add(e.target.name);});
     enhanceModernBookingForm(form,null,locale);
+    setupStayControls(form,locale,false);
     let receiptWidget=null, receiptContext=null;
     return {
       presentReceipt(result,reference){renderAccountReceipt(receiptWidget,hotel,receiptContext,locale,result,reference);},
@@ -336,16 +529,15 @@
           if(name==='referral_code'&&!touched.has(name))continue;
           to.value=from.value;
         }
-        const codes=real.querySelector('[data-paid-codes],[data-request-codes]');
-        if(codes){
-          const panel=document.createElement('div');panel.className=codes.className+' ce-v2-code-panel';
-          for(const attribute of codes.attributes){if(attribute.name.startsWith('data-'))panel.setAttribute(attribute.name,attribute.value);}
-          const title=document.createElement('strong');title.textContent=copy.codes;panel.append(title);
-          for(const child of [...codes.children])if(child.tagName!=='SUMMARY')panel.append(child);
-          codes.replaceWith(panel);
-        }
+        setupStayControls(real,locale,!!form.querySelector('details[open]'));
         if(widget){const h=widget.querySelector('h2');if(h)h.textContent=copy.title;const intro=h?.nextElementSibling;if(intro?.tagName==='P')intro.textContent=copy.intro;}
         enhanceModernBookingForm(real,context,lang,this.calendarClient);
+        // A missing gallery or unavailable photos must never interrupt hydration.
+        try{setupStayMedia(real,context,this.calendarClient,locale);}catch{ /* independent of checkout */ }
+        const description=real.closest('#hotelModal')?.querySelector('#modalHotelDescription');
+        if(description?.textContent.length>450&&!description.nextElementSibling?.classList.contains('ce-stay-expand')&&!description.querySelector('a,button,input')){
+          stayDisclosure(description,stayCopy[locale].more,stayCopy[locale].less);
+        }
         const account=makeAccountNote(copy.account);real.append(account);
         draft.querySelector('dialog[open]')?.close();
         draft.remove();
@@ -418,6 +610,10 @@
   let modalAssets;
   function resetPublicModalBooking(form) {
     if (!form) return;
+    const modal=form.closest('#hotelModal');
+    modal?.querySelector('#modalHotelThumbs .ce-stay-all')?.remove();
+    modal?.querySelector('#modalHotelDescription')?.classList.remove('ce-stay-compact');
+    modal?.querySelector('#modalHotelDescription + .ce-stay-expand')?.remove();
     modalTargets.get(form)?.target.__ceBookingExperience?.remove();
     modalTargets.get(form)?.target.remove();
     modalTargets.delete(form);
@@ -466,10 +662,10 @@
       modalAssets = Promise.all([
         globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102rooms'),
         globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102status'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20270102rooms"]') || new Promise((resolve,reject) => {
+        document.querySelector('link[href*="hotels-v2-request.css?v=20270102gallery"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20270102rooms';
+          link.href='/assets/css/hotels-v2-request.css?v=20270102gallery';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);
@@ -765,6 +961,8 @@
     const language = String(options?.language || getLanguage()).toLowerCase();
     const limit = Number(options?.limit);
     const preserveOrder = options?.preserveOrder !== false;
+    target.classList.remove('ce-stay-compact');
+    if(target.nextElementSibling?.classList.contains('ce-stay-expand'))target.nextElementSibling.remove();
     const catalog = options?.catalog && typeof options.catalog === 'object'
       ? options.catalog
       : hotelAmenitiesCatalog;
@@ -811,6 +1009,10 @@
         <span>${escapeHtml(item.name)}</span>
       </span>
     `).join('');
+    if(items.length>6&&['hotelAmenitiesChips','hotelPageAmenitiesSummary'].includes(target.id)&&isPublicDisplayOnly(hotel)){
+      const copy=stayCopy[normalizeBookingLanguage(language)];
+      stayDisclosure(target,copy.all+' ('+items.length+')',copy.less);
+    }
     return true;
   }
 
