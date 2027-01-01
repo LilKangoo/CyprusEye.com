@@ -507,6 +507,33 @@
       if(submitting||session.isFinalized()||gen!==revision||!section.isConnected)return;
       activePreview=gen;
       try{const r=await session.preview(request);if(gen!==revision||submitting||session.isFinalized())return;
+        if(!r.canSubmit&&!r.quote.available&&request.room_type_id){
+          feedback.textContent=copy.unavailable;
+          const total=request.adults+request.child_ages.length;
+          // The quote service is authoritative for typed dates, stale calendars and booking rules.
+          for(const candidate of context.rooms){
+            if(candidate.id===request.room_type_id||candidate.max_occupancy<total)continue;
+            const alternative=await createSession(client,context).preview({...request,room_type_id:candidate.id}).catch(()=>null);
+            if(gen!==revision||submitting||session.isFinalized()||!section.isConnected)return;
+            if(!alternative?.canSubmit)continue;
+            const offer=document.createElement('button');
+            offer.type='button';offer.className='btn-secondary';
+            offer.textContent=({pl:'Wybierz dostępny apartament',en:'Choose available apartment',he:'בחירת דירה זמינה'})[locale]+' · '+
+              (candidate.name_i18n?.[locale]||candidate.name_i18n?.en||candidate.code)+' · '+money(alternative.quote.gross);
+            offer.onclick=()=>{
+              if(gen!==revision||submitting||session.isFinalized())return;
+              const picker=form.elements.room_type_id;
+              for(const opt of picker.options)opt.disabled=false;
+              picker.value=candidate.id;
+              const info=picker.parentElement.querySelector('.ce-busy-hint');
+              if(info)info.hidden=true;
+              picker.dispatchEvent(new Event('input',{bubbles:true}));
+              picker.focus();
+            };
+            feedback.append(document.createElement('br'),offer);
+          }
+          return;
+        }
         const feeLabel={en:'Booking fee after acceptance',pl:'Opłata rezerwacyjna po akceptacji',he:'דמי הזמנה לאחר אישור'}[locale];
         totalDisplay.textContent=money(r.quote.gross);
         feedback.textContent=copy.total+': '+money(r.quote.gross)+(r.quote.mode==='A'?' · '+base.notice+' · '+feeLabel+': '+money(r.quote.gross-r.quote.due_to_partner)+' · '+copy.later+': '+money(r.quote.due_to_partner):' · '+copy.now+': '+money(r.quote.due_now)+' · '+copy.later+': '+money(r.quote.due_to_partner));

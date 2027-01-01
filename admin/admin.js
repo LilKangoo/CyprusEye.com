@@ -27440,7 +27440,7 @@ async function viewUserDetails(userId) {
           tripBookings = tripsResult.data;
         }
         if (!hotelsResult.error && Array.isArray(hotelsResult.data)) {
-          hotelBookings = hotelsResult.data;
+          hotelBookings = await visibleHotelOrders(client, hotelsResult.data);
         }
         if (!transportResult.error && Array.isArray(transportResult.data)) {
           transportBookings = transportResult.data;
@@ -44070,6 +44070,20 @@ function renderAllOrdersInlineActions(order) {
 /**
  * Load all orders from car_bookings, trip_bookings, hotel_bookings, and transport_bookings
  */
+async function visibleHotelOrders(client, rows) {
+  const ids = rows.filter(row => ['cancelled','rejected'].includes(row.status)).map(row => row.id);
+  if (!ids.length) return rows;
+  try {
+    const {data,error} = await client.rpc('ce_admin_removed_stays', {p_booking_ids:ids});
+    if (error || !Array.isArray(data)) throw Error('Hotel visibility unavailable');
+    const removed = new Set(data.filter(id => ids.includes(id)));
+    return rows.filter(row => !removed.has(row.id));
+  } catch {
+    console.warn('Could not verify removed hotel bookings.');
+    return rows;
+  }
+}
+
 async function loadAllOrders(opts = {}) {
   try {
     const client = ensureSupabase();
@@ -44100,7 +44114,8 @@ async function loadAllOrders(opts = {}) {
     const carIds = (carsResult.data || []).map((b) => b && b.id).filter(Boolean);
     const tripIds = (tripsResult.data || []).map((b) => b && b.id).filter(Boolean);
     if (hotelsResult.error) throw hotelsResult.error;
-    const hotelIds = (hotelsResult.data || []).map((b) => b && b.id).filter(Boolean);
+    const visibleStays = await visibleHotelOrders(client, hotelsResult.data || []);
+    const hotelIds = visibleStays.map((b) => b && b.id).filter(Boolean);
     const hotelStatusMap = await getAllOrdersHotelStatuses(client, hotelIds);
     let archivedHotelIds = new Set();
     if (hotelIds.length) {
@@ -44204,7 +44219,7 @@ async function loadAllOrders(opts = {}) {
     });
 
     // Process hotel bookings
-    const hotelBookings = (hotelsResult.data || []).map(booking => {
+    const hotelBookings = visibleStays.map(booking => {
       const f = fulfillmentByKey[`hotels:${String(booking?.id || '')}`] || null;
       return ({
       ...booking,

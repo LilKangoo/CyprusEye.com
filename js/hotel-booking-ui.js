@@ -48,7 +48,7 @@
   function enhanceModernBookingForm(form,context,locale,calendarClient) {
     if(form.dataset.modernBooking==='true')return;
     form.dataset.modernBooking='true';
-    const copy=modernCopy[locale]||modernCopy.en, today=new Date().toISOString().slice(0,10);
+    const copy=modernCopy[locale]||modernCopy.en, today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Nicosia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const arrival=form.elements.arrival_date, departure=form.elements.departure_date;
     const minNights=context?.minimum_stay_nights||1,maxNights=context?.maximum_stay_nights||365;
     function syncDates(changed) {
@@ -58,7 +58,60 @@
       if(changed===arrival && departure.value && (departure.value<departure.min||departure.value>departure.max))departure.value='';
     }
     syncDates();
-    form.addEventListener('input',e=>{if(e.target===arrival||e.target===departure)syncDates(e.target);},true);
+    const check=context?.hotel_id==='9b6d99a0-923a-4fbc-be54-c066e856e6ca' && calendarClient?.rpc;
+    const select=form.elements.room_type_id;
+    const notices={
+      pl:['Zielona kropka oznacza, że dostępna jest część apartamentów. Czerwone daty są niedostępne dla tego pobytu.','Dostępny apartament','Brak apartamentu na cały pobyt. Zmień daty.'],
+      en:['A green dot means some apartments are available. Red dates are unavailable for this stay.','Available apartment','No apartment is free for the entire stay. Choose different dates.'],
+      he:['נקודה ירוקה מציינת זמינות חלקית. תאריכים אדומים אינם זמינים לשהייה זו.','דירה זמינה','אין דירה פנויה לכל השהייה. בחרו תאריכים אחרים.']
+    }[locale];
+    let calendar=null;
+    const availability=make('small','ce-busy-hint');
+    if(check&&select){
+      availability.hidden=true;
+      availability.setAttribute('role','status');
+      select.after(availability);
+    }
+    // A single unit must cover every night. For a required bundle both units must be free.
+    function matchingRooms(start,end){
+      if(!calendar||!start||!end||end<=start||start<today||end>addDays(today,731))return null;
+      const guests=Number(form.elements.adults.value)+Number(form.elements.children.value);
+      const rule=context.allocation_rules.find(r=>r.min_guest_count<=guests&&r.max_guest_count>=guests);
+      if(!rule)return null;
+      const choice=rule.allocation_mode==='customer_choice';
+      const eligible=context.rooms.filter(r=>!choice||r.max_occupancy>=guests);
+      const free=eligible.filter(r=>!calendar[r.id].some(d=>d>=start&&d<end));
+      return {choice,free,ok:choice?free.length>0:free.length===eligible.length,partial:choice&&free.length>0&&free.length<eligible.length};
+    }
+    function syncRoom(changed){
+      if(!check||!select)return;
+      const start=arrival.value;
+      const minimum=start&&addDays(start,minNights);
+      let result=matchingRooms(start,departure.value||minimum);
+      if(changed===arrival&&departure.value&&result&&!result.ok&&matchingRooms(start,minimum)?.ok){
+        departure.value='';
+        result=matchingRooms(start,minimum);
+      }
+      availability.hidden=true;
+      for(const opt of select.options)opt.disabled=false;
+      if(!result?.choice)return;
+      if(!result.ok){
+        availability.hidden=false;
+        availability.textContent=notices[2];
+        return;
+      }
+      const ids=result.free.map(r=>r.id);
+      if(!ids.includes(select.value))select.value=ids[0];
+      for(const opt of select.options)opt.disabled=!ids.includes(opt.value);
+      if(result.partial){
+        availability.textContent=notices[1]+' · '+select.selectedOptions[0].textContent;
+        availability.hidden=false;
+      }
+    }
+    form.addEventListener('input',e=>{
+      if(e.target===arrival||e.target===departure)syncDates(e.target);
+      if(['arrival_date','departure_date','adults','children'].includes(e.target.name))syncRoom(e.target);
+    },true);
     function make(tag,cls,value) {
       const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=value;return n;
     }
@@ -95,8 +148,7 @@
         const msgs=({pl:['Sprawdzam dostępność…','Zajęte noce zaznaczono na czerwono.','Nie udało się pobrać terminów. Sprawdź wycenę pobytu.','Zajęte','Data wyjazdu nie może obejmować zajętej nocy.'],
           he:['בודק זמינות…','לילות תפוסים מסומנים באדום','לא ניתן לטעון זמינות. בדקו את הצעת המחיר.','תפוס','לא ניתן לכלול לילה תפוס'],
           en:['Checking availability…','Busy nights are marked in red.','Dates unavailable. Check your stay quote.','Busy','Check-out cannot include a busy night.']})[locale]||['…','Busy nights in red','Check your stay quote','Busy','Stay includes a busy night'];
-        const check=context?.hotel_id==='9b6d99a0-923a-4fbc-be54-c066e856e6ca' && calendarClient?.rpc;
-        let pending=!!check,blocked=new Set(),firstBusy='';
+        let pending=!!check;
         if(check)note.textContent=msgs[0];
         let month=new Date((input.value&&input.value>=lower?input.value:lower)+'T12:00:00Z');
         month.setUTCDate(1);
@@ -111,7 +163,17 @@
           for(let day=1;day<=count;day++){
             const date=new Date(Date.UTC(y,m,day,12)),iso=date.toISOString().slice(0,10);
             const cell=button('ce-v2-calendar-day',String(day),new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'UTC'}).format(date));
-            const busy=input===arrival ? blocked.has(iso) : !!(arrival.value && firstBusy && iso>firstBusy);
+            const match=pending?null:input===arrival?matchingRooms(iso,addDays(iso,minNights)):matchingRooms(arrival.value,iso);
+            const busy=match&&!match.ok;
+            if(match?.partial&&iso>=lower&&iso<=upper){
+              cell.dataset.partial='true';
+              cell.style.cssText='position:relative;background:#dcf7ee;color:#075b50';
+              const dot=make('span');
+              dot.style.cssText='position:absolute;width:5px;height:5px;bottom:2px;left:calc(50% - 2.5px);border-radius:50%;background:#008364';
+              cell.append(dot);
+              const names=match.free.map(r=>r.name_i18n?.[locale]||r.name_i18n?.en||'').filter(Boolean);
+              cell.setAttribute('aria-description',notices[1]+' · '+names.join(', '));
+            }
             cell.disabled=pending||iso<lower||iso>upper||busy;
             if(busy && iso>=lower && iso<=upper){
               cell.dataset.busy='true';
@@ -135,13 +197,11 @@
           (async()=>{
             try{
               const {data,error}=await calendarClient.rpc('ce_ical_busy_nights',{p_hotel:context.hotel_id,p_from:today,p_to:addDays(today,730)});
-              const select=form.elements.room_type_id;
-              const ids=select?.value && !select.closest('label')?.hidden ? [select.value] : context.rooms.map(r=>r.id);
-              if(error||!ids.length||ids.some(id=>!Array.isArray(data?.[id])))throw Error();
-              blocked=new Set(ids.flatMap(id=>data[id]));
-              firstBusy=[...blocked].filter(d=>d>=arrival.value).sort()[0]||'';
-              note.textContent=msgs[input===arrival?1:4];
-            }catch{note.textContent=msgs[2];}
+              if(!dialog.open)return;
+              if(error||!context.rooms.length||context.rooms.some(r=>!Array.isArray(data?.[r.id])))throw Error();
+              calendar=data;
+              note.textContent=notices[0];
+            }catch{if(dialog.open){calendar=null;note.textContent=msgs[2];}}
             finally{pending=false;if(dialog.open)draw();}
           })();
         }
@@ -398,12 +458,12 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102web'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102web'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20270102web"]') || new Promise((resolve,reject) => {
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102rooms'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102rooms'),
+        document.querySelector('link[href*="hotels-v2-request.css?v=20270102rooms"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20270102web';
+          link.href='/assets/css/hotels-v2-request.css?v=20270102rooms';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);

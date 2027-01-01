@@ -486,6 +486,43 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       rejected:t('Odrzucona','Declined','נדחתה')
     })[s]||esc(String(s||'—').replaceAll('_',' '));
     const shortRoom=b=>(b.allocation||[]).map(r=>esc(Core.i18nText(r.room_name_i18n,lang))).filter(Boolean).join(' · ');
+    async function refreshAfterPayment(button){
+      if(state.workspace!==workspace)return;
+      try{
+        const next=await Repository.getBookingsPaymentsPresentation(id,{publishedRoomsV2:true,limit:state.historyLimit||100});
+        if(state.workspace!==workspace)return;
+        state.presentation=next;state.presentationError=null;
+      }catch(error){
+        if(state.workspace!==workspace)return;
+        state.presentation=null;state.presentationError=error;
+      }
+      if(button.isConnected&&alive()){closeModal();handle('refresh');}
+    }
+    const removeStay=t('Usuń z panelu','Remove from admin','הסרה מהניהול');
+    function removeDialog(order,back){
+      const notice=t('Ta nieopłacona rezerwacja zniknie ze wszystkich list w panelu, również z archiwum. Nie można jej przywrócić z panelu. Zapis techniczny płatności pozostanie zachowany.',
+        'This unpaid booking will disappear from all admin lists, including the archive. You cannot restore it from the dashboard. The payment audit trail is retained.',
+        'ההזמנה שלא שולמה תוסר מכל רשימות הניהול, כולל הארכיון. לא ניתן לשחזר אותה מהלוח. תיעוד התשלום יישמר.');
+      popup(removeStay+' · '+esc(order.id.slice(0,8)),hint(notice)+
+        `<article><strong>${esc(api.title)}</strong><p>${stampDate(order.arrival_date)} → ${stampDate(order.departure_date)}</p>
+          <small dir="ltr">${esc(order.booking_id)}</small></article>
+          <button type="button" class="btn-primary" style="background:#ac283a;color:white" data-confirm-remove>${t('Usuń na stałe z panelu','Permanently remove from admin','הסרה לצמיתות מהניהול')}</button>
+          <p role="status" data-remove-feedback></p>`,[[back,t('Wróć','Back','חזרה')]],el=>{
+        const yes=el.querySelector('[data-confirm-remove]'),message=el.querySelector('[data-remove-feedback]');
+        yes.onclick=async()=>{
+          if(yes.disabled||!alive())return;
+          yes.disabled=true;message.textContent=labels.loading;
+          try{
+            const db=await root.getSupabase();
+            const {data,error}=await db.rpc('ce_admin_remove_unpaid_stay',{p_booking_id:order.booking_id,p_order_id:order.id});
+            if(error||data!==true)throw Error();
+            await refreshAfterPayment(yes);
+          }catch{
+            message.textContent=t('Nie potwierdzono usunięcia. Odśwież listę i sprawdź status.','Removal not confirmed. Refresh the list and check the status.','ההסרה לא אושרה. רעננו ובדקו את המצב.');
+          }
+        };
+      });
+    }
     function unpaidList(){
       const states={
         open:t('Oczekuje na wpłatę','Awaiting payment','ממתינה לתשלום'),
@@ -514,8 +551,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               return `<article>${row(apt||'7 Kamares',stampDate(o.arrival_date)+' → '+stampDate(o.departure_date),chip(states[o.state]||labels.unknown,!active))}
                 <small dir="ltr">${esc(o.id.slice(0,8))} · ${esc(o.booking_id.slice(0,8))} · ${esc(due)}</small>
                 ${active?`<p>${t('Płatność do','Pay by','לתשלום עד')} ${esc(stamp(o.expires_at))} · Europe/Nicosia</p>
-                  ${o.ready?`<button type="button" class="btn-secondary" data-release="${i}">${abandon}</button>`:hint(t('Tworzenie płatności. Odśwież listę.','Creating checkout. Refresh the list.','הכנת תשלום. רעננו את הרשימה.'))}`:''}</article>`;
+                  ${o.ready?`<button type="button" class="btn-secondary" data-release="${i}">${abandon}</button>`:hint(t('Tworzenie płatności. Odśwież listę.','Creating checkout. Refresh the list.','הכנת תשלום. רעננו את הרשימה.'))}`:o.removable===true?`<p><button type="button" class="btn-secondary" style="color:#ac283a" data-remove-stay="${i}">${removeStay}</button></p>`:''}</article>`;
             }).join('')||hint(t('Brak nieopłaconych rezerwacji.','No unpaid bookings.','אין הזמנות שלא שולמו.'));
+            node.querySelectorAll('[data-remove-stay]').forEach(button=>{
+              button.onclick=()=>removeDialog(data[Number(button.dataset.removeStay)],'unpaid');
+            });
             node.querySelectorAll('[data-release]').forEach(button=>{
               const order=data[Number(button.dataset.release)];
               button.onclick=()=>{
@@ -531,8 +571,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
                       try{
                         const res=await db.functions.invoke('hotels-stay-checkout',{body:{action:'cancel',order_id:order.id,token:null}});
                         if(res.error||res.data?.closed!==true)throw Error();
-                        if(!yes.isConnected||!alive())return;
-                        closeModal();handle('refresh');
+                        await refreshAfterPayment(yes);
                       }catch{
                         msg.textContent=t('Nie potwierdzono anulowania. Wróć do listy i sprawdź status.','Cancellation not confirmed. Go back and check the status.','הביטול לא אומת. חזרו ובדקו את מצב התשלום.');
                       }
@@ -570,7 +609,19 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         `<article>${chip(statusName(b.status),b.status==='confirmed')}<h3>${shortRoom(b)||esc(api.title)}</h3>${row(t('Przyjazd','Arrival','הגעה'),stampDate(b.arrival_date))}${row(t('Wyjazd','Departure','עזיבה'),stampDate(b.departure_date))}
         ${row(t('Goście','Guests','אורחים'),esc(b.guest_count??'—'))}</article>
         <details><summary>${t('Numer, rozliczenie i szczegóły','Reference, amounts and details','מספר, סכומים ופרטים')}</summary>${api.card(b,false)}</details>`,
-        [['bookings',labels.bookings]],api.bindCancel);
+        [['bookings',labels.bookings]],async el=>{
+          api.bindCancel(el);
+          if(!paymentsEnabled||!['cancelled','rejected'].includes(b.status)||!b.booking_id||!b.reference||b.booking_id===b.reference)return;
+          try{
+            const db=await root.getSupabase();
+            const {data,error}=await db.rpc('ce_admin_can_remove_stay',{p_order_id:b.reference});
+            if(error||data!==true||!alive()||!el.isConnected)return;
+            const remove=document.createElement('button');
+            remove.type='button';remove.className='btn-secondary';remove.style.color='#ac283a';remove.textContent=removeStay;
+            remove.onclick=()=>removeDialog({...b,id:b.reference},'bookings');
+            el.querySelector('.cehd-box').append(remove);
+          }catch{/* No deletion action unless the server verifies this order. */}
+        });
     }
     function rates(){
       const rows=api.tiers();
