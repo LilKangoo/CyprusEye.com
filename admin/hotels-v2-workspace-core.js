@@ -6250,7 +6250,7 @@
     };
   }
 
-  function validatePricingPreview(value, request) {
+  function validatePricingPreview(value, request, convertedWorkspace = false) {
     const source = asObject(value);
     const exactKeys = [
       'contract_version', 'hotel_id', 'snapshot_token', 'ok', 'requestable',
@@ -6404,7 +6404,10 @@
         ))
         || JSON.stringify(source.pricing_precedence) !== JSON.stringify(expectedPrecedence)
         || typeof source.legacy_authoritative !== 'boolean'
-        || (request.hotel_id === SEVEN_ARCHES_PROPERTY_ID && source.legacy_authoritative !== true)
+        // The reviewed property changed architecture. Bind the read-only response
+        // to the workspace loaded before the RPC, never to a user-controlled request flag.
+        || (request.hotel_id === SEVEN_ARCHES_PROPERTY_ID
+          && source.legacy_authoritative !== (convertedWorkspace !== true))
         || source.public_change !== false) {
       throw new Error('The server pricing preview returned an unexpected or unsafe response.');
     }
@@ -7460,7 +7463,7 @@
     return request;
   }
 
-  function validateAvailabilityStayPreview(value, request) {
+  function validateAvailabilityStayPreview(value, request, convertedWorkspace = false) {
     const source = asObject(clone(value));
     const reviewedRequest = validateAvailabilityStayRequest(request);
     if (!hasExactKeys(source, ['contract_version', 'hotel_id', 'pricing', 'availability', 'ok', 'requestable', 'blocking_reasons', 'configuration_fingerprint', 'public_change'])
@@ -7489,7 +7492,7 @@
       adults: reviewedRequest.adults,
       child_ages: reviewedRequest.child_ages,
     });
-    const pricing = validatePricingPreview(source.pricing, pricingRequest);
+    const pricing = validatePricingPreview(source.pricing, pricingRequest, convertedWorkspace);
     if (reviewedRequest.room_rate_id
         && pricing.products.some((product) => normalizeUuid(product.room_rate_id) !== normalizeUuid(reviewedRequest.room_rate_id))) {
       throw new Error('The authoritative stay preview returned an unrequested Room Rate product.');

@@ -2787,7 +2787,9 @@
           messages.push(workspacePresentationText('providerReviewPending'));
         }
         if (sources.some((source) => source.is_enabled && source.health?.status === 'degraded')) messages.push(workspacePresentationText('providerWarning'));
-        else if (sources.some((source) => source.is_enabled)) messages.push(workspacePresentationText('providerActive'));
+        else if (sources.some((source) => source.is_enabled)) {
+          if (!isPublishedPilot(state.workspace?.property)) messages.push(workspacePresentationText('providerActive'));
+        }
         else if (sources.some((source) => source.review_status === 'reviewed' && source.secret_configured)) messages.push(workspacePresentationText('providerReady'));
         else if (sources.some((source) => !source.secret_configured)) messages.push(workspacePresentationText('providerUrlMissing'));
         else if (!sources.length) messages.push(workspacePresentationText('providerSetup'));
@@ -6517,6 +6519,16 @@
     const overlay = document.createElement('div');
     overlay.className = `hotel-workspace-modal ${className}`.trim();
     if (root.CEHotelDesk && isPublishedPilot(state.workspace?.property)) overlay.classList.add('cehd-native');
+    if (overlay.classList.contains('cehd-native')) {
+      const language = pricingUiLanguage();
+      const names = new Map([
+        [pricingUiText('Start Admin independent pricing Review'), {pl:'Edytuj ceny za noc', en:'Edit nightly rates', he:'עריכת מחירים ללילה'}],
+        ['Edit Room Type', {pl:'Edytuj apartament', en:'Edit apartment', he:'עריכת דירה'}],
+        ['Add Room Type', {pl:'Dodaj apartament', en:'Add apartment', he:'הוספת דירה'}],
+      ]);
+      const simple = names.get(title);
+      if (simple) title = simple[language] || simple.en;
+    }
     overlay.innerHTML = modalMarkup(title, body, footer);
     if (overlay.classList.contains('cehd-native')) {
       const titleArea = overlay.querySelector('.hotel-workspace-eyebrow');
@@ -9374,7 +9386,7 @@
       const stayControl = await Repository.getAvailabilityControl(request.hotel_id, request.arrival_date, request.departure_date);
       request.availability_snapshot_token = stayControl.snapshot_token;
       const result = await Repository.previewAvailabilityStay(request);
-      if (deskOwner && deskOwner !== state.modal) return;
+      if (deskOwner) return deskOwner === state.modal ? result : null;
       const currency = result.pricing.currency || state.calendar.data.property.currency;
       openModal({
         title: availabilityUiText('Server stay preview'),
@@ -9383,6 +9395,7 @@
         footer: `<button class="btn-primary" type="button" data-hotel-modal-close>${availabilityUiHtml('Close')}</button>`,
       });
     } catch (error) {
+      if (deskOwner) throw error;
       toast(error.userMessage || error.message, 'error');
     } finally {
       button.disabled = false;

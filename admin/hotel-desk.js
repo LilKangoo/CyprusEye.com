@@ -354,17 +354,44 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           `<div class="cehd-cols"><label>${t('Dorośli','Adults','מבוגרים')}<input name="adults" type="number" min="1" value="2" required></label>
           <label>${t('Wiek dzieci po przecinku','Child ages, comma separated','גילי הילדים מופרדים בפסיק')}<input name="child_ages" placeholder="4, 8" pattern="[0-9]{1,2}(, *[0-9]{1,2})*"></label></div>`}
           <p>${lock?t('Blokada obejmie noce do dnia wyjazdu. Zapis wymaga potwierdzenia po sprawdzeniu.','The departure day stays open. Confirm after review to save the block.','יום העזיבה אינו כלול. אשרו לאחר הבדיקה כדי לשמור.'):t('Sprawdzenie nie tworzy rezerwacji i nie pobiera opłaty.','Checking does not create a booking or take a payment.','הבדיקה אינה יוצרת הזמנה או חיוב.')}</p>
-          <div role="alert"></div></form>`,
+          <div role="alert"></div><div role="status" data-quote-result hidden></div></form>`,
         onReady(el){
           const form=el.querySelector('form'),submit=el.querySelector('button[type="submit"]');
           const start=form.elements.arrival_date,end=form.elements.departure_date;
+          const report=form.querySelector('[data-quote-result]'),msg=form.querySelector('[role=alert]');
+          const select=form.elements.room_type_id;
+          const rules=(state.pricingControl?.allocation_rules||state.h3Configuration?.allocation_rules||[])
+            .filter(rule=>rule.is_active&&rule.review_status==='reviewed');
+          const ageList=()=>form.elements.child_ages.value.trim().split(',').filter(Boolean).map(Number);
+          const guestRule=()=>{
+            const guests=Number(form.elements.adults.value)+ageList().length;
+            const matches=rules.filter(r=>guests>=r.min_guest_count&&guests<=r.max_guest_count);
+            return matches.length===1?matches[0]:null;
+          };
+          const combined=t('Oba apartamenty','Both apartments','שתי הדירות');
+          form.oninput=()=>{
+            report.hidden=true;report.textContent='';msg.textContent='';
+            if(lock)return;
+            const bundle=guestRule()?.allocation_mode==='required_bundle';
+            if(bundle&&!select.disabled){
+              select.dataset.lastRoom=select.value;
+              select.add(new Option(combined,'',false,true));select.disabled=true;
+            }else if(!bundle&&select.disabled){
+              select.remove(select.options.length-1);select.disabled=false;select.value=select.dataset.lastRoom;
+            }
+          };
           start.onchange=()=>{if(start.value){end.min=add(start.value,1);if(end.value<=start.value)end.value=add(start.value,lock?1:2);}};
           form.onsubmit=async ev=>{
             ev.preventDefault();
             if(submit.disabled)return;
             const fd=new FormData(form),room=fd.get('room_type_id'),s=start.value,e=end.value;
-            const msg=form.querySelector('[role=alert]');
-            if(!rooms.some(r=>r.id===room)||s<api.today()||e<=s||e>add(s,lock?62:61)||(lock&&fd.get('reason').trim().length<3)){
+            report.hidden=true;
+            const together=!lock&&select.disabled&&guestRule()?.allocation_mode==='required_bundle';
+            if(!lock&&(ageList().some(age=>!Number.isInteger(age)||age<0||age>Core.CHILD_AGE_MAX)||
+                Number(fd.get('adults'))>50||(rules.length&&!guestRule()))){
+              msg.textContent=t('Sprawdź liczbę osób i wiek dzieci (0–17 lat).','Check the guest count and child ages (0–17).','בדקו את מספר האורחים וגילי הילדים (0–17).');return;
+            }
+            if((!together&&!rooms.some(r=>r.id===room))||s<api.today()||e<=s||e>add(s,lock?62:61)||(lock&&fd.get('reason').trim().length<3)){
               msg.textContent=t('Sprawdź daty i pola formularza. Wybierz krótszy zakres.','Check the fields and dates. Select a shorter range.','בדקו את השדות ובחרו טווח קצר יותר.');return;
             }
             submit.disabled=true;
@@ -373,16 +400,41 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               const {at,control}=await readRange(s,add(e,-1));
               if(!alive()||!el.isConnected)return;
               if([...new FormData(form)].some(([k,v])=>v!==fd.get(k))){msg.textContent=labels.refresh;return;}
-              const days=nights(s,e),conflict=days.find(d=>at(room,d)!=='free');
-              if(conflict){
-                msg.textContent=fmt(conflict,{dateStyle:'long'})+' · '+labels[at(room,conflict)];return;
+              const days=nights(s,e),chosen=rooms.filter(r=>together||r.id===room);
+              for(const r of chosen){
+                const conflict=days.find(d=>at(r.id,d)!=='free');
+                if(conflict){
+                  msg.textContent=(Core.i18nText(r.name_i18n,lang)||r.code)+' · '+fmt(conflict,{dateStyle:'long'})+' · '+labels[at(r.id,conflict)];return;
+                }
               }
-              msg.textContent='';
               if(lock){
+                msg.textContent='';
                 const intents=days.map(stay_date=>({entity:'daily_inventory',action:'upsert',id:null,
                   payload:{room_type_id:room,stay_date,reason:fd.get('reason').trim(),closed:true,closed_mode:'set'}}));
                 await api.previewDraft(intents,review,{control,restoreViewport:true,deskOwner:el});
-              }else await api.previewStay(null,form,el);
+              }else{
+                const result=await api.previewStay(null,form,el);
+                if(!result||!el.isConnected||!alive())return;
+                if([...new FormData(form)].some(([k,v])=>v!==fd.get(k))){msg.textContent=labels.refresh;return;}
+                const {pricing,availability}=result;
+                if(!result.ok||!availability.available_for_stay||pricing.customer_total==null){
+                  const issues=pricing.blocking_reasons.map(r=>r.code).join(' ');
+                  msg.textContent=/guest|child|occupancy|capacity|allocation|room_choice/.test(issues)?
+                    t('Sprawdź liczbę gości i zasady pobytu dzieci w wybranym apartamencie.','Check guest capacity and the child policy for this apartment.','בדקו את מספר האורחים ואת מדיניות הילדים בדירה.'):
+                    /stay|restriction/.test(issues)||result.blocking_reasons.includes('product_restriction_blocked')?
+                    t('Termin nie spełnia zasad pobytu. Zmień daty.','These dates do not meet the stay rules. Try other dates.','התאריכים אינם עומדים בתנאי השהייה. בחרו תאריכים אחרים.'):
+                    t('Brak dostępnej oferty. Sprawdź daty, dostępność i ceny.','No offer available. Check dates, availability and rates.','אין הצעה זמינה. בדקו תאריכים, זמינות ומחירים.');
+                  return;
+                }
+                if(availability.rooms.length!==chosen.length||chosen.some(r=>!availability.rooms.some(a=>a.room_type_id===r.id)))throw Error('Room mismatch');
+                const amount=new Intl.NumberFormat(lang,{style:'currency',currency:pricing.currency}).format(pricing.customer_total);
+                const total=t('Łącznie','Total','סך הכול');
+                const dates=fmt(s)+' – '+fmt(e)+' · '+t('Liczba nocy','Nights','לילות')+' '+days.length+' · '+t('Goście','Guests','אורחים')+' '+pricing.guest_count;
+                msg.textContent='';
+                report.innerHTML='<article>'+row(chosen.map(name).join(' + '),esc(dates),chip(t('Dostępny termin','Available','זמין')))+row(total,'','<strong>'+esc(amount)+'</strong>')+'</article>';
+                report.hidden=false;
+                report.scrollIntoView({block:'nearest'});
+              }
             }catch{if(el.isConnected)msg.textContent=labels.bad;}
             finally{submit.disabled=false;}
           };

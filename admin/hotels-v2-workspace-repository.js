@@ -1012,11 +1012,12 @@
   }
 
   async function previewAvailabilityStay(request) {
+    const converted = postConversionWorkspace;
     const reviewedRequest = Core.validateAvailabilityStayRequest(Core.clone(request));
     const data = await runRpc(RPC.previewAvailabilityStay, {
       p_request: reviewedRequest,
     }, 'Preview authoritative available stay');
-    return Core.validateAvailabilityStayPreview(data, reviewedRequest);
+    return Core.validateAvailabilityStayPreview(data, reviewedRequest, converted);
   }
 
   const reviewedCoverage = new Map();
@@ -1940,10 +1941,11 @@
   }
 
   async function previewPricingQuote(request) {
+    const converted = postConversionWorkspace;
     const reviewedRequest = Core.validatePricingPreviewRequest(request);
     return Core.validatePricingPreview(await runRpc(RPC.previewPricingQuote, {
       p_request: reviewedRequest,
-    }, 'Preview server pricing'), reviewedRequest);
+    }, 'Preview server pricing'), reviewedRequest, converted);
   }
 
   return Object.freeze({

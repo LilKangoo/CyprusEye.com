@@ -96,3 +96,28 @@ test('Advanced and deep links always use the local desk and all eleven sets of c
     assert.equal(fetches,0);
   }
 });
+
+test('7 Kamares binds both price and stay previews to the loaded property architecture, always read-only',()=>{
+  const coreCtx={};vm.runInNewContext(readFileSync('admin/hotels-v2-workspace-core.js','utf8'),coreCtx);
+  const c=coreCtx.HotelsV2WorkspaceCore;
+  const hotel_id=c.SEVEN_ARCHES_PROPERTY_ID, arrival_date='2027-02-01', departure_date='2027-02-04', adults=2, child_ages=[];
+  const request={hotel_id,arrival_date,departure_date,adults,child_ages,availability_snapshot_token:'1'.repeat(64),contract_version:'hotels_v2_admin_d_stay_preview_request_v1'};
+  const price={hotel_id,adults,child_ages,check_in:arrival_date,check_out:departure_date,rate_plan_id:null,allocation_rule_id:null,selected_room_type_id:null,snapshot_token:'2'.repeat(64),contract_version:'hotels_v2_admin_c_pricing_preview_v1'};
+  const {rate_plan_id,allocation_rule_id,selected_room_type_id,...shared}=price;
+  const pricing={...shared,requestable:false,public_change:false,legacy_authoritative:false,ok:false,
+    nights:3,guest_count:2,currency:'EUR',blocking_reasons:[{code:'allocation_rule_required',entity:'allocation_rule',entity_id:null,stay_date:null,detail:null}],
+    products:[],allocation:[],nightly_breakdown:[],customer_total:null,
+    pricing_precedence:['exact_date_price','seasonal_range_rule','weekday_rule','pricing_schedule_tier','independent_occupancy_tier','room_rate_base_nightly_rate','property_default']};
+  const response={hotel_id,pricing,public_change:false,ok:false,requestable:false,contract_version:'hotels_v2_admin_d_available_stay_preview_v1',configuration_fingerprint:'3'.repeat(64),
+    availability:{rooms:[],available_for_stay:false,requested_units:0,snapshot_token:request.availability_snapshot_token},blocking_reasons:['public_activation_off','pricing_configuration_blocked']};
+  for(const [fn,src,req] of [[c.validatePricingPreview,pricing,price],[c.validateAvailabilityStayPreview,response,request]]){
+    assert.throws(()=>fn(src,req));
+    assert.equal(fn(src,req,true).ok,false);
+    for(const key of ['public_change','requestable','legacy_authoritative']){
+      pricing[key]=true;
+      assert.throws(()=>fn(src,req,true),key);
+      if(key==='legacy_authoritative')assert.equal(fn(src,req).ok,false);
+      pricing[key]=false;
+    }
+  }
+});
