@@ -16,8 +16,19 @@ async function mount(page:any,mode='B',enabled=true,available=true,publicSurface
   let activeQuote=q;const withCoupon=(request:any)=>request?.coupon_code?{...q,coupon_code:request.coupon_code,discount_amount:20,pre_discount_total:200,gross:180,due_to_partner:160}:q;
   w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||(mode==='B'&&!fee)?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C'||fee,hold_expires_at:mode!=='C'&&!fee?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:activeQuote});
   const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);if(name==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};if(name===R.capability)return {data:{contract_version:'hotels_v2_paid_capability_v1',hotel_id:P,enabled}};if(name===R.autoCapability)return {data:{contract_version:'hotels_stage42_auto_capability_v1',hotel_id:P,enabled:mode==='B'&&enabled}};if(name===A.RPC.context)return {data:context};if(rooms&&name==='ce_ical_busy_nights')return {data:{[ROOM]:['2027-10-10','2027-10-14','2027-10-16'],[other]:['2027-10-12','2027-10-15','2027-10-16']}};
+    if(w.__embed&&name==='ce_begin_hotel_web_checkout')return {data:{...receipt(),web_checkout:true,session_ready:true}};
+    if(w.__embed&&name===R.status)return {data:{...receipt(),status:w.__closed?'expired':'payment_pending',web_checkout:!w.__closed,session_ready:!w.__closed}};
     if(name===R.options){activeQuote=withCoupon(args.p_request);
     if(rooms){const id=args.p_request.room_type_id,ok=id===other;return {data:{contract_version:'hotels_v2_paid_options_v1',quote:{...q,available:ok,allocation:[{...q.allocation[0],room_type_id:id}]},route:ok?'paid':null,can_submit:ok}};}return {data:{contract_version:'hotels_v2_paid_options_v1',quote:activeQuote,route:available?(mode==='A'?'request':mode==='B'&&!fee?'auto':'paid'):null,can_submit:available}};}if(name===(mode==='A'?R.quoteA:mode==='B'&&!fee?R.quoteAuto:R.quotePaid))return {data:{quote_id:ORDER,lookup_token:'a'.repeat(64),quote:withCoupon(args.p_request)}};if(name===(mode==='A'?R.beginA:mode==='B'&&!fee?R.beginAuto:R.beginPaid)){w.__paidCustomer=args.p_customer;return {data:receipt()};}if(name===R.status&&fee)return {data:{...receipt(),checkout_url:checkout}};if(name===R.status)return {data:mode==='A'?{...receipt(),status:'payment_pending',payment_required:true,hold_expires_at:new Date(Date.now()+60000).toISOString(),checkout_url:checkout,quote:{...q,due_now:20}}:receipt(true)};throw Error('unexpected RPC '+name);}};
+  if(w.__embed){
+    Object.assign(client,{functions:{invoke:async()=>({data:{clientSecret:'cs_live_TEST_secret_test'}})}});
+    w.Stripe=()=>({initCheckoutElementsSdk:()=>({
+      loadActions:async()=>({type:'success',actions:{}}),
+      createPaymentElement:()=>{const hooks:any={};return {
+        on:(k:string,f:any)=>hooks[k]=f,mount:(host:HTMLElement)=>{host.textContent='Card entry';hooks.ready()},destroy:()=>{}
+      }}
+    })});
+  }
   w.__paidMounted=publicSurface?(await w.CE_HOTEL_BOOKING_UI.mountPublicPilotBooking({hotel:{id:P},target:document.querySelector('#fixture'),supabase:client,lang:'en'}))==='paid':!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
  },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee,rooms});
 }
@@ -270,4 +281,19 @@ test('typed unavailable dates offer another bookable unit with a fresh quote',as
  await page.getByRole('button',{name:/Choose available apartment.*Upper/}).click();
  await expect(page.locator('[data-paid-submit]')).toBeEnabled();
  await expect(page.locator('[name=room_type_id] :checked')).toHaveText('Upper');
+});
+test('returning to guest tab after admin cancellation removes the old payment controls, without resubmitting',async({page})=>{
+ await page.evaluate(()=>{(window as any).__embed=true});
+ await mount(page,'B',true,true,true,true);
+ const f=page.locator('[data-paid-form]');
+ for(const [key,value] of Object.entries({name:'Test Guest',phone:'+12025550180',email:'guest@example.invalid',arrival_date:'2027-10-10',departure_date:'2027-10-12'})){
+  await f.locator('[name='+key+']').fill(value);
+ }
+ await f.locator('[data-paid-submit]').click();
+ await expect(page.getByText('Card entry')).toBeVisible();
+ await page.evaluate(()=>{(window as any).__closed=true;window.dispatchEvent(new Event('focus'))});
+ await expect(page.getByText('Booking not confirmed',{exact:true})).toBeVisible();
+ await expect(page.locator('.ce-stay-pay')).toHaveCount(0);
+ const writes=await page.evaluate(()=>(window as any).__paidCalls.filter((x:string)=>x.startsWith('ce_')));
+ expect(writes).toEqual(['ce_begin_hotel_web_checkout']);
 });

@@ -270,9 +270,15 @@
       content.append(node('summary',({en:'Booking details',pl:'Szczegóły rezerwacji',he:'פרטי ההזמנה'})[locale]));
       card.append(content);
     }else{
-      card.append(node('h3',q?copy.heading:copy.uncertain));
+      const closed=q&&['expired','cancelled','payment_failed'].includes(status);
+      const closedText={
+        pl:['Rezerwacja nie została potwierdzona','Ta próba rezerwacji została zakończona. Aby zarezerwować pobyt, sprawdź ponownie dostępne terminy.'],
+        en:['Booking not confirmed','This booking attempt has ended. Check availability again to book your stay.'],
+        he:['ההזמנה לא אושרה','ניסיון ההזמנה הסתיים. בדקו שוב את הזמינות כדי להזמין שהייה.']
+      }[locale];
+      card.append(node('h3',closed?closedText[0]:q?copy.heading:copy.uncertain));
       const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?copy.hint:status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
-      card.append(node('p',statusLine,'ce-v2-account-receipt-status'));
+      card.append(node('p',closed?closedText[1]:statusLine,'ce-v2-account-receipt-status'));
     }
     const title=hotel?.title_i18n||hotel?.title||hotel?.name;
     if(title)content.append(node('strong',typeof title==='object'?(title[locale]||title.en||title.pl||''):title));
@@ -459,7 +465,7 @@
     if (!modalAssets) {
       modalAssets = Promise.all([
         globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102rooms'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102rooms'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102status'),
         document.querySelector('link[href*="hotels-v2-request.css?v=20270102rooms"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
