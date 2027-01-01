@@ -187,25 +187,31 @@ dialog.ce-stay-viewer[open]{
   position:fixed;inset:0;box-sizing:border-box;width:min(960px,96vw);max-width:96vw;
   height:min(800px,94vh);height:min(800px,94dvh);max-height:96dvh;margin:auto;
   display:flex;flex-direction:column;gap:10px;padding:14px;border:0;border-radius:22px;
-  background:#102a34!important;color:#fff!important;overflow:auto;overscroll-behavior:contain;
+  --stay-ink:var(--ink5,#102e40);--stay-teal:var(--sea5,#00766b);--stay-soft:#e7f7f3;
+  color-scheme:light;background:#fff!important;color:var(--stay-ink)!important;
+  box-shadow:0 20px 70px #112c4155;overflow:auto;overscroll-behavior:contain;
 }
-dialog.ce-stay-viewer::backdrop{background:rgba(2,15,23,.88)}
-.ce-stay-viewer button{font:inherit;min-width:44px;min-height:44px;margin:0;box-shadow:none;background:#fff;color:#123543;cursor:pointer;border:none;border-radius:50%;padding:0}
-.ce-stay-viewer button:focus-visible{outline:3px solid #78edd8;outline-offset:1px}
+dialog.ce-stay-viewer::backdrop{background:#08273880;backdrop-filter:blur(4px)}
+.ce-stay-viewer button{font:inherit;min-width:44px;min-height:44px;margin:0;box-shadow:none;background:#fff;color:var(--stay-ink);cursor:pointer;border:none;border-radius:50%;padding:0}
+.ce-stay-viewer button:focus-visible{outline:2px solid var(--stay-ink);outline-offset:1px;box-shadow:0 0 0 1px #fff}
 .ce-stay-viewer-top{display:flex;align-items:center;gap:12px}
 .ce-stay-viewer-top strong{flex:1;font-size:1.05rem;overflow-wrap:anywhere}
-.ce-stay-count,.ce-stay-viewer p{font-size:.8rem;color:#c1dfdf;margin:0;text-align:center;line-height:1.4}
-.ce-stay-viewer .ce-stay-x{font-size:26px}
+.ce-stay-count,.ce-stay-viewer p{font-size:.8rem;color:#506973;margin:0;text-align:center;line-height:1.4}
+.ce-stay-viewer .ce-stay-x{font-size:26px;background:#f0f5f6}
 .ce-stay-albums,.ce-stay-film{display:flex;gap:8px;flex:none;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:3px}
-.ce-stay-viewer .ce-stay-albums button{flex:1 1 0;min-width:80px;white-space:normal;overflow-wrap:anywhere;border-radius:12px;background:#25434c;color:#fff;font-size:.84rem;font-weight:650;padding:7px 12px}
-.ce-stay-viewer .ce-stay-albums button[aria-pressed=true]{background:#c9f9ee;color:#044d46}
-.ce-stay-stage{position:relative;display:grid;place-items:center;min-height:130px;flex:1;background:#081b23;border-radius:13px;touch-action:pan-y pinch-zoom;overflow:hidden}
+.ce-stay-viewer .ce-stay-albums button{flex:1 1 0;min-width:80px;white-space:normal;overflow-wrap:anywhere;border-radius:12px;background:var(--stay-soft);color:#006458;font-size:.84rem;font-weight:650;padding:7px 12px}
+.ce-stay-viewer .ce-stay-albums button[aria-pressed=true]{background:var(--stay-teal);color:#fff}
+.ce-stay-stage{position:relative;display:grid;place-items:center;min-height:130px;flex:1;background:#f0f6f7;border-radius:13px;touch-action:pan-y pinch-zoom;overflow:hidden}
 .ce-stay-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.ce-stay-viewer .ce-stay-stage button{position:absolute;top:50%;transform:translateY(-50%);background:#fffffff2;font-size:32px;line-height:1;box-shadow:0 2px 8px #0002}
+.ce-stay-viewer .ce-stay-stage button{position:absolute;top:50%;transform:translateY(-50%);background:#fffffff5;font-size:32px;line-height:1;box-shadow:0 2px 10px #102e4026}
 .ce-stay-prev{inset-inline-start:8px}
 .ce-stay-next{inset-inline-end:8px}
-.ce-stay-viewer .ce-stay-film button{flex:0 0 78px;border:2px solid transparent;overflow:hidden;background:transparent;border-radius:10px;opacity:.73}
-.ce-stay-viewer .ce-stay-film button[aria-pressed=true]{opacity:1;border-color:#78edd8}
+.ce-stay-viewer .ce-stay-film button{flex:0 0 78px;border:2px solid transparent;overflow:hidden;background:transparent;border-radius:10px;opacity:.85}
+.ce-stay-viewer .ce-stay-film button[aria-pressed=true]{opacity:1;border-color:var(--stay-teal)}
+@media(hover:hover){
+ .ce-stay-viewer .ce-stay-albums button[aria-pressed=false]:hover,.ce-stay-viewer .ce-stay-x:hover,.ce-stay-viewer .ce-stay-stage button:hover{background:#d2eee8;color:#064e46}
+ .ce-stay-viewer .ce-stay-film button:hover{opacity:1}
+}
 .ce-stay-film img{display:block;width:100%;height:54px;object-fit:cover}
 .ce-stay-viewer [hidden]{display:none!important}
 @media(max-width:580px){

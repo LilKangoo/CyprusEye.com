@@ -662,10 +662,10 @@
       modalAssets = Promise.all([
         globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102rooms'),
         globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102status'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20270102gallery"]') || new Promise((resolve,reject) => {
+        document.querySelector('link[href*="hotels-v2-request.css?v=20270102sea"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20270102gallery';
+          link.href='/assets/css/hotels-v2-request.css?v=20270102sea';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);

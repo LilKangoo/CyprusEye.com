@@ -4,7 +4,7 @@ const checkout='https://checkout.stripe.com/c/pay/cs_Synthetic';
 async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false,fee=false,rooms=false){
  await page.route('https://checkout.stripe.com/**',(r:any)=>r.fulfill({status:204}));
  await page.setContent('<section id="fixture"></section>');
- if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20270102gallery';document.head.append(l);});}
+ if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20270102sea';document.head.append(l);});}
  await page.addScriptTag({path:'js/hotels-v2-public-request-114497.js'});
  await page.addScriptTag({path:'js/hotels-v2-paid-booking-v1.js'});
  await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee,rooms}:any)=>{
