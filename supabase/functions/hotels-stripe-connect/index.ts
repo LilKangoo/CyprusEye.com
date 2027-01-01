@@ -60,7 +60,7 @@ Deno.serve(async (request: Request) => {
         const adminDb = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
           global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false },
         });
-        const access = await adminDb.rpc('hotel_v2_admin_get_capability_lifecycle');
+        const access = await adminDb.rpc('hotel_v2_admin_get_capability_lifecycle_114490');
         if (access.error || access.data?.contract_version !== 'hotels_v2_capability_lifecycle_v1') return new Response(null, { status: 403, headers });
         const mode = config.liveMode ? 'live' : 'test';
         if (!env('STRIPE_SECRET_KEY').startsWith(`sk_${mode}_`)

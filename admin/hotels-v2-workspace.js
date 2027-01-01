@@ -2461,7 +2461,10 @@
       } catch (error) {
         state.calendar.external_calendar_error = error;
       }
-      state.activeTab = options.tab || 'overview';
+      state.deskSheet = false;
+      const defaultDesk = root.CEHotelDesk && isPublishedPilot(state.workspace.property)
+        && !options.tab && !options.reviewNavigation && !options.bookingId;
+      state.activeTab = defaultDesk ? 'desk' : (options.tab || 'overview');
       renderWorkspace();
       workspaceElement.scrollIntoView({ block: 'start' });
       if (options.reviewNavigation) focusHotelReview(workspaceElement, options);
@@ -2538,10 +2541,88 @@
     ['Connections & audit', ['partner', 'distribution', 'activity']],
   ]);
 
+  function showHotelDesk() {
+    state.deskSheet = false;
+    state.activeTab = 'desk';
+    renderWorkspace();
+  }
+
+  function renderHotelDesk(container, property) {
+    root.CEHotelDesk.mount(container, {
+      state, Repository, Core, lang: pricingUiLanguage(), esc: escapeHtml, attr: escapeAttr,
+      today: todayIsoDate, title: propertyTitle(property), closeWorkspace, openModal, closeModal,
+      stripePaymentsView, previewDraft: previewAvailabilityDraft, previewStay: previewAvailabilityStayFromForm,
+      card: adminBookingPresentationCard, rerender: showHotelDesk,
+      bindCancel(overlay) {
+        overlay.querySelectorAll('[data-review-booking-cancellation]').forEach(button => {
+          button.addEventListener('click', () => {
+            const id = button.dataset.reviewBookingCancellation;
+            closeModal();
+            state.deskSheet = true;
+            state.activeTab = 'bookings';
+            renderWorkspace();
+            Array.from(container.querySelectorAll('[data-review-booking-cancellation]'))
+              .find(item => item.dataset.reviewBookingCancellation === id)?.click();
+          });
+        });
+      },
+      section(key) {
+        const advanced = key === 'advanced';
+        if (!advanced && !WORKSPACE_TABS.some(([id]) => id === key)) return;
+        state.deskSheet = !advanced;
+        state.activeTab = advanced ? 'overview' : key;
+        if (key === 'calendar') {
+          state.calendar.data = null;
+          state.calendar.error = null;
+          state.calendar.view = state.calendar.deskView === 60 ? 'two_months' : 'month';
+        }
+        renderWorkspace();
+      },
+    });
+  }
+
   function renderWorkspace() {
     const container = byId('hotelPropertyWorkspace');
     if (!container || !state.workspace) return;
     const property = state.workspace.property;
+    const hasDesk = root.CEHotelDesk && isPublishedPilot(property);
+    if (hasDesk && state.activeTab === 'desk') {
+      try { renderHotelDesk(container, property); return; }
+      catch (error) {
+        console.error('Stay calendar unavailable', error);
+        state.activeTab = 'overview';
+      }
+    }
+    const deskLabel = ({pl:'Kalendarz pobytów', he:'לוח שהיות'})[pricingUiLanguage()] || 'Stay calendar';
+    if (hasDesk && state.deskSheet) {
+      const title = WORKSPACE_TABS.find(([key]) => key === state.activeTab)?.[1] || deskLabel;
+      container.innerHTML = `<div class="cehd-sheet"><section role="dialog" aria-modal="true" aria-labelledby="cehd-title">
+          <header><h2 id="cehd-title">${escapeHtml(title)}</h2>
+          <button type="button" class="hotel-workspace-modal__close" data-cehd-return aria-label="${escapeAttr(deskLabel)}">×</button></header>
+          <div class="cehd-scroll">${adminLifecycleBannerMarkup()}
+          <div id="hotelWorkspaceActivePanel" class="hotel-workspace-panel"></div>
+          ${['overview','payments','partner','distribution'].includes(state.activeTab) ? capabilityLifecycleMarkup() : ''}</div>
+        </section></div>`;
+      const sheet = container.querySelector('.cehd-sheet');
+      const exit = sheet.querySelector('[data-cehd-return]');
+      exit.addEventListener('click', showHotelDesk);
+      sheet.addEventListener('keydown', (event) => {
+        if (state.modal) return;
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          showHotelDesk();
+        } else if (event.key === 'Tab') {
+          const tab = Array.from(sheet.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex="0"]')).filter(el => el.getClientRects().length);
+          const last = tab[tab.length - 1];
+          if (event.shiftKey && event.target === exit) { event.preventDefault(); last?.focus(); }
+          if (!event.shiftKey && event.target === last) { event.preventDefault(); exit.focus(); }
+        }
+      });
+      bindCapabilityLifecycle(container);
+      renderActivePanel();
+      exit.focus({preventScroll:true});
+      return;
+    }
     const readiness = isPublishedPilot(property)
       ? getPropertyReadiness({ ...property, readiness: state.workspace.readiness, booking_runtime: state.bookingRuntime })
       : Core.deriveWorkspaceReadiness(state.workspace);
@@ -2562,6 +2643,7 @@
           <p>${escapeHtml(property.city || 'Location not specified')} · ${escapeHtml(bookingModeLabel(property.booking_mode))}</p>
         </div>
         <div class="hotel-workspace-header__status">
+          ${hasDesk ? `<button type="button" data-cehd-return class="btn-secondary">${escapeHtml(deskLabel)}</button>` : ''}
           <span class="hotel-workspace-status hotel-workspace-status--${statusTone(property.architecture_version === 'legacy' ? 'LEGACY' : preparationLabel)}">
             ${escapeHtml(property.architecture_version === 'legacy' ? 'LEGACY PROPERTY' : preparationLabel.replaceAll('_', ' '))}
           </span>
@@ -2577,6 +2659,7 @@
       </nav>
       <div class="hotel-workspace-panel" id="hotelWorkspaceActivePanel" role="tabpanel" aria-labelledby="hotelWorkspaceTab-${escapeAttr(state.activeTab)}" tabindex="0"></div>
       ${published ? capabilityLifecycleMarkup() : ''}`;
+    container.querySelector('[data-cehd-return]')?.addEventListener('click', showHotelDesk);
     container.querySelector('[data-hotel-workspace-back]')?.addEventListener('click', closeWorkspace);
     bindCapabilityLifecycle(container);
     const activateTab = (key, options = {}) => {
@@ -2609,6 +2692,7 @@
   }
 
   function renderActivePanel() {
+    if (state.activeTab === 'desk' && state.workspace) { renderWorkspace(); return; }
     const panel = byId('hotelWorkspaceActivePanel');
     if (!panel || !state.workspace) return;
     const renderers = {
@@ -9236,6 +9320,7 @@
       toast(error.userMessage || error.message, 'error');
       return;
     }
+    if (options.deskOwner && options.deskOwner !== state.modal) return;
     openAvailabilityReview(title, preview, options);
   }
 
@@ -9267,10 +9352,10 @@
     });
   }
 
-  async function previewAvailabilityStayFromForm(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector('button[type="submit"]');
+  async function previewAvailabilityStayFromForm(event, deskForm, deskOwner) {
+    event?.preventDefault();
+    const form = deskForm || event.currentTarget;
+    const button = (deskOwner || form).querySelector('button[type="submit"]');
     const fd = new FormData(form);
     const childText = String(fd.get('child_ages') || '').trim();
     const childAges = childText ? childText.split(',').map((value) => Number(value.trim())) : [];
@@ -9293,6 +9378,7 @@
       const stayControl = await Repository.getAvailabilityControl(request.hotel_id, request.arrival_date, request.departure_date);
       request.availability_snapshot_token = stayControl.snapshot_token;
       const result = await Repository.previewAvailabilityStay(request);
+      if (deskOwner && deskOwner !== state.modal) return;
       const currency = result.pricing.currency || state.calendar.data.property.currency;
       openModal({
         title: availabilityUiText('Server stay preview'),

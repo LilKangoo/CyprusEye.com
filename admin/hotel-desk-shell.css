@@ -1,0 +1,30 @@
+/* Deliberately limited to the hotel workspace and its own modal. */
+#hotelPropertyWorkspace .cehd-host {display:block;min-width:0;max-width:100%}
+body:has(#hotelPropertyWorkspace .cehd-sheet):has(.hotels-tab-content:not([hidden])) {overscroll-behavior:contain}
+#hotelPropertyWorkspace .cehd-sheet {
+  position:fixed;inset:0;z-index:9980;background:rgba(8,33,45,.58);display:grid;
+  place-items:center;padding:clamp(8px,2vw,28px);backdrop-filter:blur(4px);
+}
+.cehd-sheet>section {background:var(--admin-bg,#fff);color:var(--admin-text,#122e39);width:min(1200px,96vw);max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:20px;box-shadow:0 12px 64px #0f263542}
+.cehd-sheet>section>header {display:flex;align-items:center;justify-content:space-between;padding:14px 22px;gap:12px;border-bottom:1px solid var(--admin-border,#dce7ea)}
+.cehd-sheet>section>header h2 {margin:0;font-size:1.24rem}
+.cehd-sheet>section>header button {font-size:24px;min-width:44px;min-height:44px;cursor:pointer}
+.cehd-scroll {overflow:auto;overscroll-behavior:contain;min-height:0;padding:16px;scroll-padding-top:12px}
+.cehd-scroll .hotel-workspace-panel {padding:0}
+.cehd-popup .hotel-workspace-modal__dialog {max-width:640px;border-radius:20px}
+.cehd-box,.cehd-box label,.cehd-box form {display:grid;min-width:0;gap:12px;line-height:1.5}
+.cehd-box label {gap:5px;font-weight:650;font-size:.9rem}
+.cehd-box article {border:1px solid var(--admin-border,#e2e8eb);padding:16px;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.cehd-box p {margin:7px 0 12px}
+.cehd-cols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cehd-box input,.cehd-box select {min-width:0;width:100%;height:46px;color:var(--admin-text,#122e39);background:var(--admin-bg-light,#f7fafb);border:1px solid var(--admin-border,#ccd9df);border-radius:11px;padding:8px 11px;font-size:16px;box-sizing:border-box}
+.cehd-box [role=alert]:not(:empty) {padding:12px;background:#ffedd5;color:#8f4e00;border-radius:10px}
+.cehd-popup footer {flex-wrap:wrap}
+.cehd-popup .btn-primary {background:#00786e;color:#fff;border-radius:10px;padding:12px 18px}
+@media(max-width:640px) {
+  #hotelPropertyWorkspace .cehd-sheet {padding:0}
+  .cehd-sheet>section {width:100vw;max-height:100dvh;height:100dvh;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
+  .cehd-scroll {padding:9px}
+  .cehd-cols {grid-template-columns:minmax(0,1fr)}
+  .cehd-popup .hotel-workspace-modal__dialog {border-radius:0}
+}

@@ -79,7 +79,9 @@ test('advanced technical defaults preserve existing reviewed payload keys', () =
   for (const key of ['code','sync_interval_minutes','units_per_event','priority','reason']) {
     assert.ok(page.includes('name="' + key + '"'), key);
   }
-  assert.match(page, /name="sync_interval_minutes"[^>]*value="\$\{directExternalCalendarEnabled\(\) \? 15 : 60\}"/);
+  assert.match(page, /name="sync_interval_minutes"[^>]*value="60"/);
+  assert.match(wizardApi({ direct: true }).renderCalendarWizard(''), /name="sync_interval_minutes"[^>]*value="15"/);
+  assert.match(wizardApi({ direct: true, manageAvailability: false }).renderCalendarWizard(''), /name="sync_interval_minutes"[^>]*value="60"/);
   assert.match(page, /name="units_per_event"[^>]*value="1"/);
   assert.match(page, /name="priority"[^>]*value="100"/);
   assert.match(page, /class="phw-calendar-wizard__advanced"/);
@@ -107,9 +109,10 @@ test('PL EN HE copy and safe scoped responsive/RTL styling', () => {
 
 test('both Partner entrypoints load the same cache-busted wizard JS and CSS', () => {
   for (const page of htmlPages) {
-    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20261206_request_inbox_capability"/);
+    assert.match(page, /hotel-ical-controls\.js\?v=20261231_sync"[\s\S]+hotels-v2-partner-workspace\.js/);
+    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20261231_months"/);
     assert.match(page, /hotels-v2-workspace\.css\?v=20261123_calendar_wizard/);
-    assert.match(page, /hotels-v2-partner-workspace-repository\.js\?v=20261205_request_decline_status"/);
+    assert.match(page, /hotels-v2-partner-workspace-repository\.js\?v=20261208_stage42_contact_privacy_fee"/);
   }
 });
 
