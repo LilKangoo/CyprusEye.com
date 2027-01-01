@@ -138,3 +138,13 @@
 .ce-v2-account-receipt progress{display:block;width:100%;height:.5rem;margin:.9rem 0;accent-color:var(--ce-v2-accent,#00766b)}
 .ce-hotel-booking-modern [data-paid-checkout]:not([hidden]){display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
 .ce-hotel-booking-modern [data-paid-receipt-feedback]:empty{display:none}
+
+/* Only the secure hotel checkout. Input fields are hosted by Stripe. */
+.ce-stay-pay{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 0 8px;min-width:0;scroll-margin-block:72px}
+.ce-stay-pay [hidden],.ce-stay-msg:empty{display:none!important}
+.ce-stay-note,.ce-stay-msg{font-size:.92rem;line-height:1.5;color:#244754}
+.ce-stay-fields{min-width:0;min-height:44px}
+.ce-stay-fields:empty{display:none}
+.ce-stay-pay button{font:inherit;font-weight:700;min-height:46px;cursor:pointer}
+.ce-stay-pay button:disabled{opacity:.6;cursor:default}
+.ce-stay-pay .ce-stay-cancel{border:1px solid #d6e4e6;background:white;color:#234957;border-radius:22px}

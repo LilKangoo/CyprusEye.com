@@ -862,7 +862,7 @@ async function sendAll(){
   mode='done';heading.textContent=copy12('done');
   const hotel=entries.find(e=>e.x.i===3&&['sent','verify'].includes(e.state));
   if(hotel&&$('#hotelModal [data-hotel-v2-account-receipt]')){
-   const pay=!!$('#hotelModal [data-hotel-v2-account-receipt] progress')||!!$('#hotelModal [data-paid-checkout][href]');
+   const pay=!!$('#hotelModal [data-web-payment="true"]')||!!$('#hotelModal [data-hotel-v2-account-receipt] progress')||!!$('#hotelModal [data-paid-checkout][href]');
    const openStay=()=>{park(3,false);edit(3);hotel.x.form.dispatchEvent(new Event('ce:hotel-cart-complete'))};
    body.append(btn(pay?t('Opłać nocleg','Pay for your stay'):copy12('receipt'),openStay,'g9-primary'));
    if(pay&&entries.every(e=>e.state==='sent'))queueMicrotask(()=>{if(mode==='done'&&!shell.hidden)openStay()});

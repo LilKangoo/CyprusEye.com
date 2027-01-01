@@ -134,6 +134,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     const dates=nights(from,add(to,1));
     const heading=d=>fmt(d,{month:'long',year:'numeric'});
     const period=month(from)===month(to)?heading(from):fmt(from)+' – '+fmt(to,{day:'numeric',month:'short',year:'numeric'});
+    const paymentsEnabled=id==='9b6d99a0-923a-4fbc-be54-c066e856e6ca';
+    const unpaidTitle=t('Nieopłacone rezerwacje','Unpaid bookings','הזמנות שלא שולמו');
     const infoTitle=t('Najbliższe rezerwacje','Upcoming bookings','הזמנות קרובות');
     const settings=t('Integracje','Integrations','חיבורים');
     const views=[[7,t('7 dni','7 days','7 ימים')],[14,t('14 dni','14 days','14 ימים')],[30,t('Miesiąc','Month','חודש')],[60,t('2 miesiące','2 months','חודשיים')]];
@@ -184,6 +186,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         </div><div id="grid" aria-busy="true"><div class="empty sub">${labels.loading}</div></div>
         <div class="legend"></div></section>
         <div class="lower"><section class="card"><div class="cardtop between"><h2>${infoTitle}</h2>${link('bookings',t('Wszystkie','All','הכל')+icon('ChevronRight'))}</div>
+          ${paymentsEnabled?link('unpaid',unpaidTitle,'CreditCard'):''}
           ${incoming?`<div class="minihead"><span>${t('Numer','Reference','מספר')}</span><span>${t('Termin','Dates','תאריכים')}</span><span class="aptcol">${t('Apartament','Apartment','דירה')}</span><span>${t('Status','Status','מצב')}</span></div>`+incoming:`<p class="empty sub">${bookings?labels.empty:labels.bad}</p>`}
         </section><section class="card connections"><div class="cardtop between"><h2>${settings}</h2>${ib('help',labels.help,'CircleHelp','quiet')}</div>
         ${btn('sync',`<span class="brandbox bookingcom">B.</span><span>Booking.com<small id="feeds">${labels.loading}</small></span>`+icon('ChevronRight'),'setting')}
@@ -483,12 +486,69 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       rejected:t('Odrzucona','Declined','נדחתה')
     })[s]||esc(String(s||'—').replaceAll('_',' '));
     const shortRoom=b=>(b.allocation||[]).map(r=>esc(Core.i18nText(r.room_name_i18n,lang))).filter(Boolean).join(' · ');
+    function unpaidList(){
+      const states={
+        open:t('Oczekuje na wpłatę','Awaiting payment','ממתינה לתשלום'),
+        held:t('Czasowa blokada','Temporary hold','חסימה זמנית'),
+        processing:t('Płatność w toku','Payment in progress','תשלום בתהליך'),
+        closed:t('Anulowana','Cancelled','בוטלה'),
+        expired:t('Wygasła','Expired','פג התוקף'),
+        payment_failed:t('Nieudana płatność','Payment failed','התשלום נכשל')
+      };
+      const abandon=t('Anuluj płatność','Cancel payment','ביטול התשלום');
+      const explain=t('Otwarte płatności i ostatnie próby z 7 dni. Anulowanie zamyka płatność w Stripe i zwalnia ewentualną blokadę. Historia zostaje zachowana.',
+        'Open payments and recent attempts from the last 7 days. Cancelling closes Stripe checkout and releases any temporary hold. History is kept.',
+        'תשלומים פתוחים וניסיונות מהשבוע האחרון. ביטול סוגר את התשלום ומשחרר חסימה זמנית. ההיסטוריה נשמרת.');
+      popup(unpaidTitle,hint(explain)+'<div data-payments aria-live="polite">'+labels.loading+'</div>',
+        [['unpaid',labels.refresh],['bookings',labels.bookings]],async el=>{
+          const node=el.querySelector('[data-payments]');
+          try{
+            const db=await root.getSupabase();
+            const {data,error}=await db.rpc('ce_hotel_payment_list',{p_hotel:id});
+            if(error||!Array.isArray(data))throw Error();
+            if(!alive()||!node.isConnected)return;
+            node.innerHTML=data.map((o,i)=>{
+              const active=['open','processing','held'].includes(o.state);
+              const apt=rooms.filter(r=>o.rooms.includes(r.id)).map(name).join(' · ');
+              const due=new Intl.NumberFormat(lang,{style:'currency',currency:'EUR'}).format(o.due_now);
+              return `<article>${row(apt||'7 Kamares',stampDate(o.arrival_date)+' → '+stampDate(o.departure_date),chip(states[o.state]||labels.unknown,!active))}
+                <small dir="ltr">${esc(o.id.slice(0,8))} · ${esc(o.booking_id.slice(0,8))} · ${esc(due)}</small>
+                ${active?`<p>${t('Płatność do','Pay by','לתשלום עד')} ${esc(stamp(o.expires_at))} · Europe/Nicosia</p>
+                  ${o.ready?`<button type="button" class="btn-secondary" data-release="${i}">${abandon}</button>`:hint(t('Tworzenie płatności. Odśwież listę.','Creating checkout. Refresh the list.','הכנת תשלום. רעננו את הרשימה.'))}`:''}</article>`;
+            }).join('')||hint(t('Brak nieopłaconych rezerwacji.','No unpaid bookings.','אין הזמנות שלא שולמו.'));
+            node.querySelectorAll('[data-release]').forEach(button=>{
+              const order=data[Number(button.dataset.release)];
+              button.onclick=()=>{
+                const title=abandon+' · '+esc(order.id.slice(0,8));
+                popup(title,hint(t('Zamknąć tę próbę płatności? Gość nie będzie mógł już jej opłacić.','Close this payment? The guest will no longer be able to pay for this attempt.','לבטל את התשלום? לא ניתן יהיה לשלם עבור הזמנה זו.'))+
+                  `<article>${stampDate(order.arrival_date)} → ${stampDate(order.departure_date)}</article><button type="button" class="btn-primary" data-confirm-close>${abandon}</button><p role="status" data-close-feedback></p>`,
+                  [['unpaid',t('Wróć','Back','חזרה')]],dialog=>{
+                    const yes=dialog.querySelector('[data-confirm-close]');
+                    const msg=dialog.querySelector('[data-close-feedback]');
+                    yes.onclick=async()=>{
+                      if(yes.disabled)return;
+                      yes.disabled=true;msg.textContent=labels.loading;
+                      try{
+                        const res=await db.functions.invoke('hotels-stay-checkout',{body:{action:'cancel',order_id:order.id,token:null}});
+                        if(res.error||res.data?.closed!==true)throw Error();
+                        if(!yes.isConnected||!alive())return;
+                        closeModal();handle('refresh');
+                      }catch{
+                        msg.textContent=t('Nie potwierdzono anulowania. Wróć do listy i sprawdź status.','Cancellation not confirmed. Go back and check the status.','הביטול לא אומת. חזרו ובדקו את מצב התשלום.');
+                      }
+                    };
+                  });
+              };
+            });
+          }catch{node.textContent=labels.bad;}
+        });
+    }
     function bookingList(){
       const find=t('Szukaj po numerze, dacie lub apartamencie','Search by reference, date or apartment','חיפוש לפי מספר, תאריך או דירה');
       popup(labels.bookings,`<input type="search" data-find aria-label="${find}" placeholder="${find}">
         <div class="dh-seg"><button type="button" aria-pressed="true" data-filter="up">${infoTitle}</button>
         <button type="button" aria-pressed="false" data-filter="all">${t('Ostatnie','Latest','אחרונות')} (${bookings?.length||0})</button></div><div data-rows></div>`,
-        [['section:bookings',t('Pełna historia i anulowanie','History & cancellations','היסטוריה וביטולים')]],el=>{
+        [...(paymentsEnabled?[['unpaid',unpaidTitle]]:[]),['section:bookings',t('Pełna historia i anulowanie','History & cancellations','היסטוריה וביטולים')]],el=>{
           const input=el.querySelector('[data-find]'),list=el.querySelector('[data-rows]');
           let choice=upcoming;
           function draw(){
@@ -610,6 +670,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         case 'span':showDays(y,z,+x);break;
         case 'reservation':reservation(upcoming[+x]);break;
         case 'bookings':bookingList();break;
+        case 'unpaid':if(paymentsEnabled)unpaidList();break;
         case 'section':if(tools.some(([id])=>id===x))api.section(x);break;
         case 'rules':api.rules();break;
         case 'media':api.media();break;

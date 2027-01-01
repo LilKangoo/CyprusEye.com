@@ -91,7 +91,8 @@
     if(!states.includes(v.status))throw Error('INVALID_STATUS');
     if(v.checkout_url!=null&&(!v.payment_required||v.status!=='payment_pending'))throw Error('UNEXPECTED_CHECKOUT');
     if(v.checkout_url!=null&&!checkoutLink(v.checkout_url,v.hold_expires_at))throw Error('INVALID_CHECKOUT');
-    return {orderId:id,mode:v.mode,status:v.status,quote:v.quote,checkoutUrl:v.checkout_url==null?null:checkoutLink(v.checkout_url,v.hold_expires_at),holdExpiresAt:v.hold_expires_at??null};
+    return {orderId:id,mode:v.mode,status:v.status,quote:v.quote,checkoutUrl:v.checkout_url==null?null:checkoutLink(v.checkout_url,v.hold_expires_at),holdExpiresAt:v.hold_expires_at??null,
+      ...(v.web_checkout===true&&v.status==='payment_pending'&&v.mode!=='A'?{web:true,ready:v.session_ready===true}:{})};
   }
   async function call(client,name,args){
     if(!client||typeof client.rpc!=='function')throw Error('NO_CLIENT');
@@ -124,6 +125,18 @@
       customer.referral_code=c.referral_code;customer.referral_source=c.referral_source;
     }
     return customer;
+  }
+  let stripePromise;
+  function loadStripe(){
+    if(root.Stripe)return Promise.resolve();
+    if(!stripePromise)stripePromise=new Promise((resolve,reject)=>{
+      const s=document.createElement('script');
+      const fail=()=>{s.remove();stripePromise=null;reject(Error('STRIPE_UNAVAILABLE'));};
+      s.src='https://js.stripe.com/endive/stripe.js';s.async=true;
+      s.onload=()=>root.Stripe?resolve():fail();s.onerror=fail;
+      document.head.append(s);
+    });
+    return stripePromise;
   }
   function createSession(client,context){
     if(context?.hotel_id!==PILOT||!Array.isArray(context.rooms))throw Error('INVALID_CONTEXT');
@@ -161,8 +174,10 @@
         const issued=await call(client,plan.route==='request'?RPC.quoteA:plan.route==='auto'?RPC.quoteAuto:RPC.quotePaid,{p_request:request});
         if(!isUuid(issued?.quote_id)||!isToken(issued?.lookup_token)||validateQuote(issued.quote,request,context)!==plan.fingerprint)throw Error('QUOTE_CHANGED');
         receipt={id:issued.quote_id,token:issued.lookup_token,fingerprint:plan.fingerprint};
+        const web=plan.route==='paid'&&typeof client.functions?.invoke==='function';
+        if(web)void loadStripe().catch(()=>{});
         attempted=true;finalized=true;
-        const value=await call(client,plan.route==='request'?RPC.beginA:plan.route==='auto'?RPC.beginAuto:RPC.beginPaid,{p_quote_id:receipt.id,p_lookup_token:receipt.token,p_customer:c});
+        const value=await call(client,plan.route==='request'?RPC.beginA:plan.route==='auto'?RPC.beginAuto:web?'ce_begin_hotel_web_checkout':RPC.beginPaid,{p_quote_id:receipt.id,p_lookup_token:receipt.token,p_customer:c});
         return {result:validateStatus(value,receipt.id,plan.fingerprint),uncertain:false};
       }catch(error){
         if(!attempted)throw error;
@@ -289,9 +304,125 @@
       if(result?.checkoutUrl){const verified=checkoutLink(result.checkoutUrl,result.holdExpiresAt);if(verified){link.href=verified;link.hidden=false;link.onclick=e=>{if(!checkoutLink(verified,result.holdExpiresAt)){e.preventDefault();link.hidden=true;link.removeAttribute('href');}};}}
     }
     function describe(result){return copy[result.status]+' '+base.reference+': '+result.orderId+(result.status==='payment_pending'&&!result.checkoutUrl?' '+copy.waiting:'');}
+    let webPanel=null,settling=false,releaseTimer=null;
+    const words=(pl,en,he)=>({pl,en,he})[locale];
+    const verifyPayment=words('Sprawdzamy wpłatę. Nie płać ponownie.','Verifying your payment. Do not pay again.','התשלום בבדיקה. אין לשלם שוב.');
+    function clearPanel(){
+      root.clearTimeout(releaseTimer);
+      webPanel?.dispose?.();
+      webPanel?.remove();
+      webPanel=null;
+    }
+    function openWebPayment(r){
+      if(inCart||webPanel||!section.isConnected||!session.isFinalized())return;
+      const {reference,code}=session.privateReceipt();
+      if(reference!==r.orderId||!r.quote.calendar_ready||!r.quote.available||!(r.quote.due_now>0))return;
+      const panel=document.createElement('div');
+      webPanel=panel;panel.className='ce-stay-pay';
+      const add=(tag,text,cls)=>{
+        const el=document.createElement(tag);el.className=cls;el.textContent=text;
+        if(tag==='button')el.type='button';
+        panel.append(el);return el;
+      };
+      add('small',words('Termin pozostaje dostępny do potwierdzenia wpłaty.','Dates remain available until payment is verified.','התאריכים נשארים זמינים עד לאימות התשלום.'),'ce-stay-note');
+      const host=add('div','','ce-stay-fields');
+      const msg=add('div','','ce-stay-msg');msg.setAttribute('role','status');
+      const pay=add('button',words('Zapłać','Pay','תשלום')+' · '+money(r.quote.due_now),'btn-primary ce-stay-submit');
+      const retry=add('button',words('Wczytaj płatność ponownie','Reload payment form','טעינה מחדש'),'btn-primary');
+      const cancel=add('button',words('Anuluj płatność','Cancel payment','ביטול התשלום'),'ce-stay-cancel');
+      let locked=false,complete=false,field=null,attempt=0,waiting=null;
+      const alive=()=>webPanel===panel&&panel.isConnected;
+      const lock=(v)=>{locked=v;pay.disabled=v||!complete;cancel.disabled=v;retry.disabled=v;};
+      panel.dispose=()=>{attempt++;root.clearTimeout(waiting);try{field?.destroy();}catch{}};
+      const invoke=async action=>{
+        const {data,error}=await client.functions.invoke('hotels-stay-checkout',{body:{action,order_id:reference,token:code}});
+        if(error||!data)throw Error('CHECKOUT_UNAVAILABLE');
+        return data;
+      };
+      const settle=()=>{
+        if(!alive())return;
+        settling=true;clearPanel();notice.textContent=verifyPayment;statusButton.hidden=false;
+        polls=0;schedule(lastResult);
+      };
+      cancel.onclick=async()=>{
+        if(locked||!alive())return;
+        lock(true);
+        try{
+          if((await invoke('cancel')).closed!==true)throw Error();
+          if(!alive())return;
+          clearPanel();settling=true;statusButton.hidden=false;await refreshStatus();
+        }catch{
+          if(alive()){lock(false);msg.textContent=words('Nie potwierdzono anulowania. Sprawdź status.','Cancellation not verified. Check the status.','הביטול לא אומת. בדקו את המצב.');statusButton.hidden=false;}
+        }
+      };
+      async function render(){
+        panel.dispose();const serial=attempt;
+        const current=()=>alive()&&serial===attempt;
+        complete=false;lock(false);retry.hidden=true;pay.hidden=true;
+        msg.textContent=words('Wczytujemy bezpieczny formularz…','Loading secure payment…','טוענים טופס תשלום מאובטח…');
+        const fail=()=>{
+          if(!current())return;
+          panel.dispose();host.replaceChildren();pay.hidden=true;retry.hidden=false;lock(false);
+          msg.textContent=words('Nie udało się otworzyć płatności. Spróbuj ponownie w tym oknie.','Payment could not load. Retry in this window.','לא ניתן לטעון את התשלום. נסו שוב בחלון הזה.');
+          statusButton.hidden=false;
+        };
+        waiting=root.setTimeout(fail,20000);
+        try{
+          const [,data]=await Promise.all([loadStripe(),invoke('open')]);
+          if(!current())return;
+          if(!/^cs_live_[a-zA-Z0-9_]+_secret_/.test(data.clientSecret))throw Error();
+          const sdk=root.Stripe('pk_live_51Lhv00FCQcJNEjaCNoL9xfwXK39NPMDd6j7U4Dbn1FD1YxKPar8ychQaOxvucuibwVRrdSdIE5OSAO1knHOUmdOY00EHlah8nV',{locale}).initCheckoutElementsSdk({
+            clientSecret:Promise.resolve(data.clientSecret),
+            elementsOptions:{appearance:{variables:{colorPrimary:'#00786c',borderRadius:'12px',fontSizeBase:'16px'}}}
+          });
+          const loaded=await sdk.loadActions();
+          if(!current())return;
+          if(loaded.type!=='success')throw Error();
+          field=sdk.createPaymentElement({layout:'tabs'});
+          field.on('loaderror',fail);
+          field.on('ready',()=>{if(current()){root.clearTimeout(waiting);msg.textContent='';pay.hidden=false;}});
+          field.on('change',e=>{if(current()){complete=e.complete;pay.disabled=locked||!complete;}});
+          field.mount(host);
+          pay.onclick=async()=>{
+            if(!current()||locked||!complete)return;
+            lock(true);statusButton.hidden=true;
+            msg.textContent=words('Sprawdzamy termin…','Checking availability…','בודקים זמינות…');
+            let gate;
+            try{gate=await call(client,'ce_start_hotel_payment',{p_order:reference,p_token:code});}catch{}
+            if(!current())return;
+            if(gate!=='ready'){
+              msg.textContent=gate==='busy'?words('Ktoś właśnie płaci za ten termin. Spróbuj za chwilę.','Another guest is paying for these dates. Try again shortly.','לקוח אחר משלם עבור התאריכים. נסו שוב בעוד רגע.'):
+                gate==='changed'?words('Termin lub cena uległy zmianie. Anuluj tę płatność i wybierz daty ponownie.','Availability or price changed. Cancel this payment and reselect dates.','הזמינות או המחיר השתנו. בטלו ובחרו שוב תאריכים.'):
+                words('Nie można potwierdzić terminu. Sprawdź status.','Could not verify these dates. Check the status.','לא ניתן לאמת את התאריכים. בדקו את המצב.');
+              lock(false);statusButton.hidden=false;return;
+            }
+            msg.textContent=verifyPayment;
+            try{
+              const response=await loaded.actions.confirm({redirect:'if_required'});
+              if(!current())return;
+              if(response?.type==='error'||response?.error){
+                msg.textContent=response.error?.message||words('Sprawdź dane płatności.','Check your payment details.','בדקו את פרטי התשלום.');
+                lock(false);statusButton.hidden=false;return;
+              }
+            }catch{/* Unknown result: reconcile only, never re-submit. */}
+            settle();
+          };
+        }catch{fail();}
+      }
+      retry.onclick=render;area.prepend(panel);
+      releaseTimer=root.setTimeout(()=>{
+        if(!alive()||locked)return;
+        clearPanel();settling=true;statusButton.hidden=false;
+        notice.textContent=words('Minął czas na płatność. Sprawdź status w rezerwacjach.','The payment window has ended. Check your bookings.','זמן התשלום עבר. בדקו את ההזמנות שלכם.');
+      },Math.max(0,Date.parse(r.holdExpiresAt)-Date.now()));
+      void render();
+      panel.scrollIntoView?.({block:'nearest'});
+    }
     function displayResult(result){
       lastResult=result;
       const online=result.mode!=='A'&&result.status==='payment_pending';
+      section.dataset.webPayment=String(online&&!!result.web);
+      if(!online)clearPanel();
       showLink(checkout,result);feedback.textContent=describe(result);
       area.hidden=false;
       if(online&&result.checkoutUrl)checkout.textContent=copy.link+' · '+money(result.quote.due_now);
@@ -312,6 +443,11 @@
           if(!polls&&!inCart)section.scrollIntoView?.({block:'nearest'});
         }
       }
+      if(online&&result.ready){
+        statusButton.hidden=!settling;
+        notice.textContent=settling?verifyPayment:'';
+        if(!settling)openWebPayment(result);
+      }
       if(online&&result.checkoutUrl){
         area.prepend(checkout);
         forward(result);
@@ -319,9 +455,9 @@
     }
     function schedule(result){
       if(timer!==null){root.clearTimeout(timer);timer=null;}
-      if(!section.isConnected||result?.status!=='payment_pending'||result.mode==='A'||result.checkoutUrl)return;
+      if(!section.isConnected||result?.status!=='payment_pending'||result.mode==='A'||result.checkoutUrl||(result.ready&&!settling))return;
       if(polls>=38||Date.parse(result.holdExpiresAt)<=Date.now()){
-        notice.textContent=slow;
+        notice.textContent=settling?verifyPayment:slow;
         section.querySelector('[data-hotel-v2-account-receipt] progress')?.remove();
         statusButton.hidden=false;
         return;
@@ -401,6 +537,7 @@
     form.addEventListener('ce:hotel-cart-complete',()=>{
       if(!inCart||!session.isFinalized()||!section.isConnected||!lastResult)return;
       inCart=false;
+      if(lastResult.web)displayResult(lastResult);
       if(lastResult.checkoutUrl)forward(lastResult);
     });
     section.querySelector('[data-paid-download]').addEventListener('click',()=>{

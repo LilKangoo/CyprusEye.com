@@ -192,9 +192,9 @@
     let content=card;
     if(pendingOnline){
       const amount=new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(q.due_now);
-      const ready=!!result.checkoutUrl;
+      const ready=!!result.checkoutUrl||result.ready;
       const label=({en:['Preparing secure payment','Continue to Stripe'],pl:['Przygotowujemy płatność','Przejdź do Stripe'],he:['מכינים תשלום מאובטח','המשך לתשלום ב־Stripe']})[locale];
-      card.append(node('h3',label[ready?1:0]+' · '+amount));
+      card.append(node('h3',(result.ready?({pl:'Bezpieczna płatność',en:'Secure payment',he:'תשלום מאובטח'})[locale]:label[ready?1:0])+' · '+amount));
       if(!ready){
         const bar=document.createElement('progress');bar.setAttribute('aria-label',label[0]);card.append(bar);
       }
@@ -312,7 +312,7 @@
       hotel_v2_public_paid_capability_v1: ['paid_enabled','hotels_v2_paid_capability_v1'],
       hotel_v2_public_auto_capability_stage42: ['auto_enabled','hotels_stage42_auto_capability_v1'],
     };
-    const client = { rpc(name,args) {
+    const client = { functions:supabase.functions, rpc(name,args) {
       if (!booting) return supabase.rpc(name,args);
       if (name === contextName) return contextPromise;
       const gate = Object.hasOwn(gateContracts,name) ? gateContracts[name] : null;
@@ -398,12 +398,12 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102pay'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102pay'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20270102pay"]') || new Promise((resolve,reject) => {
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102web'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102web'),
+        document.querySelector('link[href*="hotels-v2-request.css?v=20270102web"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20270102pay';
+          link.href='/assets/css/hotels-v2-request.css?v=20270102web';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);
