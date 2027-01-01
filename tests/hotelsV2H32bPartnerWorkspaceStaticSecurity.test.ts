@@ -70,6 +70,6 @@ describe('Hotels V2 H3.2B independent Partner workspace static security', () => 
     expect(html).toContain('/js/hotels-v2-workspace-help.js?v=20261209_close_event_guard');
     expect(html).toContain('/js/hotels-v2-partner-workspace-repository.js?v=20261208_stage42_contact_privacy_fee');
     expect(html).toContain('/js/hotels-v2-partner-media.js?v=20261207_stage40_media');
-    expect(html).toContain('/js/hotels-v2-partner-workspace.js?v=20261208_stage42_readiness');
+    expect(html).toContain('/js/hotels-v2-partner-workspace.js?v=20261231_months');
   });
 });

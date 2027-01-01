@@ -404,3 +404,25 @@ dialog,dialog.wide{width:100%;max-width:100%;max-height:94dvh;border-radius:20px
  .frame .square{padding-inline:1px}
  .frame .connections{display:block}
 }
+
+/* Detailed tools stay under the property bar and use the same local navigation. */
+.dh-work{padding:clamp(12px,2.2cqw,30px);min-width:0}
+.dh-toolbar,.dh-toolbar label,.dh-topic{display:flex;align-items:center;gap:12px}
+.dh-toolbar{justify-content:space-between;flex-wrap:wrap}
+.dh-toolbar label{font-size:13px;font-weight:700;color:var(--muted)}
+.dh-toolbar select{border:1px solid #d5dee2;padding:10px 12px;border-radius:11px;background:white;color:var(--ink);font-weight:700;max-width:100%}
+.dh-topic{margin-block:24px 18px}
+.dh-topic h1{font-size:clamp(22px,2.4cqw,32px);outline:none}
+.dh-topic p{font-size:14px;color:var(--muted);margin:3px 0 0}
+.dh-topic>span{display:grid;place-items:center;flex:none;width:50px;height:50px;color:var(--teal);background:#dff3ef;border-radius:15px}
+.dh-topic svg{width:24px;height:24px}
+@container(max-width:600px){
+ .dh-toolbar{align-items:stretch;gap:8px}
+ .dh-toolbar>*{flex:1 1 144px;min-width:0;font-size:13px}
+ .dh-toolbar label{font-size:0;gap:0}
+ .dh-toolbar select{width:100%;font-size:14px;height:42px}
+ .dh-topic{margin-block:14px}
+ .frame #head .row:first-child,.frame #head .property,.frame #head .property span{min-width:0}
+ .frame #head .property b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .frame #head .ico{width:34px}
+}

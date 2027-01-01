@@ -184,7 +184,7 @@ describe('Hotels V2 H3.2B Partner workspace client', () => {
     expect(media).toContain('MAX_WEBP_BYTES = 5 * 1024 * 1024');
     expect(media).toContain('webp.size > MAX_WEBP_BYTES');
     expect(media).not.toContain('.remove('); expect(media).not.toMatch(/retry/i);
-    expect(html).toContain('/admin/hotels-v2-workspace-core.js?v=20260922_2');
+    expect(html).toContain('/admin/hotels-v2-workspace-core.js?v=20261231_ical');
     expect(html).toContain('/js/hotels-v2-partner-media.js?v=20261207_stage40_media');
     expect(ui).toContain("`${text('bedConfiguration')}: ${room.bed_configuration.length");
     expect(ui).toContain("room.bathrooms == null ? `${text('missingUnknown')}");

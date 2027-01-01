@@ -26,9 +26,11 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
     expect(repository).toContain("applyOperationalAssignment: 'hotel_v2_admin_apply_operational_assignment_plan'");
     for (const asset of [
       '/admin/admin.css?v=20261207_blog_mobile_gutter',
-      '/admin/hotels-v2-workspace-core.js?v=20261209_published_pricing_evidence',
+      '/admin/hotels-v2-workspace-core.js?v=20261231_ical',
       '/admin/hotels-v2-workspace-repository.js?v=20261209_published_pricing_evidence',
-      '/admin/hotels-v2-workspace.js?v=20261209_published_pricing_evidence',
+      '/admin/hotel-desk.js?v=20270101b',
+      '/admin/hotel-desk-shell.css?v=20270101b',
+      '/admin/hotels-v2-workspace.js?v=20270101_desk2',
       '/admin/admin.js?v=20261224_desk1',
     ]) expect(dashboard).toContain(asset);
   });

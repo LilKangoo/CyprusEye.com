@@ -52,3 +52,47 @@ test('desk renders all languages and changes dates without a write',async()=>{
     assert.equal(state.calendar.anchor_date,'2027-01-15');
   }
 });
+
+test('Advanced and deep links always use the local desk and all eleven sets of controls',async()=>{
+  const keys=['overview','rooms','pricing','calendar','booking_setup','bookings','payments','content','partner','distribution','activity'];
+  const source=readFileSync('admin/hotels-v2-workspace.js','utf8');
+  assert.doesNotMatch(source,/advanced \? 'overview'|state\.deskSheet/);
+  const tabs=source.split('const WORKSPACE_TABS = Object.freeze([')[1].split(']);')[0];
+  assert.deepEqual([...tabs.matchAll(/\['([^']+)',/g)].map(m=>m[1]).sort(),keys.slice().sort());
+  assert.match(source,/controls\.slot = 'hotel-controls'/);
+  for (const width of [390,1440]) {
+    const state={activeTab:'desk',calendar:{anchor_date:'2027-01-01',deskSyncAt:Date.now(),external_calendar:{hotel_id:'test',sources:[]}},workspace:{property:{id:'test',city:'Paphos',photos:[]},room_types:['Upper','Ground'].map(id=>({status:'active',id,name_i18n:id,gallery:[]}))}};
+    let dialog,click,markup,fields={},jump=null,fetches=0;
+    const host={isConnected:true,attachShadow:()=>({
+      set innerHTML(v){markup=v;},querySelector:k=>fields[k]??={focus(){}},querySelectorAll:()=>[],
+      addEventListener:(k,fn)=>{click=fn;}
+    })};
+    ctx.document={createElement:()=>host};
+    ctx.getSupabase=()=>({rpc:async()=>({data:{Upper:[],Ground:[]}})});
+    const api={state,title:'7 Kamares',lang:'en',attr:String,esc:String,today:()=>state.calendar.anchor_date,
+      Core:{i18nText:n=>n,normalizeGallery:()=>[]},
+      Repository:{getAvailabilityControl:async()=>({cells:[]}),getExternalCalendarControl:async()=>{fetches++;return {sources:[]}},getStripePlatformReadiness:async()=>({ready:true})},
+      stripePaymentsView:()=>({partners:[]}),openModal:d=>{dialog=d;},closeModal(){},section:key=>{jump=key;},
+      tiers:()=>[],rerender:()=>{jump='desk';}};
+    const show=()=>mount({replaceChildren(){},clientWidth:width},api);
+    const press=hd=>click({target:{closest:()=>({dataset:{hd}})}});
+    show();await new Promise(r=>setImmediate(r));
+    assert.equal(fetches,0,'reuse the just-verified iCal snapshot');
+    assert.equal(state.calendar.deskView,width===390?7:14);
+    for(const k of ['pricing','rooms','bookings','sync','payments','booking_setup','activity','partner','content','advanced']){
+      dialog=null;press(k);assert.equal(dialog.className,'cehd-popup',k);assert.doesNotMatch(dialog.body,/undefined|NaN|section:advanced/);
+    }
+    const actions=[...dialog.body.matchAll(/data-hd="section:([^"]+)"/g)].map(m=>m[1]);
+    assert.deepEqual(actions.slice().sort(),keys.slice().sort());
+    for(const key of actions){
+      press('section:'+key);assert.equal(jump,key);
+      state.activeTab=key;show();
+      assert.match(markup,/slot name="hotel-controls"/);
+      assert.match(markup,/class="rail"/);
+      assert.doesNotMatch(markup,/id="grid"|data-hotel-workspace-tab/);
+      fields['#dh-jump'].onchange({target:{value:'partner'}});assert.equal(jump,'partner');
+      press('desk');assert.equal(jump,'desk');
+    }
+    assert.equal(fetches,0);
+  }
+});

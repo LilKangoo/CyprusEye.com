@@ -1,30 +1,113 @@
-/* Deliberately limited to the hotel workspace and its own modal. */
+/* Hotel-only surface tokens. No host admin navigation or other dialogs inherit them. */
 #hotelPropertyWorkspace .cehd-host {display:block;min-width:0;max-width:100%}
-body:has(#hotelPropertyWorkspace .cehd-sheet):has(.hotels-tab-content:not([hidden])) {overscroll-behavior:contain}
-#hotelPropertyWorkspace .cehd-sheet {
-  position:fixed;inset:0;z-index:9980;background:rgba(8,33,45,.58);display:grid;
-  place-items:center;padding:clamp(8px,2vw,28px);backdrop-filter:blur(4px);
+#hotelPropertyWorkspace .cehd-controls,.cehd-native .hotel-workspace-modal__dialog {
+ --admin-bg:#f5f8fa;--admin-bg-light:#fff;--admin-text:#122e39;--admin-text-muted:#516975;
+ --admin-border:#dce7ea;--admin-primary:#00786e;--admin-primary-dark:#006359;
+ --admin-primary-light:#ddf6f0;--admin-secondary:#e7f2f1;--admin-success:#087553;
+ --admin-warning:#985600;--admin-danger:#b7293a;--admin-info:#196893;
+ color-scheme:light;color:var(--admin-text);accent-color:var(--admin-primary);
+ font:500 15px/1.5 Manrope,system-ui,sans-serif;overflow-wrap:anywhere;min-width:0
 }
-.cehd-sheet>section {background:var(--admin-bg,#fff);color:var(--admin-text,#122e39);width:min(1200px,96vw);max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:20px;box-shadow:0 12px 64px #0f263542}
-.cehd-sheet>section>header {display:flex;align-items:center;justify-content:space-between;padding:14px 22px;gap:12px;border-bottom:1px solid var(--admin-border,#dce7ea)}
-.cehd-sheet>section>header h2 {margin:0;font-size:1.24rem}
-.cehd-sheet>section>header button {font-size:24px;min-width:44px;min-height:44px;cursor:pointer}
-.cehd-scroll {overflow:auto;overscroll-behavior:contain;min-height:0;padding:16px;scroll-padding-top:12px}
-.cehd-scroll .hotel-workspace-panel {padding:0}
-.cehd-popup .hotel-workspace-modal__dialog {max-width:640px;border-radius:20px}
-.cehd-box,.cehd-box label,.cehd-box form {display:grid;min-width:0;gap:12px;line-height:1.5}
-.cehd-box label {gap:5px;font-weight:650;font-size:.9rem}
-.cehd-box article {border:1px solid var(--admin-border,#e2e8eb);padding:16px;border-radius:14px;min-width:0;overflow-wrap:anywhere}
-.cehd-box p {margin:7px 0 12px}
-.cehd-cols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.cehd-box input,.cehd-box select {min-width:0;width:100%;height:46px;color:var(--admin-text,#122e39);background:var(--admin-bg-light,#f7fafb);border:1px solid var(--admin-border,#ccd9df);border-radius:11px;padding:8px 11px;font-size:16px;box-sizing:border-box}
-.cehd-box [role=alert]:not(:empty) {padding:12px;background:#ffedd5;color:#8f4e00;border-radius:10px}
-.cehd-popup footer {flex-wrap:wrap}
-.cehd-popup .btn-primary {background:#00786e;color:#fff;border-radius:10px;padding:12px 18px}
-@media(max-width:640px) {
-  #hotelPropertyWorkspace .cehd-sheet {padding:0}
-  .cehd-sheet>section {width:100vw;max-height:100dvh;height:100dvh;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
-  .cehd-scroll {padding:9px}
-  .cehd-cols {grid-template-columns:minmax(0,1fr)}
-  .cehd-popup .hotel-workspace-modal__dialog {border-radius:0}
+.cehd-native.hotel-workspace-modal{padding:clamp(10px,2.5vw,36px);background:none}
+.cehd-native .hotel-workspace-modal__backdrop{background:rgba(9,37,48,.46);backdrop-filter:blur(5px)}
+.cehd-native .hotel-workspace-modal__dialog{background:var(--admin-bg);border-radius:22px;border:0;box-shadow:0 24px 100px #0e253956;width:min(820px,100%);height:auto;max-height:92vh;max-height:94dvh}
+.cehd-native.hotel-workspace-modal--wide .hotel-workspace-modal__dialog{width:min(1170px,100%)}
+.cehd-native.cehd-popup .hotel-workspace-modal__dialog{width:min(614px,100%)}
+.cehd-native.cehd-popup .hotel-workspace-modal__dialog:has(.dh-tools){width:min(750px,100%)}
+.cehd-native .hotel-workspace-modal__dialog>header,.cehd-native .hotel-workspace-modal__dialog>footer{padding:16px 23px;background:white;flex:none;gap:10px}
+.cehd-native .hotel-workspace-modal__dialog>header h3{margin:0;color:#122e39;font-weight:800;font-size:1.28rem;letter-spacing:-.03em;line-height:1.28}
+.cehd-native .hotel-workspace-modal__dialog>header .hotel-workspace-eyebrow{font-size:12px;color:#00786e;letter-spacing:.04em}
+.cehd-native .hotel-workspace-modal__dialog>footer{flex-wrap:wrap;max-height:28dvh;overflow-y:auto;justify-content:flex-end}
+.cehd-native.cehd-popup footer>.btn-primary{order:2}
+.cehd-native .hotel-workspace-modal__close{background:#f2f7f8;color:#193e49;min-width:42px;height:42px;border-radius:50%;border:1px solid #e0eaed;font-size:25px;line-height:1;cursor:pointer}
+.cehd-native .hotel-workspace-modal__body{padding:20px 23px;background:var(--admin-bg);min-width:0;scrollbar-width:thin;scroll-padding-block:16px}
+:is(.cehd-controls,.cehd-native) :is(.btn-primary,.btn-secondary,.btn-danger){
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;height:auto;white-space:normal;
+ font:700 14px/1.35 Manrope,system-ui,sans-serif;letter-spacing:normal;text-transform:none;
+ border-radius:11px;padding:10px 15px;box-shadow:none;max-width:100%;text-align:center;cursor:pointer
+}
+:is(.cehd-controls,.cehd-native) .btn-secondary{color:#193c47;background:#fff;border:1px solid #ccdce1}
+:is(.cehd-controls,.cehd-native) .btn-primary{color:white;background:#00786e;border:1px solid #00786e}
+:is(.cehd-controls,.cehd-native) :is(.btn-danger,.hotel-danger-action){color:#a72434;background:#fff0f1;border:1px solid #efb6bd}
+:is(.cehd-controls,.cehd-native) button:disabled{opacity:.55;cursor:not-allowed}
+:is(.cehd-controls,.cehd-native) button:hover:not(:disabled){filter:brightness(.96)}
+:is(.cehd-controls,.cehd-native) :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #14ab99;outline-offset:2px}
+:is(.cehd-controls,.cehd-native) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color]),textarea,select){
+ font:500 15px/1.4 Manrope,system-ui,sans-serif;min-height:42px;border-radius:10px;
+ background:#fff;color:#163645;border:1px solid #cbdbe1;max-width:100%;min-width:0;padding:9px 11px;box-sizing:border-box
+}
+:is(.cehd-controls,.cehd-native) :is(input,textarea)::placeholder{color:#687c86}
+:is(.cehd-controls,.cehd-native) :is(input,textarea,select):disabled{background:#eaf1f3;color:#4a626d}
+:is(.cehd-controls,.cehd-native) :is(.admin-form-field>span,label,legend){color:var(--admin-text);font-weight:650;font-size:14px}
+:is(.cehd-controls,.cehd-native) :is(fieldset,.hotel-workspace-form,.hotel-workspace-form-grid,.admin-form-field,.hotel-workspace-panel,.hotel-review-table-wrap){min-width:0;max-width:100%;box-sizing:border-box}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-card,.hotel-room-card,.hotel-rate-plan-card,.hotel-workspace-form fieldset,.hotel-workspace-i18n,.hotel-partner-permission-card,.hotel-operational-assignment-list>article,.hotel-availability-row,.hotel-pricing-section,.hotel-property-empty){background:#fff;border:1px solid #dce7ea;color:var(--admin-text);border-radius:15px;box-shadow:0 2px 6px #183d4504;min-width:0}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-form-grid,.hotel-workspace-i18n-grid){gap:16px}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-eyebrow,.hotel-workspace-section-title,.hotel-workspace-help-heading,.hotel-review-table th,.hotel-workspace-card h4,.hotel-room-card h4){color:#125d59}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-status--success,.hotel-readiness-success,.hotel-partner-capability-chips span,.hotel-room-card__details span){background:#e4f6f1;color:#07695e;border-color:#c8eae1}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-status--danger,.hotel-readiness-list--blockers,.hotel-property-empty--error,.hotel-pricing-activation-blockers){background:#fff0f1;color:#a52a3a;border-color:#f6c6c8}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-safety-note,.hotel-workspace-status--warning,.hotel-workspace-intro,.hotel-pricing-link-review){background:#fff6e3;color:#814800;border:1px solid #f3dfb2;border-radius:12px;padding:10px 13px}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-locked-fields>div,.hotel-review-value-map>div,.hotel-partner-capability,.hotel-room-card__guest-policy,.hotel-review-table th){background:#f2f7f8;color:#274651}
+:is(.cehd-controls,.cehd-native) .hotel-review-table td{background:white;color:var(--admin-text)}
+:is(.cehd-controls,.cehd-native) summary{color:#14665e;cursor:pointer;font-weight:700;max-width:100%;white-space:normal}
+:is(.cehd-controls,.cehd-native) details[open]>summary{margin-bottom:10px}
+:is(.cehd-controls,.cehd-native) :is(.hotel-workspace-panel-header,.hotel-workspace-card-heading,.hotel-workspace-panel-actions){flex-wrap:wrap;gap:12px}
+#hotelPropertyWorkspace .cehd-controls{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+#hotelPropertyWorkspace .cehd-controls .hotel-workspace-panel{padding:0 0 12px;min-height:0}
+.cehd-controls .hotel-workspace-panel-header{background:#fff;padding:14px 18px;border:1px solid #dce7ea;border-radius:15px}
+.cehd-controls .hotel-workspace-panel-header .hotel-workspace-help-heading h3{font-size:16px;letter-spacing:-.02em}
+.cehd-controls .hotel-workspace-panel-header p{margin:4px 0 0;font-size:14px}
+.cehd-controls .hotel-workspace-card+.hotel-workspace-card{margin-top:12px}
+.cehd-controls .hotel-workspace-summary-grid>.hotel-workspace-card{margin-top:0}
+.cehd-controls [data-capability-lifecycle]{margin-top:16px}
+
+/* Short task dialogs, including Advanced */
+.cehd-box,.cehd-box label,.cehd-box form,.cehd-box [data-rates],.cehd-box [data-rows]{display:grid;min-width:0;gap:12px;line-height:1.5}
+.cehd-box label{gap:5px}
+.cehd-box article,.cehd-box details,.dh-book,.dh-tool{border:1px solid #dce7ea;background:white;color:#122e39;padding:16px;border-radius:15px;min-width:0;overflow-wrap:anywhere;box-shadow:0 2px 6px #0f394004}
+.cehd-box article>h3{margin:8px 0}
+.cehd-box svg{width:19px;height:19px;flex-shrink:0;stroke-width:1.85}
+.cehd-box p{margin:6px 0 10px;color:#425d69}
+.cehd-box small{display:block;color:#546d78;font:500 13px/1.45 Manrope,system-ui,sans-serif;margin:3px 0 0}
+.cehd-box :is(input,select){width:100%}
+.cehd-box [role=alert]:not(:empty){padding:12px;background:#ffedd5;color:#8f4e00;border-radius:10px}
+.cehd-cols,.dh-tools,.dh-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dh-room,.dh-tool,.dh-book{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;text-align:start;gap:14px}
+.dh-room>div:nth-child(2){min-width:0}
+.dh-photo,.dh-icon{display:grid;place-items:center;overflow:hidden;background:#e4f6f1;color:#00786e;border-radius:11px;width:64px;height:56px}
+.dh-photo img{width:100%;height:100%;object-fit:cover}
+.dh-photo svg{width:24px;height:24px}
+.dh-tool{grid-template-columns:40px minmax(0,1fr) auto;cursor:pointer;gap:11px;padding:14px;font:inherit}
+.dh-tool b{font-size:15px}
+.dh-tool>svg,.dh-book>svg{color:#54737d;width:16px}
+.dh-icon{width:40px;height:40px}
+.dh-tool:hover,.dh-book:hover{border-color:#4eac9d;background:#f6fffc}
+.dh-book{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;cursor:pointer;font:inherit}
+.dh-line,.dh-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dh-row{padding:12px 0}
+.dh-row:last-child{padding-bottom:0}
+.dh-row+.dh-row,.dh-room+.dh-row{border-top:1px solid #e4ecef}
+.dh-room+.dh-row{margin-top:12px}
+.dh-chip{display:inline-flex;font-size:12px;padding:5px 10px;border-radius:22px;background:#e2f6ee;color:#00644d;font-weight:750}
+.dh-chip.dh-attention{background:#fff1d2;color:#854c00}
+.dh-hint{background:#e5f5f2;color:#16544d;padding:13px 15px;line-height:1.6;border-radius:12px;font-size:14px;margin-top:10px}
+.dh-seg{background:#e5edef;padding:4px;border-radius:12px;gap:4px}
+.dh-seg button{cursor:pointer;background:transparent;color:#365362;font:700 14px/1.3 Manrope,system-ui,sans-serif;padding:10px 6px;border-radius:9px;border:none}
+.dh-seg button[aria-pressed=true]{color:#006d60;background:white;box-shadow:0 1px 5px #112c3817}
+.dh-pics{display:flex;overflow:auto;gap:8px;margin:12px 0;padding-bottom:5px}
+.dh-pics img{width:116px;height:86px;object-fit:cover;border-radius:10px}
+.cehd-box [dir=rtl] .dh-tool>svg{transform:scaleX(-1)}
+@media(max-width:680px){
+ .cehd-native.hotel-workspace-modal{padding:0;align-items:end}
+ .cehd-native.hotel-workspace-modal .hotel-workspace-modal__dialog{width:100%;border-radius:20px 20px 0 0;max-height:calc(100dvh - 8px - env(safe-area-inset-top,0px))}
+ .cehd-native .hotel-workspace-modal__dialog>header,.cehd-native .hotel-workspace-modal__dialog>footer,.cehd-native .hotel-workspace-modal__body{padding:13px 14px}
+ .cehd-native .hotel-workspace-modal__dialog>footer{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));gap:7px}
+ .cehd-native .hotel-workspace-modal__dialog>footer>button{flex:1 1 124px;font-size:13px;padding:10px}
+ .cehd-cols,.dh-tools,.cehd-native .hotel-workspace-form-grid,.cehd-native .hotel-workspace-i18n-grid,.cehd-controls .hotel-workspace-form-grid,.cehd-controls .hotel-workspace-summary-grid{grid-template-columns:minmax(0,1fr)}
+ .dh-room{grid-template-columns:48px minmax(0,1fr) auto;gap:8px}
+ .dh-photo{width:48px;height:48px}
+ .dh-room .dh-chip{grid-column:2/-1;justify-self:start}
+ .dh-tools{gap:8px}
+ .dh-tool,.cehd-box article,.cehd-controls .hotel-workspace-card{padding:12px}
+ .cehd-native .cehd-box :is(input,select,textarea),.cehd-controls .hotel-workspace-form :is(input,textarea,select){font-size:16px}
+ .dh-book{font-size:14px;padding:12px}
 }

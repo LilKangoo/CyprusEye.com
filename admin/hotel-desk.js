@@ -123,9 +123,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     host.className='cehd-host';
     container.replaceChildren(host);
     const dom=host.attachShadow({mode:'open'});
-    const alive=()=>host.isConnected && state.workspace===workspace && state.calendar===cal && state.activeTab==='desk';
+    const alive=()=>host.isConnected && state.workspace===workspace && state.calendar===cal && state.activeTab===(detail?.[0]||'desk');
     const get=s=>dom.querySelector(s);
-    const nav=(k,i)=>btn(k,labels[k],'nav'+(k==='desk'?' active':''),i);
+    const nav=(k,i)=>btn(k,labels[k],'nav'+(k==='desk'&&!detail||k==='advanced'&&detail?' active':''),i);
     const link=(k,s=labels[k],i)=>btn(k,s,'link',i);
     const view=cal.deskView || (container.clientWidth<780?7:14);
     cal.deskView=view;
@@ -143,14 +143,34 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <span>${fmt(b.arrival_date)} – ${fmt(b.departure_date)}<small>${t('Goście','Guests','אורחים')} · ${esc(b.guest_count??'—')}</small></span>
         <span class="aptcol">${allocation||'—'}</span><span class="pill ${b.status==='confirmed'?'green':'gold'}">${b.status==='confirmed'?t('Potwierdzona','Confirmed','אושרה'):esc(b.status)}</span>${icon('ChevronRight')}`,'booking');
     }).join('');
-    dom.innerHTML=`<link rel="stylesheet" href="/admin/hotel-desk.css?v=20270101a">
+    const tools=[
+      ['overview','Settings2',t('Dane obiektu','Property details','פרטי הנכס'),t('Adres, opis i publikacja','Address, descriptions and publishing','כתובת, תיאור ופרסום')],
+      ['rooms','BedDouble',labels.rooms,t('Wyposażenie i pojemność','Units, amenities and capacity','יחידות וקיבולת')],
+      ['pricing','Tags',labels.pricing,t('Stawki, sezony i wyjątki','Rates, seasons and exceptions','תעריפים ועונות')],
+      ['calendar','CalendarDays',labels.calendar,t('Dostępność, blokady i limity','Inventory, blocks and limits','מלאי, חסימות והגבלות')],
+      ['booking_setup','SlidersHorizontal',labels.booking_setup,t('Długość pobytu i zasady rezerwacji','Stay length and booking rules','משך השהייה וכללים')],
+      ['bookings','BookOpen',labels.bookings,t('Historia i anulowanie','History and cancellations','היסטוריה וביטולים')],
+      ['payments','CreditCard',labels.payments,t('Stripe i rozliczenia','Stripe and payment history','Stripe והיסטוריית תשלומים')],
+      ['content','Images',labels.content,t('Galerie i okładka','Galleries and cover photo','גלריות ותמונת נושא')],
+      ['partner','Users',labels.partner,t('Firmy i uprawnienia','Companies and permissions','עסקים והרשאות')],
+      ['distribution','RefreshCw',labels.sync,t('Źródła, eksport i synchronizacja','Sources, export and sync','מקורות, ייצוא וסנכרון')],
+      ['activity','History',labels.activity,t('Dziennik operacji','Audit log','יומן פעולות')]
+    ];
+    const detail=tools.find(([k])=>k===state.activeTab);
+    const detailHeading=detail?`<section class="dh-work" aria-label="${labels.advanced}">
+      <div class="dh-toolbar">${btn('desk',labels.title,'btn','ArrowLeft')}
+      <label>${labels.advanced}<select id="dh-jump">${tools.map(([k,,title])=>`<option value="${k}" ${k===detail[0]?'selected':''}>${title}</option>`).join('')}</select></label></div>
+      <div class="dh-topic"><span>${icon(detail[1])}</span><div><h1 tabindex="-1">${detail[2]}</h1><p>${detail[3]}</p></div></div>
+      <slot name="hotel-controls"></slot>
+    </section>`:'';
+    dom.innerHTML=`<link rel="stylesheet" href="/admin/hotel-desk.css?v=20270101b">
     <div class="frame" dir="${lang==='he'?'rtl':'ltr'}"><nav class="rail" aria-label="Hotels">
       <div class="navtitle">${t('Noclegi','Hotels','אירוח')}</div>${nav('desk','CalendarDays')+nav('bookings','BookOpen')+nav('pricing','Tags')+nav('rooms','BedDouble')+nav('content','Images')}
       <div class="navtitle">${labels.settings}</div>${nav('sync','RefreshCw')+nav('payments','CreditCard')+nav('booking_setup','SlidersHorizontal')+nav('partner','Users')+nav('activity','History')}
       <div class="sbottom">${nav('help','CircleHelp')}<div class="spacer"></div>${nav('advanced','Settings2')}</div></nav>
-      <main><div id="head"><div class="row">${ib('back',labels.back,'ArrowLeft')+btn('back',photo(property)+`<span><b>${esc(api.title)}</b><small>${esc(property.city||'')} · Cyprus</small></span>`+icon('ChevronDown'),'property')}</div>
+      <main><div id="head"><div class="row">${ib('back',labels.back,'ArrowLeft')+btn('back',photo({gallery:property.photos})+`<span><b>${esc(api.title)}</b><small>${esc(property.city||'')} · Cyprus</small></span>`+icon('ChevronDown'),'property')}</div>
       <div class="row">${ib('refresh',labels.refresh,'RefreshCw')+ib('advanced',labels.advanced,'Settings2')}</div></div>
-      <div class="deskbody">
+      ${detailHeading||`<div class="deskbody">
         <div class="intro between"><div><h1>${labels.title}</h1><div class="sub row">${icon('RefreshCw')}<span id="last" aria-live="polite">${labels.loading}</span></div></div>
           <div class="actions hero-actions">${btn('quote',labels.quote,'btn','Calculator','disabled')+btn('lock',labels.lock,'btn primary','LockKeyhole','disabled')}</div></div>
         <section class="card calendar"><div class="toolbar between">
@@ -165,7 +185,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ${btn('sync',`<span class="brandbox bookingcom">B.</span><span>Booking.com<small id="feeds">${labels.loading}</small></span>`+icon('ChevronRight'),'setting')}
         ${btn('stripe',`<span class="brandbox stripe">s</span><span>Stripe Connect<small id="stripe">${labels.loading}</small></span>`+icon('ChevronRight'),'setting')}
         ${link('stripe',t('Konfiguracja Stripe','Stripe setup','הגדרות Stripe'),'CreditCard')}</section></div>
-      </div></main></div>`;
+      </div>`}</main></div>`;
     let lookup, sources=[], paymentHtml='',loaded=false, synced=false;
 
     const sourceOK=s=>s.is_enabled && s.secret_configured && s.review_status==='reviewed' &&
@@ -224,8 +244,22 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       return {control,at:indexDays(control,res.data)};
     }
     async function load(){
-      const [sync,result]=await Promise.allSettled([Repository.getExternalCalendarControl(id),readRange(from,to)]);
+      function readSync(){
+        if(cal.external_calendar?.hotel_id===id&&!cal.external_calendar_error&&Date.now()-cal.deskSyncAt<60000)
+          return Promise.resolve(cal.external_calendar);
+        if(!cal.deskSyncPromise){
+          cal.deskSyncPromise=Repository.getExternalCalendarControl(id).catch(error=>{
+            if(error?.code==='57014'&&alive())return Repository.getExternalCalendarControl(id);
+            throw error;
+          }).finally(()=>{cal.deskSyncPromise=null;});
+        }
+        return cal.deskSyncPromise;
+      }
+      const cached=cal.external_calendar;
+      const [sync,result]=await Promise.allSettled([readSync(),readRange(from,to)]);
       if(!alive())return;
+      if(sync.status==='fulfilled'&&sync.value!==cached)cal.deskSyncAt=Date.now();
+      for(const b of dom.querySelectorAll('[data-hd="sync"]'))b.disabled=false;
       synced=sync.status==='fulfilled';
       cal.external_calendar=synced?sync.value:null;
       cal.external_calendar_error=synced?null:sync.reason;
@@ -252,15 +286,19 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const notConnected=t('Konto niepołączone','Not connected','לא מחובר');
       const accounts=partners.map((p,i)=>{
         const a=p.value;
-        const account=!a?labels.bad:a.account_status==='NOT_CONNECTED'?notConnected:esc(a.account_status||'—');
-        const access=a?.enabled?t('Partner może połączyć firmę','Partner may connect their company','השותף רשאי לחבר את העסק'):t('Sprawdź uprawnienia partnera','Check partner access','בדיקת הרשאות השותף');
-        return {account,html:`<p><b>${esc(stripeView.partners[i].partner?.name||labels.partner)}</b> · ${account}<br>${access}</p>`};
+        const account=!a?labels.bad:({
+          NOT_CONNECTED:notConnected,CONNECTED:t('Połączono','Connected','מחובר'),
+          RESTRICTED:t('Ograniczenia','Restricted','מוגבל'),ACTION_REQUIRED:t('Wymaga działania','Action required','נדרשת פעולה'),
+          ONBOARDING_INCOMPLETE:t('Dokończ rejestrację','Finish setup','השלמת רישום'),DISABLED:t('Wyłączone','Disabled','כבוי')
+        })[a.account_status]||'—';
+        const access=a?.enabled&&a?.platform_enabled!==false?t('Partner może połączyć firmę','Partner may connect their company','השותף רשאי לחבר את העסק'):t('Sprawdź uprawnienia partnera','Check partner access','בדיקת הרשאות השותף');
+        return {account,html:row(esc(stripeView.partners[i].partner?.name||api.partnerName(stripeView.partners[i])||labels.partner),access,chip(account,a?.account_status==='CONNECTED'))};
       });
       const platform=stripeView.lifecycle?.feature_flags?.hotel_stripe_connect_enabled;
       const flag=platform==null?'—':platform?t('Włączone','Enabled','פעיל'):t('Wyłączone','Disabled','כבוי');
-      paymentHtml=`<p><b>Stripe Connect · ${flag}</b><br>${config} · ${esc(proof.value?.state||'—')}</p>${accounts.map(a=>a.html).join('')||labels.partner}
-      <p>${t('Partner loguje się w swoim panelu i wybiera Połącz ze Stripe. Zgodę na połączenie firmy zatwierdza w Stripe. Weryfikacja konfiguracji nie pobiera pieniędzy.','The partner selects Connect with Stripe in their own portal and approves the company connection on Stripe. Verifying the configuration does not charge anyone.','השותף בוחר חיבור ל־Stripe בפורטל שלו ומאשר את חיבור החברה ב־Stripe. בדיקת התצורה אינה מחייבת בתשלום.')}</p>`;
-      get('#stripe').textContent=accounts.length===1?accounts[0].account:config;
+      paymentHtml=`<article>${row('Stripe Connect',config,chip(flag,platform===true))}${accounts.map(a=>a.html).join('')||hint(labels.bad)}</article>`+
+        hint(t('Partner wybiera „Połącz ze Stripe” w swoim panelu i potwierdza dane firmy w Stripe. Sprawdzenie konfiguracji nie pobiera pieniędzy.','The company owner selects Connect with Stripe in the partner portal and approves the connection in Stripe. Verifying setup does not charge anyone.','השותף בוחר חיבור ל־Stripe בפורטל שלו ומאשר את חיבור החברה ב־Stripe. בדיקת התצורה אינה מחייבת בתשלום.'));
+      if(get('#stripe'))get('#stripe').textContent=accounts.length===1?accounts[0].account:config;
     }
     function popup(title,body,actions=[],ready) {
       openModal({title,className:'cehd-popup',body:`<div class="cehd-box" dir="${lang==='he'?'rtl':'ltr'}">${body}</div>`,
@@ -271,13 +309,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         }});
     }
     function showFeed(){
-      if (!synced)return popup(labels.sync,labels.bad,[['refresh'],['distribution']]);
-      popup(labels.sync,rooms.map((r,j)=>`<article><b>${name(r)}</b>
-        ${feeds(r).map(s=>`<p>Booking.com → CyprusEye · ${sourceOK(s)?t('Aktywne','Active','פעיל'):labels.unknown}<br>
-        ${t('Ostatni udany import','Last successful import','ייבוא אחרון')} · ${stamp(s.health?.last_success_at)}<br>
-        ${t('Aktywne wpisy','Active entries','רשומות פעילות')} · ${esc(s.health?.last_active_event_count??'—')}</p>`).join('')||`<p>${t('Brak źródła Booking.com','No Booking.com feed','אין יומן Booking.com')}</p>`}
-        <button type="button" class="btn-secondary" data-export-room="${j}">CyprusEye → Booking.com · ${t('Pokaż link iCal','Show iCal link','הצגת קישור iCal')}</button></article>`).join(''),
-        [['distribution'],['refresh']],el=>{
+      if(!synced)return popup(labels.sync,hint(labels.bad),[['refresh'],['section:distribution',labels.distribution]]);
+      const manual=cal.external_calendar?.provider_capability?.manual_sync_available;
+      popup(labels.sync,rooms.map((r,j)=>`<article><div class="dh-room">${roomImage(r)}<strong>${name(r)}</strong>
+          ${chip(feeds(r).some(sourceOK)?t('Aktywny','Connected','מחובר'):labels.unknown,feeds(r).some(sourceOK))}</div>
+        ${feeds(r).map(s=>row('Booking.com → CyprusEye',lastImport+' · '+esc(stamp(s.health?.last_success_at))+
+          '<br>'+t('Wpisy w kalendarzu','Calendar entries','רשומות ביומן')+' · '+esc(s.health?.last_active_event_count??'—'),
+          manual&&s.is_enabled?action('runSync:'+attr(s.id),t('Synchronizuj','Sync now','סנכרון')):'')).join('')||
+          hint(t('Brak źródła Booking.com','No Booking.com feed','אין יומן Booking.com'))}
+        <button type="button" class="btn-secondary" data-export-room="${j}">${t('Pokaż link iCal dla Booking.com','Show iCal link for Booking.com','הצגת קישור ל־Booking.com')}</button></article>`).join(''),
+        [['section:distribution',labels.distribution],['refresh']],el=>{
           el.querySelectorAll('[data-export-room]').forEach(b=>b.onclick=()=>{
             const box=document.createElement('div'), room=rooms[+b.dataset.exportRoom];
             box.dataset.ceExport=room.id;box.dataset.provider='booking_com';
@@ -357,12 +398,145 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         f.onsubmit=e=>{e.preventDefault();const m=f.querySelector('input').value;if(/^\d{4}-(0[1-9]|1[0-2])$/.test(m)){closeModal();go(m+'-01',view<=14?30:view);}};
       });
     }
+
+    const detailsLabel=t('Więcej ustawień','More settings','הגדרות נוספות');
+    const edit=t('Edytuj','Edit','עריכה');
+    const lastImport=t('Ostatni import','Last import','ייבוא אחרון');
+    const verifyLabel=t('Sprawdź konfigurację Stripe','Verify Stripe setup','בדיקת הגדרות Stripe');
+    const action=(key,label,primary=false)=>btn(key,label,primary?'btn-primary':'btn-secondary');
+    const row=(title,body,tail='')=>`<div class="dh-row"><div><strong>${title}</strong><small>${body}</small></div>${tail}</div>`;
+    const hint=s=>`<div class="dh-hint">${s}</div>`;
+    const chip=(s,ok=true)=>`<span class="dh-chip ${ok?'':'dh-attention'}">${s}</span>`;
+    const more=k=>['section:'+k,detailsLabel];
+    const roomImage=r=>`<div class="dh-photo">${photo(r)}</div>`;
+    const roomList=()=>rooms.map((r,j)=>`<article class="dh-room">${roomImage(r)}<div><b>${name(r)}</b>
+      <small>${r.effective_max_occupancy?t('Goście','Guests','אורחים')+' · '+esc(r.effective_max_occupancy)+' · ':''}${t('Zdjęcia','Photos','תמונות')} · ${r.gallery?.length||0}</small></div>
+      ${action('editRoom:'+j,edit)}</article>`).join('');
+    const stampDate=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'});
+    const statusName=s=>({
+      confirmed:t('Potwierdzona','Confirmed','אושרה'),cancelled:t('Anulowana','Cancelled','בוטלה'),
+      expired:t('Wygasła','Expired','פג תוקף'),pending:t('Oczekująca','Pending','בהמתנה'),
+      request_pending:t('Czeka na partnera','Awaiting partner','ממתינה לשותף'),
+      payment_pending:t('Czeka na wpłatę','Awaiting payment','ממתינה לתשלום'),
+      rejected:t('Odrzucona','Declined','נדחתה')
+    })[s]||esc(String(s||'—').replaceAll('_',' '));
+    const shortRoom=b=>(b.allocation||[]).map(r=>esc(Core.i18nText(r.room_name_i18n,lang))).filter(Boolean).join(' · ');
+    function bookingList(){
+      const find=t('Szukaj po numerze, dacie lub apartamencie','Search by reference, date or apartment','חיפוש לפי מספר, תאריך או דירה');
+      popup(labels.bookings,`<input type="search" data-find aria-label="${find}" placeholder="${find}">
+        <div class="dh-seg"><button type="button" aria-pressed="true" data-filter="up">${infoTitle}</button>
+        <button type="button" aria-pressed="false" data-filter="all">${t('Ostatnie','Latest','אחרונות')} (${bookings?.length||0})</button></div><div data-rows></div>`,
+        [['section:bookings',t('Pełna historia i anulowanie','History & cancellations','היסטוריה וביטולים')]],el=>{
+          const input=el.querySelector('[data-find]'),list=el.querySelector('[data-rows]');
+          let choice=upcoming;
+          function draw(){
+            const term=input.value.trim().toLowerCase();
+            const rows=choice.filter(b=>[b.reference,b.arrival_date,b.departure_date,shortRoom(b),stampDate(b.arrival_date),statusName(b.status)].join(' ').toLowerCase().includes(term));
+            list.innerHTML=rows.map((b,i)=>`<button type="button" data-stay="${i}" class="dh-book"><span><b>${stampDate(b.arrival_date)} → ${stampDate(b.departure_date)}</b><small>${shortRoom(b)||esc((b.reference||'').slice(0,12))}</small></span>${chip(statusName(b.status),b.status==='confirmed')} ${icon('ChevronRight')}</button>`).join('')||
+              hint(bookings?term?t('Brak wyników','No matches','אין תוצאות'):labels.empty:labels.bad);
+            list.querySelectorAll('[data-stay]').forEach(b=>b.onclick=()=>reservation(rows[+b.dataset.stay]));
+          }
+          el.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{
+            choice=b.dataset.filter==='all'?bookings||[]:upcoming;
+            el.querySelectorAll('[data-filter]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));draw();
+          });
+          input.oninput=draw;draw();
+        });
+    }
+    function reservation(b){
+      popup(labels.bookings,
+        `<article>${chip(statusName(b.status),b.status==='confirmed')}<h3>${shortRoom(b)||esc(api.title)}</h3>${row(t('Przyjazd','Arrival','הגעה'),stampDate(b.arrival_date))}${row(t('Wyjazd','Departure','עזיבה'),stampDate(b.departure_date))}
+        ${row(t('Goście','Guests','אורחים'),esc(b.guest_count??'—'))}</article>
+        <details><summary>${t('Numer, rozliczenie i szczegóły','Reference, amounts and details','מספר, סכומים ופרטים')}</summary>${api.card(b,false)}</details>`,
+        [['bookings',labels.bookings]],api.bindCancel);
+    }
+    function rates(){
+      const rows=api.tiers();
+      const canEdit=rows.length===54 && state.reviewedPricingControl && !state.reviewedPricingError &&
+        !state.reviewedPricingLoading && !state.pricingControlLoading && !state.pricingControlError;
+      const guest=t('Liczba gości','Guests','אורחים');
+      const guests=[...new Set(rows.map(r=>r.guest_count))].sort((a,b)=>a-b);
+      popup(labels.pricing,rows.length?
+        `<label>${guest}<select data-guests>${guests.map(g=>`<option value="${g}" ${g===2?'selected':''}>${g}</option>`).join('')}</select></label>
+        <div data-rates></div>${hint(t('Ceny bazowe za noc dla wybranej liczby gości. Aby poznać cenę na konkretne daty, wybierz „Sprawdź pobyt”.','Base rates per night for this party size. Use Check stay for specific dates.','מחירי בסיס ללילה לפי אורחים. לבדיקת תאריכים בחרו בדיקת שהייה.'))}`:hint(labels.bad),
+        [...(canEdit?[['editRates',t('Zmień ceny','Edit rates','עדכון מחירים')]]:[]),...(loaded?[['quote',labels.quote]]:[]),more('pricing')],el=>{
+          const input=el.querySelector('[data-guests]');if(!input)return;
+          input.onchange=()=>{
+            const guests=+input.value;
+            el.querySelector('[data-rates]').innerHTML=rooms.map(room=>{
+              const list=rows.filter(r=>r.guest_count===guests&&r.room_type_id===room.id);
+              return `<article><div class="dh-room">${roomImage(room)}<b>${name(room)}</b></div>${list.map((r,i)=>{
+                const next=list[i+1]?.minimum_nights;
+                const band=next===undefined?r.minimum_nights+'+':next===r.minimum_nights+1?r.minimum_nights:r.minimum_nights+'–'+(next-1);
+                const price=new Intl.NumberFormat(lang,{style:'currency',currency:r.currency}).format(r.before_price);
+                return row(t('Liczba nocy','Nights','לילות')+' · '+band,'',`<strong>${esc(price)}</strong>`);
+              }).join('')||'—'}</article>`;
+            }).join('');
+          };input.onchange();
+        });
+    }
+    function finances(){
+      const render=async el=>{
+        const area=el.querySelector('[data-proof]'),verify=el.querySelector('[data-verify]');
+        const update=()=>{area.innerHTML=paymentHtml||labels.bad;};
+        if(!paymentHtml)await paymentQuery;
+        update();
+        verify.disabled=false;
+        verify.onclick=async()=>{
+          if(verify.disabled)return;
+          verify.disabled=true;const result=el.querySelector('[role=status]');result.textContent=labels.loading;
+          try{
+            const checked=await Repository.verifyStripePlatformConfiguration();
+            if(!alive()||!el.isConnected)return;
+            state.capabilityLifecycle=checked.lifecycle;
+            await stripe();update();
+            result.textContent=t('Konfiguracja serwera jest gotowa.','The platform setup is ready.','הגדרות השרת מוכנות.');
+          }catch{result.textContent=t('Weryfikacja nie powiodła się. Zamknij okno i odśwież dane.','Verification failed. Close this window and refresh the data.','הבדיקה נכשלה. סגרו ורעננו.');}
+        };
+      };
+      popup('Stripe Connect',`<div data-proof>${labels.loading}</div>
+        <div class="dh-line"><button type="button" class="btn-primary" data-verify disabled>${verifyLabel}</button><span role="status"></span></div>`,
+        [['section:partner',t('Dostęp partnera','Partner access','הרשאות שותף')],['section:payments',t('Rozliczenia','Payment history','תשלומים')]],render);
+    }
+    function pane(key) {
+      switch(key){
+        case 'rooms':popup(labels.rooms,roomList(),[['addRoom',t('Dodaj apartament','Add apartment','הוספת דירה')],more('rooms')]);break;
+        case 'content':{
+          const gallery=Core.normalizeGallery(property.photos).filter(s=>/^(https:\/\/|\/[^/])/.test(s));
+          popup(labels.content,`<article><h3>${esc(api.title)}</h3><small>${esc(property.city)} · ${gallery.length} ${t('zdjęć','photos','תמונות')}</small>
+          <div class="dh-pics">${gallery.map(url=>`<img loading="lazy" src="${attr(url)}" alt="">`).join('')}</div>
+          ${action('media',t('Edytuj galerię','Edit gallery','עריכת תמונות'),true)}</article>${roomList()}`,[['section:overview',t('Dane i opisy obiektu','Property details & descriptions','פרטי הנכס')]]);break;
+        }
+        case 'pricing':rates();break;
+        case 'partner':{
+          const team=stripeView.partners;
+          popup(labels.partner,`<article>${row(t('Właściciel oferty','Listing owner','בעל הנכס'),esc(property.owner_partner?.name||'—'))}
+          ${team.map(p=>row(t('Obsługa rezerwacji','Booking management','ניהול הזמנות'),esc(p.partner?.name||api.partnerName(p)||'—'))).join('')}</article>
+          ${hint(t('Każda firma łączy własne konto Stripe w panelu partnera. Tutaj sprawdzisz jej uprawnienia.','Each company connects its Stripe account in its partner portal. Check its permissions here.','כל עסק מחבר את החשבון שלו בפורטל השותף. כאן בודקים הרשאות.'))}`,
+          [['stripe','Stripe Connect'],['section:partner',t('Zarządzaj dostępem','Manage access','ניהול גישה')]]);break;
+        }
+        case 'booking_setup':{
+          const c=state.h3Configuration&&!state.h3ConfigurationError?Core.normalizeH3Configuration(state.h3Configuration):null;
+          popup(labels.booking_setup,c?`<article>${row(t('Minimalny pobyt','Minimum stay','שהייה מזערית'),t('Liczba nocy','Nights','לילות'),chip(esc(c.property.minimum_stay_nights??'—')))}
+          ${rooms.map(r=>row(name(r),t('Maksymalna liczba gości','Maximum guests','מספר אורחים מרבי'),esc(r.effective_max_occupancy??'—'))).join('')}</article>
+          ${hint(t('Sprawdź warunki na wybrane daty przed zmianą zasad.','Check a stay for your dates before changing the rules.','בדקו שהייה בתאריכים הרצויים לפני שינוי הכללים.'))}`:hint(labels.bad),
+          [...(c?[['rules',t('Edytuj zasady','Edit policies','עריכת כללים')]]:[]),...(loaded?[['quote',labels.quote]]:[]),more('booking_setup')]);break;
+        }
+        case 'activity':popup(labels.activity,`<article>${(workspace.activity||[]).map(e=>row(esc(String(e.action||'').replaceAll('_',' ')),esc(String(e.entity_type||'').replaceAll('_',' '))+' · '+esc(e.source||''),esc(stamp(e.created_at)))).join('')||t('Brak zmian','No activity','אין שינויים')}</article>`,[more('activity')]);break;
+        case 'advanced':popup(labels.advanced,
+          `<div class="dh-tools">${tools.map(([k,i,label,summary])=>btn('section:'+k,
+            `<span class="dh-icon">${icon(i)}</span><span><b>${label}</b><small>${summary}</small></span>${icon('ChevronRight')}`,'dh-tool')).join('')}</div>`,
+          [['desk',labels.title]]);break;
+      }
+    }
+
     function handle(key) {
       if(!alive())return;
       const [k,x,y,z]=key.split(':');
       switch(k){
         case 'back': api.closeWorkspace();break;
-        case 'desk': case 'refresh': go();break;
+        case 'desk':go();break;
+        case 'refresh':cal.deskSyncAt=0;go();break;
         case 'today':go(api.today());break;
         case 'jump':jump();break;
         case 'view':go(cal.anchor_date,Number(x));break;
@@ -372,18 +546,35 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         }
         case 'day':showDays(x,add(x,1),y===''?null:+y);break;
         case 'span':showDays(y,z,+x);break;
-        case 'reservation':popup(infoTitle,api.card(upcoming[+x],false),[['bookings']],api.bindCancel);break;
+        case 'reservation':reservation(upcoming[+x]);break;
+        case 'bookings':bookingList();break;
+        case 'section':if(tools.some(([id])=>id===x))api.section(x);break;
+        case 'rules':api.rules();break;
+        case 'media':api.media();break;
+        case 'addRoom':api.room();break;
+        case 'editRoom':api.room(rooms[+x].id);break;
+        case 'editRates':api.editRates(null);break;
+        case 'distribution':case 'calendar':api.section(k);break;
+        case 'runSync':if(cal.external_calendar?.provider_capability?.manual_sync_available&&sources.some(s=>s.id===x&&s.is_enabled))api.sync(x);break;
         case 'quote':case 'lock':stay(k,x,y,z?Number(z):0);break;
         case 'sync':showFeed();break;
-        case 'stripe':popup('Stripe Connect',paymentHtml||labels.loading,[['payments'],['partner']]);break;
+        case 'stripe':case 'payments':finances();break;
         case 'help':popup(labels.help,`<p>${t('Kliknij noc, aby sprawdzić zajętość lub przygotować blokadę. Kolor pokazuje status nocy. Białe pola wymagają jeszcze sprawdzenia taryfy i długości pobytu.','Select a night to inspect it or prepare a block. Colour shows occupancy. White cells still require a rate and stay-length check.','בחרו לילה לבדיקת תפוסה או חסימה. לילות לבנים עדיין דורשים בדיקת מחיר ואורך שהייה.')}</p>
           <p>${t('Booking.com przesyła zajęte terminy przez iCal. Każdy apartament ma osobny link zwrotny.','Booking.com imports show occupied nights. Each apartment has its own return link.','יומני Booking.com מציגים לילות תפוסים. לכל דירה קישור נפרד.')}</p>`,[['sync'],['advanced']]);break;
-        default:api.section(k);
+        default:pane(k);
       }
     }
     dom.addEventListener('click',e=>{const b=e.target.closest('button[data-hd]');if(b&&!b.disabled)handle(b.dataset.hd);});
-    load().catch(()=>{if(alive())get('#grid').textContent=labels.bad;});
-    stripe().catch(()=>{if(alive())get('#stripe').textContent=labels.bad;});
+    if(detail){
+      get('#dh-jump').onchange=e=>handle('section:'+e.target.value);
+      get('.dh-topic h1').focus({preventScroll:true});
+      sources=cal.external_calendar?.sources||[];
+      synced=!!cal.external_calendar&&!cal.external_calendar_error;
+    }else{
+      for(const b of dom.querySelectorAll('[data-hd="sync"]'))b.disabled=true;
+      load().catch(()=>{if(alive())get('#grid').textContent=labels.bad;});
+    }
+    const paymentQuery=stripe().catch(()=>{if(alive()&&get('#stripe'))get('#stripe').textContent=labels.bad;});
   }
   root.CEHotelDesk=Object.freeze({mount,range,nights,indexDays,runs});
 })(globalThis);
