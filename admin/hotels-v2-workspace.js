@@ -2286,7 +2286,9 @@
             </div>`}
           <div class="hotel-property-card__meta">
             <span>${escapeHtml(publicLabel)}</span>
-            <span>${escapeHtml(bookingModeLabel(property.booking_mode))}</span>
+            <span>${escapeHtml(isPublishedPilot(property)
+              ? ({en:'Booking by date · Check stay',pl:'Zależnie od terminu · Sprawdź pobyt',he:'לפי תאריך · בדיקת שהייה'}[pricingUiLanguage()] || 'Check stay')
+              : bookingModeLabel(property.booking_mode))}</span>
             ${architecture === 'legacy' ? `<span>${upcoming} upcoming</span>` : ''}
             ${Core.asArray(readiness.blockers).length ? `<span class="hotel-property-card__blocker">${escapeHtml(Core.asArray(readiness.blockers)[0])}</span>` : ''}
           </div>
@@ -2736,7 +2738,7 @@
       external: 'Existing reviewed source and worker activation remains a separate contract.',
       stripe: 'Does not grant Partner onboarding permission, connect an account or change payment routing.',
       instant: 'Requires a separately approved instant-booking contract.', public_booking: 'Historical platform-wide public switch. Scoped published booking routes are verified separately.' };
-    return `<details class="hotel-workspace-card" data-capability-lifecycle><summary>Audited global Hotels capabilities</summary><p>Historical platform-wide capability ledger. Its legacy public switch is not the published 7 Kamares booking runtime. Each permitted change requires explicit review and confirmation.</p><p data-capability-audit>Audit version ${lifecycle.version}</p>${state.capabilityLifecycleError ? `<p role="alert">${escapeHtml(state.capabilityLifecycleError.message || 'Decision could not be verified. Do not retry automatically; inspect current state.')}</p>` : ''}<div class="hotel-workspace-grid">${lifecycle.capabilities.map((row) => `<article class="hotel-workspace-card" data-capability="${row.key}"><h4>${labels[row.key]}</h4><strong>${row.enabled ? 'ON' : 'OFF'}</strong><p>${descriptions[row.key]}</p>${row.blocked_reasons.length ? `<p data-capability-blocked>${row.blocked_reasons.map(escapeHtml).join(', ')}</p>` : '<p>Prerequisites satisfied; explicit human confirmation required.</p>'}<button class="btn-secondary" type="button" data-capability-request="${row.key}" ${state.capabilityLifecycleBusy || !['rooms', 'stripe'].includes(row.key) || (!row.enabled && row.blocked_reasons.length) ? 'disabled' : ''}>Review ${row.enabled ? 'disable' : 'enable'}</button><div data-capability-form-slot></div></article>`).join('')}</div></details>`;
+    return `<details class="hotel-workspace-card" data-capability-lifecycle><summary>Audited global Hotels capabilities</summary><p>Historical platform-wide capability ledger. Its legacy public switch is not the published How guests book 7 Kamares. Each permitted change requires explicit review and confirmation.</p><p data-capability-audit>Audit version ${lifecycle.version}</p>${state.capabilityLifecycleError ? `<p role="alert">${escapeHtml(state.capabilityLifecycleError.message || 'Decision could not be verified. Do not retry automatically; inspect current state.')}</p>` : ''}<div class="hotel-workspace-grid">${lifecycle.capabilities.map((row) => `<article class="hotel-workspace-card" data-capability="${row.key}"><h4>${labels[row.key]}</h4><strong>${row.enabled ? 'ON' : 'OFF'}</strong><p>${descriptions[row.key]}</p>${row.blocked_reasons.length ? `<p data-capability-blocked>${row.blocked_reasons.map(escapeHtml).join(', ')}</p>` : '<p>Prerequisites satisfied; explicit human confirmation required.</p>'}<button class="btn-secondary" type="button" data-capability-request="${row.key}" ${state.capabilityLifecycleBusy || !['rooms', 'stripe'].includes(row.key) || (!row.enabled && row.blocked_reasons.length) ? 'disabled' : ''}>Review ${row.enabled ? 'disable' : 'enable'}</button><div data-capability-form-slot></div></article>`).join('')}</div></details>`;
   }
 
   function bindCapabilityLifecycle(container) {
@@ -3445,13 +3447,13 @@
     const runtime = state.bookingRuntime;
     const readiness = getPropertyReadiness({ ...property, readiness: state.workspace.readiness, booking_runtime: runtime });
     return `<section class="hotel-workspace-card" data-published-runtime>
-      <div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Published Rooms V2</span><h4>7 Kamares booking runtime</h4></div><span class="hotel-workspace-status hotel-workspace-status--${statusTone(readiness.state)}">${escapeHtml(readiness.state)}</span></div>
-      <p>Publication and scoped booking routes are separate from the historical global capability ledger. Availability and the actual payment route are checked for every stay.</p>
-      <dl><div><dt>Mode A · request confirmation</dt><dd>${runtime ? (runtime.request_enabled ? 'Enabled · payment after acceptance (24 hours)' : 'Disabled') : 'Unverified'}</dd></div>
-      <div><dt>Mode B · calendar-confirmed</dt><dd>${runtime ? (runtime.auto_enabled ? 'Booking fee online when automation and verified dates are available' : 'Disabled') : 'Unverified'}</dd></div>
-      <div><dt>Mode C · calendar + Stripe</dt><dd>${runtime ? (runtime.paid_enabled ? 'Enabled when verified calendar and Stripe account are available' : 'Disabled') : 'Unverified'}</dd></div></dl>
+      <div class="hotel-workspace-card-heading"><div><span class="hotel-workspace-eyebrow">Published Rooms V2</span><h4>How guests book 7 Kamares</h4></div><span class="hotel-workspace-status hotel-workspace-status--${statusTone(readiness.state)}">${escapeHtml(readiness.state)}</span></div>
+      <p>Use Automatic bookings above to switch between manual review and immediate payment. Check stay shows the exact split before booking.</p>
+      <dl><div><dt>Partner approval</dt><dd>${runtime ? (runtime.request_enabled ? 'Enabled · payment after acceptance (24 hours)' : 'Disabled') : 'Unverified'}</dd></div>
+      <div><dt>Online booking fee</dt><dd>${runtime ? (runtime.auto_enabled ? 'Booking fee online when automation and verified dates are available' : 'Disabled') : 'Unverified'}</dd></div>
+      <div><dt>Full payment online</dt><dd>${runtime ? (runtime.paid_enabled ? 'Enabled when verified calendar and Stripe account are available' : 'Disabled') : 'Unverified'}</dd></div></dl>
       ${readiness.blockers.length ? `<ul class="hotel-readiness-list hotel-readiness-list--blockers">${readiness.blockers.map(code => `<li>${escapeHtml(code)}</li>`).join('')}</ul>` : ''}
-      <p>Calendar connectivity and Stripe account authorization are managed in Distribution & Sync and Partner & Access; enabled routes do not establish that these integrations are connected.</p>
+      <p>A booking is confirmed after verified payment. If calendar data is missing or out of date, the partner reviews the request first.</p>
       <details class="hotel-review-diagnostics"><summary>Historical preparation diagnostics</summary><p>H2B1 preparation diagnostics are retained for audit only; the live route is verified by the published booking contract.</p><code>${escapeHtml(Core.asArray(readiness.historical_preparation?.preparation_blockers).join(', ') || 'None')}</code></details>
     </section>`;
   }

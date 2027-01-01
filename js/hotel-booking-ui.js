@@ -183,19 +183,39 @@
     let card=widget.querySelector('[data-hotel-v2-account-receipt]');
     if(!card){card=document.createElement('section');card.className='ce-v2-account-receipt';card.dataset.hotelV2AccountReceipt='';widget.insertBefore(card,widget.querySelector('form')||null);}
     card.dir=locale==='he'?'rtl':'ltr';
+    const wasOpen=!!card.querySelector('details[open]');
     card.replaceChildren();
     function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=text;return n;}
     const q=result?.quote;
     const status=result?.status;
     const pendingOnline=status==='payment_pending'&&q&&q.mode!=='A';
-    const paymentNote={en:['Awaiting payment','Online payment','Balance at the property','Your stay will be confirmed after payment.','Preparing the secure payment link…'],
-      pl:['Oczekiwanie na płatność','Płatność online','Pozostało w obiekcie','Pobyt potwierdzimy po zaksięgowaniu wpłaty.','Przygotowujemy bezpieczny link do płatności…'],
-      he:['ממתינים לתשלום','תשלום מקוון','יתרה במקום האירוח','ההזמנה תאושר לאחר קבלת התשלום.','מכינים קישור מאובטח לתשלום…']}[locale];
-    card.append(node('h3',pendingOnline?paymentNote[0]:q?copy.heading:copy.uncertain));
-    const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?(q?.mode==='A'?copy.hint:paymentNote[3]+' '+(result.checkoutUrl?copy.pay:paymentNote[4])):status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
-    card.append(node('p',statusLine,'ce-v2-account-receipt-status'));
+    let content=card;
+    if(pendingOnline){
+      const amount=new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(q.due_now);
+      const ready=!!result.checkoutUrl;
+      const label=({en:['Preparing secure payment','Continue to Stripe'],pl:['Przygotowujemy płatność','Przejdź do Stripe'],he:['מכינים תשלום מאובטח','המשך לתשלום ב־Stripe']})[locale];
+      card.append(node('h3',label[ready?1:0]+' · '+amount));
+      if(!ready){
+        const bar=document.createElement('progress');bar.setAttribute('aria-label',label[0]);card.append(bar);
+      }
+      const pendingText={
+        en:['Your stay is confirmed after payment.','Balance at the property'],
+        pl:['Pobyt potwierdzimy po otrzymaniu wpłaty.','Do zapłaty w obiekcie'],
+        he:['ההזמנה תאושר לאחר קבלת התשלום.','יתרה לתשלום במקום האירוח']
+      }[locale];
+      const balance=q.due_to_partner>0?' '+pendingText[1]+' · '+new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(q.due_to_partner):'';
+      card.append(node('p',pendingText[0]+balance,'ce-v2-account-receipt-status'));
+      content=document.createElement('details');
+      content.open=wasOpen;
+      content.append(node('summary',({en:'Booking details',pl:'Szczegóły rezerwacji',he:'פרטי ההזמנה'})[locale]));
+      card.append(content);
+    }else{
+      card.append(node('h3',q?copy.heading:copy.uncertain));
+      const statusLine=status==='request_pending'?copy.pending:status==='payment_pending'?copy.hint:status==='confirmed'?copy.confirmed:q?copy.other:copy.unverified;
+      card.append(node('p',statusLine,'ce-v2-account-receipt-status'));
+    }
     const title=hotel?.title_i18n||hotel?.title||hotel?.name;
-    if(title)card.append(node('strong',typeof title==='object'?(title[locale]||title.en||title.pl||''):title));
+    if(title)content.append(node('strong',typeof title==='object'?(title[locale]||title.en||title.pl||''):title));
     const rows=[];
     if(reference)rows.push([copy.reference,reference]);
     if(q){
@@ -204,14 +224,10 @@
       if(rooms.length)rows.push([copy.room,rooms.join(', ')]);
       const money=n=>new Intl.NumberFormat(locale,{style:'currency',currency:q.currency}).format(n);
       rows.push([copy.total,money(q.gross)]);
-      if(pendingOnline){
-        rows.push([paymentNote[1],money(q.due_now)]);
-        if(q.due_to_partner>0)rows.push([paymentNote[2],money(q.due_to_partner)]);
-      }
     }
     const grid=document.createElement('dl');grid.className='ce-v2-account-receipt-grid';
     for(const [label,value] of rows){const row=document.createElement('div');row.append(node('dt',label),node('dd',value));grid.append(row);}
-    card.append(grid,node('p',copy.hint,'ce-v2-account-note'));
+    content.append(grid,node('p',copy.hint,'ce-v2-account-note'));
     const actions=document.createElement('div');actions.className='ce-v2-account-receipt-actions';
     const manage=node('a',copy.manage,'btn-primary');manage.href=customerOrdersPath;
     manage.addEventListener('click',e=>{if(!globalScope.CE_STATE?.session?.user){e.preventDefault();openBookingAccount('login');}});
@@ -219,7 +235,7 @@
     const signIn=node('button',copy.signIn,'ce-request-link');signIn.type='button';signIn.onclick=()=>openBookingAccount('login');
     const register=node('button',copy.register,'ce-request-link');register.type='button';register.onclick=()=>openBookingAccount('register');
     if(!globalScope.CE_STATE?.session?.user)actions.append(signIn,register);
-    card.append(actions);
+    content.append(actions);
   }
 
   function createBookingExperience(target,lang,hotel) {
@@ -232,6 +248,7 @@
       '<label>'+copy.adults+'<input name="adults" type="number" min="1" max="8" value="2"></label><label>'+copy.children+'<input name="children" type="number" min="0" max="7" value="0"></label>'+
       '<label class="offer-span-full">'+copy.room+'<select disabled><option>'+copy.roomLoading+'</option></select></label>'+
       '<label>'+copy.name+'<input name="name" autocomplete="name" maxlength="160"></label><label>'+copy.email+'<input name="email" type="email" autocomplete="email" maxlength="254"></label>'+
+      '<label class="offer-span-full">'+({en:'Phone number',pl:'Numer telefonu',he:'מספר טלפון'})[locale]+'<input name="phone" type="tel" inputmode="tel" dir="ltr" required maxlength="32" autocomplete="tel" placeholder="+357 …"></label>'+
       '<div class="offer-span-full ce-v2-code-panel"><strong>'+copy.codes+'</strong><div class="ce-request-code-grid"><label>'+copy.promo+'<input name="coupon_code" maxlength="64" autocomplete="off"></label><label>'+copy.referral+'<input name="referral_code" maxlength="64" autocomplete="off"></label></div></div>'+
       '<div class="offer-span-full ce-v2-quote"><div class="ce-v2-price"><span>'+copy.total+'</span><strong>—</strong></div><p role="status">'+copy.waiting+'</p></div>'+
       '<button class="ce-v2-primary offer-span-full" type="submit" disabled>'+copy.submit+'</button></div></form>';
@@ -248,7 +265,7 @@
         const widget=real.closest('[data-hotel-paid-booking-v1],[data-hotel-request-only-114497]');
         receiptWidget=widget;receiptContext=context;
         widget?.classList.add('ce-hotel-booking-modern');
-        for(const name of ['arrival_date','departure_date','adults','children','name','email','coupon_code','referral_code']){
+        for(const name of ['arrival_date','departure_date','adults','children','name','email','phone','coupon_code','referral_code']){
           const from=form.elements[name],to=real.elements[name];if(!from||!to||to.closest('label')?.hidden)continue;
           if(name==='referral_code'&&!touched.has(name))continue;
           to.value=from.value;
@@ -381,12 +398,12 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20261210_customer_account'),
-        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270101fee'),
-        document.querySelector('link[href*="hotels-v2-request.css?v=20261210_customer_account"]') || new Promise((resolve,reject) => {
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102pay'),
+        globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102pay'),
+        document.querySelector('link[href*="hotels-v2-request.css?v=20270102pay"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');
           link.rel='stylesheet';
-          link.href='/assets/css/hotels-v2-request.css?v=20261210_customer_account';
+          link.href='/assets/css/hotels-v2-request.css?v=20270102pay';
           link.onload=resolve;
           link.onerror=()=>{link.remove();reject(new Error('Booking stylesheet unavailable'));};
           document.head.append(link);

@@ -167,7 +167,7 @@
         copy.textContent = copyText();
         set(name,n);
         set(email,m);
-        if (i>=4) return;
+        if (i>=4) { if (phone) set(phone,number); return; }
         const local = form.querySelector('#res_phone_local');
         const manual = () => {
           copy.textContent = t('Sprawdź i wpisz telefon ręcznie','Check and enter the phone manually','בדקו והזינו מספר טלפון ידנית','Ελέγξτε και εισαγάγετε το τηλέφωνο');

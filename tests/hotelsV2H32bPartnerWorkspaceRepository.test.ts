@@ -91,7 +91,25 @@ function preview(): any {
 }
 
 describe('Hotels V2 H3.2B independent Partner workspace repository', () => {
-  test('exposes only the reviewed H3.2B, 114493, 114496 and 114497 RPC contracts', () => {
+  test('monthly reads bind the assignment, reject malformed or stale ranges and never retry',async()=>{
+    const calls: any[]=[];
+    const row={from:'2028-02-01', to:'2028-02-29',hotel_id:HOTEL};
+    const scope={assignment:{capabilities:{manage_availability:true},access_snapshot_token:TOKEN}};
+    const context:Record<string,any>={window:{getSupabase:()=>({rpc:async(name:string,args:any)=>{
+      calls.push({name,args});
+      return {data:name==='ce_partner_calendar_month'?{...row}:scope};
+    }})},HotelsV2PartnerWorkspaceCore:{requireCanonicalUuid:String,requireIsoDate:String,validateWorkspace:()=>scope}};
+    vm.runInNewContext(fs.readFileSync('js/hotels-v2-partner-workspace-repository.js','utf8'),context);
+    const repo=context.HotelsV2PartnerWorkspaceRepository;
+    await repo.getWorkspace(PARTNER,HOTEL,row.from,row.to);
+    await expect(repo.getCalendarMonth(PARTNER,HOTEL,row.from,'2028-02-28')).rejects.toThrow('Invalid calendar month');
+    await expect(repo.getCalendarMonth(PARTNER,HOTEL,row.from,row.to)).resolves.toEqual(row);
+    expect(calls[1]).toEqual({name:'ce_partner_calendar_month',args:{p_partner:PARTNER,p_hotel:HOTEL,p_start:row.from,p_access:TOKEN}});
+    row.hotel_id=TARGET;
+    await expect(repo.getCalendarMonth(PARTNER,HOTEL,row.from,row.to)).rejects.toThrow('another assignment');
+    expect(calls).toHaveLength(3);
+  });
+  test('exposes only the reviewed H3.2B, monthly calendar, 114493, 114496 and 114497 RPC contracts', () => {
     const repository = loadRepository({ rpc: jest.fn() });
     expect(repository.RPC).toEqual({
       workspace: 'hotel_v2_partner_get_workspace',
@@ -114,6 +132,7 @@ describe('Hotels V2 H3.2B independent Partner workspace repository', () => {
       sevenArchesPricingControl: 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114488',
       sevenArchesPricingControl114493: 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114493',
       previewCommercialStay: 'hotel_v2_partner_preview_commercial_stay',
+      calendarMonth: 'ce_partner_calendar_month',
       previewAvailability: 'hotel_v2_partner_preview_availability_plan',
       applyAvailability: 'hotel_v2_partner_apply_availability_plan',
       externalCalendarControl: 'hotel_v2_partner_get_external_calendar_control',

@@ -16,7 +16,7 @@
   const COPY = Object.freeze({
     en: {
       heading: 'Request a stay', notice: 'No payment now. After the partner accepts your dates, pay the CyprusEye reservation fee to confirm the stay.',
-      name: 'Full name', email: 'Email', arrival: 'Check-in', departure: 'Check-out',
+      name: 'Full name', phone: 'Phone number', phoneError: 'Enter a phone number with 7 to 15 digits, including the country code.', email: 'Email', arrival: 'Check-in', departure: 'Check-out',
       adults: 'Adults', children: 'Children', age: 'Child age',
       room: 'Apartment', bundle: 'Both apartments (group booking)',
       price: 'Estimated total', preview: 'Check availability and price',
@@ -35,7 +35,7 @@
     },
     pl: {
       heading: 'Zapytanie o pobyt', notice: 'Teraz nie płacisz. Po akceptacji terminu przez partnera opłać opłatę rezerwacyjną CyprusEye, aby potwierdzić pobyt.',
-      name: 'Imię i nazwisko', email: 'Email', arrival: 'Przyjazd', departure: 'Wyjazd',
+      name: 'Imię i nazwisko', phone: 'Numer telefonu', phoneError: 'Wpisz numer telefonu z kierunkowym, od 7 do 15 cyfr.', email: 'Email', arrival: 'Przyjazd', departure: 'Wyjazd',
       adults: 'Dorośli', children: 'Dzieci', age: 'Wiek dziecka',
       room: 'Apartament', bundle: 'Oba apartamenty (rezerwacja grupowa)',
       price: 'Szacunkowa suma', preview: 'Sprawdź dostępność i cenę',
@@ -54,7 +54,7 @@
     },
     he: {
       heading: 'בקשה להזמנת שהייה', notice: 'אין תשלום בשלב הזה. לאחר אישור התאריכים על ידי השותף, יש לשלם דמי הזמנה ל-CyprusEye כדי לאשר את השהייה.',
-      name: 'שם מלא', email: 'דוא״ל', arrival: 'צ׳ק-אין', departure: 'צ׳ק-אאוט',
+      name: 'שם מלא', phone: 'מספר טלפון', phoneError: 'יש להזין מספר טלפון עם קידומת מדינה, 7 עד 15 ספרות.', email: 'דוא״ל', arrival: 'צ׳ק-אין', departure: 'צ׳ק-אאוט',
       adults: 'מבוגרים', children: 'ילדים', age: 'גיל הילד',
       room: 'דירה', bundle: 'שתי הדירות (הזמנה לקבוצה)',
       price: 'מחיר משוער', preview: 'בדיקת זמינות ומחיר',
@@ -317,6 +317,7 @@
           <div class="offer-span-full ce-request-contact">${safeHtml(ux.contact)}</div>
           <label>${safeHtml(copy.name)}<input name="name" required maxlength="160" autocomplete="name"></label>
           <label>${safeHtml(copy.email)}<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+          <label class="offer-span-full">${safeHtml(copy.phone)}<input name="phone" type="tel" inputmode="tel" dir="ltr" required maxlength="32" autocomplete="tel" placeholder="+357 …"></label>
           ${codesEnabled?`<details class="offer-span-full ce-request-codes" data-request-codes><summary>${safeHtml(ux.codes)}</summary>
             <div class="ce-request-code-grid"><label>${safeHtml(ux.coupon)}<input name="coupon_code" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
             <label>${safeHtml(ux.referral)}<input name="referral_code" maxlength="64" autocomplete="off" spellcheck="false"></label></div>
@@ -483,7 +484,7 @@
     form.addEventListener('input',e=>{
       if(submitting||finalized)return;
       if(e.target===referralField){referralSource='manual';if(referralFeedback)referralFeedback.textContent='';return;}
-      if(e.target.name==='name')return;
+      if(e.target.name==='name'||e.target.name==='phone')return;
       if(e.target.name==='email'&&!String(form.elements.coupon_code?.value||'').trim())return;
       if(e.target.name==='children'||e.target.name==='adults')refresh();
       schedulePreview();
@@ -491,6 +492,8 @@
     form.addEventListener('submit',async(event)=>{
       event.preventDefault();
       if(submitting||finalized||!verified)return;
+      const phone=phoneValue(form.elements.phone.value);
+      if(!phone){message(copy.phoneError);form.elements.phone.focus();return;}
       let request;
       try{request=prepareRequest(form,context);}
       catch(error){invalidate();message(error?.message==='INVALID_CHILD_POLICY'?copy.childPolicyError:copy.guestError);return;}
@@ -514,7 +517,7 @@
           ||!/^[0-9a-f]{64}$/.test(issued.lookup_token)
           ||boundQuote(issued.quote,request,context)!==verifiedQuote) throw new Error('INVALID_ISSUED_QUOTE');
         const customer={
-          name:String(form.elements.name.value||'').trim(),
+          name:String(form.elements.name.value||'').trim(),phone,
           email:String(form.elements.email.value||'').trim(),
           lang:locale
         };
@@ -567,11 +570,23 @@
       }
     });
     experience?.hydrate(form,context,locale);
+    bindPhone(form.elements.phone,locale);
     refresh();
     schedulePreview();
     return section;
   }
 
-  return Object.freeze({PILOT,RPC,COPY,language,exactUUID,exactDate,
+  function phoneValue(raw){
+    if(typeof raw!=='string'||raw.length>32)return '';
+    const n=raw.trim().replace(/[\s().-]/g,'');
+    return /^\+?[0-9]{7,15}$/.test(n)&&/[1-9]/.test(n)?n:'';
+  }
+  function bindPhone(input,locale){
+    const validate=()=>input.setCustomValidity(!input.value||phoneValue(input.value)?'':COPY[locale].phoneError);
+    input.addEventListener('input',validate);
+    input.addEventListener('change',validate);
+    validate();
+  }
+  return Object.freeze({PILOT,RPC,COPY,language,exactUUID,exactDate,phoneValue,bindPhone,
     prepareRequest,validateContext,boundQuote,validLookupReceipt,privateReceiptText,mount});
 });

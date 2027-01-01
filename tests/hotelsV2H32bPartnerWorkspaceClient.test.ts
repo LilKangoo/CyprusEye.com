@@ -257,3 +257,15 @@ describe('Hotels V2 H3.2B Partner workspace client', () => {
     expect(calls.filter((call) => call.name === 'hotel_v2_partner_apply_content_plan')).toHaveLength(1);
   });
 });
+
+test('calendar reads require the existing scoped assignment and its exact month', async () => {
+  const calls: string[] = [];
+  const repo = loadRepository({ rpc: async (method:string) => {
+    calls.push(method);
+    return { data: emptyWorkspace(), error: null };
+  }});
+  await expect(repo.getCalendarMonth(PARTNER, HOTEL, '2027-01-01', '2027-01-31')).rejects.toThrow('Current calendar access');
+  await repo.getWorkspace(PARTNER, HOTEL, '2026-08-25', '2026-09-24');
+  await expect(repo.getCalendarMonth(PARTNER, HOTEL, '2027-01-01', '2027-01-31')).rejects.toThrow('Current calendar access');
+  expect(calls).toEqual(['hotel_v2_partner_get_workspace']);
+});

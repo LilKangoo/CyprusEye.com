@@ -30,7 +30,7 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
       '/admin/hotels-v2-workspace-repository.js?v=20270101_stay',
       '/admin/hotel-desk.js?v=20270101d',
       '/admin/hotel-desk-shell.css?v=20270101b',
-      '/admin/hotels-v2-workspace.js?v=20270101_desk4',
+      '/admin/hotels-v2-workspace.js?v=20270101_desk5',
       '/admin/admin.js?v=20261224_desk1',
     ]) expect(dashboard).toContain(asset);
   });
@@ -40,9 +40,13 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
     for (const source of [admin, dist]) {
       expect(source).toContain('hotel_reservation_fee_requested');
       expect(source).toContain('Hotel reservation fee request');
-      expect(source).toContain('renderHotelFeePreviewDetails');
+      // Production inlines the helper. Assert what the guest preview actually contains.
+      expect(source).toContain('Payment deadline (Cyprus time)');
+      expect(source).toContain('Your stay is confirmed only after verified payment.');
+      expect(source).toContain('{{reservation_fee}}');
       expect(source).toContain('{{payment_deadline}}');
     }
+    expect(admin).toContain('renderHotelFeePreviewDetails');
     expect(fs.readFileSync('dist/admin/dashboard.html', 'utf8')).toContain('/admin/admin.js?v=20261224_desk1');
   });
 
@@ -155,13 +159,16 @@ describe('Hotels V2 ADMIN-B Admin client/static gate', () => {
 
 test('Hotels Dashboard reads native status and distinguishes payment expiry without hiding history',()=>{
  const dist=fs.readFileSync('dist/admin/admin.js','utf8');
+ expect(admin).toContain('getAllOrdersHotelDeadline');
  for(const source of [admin,dist]){
   expect(source).toContain('hotel_v2_admin_dashboard_status_stage42');
-  expect(source).toContain("payment_pending:'Awaiting payment'");
-  expect(source).toContain("expired:'Payment expired'");
+  expect(source).toMatch(/payment_pending:\s*(['"])Awaiting payment\1/);
+  expect(source).toMatch(/expired:\s*(['"])Payment expired\1/);
   expect(source).toContain('hotel_awaiting_payment');
   expect(source).toContain('hotel_payment_expired');
-  expect(source).toContain('getAllOrdersHotelDeadline');
+  expect(source).toContain('Payment deadline: ');
+  expect(source).toContain('new Date(row.payment_deadline).toLocaleString');
+  expect(source).toContain('Asia/Nicosia');
  }
  for(const source of [dashboard,fs.readFileSync('dist/admin/dashboard.html','utf8')]){
   expect(source).toContain('value="hotel_payment_expired"');

@@ -126,3 +126,15 @@
 .ce-hotel-booking-modern[data-receipt-ready="true"] [data-paid-form] .ce-v2-price{display:none}
 .ce-hotel-booking-modern[data-receipt-ready="true"] [data-request-submit]{display:none}
 @media(max-width:500px){.ce-v2-account-receipt-grid{grid-template-columns:minmax(0,1fr)}.ce-v2-account-receipt-actions>a{flex-basis:100%}}
+
+/* Only the receipt remains interactive while Stripe opens. */
+[data-hotel-paid-booking-v1] [data-paid-form][hidden],
+[data-hotel-paid-booking-v1] [data-paid-submit][hidden],
+[data-hotel-paid-booking-v1] [data-paid-status][hidden],
+[data-hotel-paid-booking-v1] [data-paid-checkout][hidden],
+[data-hotel-paid-booking-v1] [data-paid-receipt][hidden],
+[data-hotel-paid-booking-v1] [data-paid-receipt] p[hidden],
+[data-hotel-paid-booking-v1] > p[hidden]{display:none!important}
+.ce-v2-account-receipt progress{display:block;width:100%;height:.5rem;margin:.9rem 0;accent-color:var(--ce-v2-accent,#00766b)}
+.ce-hotel-booking-modern [data-paid-checkout]:not([hidden]){display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
+.ce-hotel-booking-modern [data-paid-receipt-feedback]:empty{display:none}

@@ -9,7 +9,7 @@ const P=api.PILOT,R=api.RPC;
 const ROOM='10000000-0000-4000-8000-000000000001',RATE='10000000-0000-4000-8000-000000000002',PLAN='10000000-0000-4000-8000-000000000003',ORDER='10000000-0000-4000-8000-000000000004';
 const code='a'.repeat(64),context={hotel_id:P,can_submit:true,rooms:[{id:ROOM,max_occupancy:4}]};
 const request={hotel_id:P,arrival_date:'2027-10-10',departure_date:'2027-10-12',adults:2,child_ages:[],room_type_id:ROOM,selected_extra_ids:[]};
-const customer={name:'Synthetic Guest',email:'guest@example.invalid',lang:'pl'};
+const customer={name:'Synthetic Guest',email:'guest@example.invalid',phone:'+35722000000',lang:'pl'};
 const plain=v=>JSON.parse(JSON.stringify(v));
 function quote(mode='B',overrides={}){return {contract_version:'hotels_public_booking_114494_v1',hotel_id:P,arrival_date:request.arrival_date,departure_date:request.departure_date,adults:2,child_ages:[],allocation:[{room_type_id:ROOM,room_rate_id:RATE,rate_plan_id:PLAN,units:1,allocated_guests:2,pricing_guests:2,room_version:1,rate_version:1,stay_total:200,nightly_breakdown:[]}],mode,calendar_ready:mode!=='A',available:true,currency:'EUR',base_total:200,extras_total:0,extras:[],gross:200,due_now:mode==='A'?0:mode==='B'?20:200,due_to_partner:mode==='C'?0:180,...overrides};}
 function receipt(mode,q,overrides={}){return {order_id:ORDER,mode,status:mode==='A'?'request_pending':'payment_pending',payment_required:mode!=='A',hold_expires_at:mode==='A'?null:new Date(Date.now()+60_000).toISOString(),checkout_url:null,quote:q,...overrides};}
@@ -140,4 +140,22 @@ test('invalid referral preflight cannot issue or begin a booking',async()=>{
  await assert.rejects(f.session.submit(request,{...customer,referral_code:'SAVE',referral_source:'stored'}),/INVALID_REFERRAL/);
  assert.deepEqual(f.calls.map(x=>x.name),[R.options,'validate_referral_code_public']);
  assert.equal(f.session.isFinalized(),false);
+});
+
+test('phone is normalized for the booking only, without modifying quotes, lookup or referral codes',async()=>{
+ const contact={};contact.globalThis=contact;
+ vm.runInNewContext(readFileSync(new URL('../js/hotels-v2-public-request-114497.js',import.meta.url),'utf8'),contact);
+ const A=contact.HotelsV2PublicRequest114497;
+ assert.equal(A.phoneValue(' +357 (22) 000-000 '),customer.phone);
+ assert.equal(A.phoneValue('22 000 000'),'22000000');
+ for(const s of ['','000000000','123456','++12345678','1234567890123456','357 abc 00000000',null])assert.equal(A.phoneValue(s),'');
+ for(const mode of ['A','B','C']){
+  const f=fixture(mode);await f.session.preview(request);
+  for(const phone of ['','+abcd','12','1234567890123456',undefined])await assert.rejects(f.session.submit(request,{...customer,phone}),/INVALID_PHONE/);
+  assert.equal(f.calls.length,1);
+  await f.session.submit(request,customer);
+  assert.deepEqual(f.calls.at(-1).args.p_customer,customer);
+  await f.session.status();
+  assert.equal(f.calls.filter(c=>JSON.stringify(c.args).includes(customer.phone)).length,1);
+ }
 });

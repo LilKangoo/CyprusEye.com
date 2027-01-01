@@ -28,6 +28,7 @@
     sevenArchesPricingControl: 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114488',
     sevenArchesPricingControl114493: 'hotel_v2_partner_get_seven_arches_reviewed_pricing_114493',
     previewCommercialStay: 'hotel_v2_partner_preview_commercial_stay',
+    calendarMonth: 'ce_partner_calendar_month',
     previewAvailability: 'hotel_v2_partner_preview_availability_plan',
     applyAvailability: 'hotel_v2_partner_apply_availability_plan',
     externalCalendarControl: 'hotel_v2_partner_get_external_calendar_control',
@@ -408,6 +409,26 @@
     }
   }
 
+  async function getCalendarMonth(partnerId, hotelId, start, end) {
+    const partner = exactUuid(partnerId, 'partner_id');
+    const hotel = exactUuid(hotelId, 'hotel_id');
+    const key = partner + ':' + hotel;
+    const workspace = currentWorkspaces.get(key);
+    if (!workspace || workspace.assignment.capabilities.manage_availability !== true || !workspace.assignment.access_snapshot_token)
+      throw new Error('Current calendar access is required.');
+    const from = exactDate(start, 'from');
+    const to = exactDate(end, 'to');
+    const last = new Date(from + 'T12:00:00Z');
+    last.setUTCMonth(last.getUTCMonth() + 1, 0);
+    if (!from.endsWith('-01') || to !== last.toISOString().slice(0, 10)) throw new Error('Invalid calendar month.');
+    const data = await call(RPC.calendarMonth, {
+      p_partner: partner, p_hotel: hotel, p_start: from, p_access: workspace.assignment.access_snapshot_token,
+    }, 'availability');
+    if (currentWorkspaces.get(key) !== workspace || data?.hotel_id !== hotel || data.from !== from || data.to !== to)
+      throw new Error('Calendar response is out of date or belongs to another assignment.');
+    return data;
+  }
+
   async function getExternalCalendarControl(partnerId, hotelId) {
     const expectedPartnerId = exactUuid(partnerId, 'partner_id');
     const expectedHotelId = exactUuid(hotelId, 'hotel_id');
@@ -735,6 +756,7 @@
     previewCommercialStay,
     previewAvailabilityPlan: (draft) => preview('availability', draft),
     applyAvailabilityPlan: (plan, correlationId, idempotencyKey) => apply('availability', plan, correlationId, idempotencyKey),
+    getCalendarMonth,
     getExternalCalendarControl,
     getExternalCalendarDirectCapability114496,
     previewExternalCalendarPlan,

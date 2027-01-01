@@ -116,8 +116,9 @@
   }
   function validCustomer(c,mode,codesEnabled){
     const hasReferral=c&&Object.prototype.hasOwnProperty.call(c,'referral_code');
-    if(!exactKeys(c,'name,email,lang'+(hasReferral?',referral_code,referral_source':''))||typeof c.name!=='string'||!c.name.trim()||c.name.length>160||typeof c.email!=='string'||c.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)||!['pl','en','he'].includes(c.lang))throw Error('INVALID_CUSTOMER');
-    const customer={name:c.name.trim(),email:c.email.trim(),lang:c.lang};
+    if(!c||typeof c.phone!=='string'||!/^\+?[0-9]{7,15}$/.test(c.phone)||!/[1-9]/.test(c.phone))throw Error('INVALID_PHONE');
+    if(!exactKeys(c,'name,email,phone,lang'+(hasReferral?',referral_code,referral_source':''))||typeof c.name!=='string'||!c.name.trim()||c.name.length>160||typeof c.email!=='string'||c.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)||!['pl','en','he'].includes(c.lang))throw Error('INVALID_CUSTOMER');
+    const customer={name:c.name.trim(),email:c.email.trim(),phone:c.phone,lang:c.lang};
     if(hasReferral){
       if(mode!=='A'||!codesEnabled||typeof c.referral_code!=='string'||!/^[A-Za-z0-9_]{1,64}$/.test(c.referral_code)||!['manual','url','stored'].includes(c.referral_source))throw Error('INVALID_REFERRAL');
       customer.referral_code=c.referral_code;customer.referral_source=c.referral_source;
@@ -229,6 +230,7 @@
         <div class="offer-span-full" data-paid-extras>${context.extras.filter(x=>x.is_mandatory!==true).map(x=>`<label><input type="checkbox" data-request-extra value="${h(x.id)}"> ${h(x.name_i18n?.[locale]||x.name_i18n?.en||x.code||x.id)}</label>`).join('')}</div>
         <label>${h(base.name)}<input name="name" required maxlength="160" autocomplete="name"></label>
         <label>${h(base.email)}<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <label class="offer-span-full">${h(base.phone)}<input name="phone" type="tel" inputmode="tel" dir="ltr" required maxlength="32" autocomplete="tel" placeholder="+357 …"></label>
         ${codesEnabled?`<details class="offer-span-full ce-request-codes" data-paid-codes><summary>${h(codesCopy.heading)}</summary><p>${h(codesCopy.notice)}</p><div class="ce-request-code-grid"><label>${h(codesCopy.coupon)}<input name="coupon_code" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="characters"></label><label>${h(codesCopy.referral)}<input name="referral_code" maxlength="64" autocomplete="off" spellcheck="false"></label></div></details>`:''}
         <div class="offer-span-full ce-v2-quote"><div class="ce-v2-price" ${experience?'':'hidden'}><span>${h(copy.total)}</span><strong data-paid-total>—</strong></div><div role="status" aria-live="polite" data-paid-feedback></div></div>
         ${experience?'':`<button type="button" class="btn-primary" data-paid-preview>${h(base.preview)}</button>`}
@@ -236,7 +238,7 @@
       </div></form>
       <div data-paid-receipt hidden><p>${h(copy.hint)}</p><button type="button" class="btn-primary" data-paid-download>${h(copy.receipt)}</button>
       <button type="button" class="btn-primary" data-paid-status>${h(base.checkStatus)}</button>
-      <a class="btn-primary" data-paid-checkout hidden target="_blank" rel="noopener noreferrer">${h(copy.link)}</a><p role="status" data-paid-receipt-feedback></p></div>
+      <a class="btn-primary" data-paid-checkout hidden target="_self" rel="noopener noreferrer">${h(copy.link)}</a><p role="status" data-paid-receipt-feedback></p></div>
       ${experience?'':`      <details><summary>${h(copy.lookup)}</summary><form data-paid-lookup autocomplete="off"><div class="offer-form"><label>${h(base.reference)}<input name="reference" required maxlength="36" autocomplete="off"></label><label>${h(base.privateCode)}<input name="code" type="password" required maxlength="64" autocomplete="off"></label><button class="btn-primary" type="submit">${h(base.checkStatus)}</button><p role="status" data-paid-lookup-feedback></p><a class="btn-primary" data-paid-lookup-checkout target="_blank" rel="noopener noreferrer" hidden>${h(copy.link)}</a></div></form></details>`}`;
     const form=section.querySelector('[data-paid-form]'),feedback=section.querySelector('[data-paid-feedback]'),preview=section.querySelector('[data-paid-preview]'),submit=section.querySelector('[data-paid-submit]');
     const ages=section.querySelector('[data-paid-ages]'),room=section.querySelector('[data-paid-room]'),area=section.querySelector('[data-paid-receipt]'),checkout=section.querySelector('[data-paid-checkout]'),statusButton=section.querySelector('[data-paid-status]');
@@ -252,7 +254,7 @@
       if(root.CE_STATE?.profile?.referred_by)referralField.closest('label').hidden=true;
     }
     function customerFromForm(){
-      const customer={name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),lang:locale};
+      const customer={name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),phone:A.phoneValue(form.elements.phone.value),lang:locale};
       const referral=String(referralField?.value||'').trim();
       if(referral){customer.referral_code=referral;customer.referral_source=referralSource;}
       return customer;
@@ -264,12 +266,35 @@
       for(let i=0;i<count;i++){const label=document.createElement('label'),input=document.createElement('input');label.textContent=base.age+' '+(i+1);input.type='number';input.min=context.children_policy==='minimum_age'?String(context.minimum_child_age):'0';input.max='17';input.required=true;input.value=prior[i]||'';input.setAttribute('data-request-child-age','');label.appendChild(input);ages.appendChild(label);}
       const total=(Number(form.elements.adults.value)||0)+count,rule=context.allocation_rules.find(r=>r.min_guest_count<=total&&r.max_guest_count>=total);room.hidden=rule?.allocation_mode!=='customer_choice';form.elements.room_type_id.required=!room.hidden;if(room.hidden)feedback.textContent=base.bundle;
     }
+    let inCart=false,opened=false,lastResult=null;
+    const notice=section.querySelector('[data-paid-receipt-feedback]');
+    const slow={
+      pl:'Płatność jeszcze nie jest gotowa. Sprawdź status tej rezerwacji. Nie składaj drugiej.',
+      en:'Payment is not ready yet. Check this booking’s status. Do not book again.',
+      he:'התשלום עדיין לא מוכן. בדקו את מצב ההזמנה הזו. אין ליצור הזמנה נוספת.'
+    }[locale];
+    function forward(result){
+      if(opened||inCart||!session.isFinalized()||result.status!=='payment_pending'||
+        !['B','C'].includes(result.mode)||result.orderId!==session.privateReceipt().reference||
+        !result.quote.calendar_ready||!result.quote.available||!(result.quote.due_now>0))return;
+      const link=checkoutLink(result.checkoutUrl,result.holdExpiresAt);
+      if(!link||!section.isConnected||section.closest('[hidden],[aria-hidden="true"],.g9-park')||
+        !section.getClientRects().length||root.getComputedStyle(section).visibility==='hidden'||document.visibilityState==='hidden')return;
+      // Use this tab, including on iOS. The verified anchor stays usable on back/blocked navigation.
+      opened=true;
+      try{root.location.assign(link);}catch(_){checkout.focus();}
+    }
     function showLink(link,result){
       link.hidden=true;link.removeAttribute('href');link.onclick=null;
       if(result?.checkoutUrl){const verified=checkoutLink(result.checkoutUrl,result.holdExpiresAt);if(verified){link.href=verified;link.hidden=false;link.onclick=e=>{if(!checkoutLink(verified,result.holdExpiresAt)){e.preventDefault();link.hidden=true;link.removeAttribute('href');}};}}
     }
     function describe(result){return copy[result.status]+' '+base.reference+': '+result.orderId+(result.status==='payment_pending'&&!result.checkoutUrl?' '+copy.waiting:'');}
-    function displayResult(result){showLink(checkout,result);feedback.textContent=describe(result);
+    function displayResult(result){
+      lastResult=result;
+      const online=result.mode!=='A'&&result.status==='payment_pending';
+      showLink(checkout,result);feedback.textContent=describe(result);
+      area.hidden=false;
+      if(online&&result.checkoutUrl)checkout.textContent=copy.link+' · '+money(result.quote.due_now);
       if(experience?.presentReceipt){
         experience.presentReceipt(result,result.orderId);
         section.dataset.receiptReady='true';
@@ -278,16 +303,40 @@
         section.querySelector('[data-paid-receipt-feedback]').textContent=({en:'Manage your booking from your account.',pl:'Zarządzaj rezerwacją na swoim koncie.',he:'נהלו את ההזמנה בחשבון שלכם.'})[locale];
         statusButton.hidden=!(result.mode!=='A'&&result.status==='payment_pending');
         if(result.mode==='A')showLink(checkout,null);
+        form.hidden=true;
+        const intro=section.querySelector('h2 + p');
+        if(intro)intro.hidden=true;
+        if(online){
+          notice.textContent='';
+          statusButton.hidden=!result.checkoutUrl&&polls<5;
+          if(!polls&&!inCart)section.scrollIntoView?.({block:'nearest'});
+        }
+      }
+      if(online&&result.checkoutUrl){
+        area.prepend(checkout);
+        forward(result);
       }
     }
     function schedule(result){
       if(timer!==null){root.clearTimeout(timer);timer=null;}
-      if(result?.status==='payment_pending'&&(!experience||result.mode!=='A')&&!result.checkoutUrl&&polls<30&&section.isConnected){timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},3000);}
+      if(!section.isConnected||result?.status!=='payment_pending'||result.mode==='A'||result.checkoutUrl)return;
+      if(polls>=38||Date.parse(result.holdExpiresAt)<=Date.now()){
+        notice.textContent=slow;
+        section.querySelector('[data-hotel-v2-account-receipt] progress')?.remove();
+        statusButton.hidden=false;
+        return;
+      }
+      const delay=polls<5?900:polls<15?2000:4500;
+      timer=root.setTimeout(()=>{timer=null;polls++;void refreshStatus(false);},delay);
     }
     async function refreshStatus(manual=true){
       if(checking||submitting||!session.isFinalized()||!section.isConnected)return;
+      if(manual&&!section.closest('.g9-park'))inCart=false;
       checking=true;statusButton.disabled=true;if(manual)polls=0;
-      try{const r=await session.status();displayResult(r);schedule(r);}catch(_){showLink(checkout,null);feedback.textContent=copy.uncertain;}
+      try{const r=await session.status();displayResult(r);schedule(r);}catch(_){
+        showLink(checkout,null);notice.textContent=copy.uncertain;statusButton.hidden=false;
+        schedule(lastResult);
+      }
       finally{checking=false;statusButton.disabled=false;}
     }
     const previewCopy={
@@ -313,7 +362,7 @@
     form.addEventListener('input',e=>{
       if(submitting||session.isFinalized())return;
       if(e.target===referralField)referralSource='manual';
-      if(e.target.name==='name'||(e.target.name==='email'&&!String(form.elements.coupon_code?.value||'').trim()))return;
+      if(e.target.name==='name'||e.target.name==='phone'||(e.target.name==='email'&&!String(form.elements.coupon_code?.value||'').trim()))return;
       if(['adults','children'].includes(e.target.name))guestFields();
       queuePreview();
     });
@@ -336,14 +385,24 @@
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(submitting||session.isFinalized()||submit.disabled)return;
       let request;try{request=A.prepareRequest(form,context);}catch(_){invalidate();feedback.textContent=copy.changed;return;}
+      if(!A.phoneValue(form.elements.phone.value)){feedback.textContent=base.phoneError;form.elements.phone.focus();return;}
+      inCart=!!section.closest('.g9-park');
       submitting=true;submit.disabled=true;if(preview)preview.disabled=true;const inputs=[...form.querySelectorAll('input,select')];inputs.forEach(n=>n.disabled=true);feedback.textContent=copy.processing;
+      const buttonText=submit.textContent;submit.textContent=copy.processing;
       try{const out=await session.submit(request,customerFromForm());if(out.uncertain){feedback.textContent=copy.uncertain;showLink(checkout,null);experience?.presentReceipt?.(null,session.privateReceipt().reference);}else{displayResult(out.result);schedule(out.result);}}
       catch(error){feedback.textContent=errorText(error);}
       finally{submitting=false;const done=session.isFinalized();area.hidden=!done;inputs.forEach(n=>n.disabled=done);if(preview)preview.disabled=done;
+        if(!done)submit.textContent=buttonText;
         if(!done&&experience){const reason=feedback.textContent;queuePreview();if(reason)feedback.textContent=reason;}
       }
     });
     statusButton.addEventListener('click',()=>void refreshStatus());
+    // Multi-service carts release checkout only after every submission is recorded.
+    form.addEventListener('ce:hotel-cart-complete',()=>{
+      if(!inCart||!session.isFinalized()||!section.isConnected||!lastResult)return;
+      inCart=false;
+      if(lastResult.checkoutUrl)forward(lastResult);
+    });
     section.querySelector('[data-paid-download]').addEventListener('click',()=>{
       let url=null,a=null;const note=section.querySelector('[data-paid-receipt-feedback]');note.textContent='';
       try{const r=session.privateReceipt();url=root.URL.createObjectURL(new Blob(['CyprusEye — 7 Kamares\n'+copy.hint+'\n'+base.reference+': '+r.reference+'\n'+base.privateCode+': '+r.code+'\n'],{type:'text/plain;charset=utf-8'}));a=document.createElement('a');a.href=url;a.download='CyprusEye-'+r.reference+'.txt';a.hidden=true;section.appendChild(a);a.click();}
@@ -352,6 +411,7 @@
     const prior=section.querySelector('[data-paid-lookup]'),priorFeedback=section.querySelector('[data-paid-lookup-feedback]'),priorLink=section.querySelector('[data-paid-lookup-checkout]'),priorButton=prior?.querySelector('button');
     prior?.addEventListener('submit',async e=>{e.preventDefault();if(priorButton.disabled)return;priorButton.disabled=true;const id=prior.elements.reference.value.trim(),token=prior.elements.code.value.trim();prior.elements.code.value='';showLink(priorLink,null);priorFeedback.textContent='';try{const r=await lookup(client,id,token);priorFeedback.textContent=describe(r);showLink(priorLink,r);}catch(_){priorFeedback.textContent=base.statusUnavailable;}finally{priorButton.disabled=false;}});
     experience?.hydrate(form,context,locale);
+    A.bindPhone(form.elements.phone,locale);
     guestFields();queuePreview();return section;
   }
   return Object.freeze({PILOT,RPC,canonical,validateQuote,validateStatus,checkoutLink,capability,createSession,lookup,mount});

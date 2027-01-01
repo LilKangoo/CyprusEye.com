@@ -28,7 +28,7 @@ describe('Hotels V2 ADMIN-C pricing UI/static gate', () => {
     expect(dashboard).toContain('/admin/admin.css?v=20261207_blog_mobile_gutter');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-core.js?v=20270101_stay');
     expect(dashboard).toContain('/admin/hotels-v2-workspace-repository.js?v=20270101_stay');
-    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20270101_desk4');
+    expect(dashboard).toContain('/admin/hotels-v2-workspace.js?v=20270101_desk5');
     expect(repository).toContain('data.replayed !== true && data.activity.some');
     expect(repository).toContain('receiptActivityProbe.recent_activity = Core.clone(data.activity)');
     expect(repository).toContain('Core.validatePricingControl(receiptActivityProbe');

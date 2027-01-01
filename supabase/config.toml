@@ -52,3 +52,7 @@ verify_jwt = false
 # signatures on /webhook. Other functions retain their existing JWT policy.
 [functions.hotels-stripe-connect]
 verify_jwt = false
+
+# POST only, authorized by an atomic one-use database proof after checkout commit.
+[functions.hotels-checkout-wake]
+verify_jwt = false

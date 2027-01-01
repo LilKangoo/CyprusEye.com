@@ -167,6 +167,7 @@ async function mountMock(page: import('@playwright/test').Page, options: {
 async function enterDates(page: import('@playwright/test').Page) {
   await page.locator('[name="name"]').fill('Jan Kowalski');
   await page.locator('[name="email"]').fill('test@example.invalid');
+  await page.locator('[name="phone"]').fill('+357 22 000 000');
   await page.locator('[name="arrival_date"]').fill('2027-04-10');
   await page.locator('[name="departure_date"]').fill('2027-04-12');
 }
@@ -304,9 +305,24 @@ for (const lang of ['en','pl','he'] as const) test('Partner loaded date windows 
   await page.clock.setFixedTime(new Date(base+'T12:00:00Z'));
   await page.setContent(`<!doctype html><html lang="${lang}"><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></html>`);
   await page.evaluate(({dto,lang})=>{
-    const w=window as any;w.__windows=[];w.__mutations=[];w.getCurrentLanguage=()=>lang;
+    const w=window as any;w.__windows=[];w.__months=[];w.__mutations=[];w.getCurrentLanguage=()=>lang;
     function shift(date:string,n:number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
     w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
+      if(name==='ce_partner_calendar_month'){
+        if(args.p_partner!==dto.partner.id||args.p_hotel!==dto.hotel_id||args.p_access!==dto.assignment.access_snapshot_token)
+          return {error:{code:'42501'}};
+        const a=structuredClone(dto.availability);
+        const first=args.p_start, end=new Date(first+'T12:00:00Z');
+        end.setUTCMonth(end.getUTCMonth()+1,0);
+        const delta=Math.round((Date.parse(first)-Date.parse(a.from))/86400000);
+        a.from=first;a.to=end.toISOString().slice(0,10);
+        w.__months.push(first);
+        for(const row of [...a.cells,...a.product_cells]) row.stay_date=shift(row.stay_date,delta);
+        a.cells=a.cells.filter((row:any)=>row.stay_date<=a.to);
+        a.product_cells=a.product_cells.filter((row:any)=>row.stay_date<=a.to);
+        for(const row of a.unmapped_booking_blockers){row.arrival_date=shift(row.arrival_date,delta);row.departure_date=shift(row.departure_date,delta);}
+        return {data:a};
+      }
       if(name==='hotel_v2_partner_get_workspace_114493'){
         w.__windows.push([args.p_from,args.p_to]);
         const copy=structuredClone(dto);const a=copy.availability;
@@ -343,7 +359,16 @@ for (const lang of ['en','pl','he'] as const) test('Partner loaded date windows 
   await page.locator('[data-phw-section="calendar_availability"]').first().click();
   await expect(calendar).toBeVisible();
   await expect(bookings).toBeHidden();
-  await expect(calendar.locator('[data-phw-loaded-dates]')).toHaveText(add(base,-31)+' – '+add(base,-1));
+  // Bookings page by 31 days. Availability has its own independent full-month RPC.
+  const month=base.slice(0,7);
+  const previous=add(month+'-01',-1).slice(0,7);
+  const grid=calendar.locator('[data-phw-calendar-grid]:visible');
+  await expect(grid).toHaveAttribute('data-month',month);
+  await expect(grid.locator('[data-ce-night]')).toHaveCount(new Date(Date.UTC(+base.slice(0,4),+base.slice(5,7),0)).getUTCDate());
+  await calendar.locator('[data-ce-shift="-1"]').click();
+  await expect(grid).toHaveAttribute('data-month',previous);
+  await expect(grid.locator('[data-ce-night]')).toHaveCount(+add(month+'-01',-1).slice(8));
+  expect(await page.evaluate(()=>(window as any).__months)).toEqual([month+'-01',previous+'-01']);
   await expect(calendar.locator('.phw-availability-editor')).toBeHidden();
   expect(await page.evaluate(()=>(window as any).__mutations)).toEqual([]);
 });
@@ -579,7 +604,7 @@ test('codes are capability gated, server coupon preview and canonical referral a
   await expect(page.locator('[data-request-submit]')).toBeEnabled();
   await page.locator('[data-request-submit]').click();
   await expect(page.locator('[data-request-feedback]')).toContainText(ORDER);
-  expect(await page.evaluate(()=>(window as any).__customer)).toMatchObject({referral_code:'FriendCode',referral_source:'manual'});
+  expect(await page.evaluate(()=>(window as any).__customer)).toMatchObject({phone:'+35722000000',referral_code:'FriendCode',referral_source:'manual'});
   await expect(page.locator('[data-request-fields]')).toBeHidden();
 });
 test('invalid promo blocks begin rather than silently dropping discount',async({page})=>{

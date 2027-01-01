@@ -1122,9 +1122,8 @@
     const {from,to}=monthRange(month);
     refreshCalendar();
     try{
-      const {data,error}=await window.getSupabase().rpc('ce_partner_calendar_month',{p_partner:partner,p_hotel:workspace.hotel_id,p_start:from,p_access:workspace.assignment.access_snapshot_token});
+      const data=await Repository.getCalendarMonth(partner,workspace.hotel_id,from,to);
       if(!current())return;
-      if(error||data?.from!==from||data?.to!==to||data.hotel_id!==workspace.hotel_id)throw Error();
       window.HotelsV2WorkspaceCore.normalizeAvailabilityControl(data,workspace.hotel_id);
       read.data=data;
     }catch{read.error=true;}
@@ -1778,7 +1777,10 @@
       const room=calendar.querySelector('[data-phw-calendar-room]').value;
       state.calendarRoom=room;
       if(event.target.matches('[data-phw-calendar-room]')){
-        calendar.querySelectorAll('[data-phw-calendar-grid]').forEach(grid=>{grid.hidden=grid.dataset.roomId!==room;});
+        const month=state.calendarMonth||localMonth();
+        calendar.querySelectorAll('[data-phw-calendar-grid]').forEach(grid=>{
+          grid.hidden = grid.dataset.roomId !== room || grid.dataset.month !== month;
+        });
         const editor=state.root.querySelector('[data-phw-availability] select[name="room_type_id"]');
         if(editor)editor.value=room;
         return;

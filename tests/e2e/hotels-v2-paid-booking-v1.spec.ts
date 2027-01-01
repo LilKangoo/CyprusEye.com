@@ -1,22 +1,23 @@
 import {test,expect} from '@playwright/test';
 const P='9b6d99a0-923a-4fbc-be54-c066e856e6ca',ROOM='10000000-0000-4000-8000-000000000001',RATE='10000000-0000-4000-8000-000000000002',PLAN='10000000-0000-4000-8000-000000000003',ORDER='10000000-0000-4000-8000-000000000004';
 const checkout='https://checkout.stripe.com/c/pay/cs_Synthetic';
-async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false){
+async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false,fee=false){
+ await page.route('https://checkout.stripe.com/**',(r:any)=>r.fulfill({status:204}));
  await page.setContent('<section id="fixture"></section>');
- if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20261210_customer_account';document.head.append(l);});}
+ if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20270102pay';document.head.append(l);});}
  await page.addScriptTag({path:'js/hotels-v2-public-request-114497.js'});
  await page.addScriptTag({path:'js/hotels-v2-paid-booking-v1.js'});
- await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface}:any)=>{
+ await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee}:any)=>{
   const w=window as any,A=w.HotelsV2PublicRequest114497,api=w.HotelsV2PaidBookingV1,R=api.RPC;
-  const q={contract_version:'hotels_public_booking_114494_v1',hotel_id:P,arrival_date:'2027-10-10',departure_date:'2027-10-12',adults:2,child_ages:[],allocation:[{room_type_id:ROOM,room_rate_id:RATE,rate_plan_id:PLAN,units:1,allocated_guests:2,pricing_guests:2,room_version:1,rate_version:1,stay_total:200,nightly_breakdown:[]}],mode,calendar_ready:mode!=='A',available,currency:'EUR',base_total:200,extras_total:0,extras:[],gross:200,due_now:mode==='C'?200:0,due_to_partner:mode==='C'?0:mode==='B'?200:180};
+  const q={contract_version:'hotels_public_booking_114494_v1',hotel_id:P,arrival_date:'2027-10-10',departure_date:'2027-10-12',adults:2,child_ages:[],allocation:[{room_type_id:ROOM,room_rate_id:RATE,rate_plan_id:PLAN,units:1,allocated_guests:2,pricing_guests:2,room_version:1,rate_version:1,stay_total:200,nightly_breakdown:[]}],mode,calendar_ready:mode!=='A',available,currency:'EUR',base_total:200,extras_total:0,extras:[],gross:200,due_now:mode==='C'?200:fee?20:0,due_to_partner:mode==='C'?0:mode==='B'&&!fee?200:180};
   const context={contract_version:'hotels_v2_public_request_context_114497_v1',hotel_id:P,can_submit:true,minimum_stay_nights:2,maximum_stay_nights:365,currency:'EUR',children_policy:'minimum_age',minimum_child_age:15,rooms:[{id:ROOM,code:'ground',name_i18n:{en:'Ground'},max_occupancy:4,children_policy_override:null,minimum_child_age_override:null}],allocation_rules:[{min_guest_count:1,max_guest_count:4,allocation_mode:'customer_choice'},{min_guest_count:5,max_guest_count:8,allocation_mode:'required_bundle'}],extras:[],booking_codes_version:'hotels_v2_mode_a_codes_v1',booking_gate_snapshot_version:'hotels_v2_gate_snapshot_v1',paid_enabled:enabled,auto_enabled:mode==='B'&&enabled};
   let activeQuote=q;const withCoupon=(request:any)=>request?.coupon_code?{...q,coupon_code:request.coupon_code,discount_amount:20,pre_discount_total:200,gross:180,due_to_partner:160}:q;
-  w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||mode==='B'?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C',hold_expires_at:mode!=='C'?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:activeQuote});
-  const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);if(name==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};if(name===R.capability)return {data:{contract_version:'hotels_v2_paid_capability_v1',hotel_id:P,enabled}};if(name===R.autoCapability)return {data:{contract_version:'hotels_stage42_auto_capability_v1',hotel_id:P,enabled:mode==='B'&&enabled}};if(name===A.RPC.context)return {data:context};if(name===R.options){activeQuote=withCoupon(args.p_request);return {data:{contract_version:'hotels_v2_paid_options_v1',quote:activeQuote,route:available?(mode==='A'?'request':mode==='B'?'auto':'paid'):null,can_submit:available}};}if(name===(mode==='A'?R.quoteA:mode==='B'?R.quoteAuto:R.quotePaid))return {data:{quote_id:ORDER,lookup_token:'a'.repeat(64),quote:withCoupon(args.p_request)}};if(name===(mode==='A'?R.beginA:mode==='B'?R.beginAuto:R.beginPaid)){w.__paidCustomer=args.p_customer;return {data:receipt()};}if(name===R.status)return {data:mode==='A'?{...receipt(),status:'payment_pending',payment_required:true,hold_expires_at:new Date(Date.now()+60000).toISOString(),checkout_url:checkout,quote:{...q,due_now:20}}:receipt(true)};throw Error('unexpected RPC '+name);}};
+  w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||(mode==='B'&&!fee)?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C'||fee,hold_expires_at:mode!=='C'&&!fee?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:activeQuote});
+  const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);if(name==='validate_referral_code_public')return {data:{ok:true,referral_code:'CANONICAL'}};if(name===R.capability)return {data:{contract_version:'hotels_v2_paid_capability_v1',hotel_id:P,enabled}};if(name===R.autoCapability)return {data:{contract_version:'hotels_stage42_auto_capability_v1',hotel_id:P,enabled:mode==='B'&&enabled}};if(name===A.RPC.context)return {data:context};if(name===R.options){activeQuote=withCoupon(args.p_request);return {data:{contract_version:'hotels_v2_paid_options_v1',quote:activeQuote,route:available?(mode==='A'?'request':mode==='B'&&!fee?'auto':'paid'):null,can_submit:available}};}if(name===(mode==='A'?R.quoteA:mode==='B'&&!fee?R.quoteAuto:R.quotePaid))return {data:{quote_id:ORDER,lookup_token:'a'.repeat(64),quote:withCoupon(args.p_request)}};if(name===(mode==='A'?R.beginA:mode==='B'&&!fee?R.beginAuto:R.beginPaid)){w.__paidCustomer=args.p_customer;return {data:receipt()};}if(name===R.status&&fee)return {data:{...receipt(),checkout_url:checkout}};if(name===R.status)return {data:mode==='A'?{...receipt(),status:'payment_pending',payment_required:true,hold_expires_at:new Date(Date.now()+60000).toISOString(),checkout_url:checkout,quote:{...q,due_now:20}}:receipt(true)};throw Error('unexpected RPC '+name);}};
   w.__paidMounted=publicSurface?(await w.CE_HOTEL_BOOKING_UI.mountPublicPilotBooking({hotel:{id:P},target:document.querySelector('#fixture'),supabase:client,lang:'en'}))==='paid':!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
- },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface});
+ },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee});
 }
-async function fill(page:any){const f=page.locator('[data-paid-form]');await f.locator('[name=name]').fill('Synthetic Guest');await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=arrival_date]').fill('2027-10-10');await f.locator('[name=departure_date]').fill('2027-10-12');await page.locator('[data-paid-preview]').click();return f;}
+async function fill(page:any){const f=page.locator('[data-paid-form]');await f.locator('[name=name]').fill('Synthetic Guest');await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=phone]').fill('+357 22 000 000');await f.locator('[name=arrival_date]').fill('2027-10-10');await f.locator('[name=departure_date]').fill('2027-10-12');await page.locator('[data-paid-preview]').click();return f;}
 for(const mode of ['A','B','C'])test('paid widget routes '+mode+' and uses exact amounts',async({page})=>{
  await mount(page,mode);await fill(page);await expect(page.locator('[data-paid-submit]')).toBeEnabled();
  if(mode!=='A'){await expect(page.locator('[data-paid-feedback]')).toContainText('Pay online now: €'+(mode==='B'?'0.00':'200.00'));await expect(page.locator('[data-paid-feedback]')).toContainText('Pay the Hotel separately: €'+(mode==='B'?'200.00':'0.00'));}
@@ -49,7 +50,7 @@ test('combined A checks price automatically and ignores contact-only edits',asyn
  const count=await page.evaluate(()=>(window as any).__paidCalls.filter((n:string)=>n==='hotel_v2_public_paid_options_v1').length);
  expect(count).toBe(1);
  await f.locator('[name=name]').fill('Synthetic Guest');
- await f.locator('[name=email]').fill('guest@example.invalid');
+ await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=phone]').fill('+357 22 000 000');
  await expect(page.locator('[data-paid-submit]')).toBeEnabled();
  expect(await page.evaluate(()=>(window as any).__paidCalls.filter((n:string)=>n==='hotel_v2_public_paid_options_v1').length)).toBe(count);
  await f.locator('[name=departure_date]').fill('2027-10-13');
@@ -75,7 +76,7 @@ test('public combined form uses one automatic action, inline independent codes a
  await expect(f.locator('[name=coupon_code]')).toBeVisible();
  await expect(f.locator('[name=referral_code]')).toBeVisible();
  await f.locator('[name=name]').fill('Synthetic Guest');
- await f.locator('[name=email]').fill('guest@example.invalid');
+ await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=phone]').fill('+357 22 000 000');
  await f.locator('[name=arrival_date]').fill('2027-10-10');
  await f.locator('[name=departure_date]').fill('2027-10-12');
  await expect(f.locator('[data-paid-total]')).toContainText('200.00');
@@ -93,13 +94,16 @@ for(const mode of ['A','B','C'])test('public guest submission keeps account opti
  await mount(page,mode,true,true,true);
  const f=page.locator('[data-paid-form]');
  await f.locator('[name=name]').fill('Synthetic Guest');
- await f.locator('[name=email]').fill('guest@example.invalid');
+ await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=phone]').fill('+357 22 000 000');
  await f.locator('[name=arrival_date]').fill('2027-10-10');
  await f.locator('[name=departure_date]').fill('2027-10-12');
  await expect(f.locator('[data-paid-submit]')).toBeEnabled();
+ const navigate=mode==='C'?page.waitForRequest(checkout):null;
  await f.locator('[data-paid-submit]').click();
+ if(navigate)expect((await navigate).isNavigationRequest()).toBe(true);
  const receipt=page.locator('[data-hotel-v2-account-receipt]');
  await expect(receipt).toBeVisible();
+ if(mode==='C')await receipt.locator('summary').click();
  await expect(receipt).toContainText(ORDER);
  await expect(receipt).toContainText('200.00');
  await expect(receipt).toContainText('Ground');
@@ -201,4 +205,36 @@ test('customer hotel receipt has responsive summary, finance and pill actions',a
   expect(await modal.locator('.dashboard-modal').evaluate(n=>n.getBoundingClientRect().width)).toBeLessThanOrEqual(width);
   expect(await modal.locator('.hotel-v2-summary').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length)).toBe(width<600?2:4);
  }
+});
+
+test('mobile calendar fee waits for verified status, reuses the order and opens Stripe once',async({page})=>{
+ await page.setViewportSize({width:390,height:805});
+ await mount(page,'B',true,true,true,true);
+ const f=page.locator('[data-paid-form]');
+ await f.locator('[name=name]').fill('Synthetic Guest');
+ await f.locator('[name=email]').fill('guest@example.invalid');
+ await f.locator('[name=arrival_date]').fill('2027-10-10');
+ await f.locator('[name=departure_date]').fill('2027-10-12');
+ const phone=f.locator('[name=phone]');
+ const submit=f.locator('[data-paid-submit]');
+ await expect(submit).toContainText('€20.00');
+ await expect(submit).toBeEnabled();
+ for(const value of ['','0000','12345abc']){
+   await phone.fill(value);
+   await expect(phone).toHaveJSProperty('required',true);
+   await submit.click();
+   expect(await page.evaluate(()=>(window as any).__paidCustomer)).toBeUndefined();
+ }
+ await phone.fill('+357 (22) 000-000');
+ let forwards=0;
+ page.on('request',req=>{if(req.url()===checkout&&req.isNavigationRequest())forwards++});
+ await submit.dblclick();
+ await expect(page.locator('[data-hotel-v2-account-receipt]')).toContainText('€180.00');
+ await expect.poll(()=>forwards).toBe(1);
+ await expect(page.locator('[data-paid-checkout]')).toHaveAttribute('href',checkout);
+ await expect(page.locator('[data-paid-submit]')).toBeHidden();
+ const calls=await page.evaluate(()=>(window as any).__paidCalls);
+ expect(calls.filter((n:string)=>n.includes('begin_'))).toEqual(['hotel_v2_public_begin_paid_booking_v1']);
+ expect(calls).toContain('hotel_v2_public_booking_status_114494');
+ expect(await page.evaluate(()=>(window as any).__paidCustomer.phone)).toBe('+35722000000');
 });
