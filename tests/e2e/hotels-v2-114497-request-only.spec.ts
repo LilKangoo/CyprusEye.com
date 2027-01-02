@@ -683,12 +683,24 @@ test.describe('One property workspace and shared stay calendar',()=>{
       await page.setContent(`<!doctype html><html lang="${lang}"><style>body{margin:0}*{box-sizing:border-box}</style><body class="partners-page"><div id="partnerPortalView"></div><section class="partner-hotel-workspace" id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></body></html>`);
       await page.addStyleTag({path:'partners/hotels-v2-workspace.css'});
       await page.evaluate(({dto,lang})=>{
-        const w=window as any;w.getCurrentLanguage=()=>lang;w.__writes=[];
+        const w=window as any;w.getCurrentLanguage=()=>lang;w.__writes=[];w.__stays=[];w.__actions=[];
         const a=dto.assignment;
         const upper=dto.rooms[0].id,lower=dto.rooms[1].id;
         w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
           if(name==='hotel_v2_partner_get_workspace_114493')return {data:structuredClone(dto)};
           if(name==='ce_hotel_approval')return {data:{hotel_id:dto.hotel_id,partner_id:dto.partner.id,assignment_id:a.id,permission_version:a.permission_version,approval_required:false,revision:'11111111-1111-4111-8111-111111111111'}};
+          if(name==='ce_partner_reservations'){
+            if(args.p_access!==a.access_snapshot_token)return {error:{code:'42501'}};
+            const {detail,action,stamp}=args.p_data;
+            if(args.p_op==='week')return {data:{hotel:dto.hotel_id,stays:[]}};
+            const previous=w.__stays[0]||{};
+            const entry={...previous,...detail,total:detail.total??240,version:'v2',id:'manual-qa',active:action!=='cancel'};
+            const reply={hotel:dto.hotel_id,stamp:'verified',immediate:!!args.p_revision,summary:entry,action,target:entry.id};
+            if(args.p_op==='review')return {data:reply};
+            if(args.p_op==='save'&&stamp===reply.stamp){
+              w.__stays=[entry];w.__actions.push(action);return {data:{...reply,ticket:'saved'}};
+            }
+          }
           if(name==='ce_partner_stay_desk'){
             if(args.p_access!==a.access_snapshot_token)return {error:{code:'42501'}};
             if(args.p_op==='rules')return {data:{body:{house:{en:'Quiet hours'}},minimum:2,rates:[{type:'non_refundable',name:{en:'Standard'}}],revision:null}};
@@ -701,7 +713,7 @@ test.describe('One property workspace and shared stay calendar',()=>{
                 m[key]=m[key].filter((r:any)=>r.stay_date<=m.to);
               }
               for(const b of m.unmapped_booking_blockers){b.arrival_date=shift(b.arrival_date);b.departure_date=shift(b.departure_date);}
-              return {data:{month:m,external:{[upper]:[],[lower]:['2026-09-23']},manual:[[upper,'2026-09-24']]}};
+              return {data:{month:m,reservations:{hotel:dto.hotel_id,stays:structuredClone(w.__stays),online:[],pending:[]},external:{[upper]:[],[lower]:['2026-09-23']},manual:[[upper,'2026-09-24']]}};
             }
             if(args.p_op==='save')w.__writes.push(args);
             return {data:{kind:args.p_data.kind,hotel:dto.hotel_id,immediate:!!args.p_revision,stamp:'review-1',id:'saved'}};
@@ -738,6 +750,49 @@ test.describe('One property workspace and shared stay calendar',()=>{
       await box.locator('[type=submit]').tap();
       await expect(box).toHaveCount(0);
       await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveCount(2);
+      await page.locator('[data-stay-action=block][data-ce-night="2026-09-23"]').tap();
+      await box.locator('[data-res-new]').tap();
+      const dlg=page.locator('dialog.ce-res-dialog[open]');
+      const submit=dlg.locator('[type=submit]');
+      await expect(dlg.locator('[name=room]')).toHaveValue(dto.rooms[0].id);
+      await expect(dlg.locator('[name=start]')).toHaveValue('2026-09-23');
+      await expect(dlg.locator('[name=end]')).toHaveValue('2026-09-25');
+      await dlg.locator('[name=name]').fill('Guest QA');
+      await photo('manual');
+      await noOverflow();
+      expect(await dlg.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      await submit.tap();
+      await expect(dlg.locator('.ce-res-recap')).toContainText('240');
+      expect(await page.evaluate(()=>(window as any).__actions)).toEqual([]);
+      await dlg.locator('[data-res-back]').tap();
+      await expect(dlg.locator('[name=name]')).toHaveValue('Guest QA');
+      await submit.tap();await submit.tap();
+      const linked=page.locator('[data-ce-night][data-res-id]');
+      await expect(linked).toHaveCount(2);
+      await linked.first().tap();
+      await dlg.locator('[data-res-op=edit]').tap();
+      await dlg.locator('[name=room]').selectOption(dto.rooms[1].id);
+      await dlg.locator('[name=start]').fill('2026-09-26');
+      await dlg.locator('[name=end]').fill('2026-09-29');
+      await dlg.locator('[name=total]').fill('359.75');
+      await submit.tap();await submit.tap();
+      await expect(linked).toHaveCount(3);
+      await expect(linked.first()).toHaveAttribute('data-ce-room',dto.rooms[1].id);
+      if(!await nav('bookings').count())await page.locator('[data-phw-more]:visible').tap();
+      await nav('bookings').tap();
+      const stay=page.locator('.ce-res-card').first();
+      await expect(stay).toContainText('Guest QA');
+      await noOverflow();await photo('bookings');
+      await linked.first().tap();
+      await dlg.locator('[data-res-op=cancel]').tap();
+      await dlg.locator('[name=reason]').fill('QA cancellation');
+      await submit.tap();await photo('cancel');await submit.tap();
+      await expect(page.locator('[data-res-list] details')).toHaveCount(1);
+      await expect(linked).toHaveCount(0);
+      expect(await page.evaluate(()=>(window as any).__actions)).toEqual(['add','edit','cancel']);
+      await page.locator('[data-res-new][data-ce-night]').first().tap();
+      await expect(dlg).toBeVisible();
+      await dlg.locator('[data-dismiss]').tap();
       await nav('property_content').tap();
       const city=page.locator('input[name=city]');
       await city.fill('Local edit');

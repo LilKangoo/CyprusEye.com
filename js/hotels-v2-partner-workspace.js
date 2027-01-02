@@ -949,7 +949,7 @@
     if (!state.externalCalendarError && status.key !== 'syncWarning') return '';
     return `<button type="button" data-phw-section="calendar_availability">${icon('availability')}${html(state.externalCalendarError ? text('calendarReadFailed') : releaseStatusText('syncWarning'))}<i aria-hidden="true">→</i></button>`;
   }
-  function overviewStays(day, last) {
+  function overviewStays(day, last, manual=[]) {
     if (!historyAllowed()) return '';
     const source = state.presentation;
     const heading = `<h3>${html(text('confirmedStays'))}</h3>`;
@@ -961,6 +961,11 @@
     // Tomorrow's departures, unlike today's, are covered by tonight's inventory.
     const stays = source.bookings.filter(row => row.status === 'confirmed' && row.allocation.length
       && row.arrival_date <= last && row.departure_date > day);
+    for(const r of manual){
+      const room=state.workspace.rooms.find(x=>x.id===r.room);
+      stays.push({arrival_date:r.start,departure_date:r.end,allocation:[{room_name_i18n:room?.name_i18n,units:1}]});
+    }
+    if(manual.length)stays.sort((a,b)=>a.arrival_date.localeCompare(b.arrival_date));
     const counts = [
       ['arriveToday', stays.filter(row => row.arrival_date === day).length],
       ['inHouse', stays.filter(row => row.arrival_date <= day).length],
@@ -1011,10 +1016,10 @@
     const day = hotelDay(), last = addDays(day, 6);
     const range = state.workspace.availability;
     const covered = !range || (range.from <= day && range.to >= last);
-    const content = covered ? overviewStays(day, last) + overviewWeek(day, last)
+    const content = covered ? overviewStays(day, last, state.manualWeek) + overviewWeek(day, last)
       : `<button class="btn-sm" type="button" data-phw-window="today">${html(text('showWeek'))}</button>`;
     const enabled = Core.CAPABILITIES.filter((key) => capability(key));
-    const deferred = ['request_booking_changes', 'initiate_stripe_onboarding'];
+    const deferred = reservationAccess()?['initiate_stripe_onboarding']:['request_booking_changes', 'initiate_stripe_onboarding'];
     return `<section class="partner-hotel-workspace__panel phw-desk" data-phw-panel="overview">
       <h2>${html(text('overview'))}<time datetime="${day}">${html(deskDate(day, {weekday:'long', day:'numeric', month:'long'}))}</time></h2>
       ${overviewActions()}
@@ -1592,10 +1597,10 @@
     }catch{read.error=true;}
     if(!current())return;
     read.loading=false;
-    if(state.section==='calendar_availability')refreshCalendar();
+    if(['bookings','calendar_availability'].includes(state.section))refreshCalendar();
   }
   function refreshCalendar(){
-    const panel=state.root.querySelector('[data-phw-panel="calendar_availability"]');
+    const panel=state.root.querySelector('[data-phw-panel="calendar_availability"],[data-phw-panel="bookings"]');
     if(!panel)return;
     const preview=panel.querySelector('[data-ce-calendar-content]');
     if(!preview)return;
@@ -1605,7 +1610,11 @@
   function markMonth(panel) {
     const rail = panel.querySelector('[data-stay-scroll]');
     if (!rail) return;
-    const today = rail.querySelector('[aria-current="date"]');
+    const focus=state.bookingFocus;
+    const target=focus?.workspace===state.workspace.hotel_id && focus.partnerId===state.partnerId &&
+      rail.querySelector(`[data-ce-night="${focus.date}"]`)?.closest('td');
+    state.bookingFocus=null;
+    const today = target || rail.querySelector('[aria-current="date"]');
     if (today) rail.scrollLeft = (state.language === 'he' ? -1 : 1) * Math.max(0, today.cellIndex - 2) * today.offsetWidth;
   }
   function nightLabel(kind) {
@@ -1617,6 +1626,219 @@
       held: albumText('Wstrzymane','Held','שמור'), closed:text('closed'), unknown:text('unknownDay')
     })[kind];
   }
+  // A single, assignment-scoped month powers both Calendar and Bookings.
+  function reservationAccess(){
+    return state.workspace?.hotel_id===Core.PUBLISHED_ARCHITECTURE_TARGET &&
+      historyAllowed() && !!state.workspace.availability && capability('manage_availability');
+  }
+  function reservationData(){
+    const snapshot=monthRead?.workspace===state.workspace && monthRead.data && monthRead.meta?.reservations;
+    return reservationAccess() && snapshot?.hotel===state.workspace.hotel_id ? snapshot : null;
+  }
+  function reservationRows(){
+    const data=reservationData();
+    return data ? [...data.stays,...data.online].sort((a,b)=>a.start.localeCompare(b.start)) : [];
+  }
+  function reservationRoom(entry){
+    return (entry.rooms||[entry.room]).map(id=>{
+      const r=state.workspace.rooms.find(item=>item.id===id);
+      return r?localized(r.name_i18n,r.code):text('room');
+    }).join(' + ');
+  }
+  function reservationLabel(row){
+    return row.online?'CyprusEye #'+row.id.slice(0,8):row.name;
+  }
+  function reservationDates(row){
+    const fmt=d=>deskDate(d,{day:'numeric',month:'short',year:'numeric'});
+    return fmt(row.start)+' – '+fmt(row.end);
+  }
+  function reservationTitle(action){
+    return ({
+      add:albumText('Nowa rezerwacja','New booking','הזמנה חדשה'),
+      edit:albumText('Edytuj rezerwację','Edit booking','עריכת הזמנה'),
+      cancel:albumText('Anuluj rezerwację','Cancel booking','ביטול הזמנה'),
+      web_cancel:albumText('Poproś o anulowanie','Request cancellation','בקשת ביטול'),
+      web_edit:albumText('Poproś o zmianę','Request change','בקשת שינוי'),
+      view:text('bookings')
+    })[action];
+  }
+  function newReservationButton(){
+    return reservationData() && capability('request_booking_changes')
+      ? `<button type="button" class="btn-sm primary" data-res-new>＋ ${html(reservationTitle('add'))}</button>` : '';
+  }
+  function reservationList(){
+    const data=reservationData();
+    if(!data)return '';
+    const records=reservationRows();
+    const card=row=>{
+      const status=!row.active?albumText('Anulowano','Cancelled','בוטל'):row.online?'CyprusEye':albumText('Ręczna','Manual','ידנית');
+      return `<button class="ce-res-card" type="button" data-res-id="${html(row.id)}" data-cancelled="${!row.active}">
+        <span><strong dir="auto">${html(reservationLabel(row))}</strong><small>${html(reservationRoom(row))}</small></span>
+        <span><bdi>${html(reservationDates(row))}</bdi><small>${html(status)} · ${html(text('guestCount'))} ${html(row.guests)}${row.total!=null?' · '+html(formatMoney(row.total,'EUR')):''}</small></span>
+        <span aria-hidden="true">›</span></button>`;
+    };
+    const past=records.filter(r=>!r.active);
+    const list=records.filter(r=>r.active);
+    return `<section class="partner-hotel-workspace__card ce-res-list" data-res-list>
+      <header><h3>${html(albumText('Pobyty w tym miesiącu','Stays this month','שהיות החודש'))} · ${list.length}</h3>${newReservationButton()}</header>
+      ${data.pending.map(q=>`<p class="ce-res-pending">${html(albumText('Czeka na akceptację','Awaiting approval','ממתין לאישור'))} · ${html(reservationTitle(q.action))} · ${html(q.name||'#'+q.target.slice(0,8))} · ${html(reservationRoom(q))} · ${html(reservationDates(q))}</p>`).join('')}
+      ${list.length>2?`<input type="search" data-res-search placeholder="${html(text('searchBookings'))}" aria-label="${html(text('searchBookings'))}">`:''}
+      ${list.map(card).join('')}
+      <p data-res-empty ${list.length?'hidden':''}>${html(list.length?text('noResults'):albumText('Brak potwierdzonych pobytów w panelu. Wolne noce oznaczono plusem.','No confirmed stays in this view. Tap a plus to select a free night.','אין שהיות מאושרות בתצוגה. בחרו פלוס ללילה פנוי.'))}</p>
+      ${past.length?`<details><summary>${html(albumText('Anulowane','Cancelled','בוטלו'))} · ${past.length}</summary>${past.map(card).join('')}</details>`:''}
+      <small>${html(albumText('Rezerwacje z iCal zmienisz w serwisie, z którego pochodzą.','Manage imported iCal dates on the original booking site.','תאריכי iCal מנוהלים באתר המקור.'))}</small>
+    </section>`;
+  }
+  function reservationPanel(){
+    if(!reservationAccess())return '';
+    return `<div data-ce-calendar-content class="ce-res-calendar">${calendarContent(state.workspace.rooms.filter(r=>r.status==='active'))}</div>
+      <h3>${html(albumText('Zapytania i historia CyprusEye','CyprusEye requests and history','בקשות והיסטוריה של CyprusEye'))}</h3>`;
+  }
+  function reservationError(error,saving){
+    const code=String(error?.message||'');
+    const nights=code.match(/ce_minimum_stay_(\d+)/);
+    if(nights)return albumText('Minimalna liczba nocy','Minimum nights','מינימום לילות')+' · '+nights[1];
+    if(code.includes('reservation_conflict'))return albumText('Termin zajęty. Wybierz inny apartament lub daty.','Dates unavailable. Choose another room or change dates.','התאריכים תפוסים. בחרו חדר או תאריכים אחרים.');
+    if(code.includes('reservation_dates'))return albumText('Wybierz od 2 do 365 nocy.','Select 2 to 365 nights.','בחרו 2 עד 365 לילות.');
+    if(code.includes('reservation_pending'))return albumText('Inna zmiana czeka na akceptację.','Another change is awaiting approval.','שינוי אחר ממתין לאישור.');
+    if(code.includes('reservation_changed'))return albumText('Dane się zmieniły. Odśwież kalendarz przed zapisem.','Details changed. Refresh the calendar before saving.','הנתונים השתנו. רעננו את היומן.');
+    if(code.includes('reservation_sync'))return albumText('Sprawdź synchronizację kalendarza i spróbuj ponownie.','Check calendar sync and try again.','בדקו את סנכרון היומן ונסו שוב.');
+    return deskMessage(error,saving);
+  }
+
+  function reservationDialog(opener,row=null){
+    if(!reservationData() || state.loading || state.pending || state.root.querySelector('.ce-stay-dialog'))return;
+    const {workspace,partnerId,generation}=state, revision=directRevision(), since=hotelDay();
+    const inHouse=row && !row.online && row.start<since;
+    const pending=reservationData().pending.some(q=>q.target===row?.id);
+    const writable=capability('request_booking_changes') && !pending && (!row || row.active && row.end>since);
+    if(!writable && !row)return;
+    const rooms=workspace.rooms.filter(r=>r.status==='active');
+    const defaultRoom=row?.room || opener.dataset.ceRoom || state.calendarRoom || rooms[0]?.id;
+    const first=state.calendarMonth+'-01';
+    const arrival=row?.start || opener.dataset.ceNight || (first>since?first:since);
+    const dialog=document.createElement('dialog');
+    dialog.className='ce-stay-dialog ce-res-dialog';
+    dialog.setAttribute('aria-labelledby','ceResTitle');
+    state.root.append(dialog);
+    let busy=false, action=row?'view':'add', preview=null, draft=null;
+    const current=()=>dialog.open && dialog.isConnected && state.generation===generation &&
+      state.workspace===workspace && partnerId===state.partnerId && revision===directRevision();
+    dialog.onclose=()=>{dialog.remove();if(opener.isConnected)opener.focus({preventScroll:true});};
+    dialog.oncancel=e=>{if(busy && preview)e.preventDefault();};
+    const field=(title,body)=>`<label class="partner-hotel-workspace__field">${html(title)}${body}</label>`;
+    const guestLabel=albumText('Imię i nazwisko gościa','Guest name','שם האורח');
+    const notes=albumText('Notatki wewnętrzne','Internal notes','הערות פנימיות');
+    const custom=albumText('Uzgodniona kwota za pobyt (€)','Agreed total (€)','סכום מוסכם (€)');
+    const format=d=>`<div class="ce-res-recap"><strong dir="auto">${html(d.name||reservationLabel(row||d))}</strong>
+      <span>${html(reservationRoom(d))}</span><bdi>${html(reservationDates(d))}</bdi>
+      <span>${html(text('guestCount'))} · ${html(d.guests)}${d.total!=null?'　'+html(formatMoney(d.total,'EUR')):''}</span>
+      ${d.reason?`<span dir="auto">${html(d.reason)}</span>`:''}</div>`;
+    const manualHint=albumText('Pobyt ręczny zajmuje noce do dnia wyjazdu. Bez płatności online i wiadomości do gościa.','A manual booking reserves nights up to checkout. No online payment or guest notification.','הזמנה ידנית שומרת לילות עד העזיבה ללא חיוב או הודעה לאורח.');
+    const webHint=albumText('Zmiany rezerwacji CyprusEye wymagają obsługi administratora. Wysłanie prośby nie zmienia dat ani płatności.','An admin handles CyprusEye bookings. Sending a request leaves dates and payments unchanged.','הזמנות CyprusEye בטיפול מנהל. שליחת בקשה לא משנה תאריכים או תשלומים.');
+    function editor(){
+      const val=draft?.detail||row||{};
+      const start=val.start||arrival;
+      const total=draft?val.total:(row?.custom?row.total:null);
+      return `<fieldset>
+        ${field(text('room'),`<select required name="room">${rooms.filter(r=>!inHouse||r.id===row.room).map(r=>`<option value="${html(r.id)}" ${(val.room||defaultRoom)===r.id?'selected':''}>${html(localized(r.name_i18n,r.code))}</option>`).join('')}</select>`)}
+        <div class="ce-res-pair">
+        ${field(albumText('Przyjazd','Check-in','הגעה'),`<input required type="date" name="start" ${inHouse?'readonly':''} min="${inHouse?arrival:since}" max="${addDays(since,1095)}" value="${html(start)}">`)}
+        ${field(albumText('Wyjazd','Check-out','עזיבה'),`<input required type="date" name="end" ${inHouse?'readonly':''} min="${addDays(start,2)}" max="${addDays(start,365)}" value="${html(val.end||addDays(start,2))}">`)}</div>
+        <small data-night-count></small>
+        ${field(guestLabel,`<input required name="name" maxlength="100" pattern=".*\\S.*" autocomplete="off" value="${html(val.name||'')}">`)}
+        <div class="ce-res-pair">
+        ${field(text('guestCount'),`<select name="guests">${[1,2,3,4].filter(n=>!inHouse||n===row.guests).map(n=>`<option ${(val.guests||2)===n?'selected':''}>${n}</option>`).join('')}</select>`)}
+        ${field(albumText('Telefon','Phone','טלפון'),`<input name="phone" type="tel" autocomplete="off" maxlength="36" minlength="5" value="${html(val.phone||'')}">`)}</div>
+        ${field('Email',`<input name="email" type="email" autocomplete="off" maxlength="254" value="${html(val.email||'')}">`)}
+        ${field(custom,`<input name="total" type="number" inputmode="decimal" min="0" max="999999.99" step="0.01" value="${html(total??'')}" placeholder="${html(albumText('Z cennika','Use room rates','לפי המחירון'))}">`)}
+        <small>${html(row?albumText('Puste pole zachowuje cenę pobytu. Po zmianie dat, pokoju lub liczby gości użyjemy cennika.','Leave blank to keep the total. Changing dates, room or guest count recalculates the price.','שדה ריק שומר על המחיר. שינוי תאריכים, חדר או מספר אורחים יחשב מחדש.'):albumText('Zostaw puste, aby wyliczyć cenę w podsumowaniu.','Leave blank to calculate the price at review.','השאירו ריק לחישוב המחיר בסיכום.'))}</small>
+        ${field(notes,`<textarea rows="2" name="notes" maxlength="500">${html(val.notes||'')}</textarea>`)}
+      </fieldset>`;
+    }
+    function draw(){
+      const viewing=action==='view', cancelling=action.endsWith('cancel'), request=row?.online;
+      const edit=request?'web_edit':'edit', cancel=request?'web_cancel':'cancel';
+      const reason=action==='web_edit'?albumText('Opisz zmianę','Describe the change','תיאור השינוי'):albumText('Powód anulowania','Cancellation reason','סיבת הביטול');
+      const confirm=preview?.immediate?(cancelling?albumText('Potwierdź anulowanie','Confirm cancellation','אישור ביטול'):albumText('Zapisz rezerwację','Save booking','שמירת הזמנה')):albumText('Wyślij do akceptacji','Submit for approval','שליחה לאישור');
+      const note=request?webHint:cancelling?albumText('Po anulowaniu noce zostaną zwolnione. Gość nie otrzyma wiadomości.','Cancellation releases these nights. No guest notification will be sent.','הביטול ישחרר את הלילות ללא הודעה לאורח.'):manualHint;
+      dialog.innerHTML=`<form class="partner-hotel-workspace__form" autocomplete="off">
+        <header><h2 id="ceResTitle">${html(preview?text('review'):reservationTitle(action))}</h2><button class="btn-sm" data-dismiss type="button" aria-label="${html(text('close'))}">×</button></header>
+        <div class="ce-res-body">
+        ${viewing?format(row)+[row.phone,row.email,row.notes].filter(Boolean).map(s=>`<p dir="auto">${html(s)}</p>`).join('')+
+          (pending?`<p>${html(albumText('Zmiana czeka na akceptację','Change awaiting approval','השינוי ממתין לאישור'))}</p>`:
+          !row.active?`<p>${html(albumText('Anulowano','Cancelled','בוטל'))}</p>`:'')
+          :preview?`<strong>${html(reservationTitle(action))}</strong>${format(preview.summary)}${preview.summary.previous?`<small>${html(albumText('Przed zmianą','Previously','לפני השינוי'))} · ${html(reservationRoom(preview.summary.previous))} · ${html(reservationDates(preview.summary.previous))} · ${html(formatMoney(preview.summary.previous.total,'EUR'))}</small>`:''}`:
+          request||cancelling?format(row)+field(reason,`<textarea required minlength="3" maxlength="500" name="reason" rows="3">${html(draft?.detail?.reason||'')}</textarea>`):editor()}
+        ${!viewing||request?`<small>${html(note)}</small>`:''}
+        ${!viewing && !request && !revision?`<small>${html(albumText('Zmiana wejdzie w życie po akceptacji administratora.','Changes take effect after admin approval.','השינוי יחול לאחר אישור מנהל.'))}</small>`:''}
+        </div><span role="alert"></span>
+        <footer>${viewing?writable?`<button type="button" class="btn-sm primary" data-res-op="${edit}">${html(reservationTitle(edit))}</button>
+          <button type="button" class="btn-sm ce-res-danger" data-res-op="${cancel}">${html(reservationTitle(cancel))}</button>`:''
+          :`${preview||row?`<button class="btn-sm" type="button" data-res-back>${html(albumText('Wstecz','Back','חזרה'))}</button>`:''}
+          <button type="submit" class="btn-sm ${preview&&cancelling?'ce-res-danger':'primary'}">${html(preview?confirm:text('review'))}</button>`}</footer>
+      </form>`;
+      const form=dialog.querySelector('form'), warning=form.querySelector('[role=alert]');
+      form.querySelector('[data-dismiss]').onclick=()=>{if(!busy||!preview)dialog.close();};
+      form.querySelectorAll('[data-res-op]').forEach(b=>b.onclick=()=>{action=b.dataset.resOp;draw();});
+      const back=form.querySelector('[data-res-back]');
+      if(back)back.onclick=()=>{if(busy)return;if(preview)preview=null;else{action='view';draft=null;}draw();};
+      const {start,end}=form.elements;
+      if(start){
+        const range=()=>{
+          if(start.value&&start.validity.valid){
+            end.min=addDays(start.value,2);end.max=addDays(start.value,365);
+            if(end.value<end.min)end.value=end.min;
+          }
+          form.querySelector('[data-night-count]').textContent=[albumText('Liczba nocy','Nights','לילות'),start.validity.valid&&end.validity.valid?(Date.parse(end.value)-Date.parse(start.value))/86400000:'–'].join(' · ');
+        };
+        start.onchange=end.onchange=range;range();
+      }
+      form.onsubmit=async e=>{
+        e.preventDefault();e.stopPropagation();
+        if(viewing||busy||!current())return;
+        const saving=!!preview;
+        if(!saving){
+          const fields=Object.fromEntries(new FormData(form));
+          const detail=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.trim()]));
+          if(row)detail.version=row.version;
+          if(!request&&!cancelling){
+            detail.total=detail.total===''?null:Number(detail.total);detail.guests=Number(detail.guests);
+          }
+          draft={action,target:row?.id||null,detail};
+        }
+        busy=true;
+        const button=form.querySelector('[type=submit]');
+        warning.textContent='';button.disabled=true;button.textContent=text('loading');
+        form.querySelectorAll('fieldset,textarea,[data-res-back]').forEach(el=>el.disabled=true);
+        try{
+          const data=await Repository.reservations(partnerId,workspace,revision,saving?'save':'review',saving?{...draft,target:preview.target,stamp:preview.stamp}:draft);
+          if(!current())return;
+          if(!data?.target || data.action!==action || !data.stamp || !data.summary ||
+             data.immediate!==Boolean(revision&&!request) || (saving&&(!data.ticket||data.target!==preview.target)))throw Error('reservation_changed');
+          if(!saving){preview=data;draw();return;}
+          dialog.close();
+          monthRead=null;
+          state.calendarRoom=data.summary.room||state.calendarRoom;
+          state.calendarMonth=data.summary.start.slice(0,7);
+          state.bookingFocus={workspace:workspace.hotel_id,partnerId,date:data.summary.start};
+          await load();
+          if(state.workspace?.hotel_id===workspace.hotel_id&&state.partnerId===partnerId){
+            setStatus(data.immediate?albumText('Zapisano zmiany.','Changes saved.','השינויים נשמרו.'):albumText('Wysłano do akceptacji.','Sent for approval.','נשלח לאישור.'),'success');
+          }
+        }catch(error){
+          if(!current())return;
+          warning.textContent=reservationError(error,saving);
+          if(saving){button.remove();back?.remove();}
+          else{form.querySelectorAll('fieldset,textarea,[data-res-back]').forEach(el=>el.disabled=false);button.disabled=false;button.textContent=text('review');}
+        }finally{busy=false;}
+      };
+      if(dialog.open)form.querySelector('[data-dismiss]').focus({preventScroll:true});
+    }
+    draw();dialog.showModal();
+  }
+
+
   function availabilityCalendar(availability, rooms) {
     const selectedMonth = state.calendarMonth || localMonth(), today = hotelDay();
     const t = monthLabels[state.language] || monthLabels.en;
@@ -1628,6 +1850,7 @@
     if (!rooms.length) return header + `<p>${html(text('empty'))}</p></section>`;
     const dates = Array.from({length:Number(availability.to.slice(-2))},(_,i)=>selectedMonth+'-'+String(i+1).padStart(2,'0'));
     const cells = new Map(availability.cells.map(c=>[c.room_type_id+':'+c.stay_date,c]));
+    const stays = reservationRows().filter(row=>row.active);
     const mine = new Set(monthRead.meta.manual.map(([id,d])=>id+':'+d));
     const week = new Intl.DateTimeFormat(state.language,{weekday:'short',timeZone:'UTC'});
     const headings = dates.map(d=>`<th scope="col" ${d===today?'aria-current="date"':''}><time datetime="${d}">${week.format(new Date(d+'T12:00Z'))}<b>${Number(d.slice(-2))}</b></time></th>`).join('');
@@ -1637,14 +1860,17 @@
       const external = new Set(monthRead.meta.external[room.id] || []);
       const days = dates.map(date=>{
         const key = room.id+':'+date, c = cells.get(key);
-        const kind = !c ? 'unknown' : external.has(date) ? 'ical' : c.booked_units ? 'booked' : c.held_units ? 'held'
+        const linked=stays.find(r=>r.start<=date && r.end>date && (r.rooms||[r.room]).includes(room.id));
+        const kind = linked ? 'booked' : !c ? 'unknown' : external.has(date) ? 'ical' : c.booked_units ? 'booked' : c.held_units ? 'held'
           : c.safety_closed || c.blocked_unit_count ? 'closed' : mine.has(key) ? 'manual'
           : c.available_units>0 && !c.operational_closed ? 'open' : 'closed';
         kinds.add(kind);
         const action = date<today ? '' : kind==='manual' ? 'release' : kind==='open' ? 'block' : '';
-        const label = [name,deskDate(date,{day:'numeric',month:'long',year:'numeric'}),nightLabel(kind),action && nightLabel(action)].filter(Boolean).join(' · ');
+        const create=action==='block' && state.section==='bookings' && reservationData() && capability('request_booking_changes');
+        const attr=linked?`data-res-id="${html(linked.id)}"`:create?'data-res-new':action?`data-stay-action="${action}"`:'disabled';
+        const label = [name,linked&&reservationLabel(linked),deskDate(date,{day:'numeric',month:'long',year:'numeric'}),nightLabel(kind),create?reservationTitle("add"):action && nightLabel(action)].filter(Boolean).join(' · ');
         const glyph = {open:c?.available_units>1?c.available_units:'+',ical:'iCal',manual:icon('lock'),booked:icon('bookings'),held:'◷',closed:'×',unknown:'—'}[kind];
-        return `<td><button type="button" data-ce-night="${date}" data-ce-room="${html(room.id)}" data-kind="${kind}" data-calendar-state="${!c?'unknown':kind==='open'?'open':'closed'}" ${action?`data-stay-action="${action}"`:'disabled'} title="${html(label)}" aria-label="${html(label)}">${glyph}</button></td>`;
+        return `<td><button type="button" data-ce-night="${date}" data-ce-room="${html(room.id)}" data-kind="${kind}" data-calendar-state="${!c?'unknown':kind==='open'?'open':'closed'}" ${attr} title="${html(label)}" aria-label="${html(label)}">${glyph}</button></td>`;
       }).join('');
       return `<tr data-phw-calendar-grid data-room-id="${html(room.id)}" data-month="${selectedMonth}" data-focused="${room.id===selectedRoom}"><th scope="row" dir="auto">${html(name)}</th>${days}</tr>`;
     }).join('');
@@ -1676,6 +1902,7 @@
       : albumText('Zmiana wymaga akceptacji administratora.','An administrator must approve this change.','השינוי דורש אישור מנהל.');
     dialog.innerHTML=`<form class="partner-hotel-workspace__form">
       <header><h2 id="ceStayTitle">${html(title)}</h2><button class="btn-sm" data-dismiss type="button" aria-label="${html(text('close'))}">×</button></header>
+      ${kind==='block'?newReservationButton():''}
       <strong dir="auto">${html(notes ? propertyName() : localized(room.name_i18n,room.code))}</strong>
       ${notes ? '' : `<fieldset>
         <label class="partner-hotel-workspace__field">${html(albumText('Pierwsza noc','First night','לילה ראשון'))}<input name="start" type="date" min="${hotelDay()}" required value="${start}"></label>
@@ -1687,6 +1914,12 @@
     state.root.append(dialog);
     const form = dialog.querySelector('form'), button = form.querySelector('[type=submit]'), field = form.querySelector('fieldset');
     const warning = form.querySelector('[role=alert]'), summary = form.querySelector('[data-summary]');
+    const create=dialog.querySelector('[data-res-new]');
+    if(create)create.onclick=e=>{
+      e.stopPropagation();
+      if(busy)return;
+      dialog.close();dialog.remove();reservationDialog(opener);
+    };
     const current = ()=>dialog.open && state.generation===generation && state.workspace===workspace && partnerId===state.partnerId && revision===directRevision();
     let pending = null, busy=false;
     dialog.onclose=()=>{dialog.remove();if(opener.isConnected)opener.focus({preventScroll:true});};
@@ -1806,7 +2039,8 @@
   }
   function calendarContent(eligibleRooms){
     const availability=monthRead?.workspace===state.workspace ? monthRead.data : null;
-    const calendar=availabilityCalendar(availability,eligibleRooms);
+    const calendar=availabilityCalendar(availability,eligibleRooms)+(availability?reservationList():'');
+    if(state.section==='bookings')return calendar;
     if(!availability)return calendar;
     const minimumDate=availability.from>hotelDay()?availability.from:hotelDay();
     return calendar+`${availability.to < hotelDay() ? `<p>${html(operationText('pastReadOnly'))}</p>` : ''}<details class="partner-hotel-workspace__card phw-availability-editor" ${availability.to < hotelDay() ? 'hidden' : ''}><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}" ${room.id===state.calendarRoom?"selected":""}>${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>`;
@@ -1967,9 +2201,9 @@
     const counts = [['total_bookings', 'totalBookings'], ['upcoming_bookings', 'upcomingBookings'], ['current_recent_bookings', 'currentRecentBookings']].filter(([key]) => Number.isInteger(presentation?.summary?.[key]) && presentation.summary[key] >= 0);
     if (!presentation?.capabilities.bookings_visible) {
       const canOpen = state.workspace?.sections?.bookings?.available === true;
-      return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(state.presentationError || text('bookingPresentationUnavailable'))}</p>${loadedWindowMarkup(true)}${renderPartnerRequestInbox()}${bookingHistoryMarkup()}${canOpen ? `<button class="btn-sm primary" type="button" data-phw-existing-flow="bookings">${html(text('openBookingManagement'))}</button>` : ''}</section>`;
+      return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2>${reservationPanel()}<p class="partner-hotel-workspace__panel-copy">${html(state.presentationError || text('bookingPresentationUnavailable'))}</p>${loadedWindowMarkup(true)}${renderPartnerRequestInbox()}${bookingHistoryMarkup()}${canOpen ? `<button class="btn-sm primary" type="button" data-phw-existing-flow="bookings">${html(text('openBookingManagement'))}</button>` : ''}</section>`;
     }
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2>
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="bookings"><h2>${html(text('bookings'))}</h2>${reservationPanel()}
       <p class="partner-hotel-workspace__panel-copy">${html(text('bookingsHint'))}</p>${loadedWindowMarkup(true)}${renderPartnerRequestInbox()}${bookingHistoryMarkup()}${counts.length ? `<div class="partner-hotel-workspace__summary">${counts.map(([key, label]) => `<span><strong>${presentationCount(presentation.summary[key])}</strong>${html(text(label))}</span>`).join('')}</div>` : ''}
       ${presentation.bookings.length ? `<label class="partner-hotel-workspace__field">${html(text('searchBookings'))}<input type="search" data-phw-booking-search autocomplete="off"></label><div class="partner-hotel-workspace__table-wrap phw-booking-table"><table class="partner-hotel-workspace__table"><thead><tr>${['bookings', 'bookingDates', 'roomAllocation', 'guestCount', 'bookingStatus', ...(hasTotals ? ['customerPays'] : [])].map((key) => `<th scope="col">${html(text(key))}</th>`).join('')}</tr></thead><tbody>${presentation.bookings.map((booking) => `<tr data-phw-booking-search-row="${html([booking.reference, booking.booking_id, booking.arrival_date, booking.departure_date, booking.status, ...(booking.allocation || []).map((row) => localized(row.room_name_i18n))].filter(Boolean).join(' '))}"><th scope="row">${html(booking.reference || `#${booking.booking_id.slice(0, 8)}`)}</th><td>${html(booking.arrival_date)}<br>${html(booking.departure_date)}</td><td>${bookingAllocationMarkup(booking)}</td><td>${html(booking.guest_count ?? text('notProvided'))}</td><td>${statusBadge(presentationStatus(booking.status), booking.status === 'confirmed' ? 'success' : 'muted')}</td>${hasTotals ? `<td>${presentationMoney(booking.customer_total, booking.currency)}</td>` : ''}</tr>`).join('')}</tbody></table></div><div class="partner-hotel-workspace__grid phw-booking-mobile">${presentation.bookings.map((booking) => `<div data-phw-booking-search-row="${html([booking.reference, booking.booking_id, booking.arrival_date, booking.departure_date, booking.status, ...(booking.allocation || []).map((row) => localized(row.room_name_i18n))].filter(Boolean).join(' '))}">${bookingCardMarkup(booking)}</div>`).join('')}</div><p data-phw-no-booking-results hidden>${html(text('noResults'))}</p>` : `<div class="phw-module-empty"><span class="phw-empty-icon">${icon('bookings')}</span><h3>${html(text('noBookings'))}</h3><p>${html(text('bookingsHint'))}</p></div>`}
       ${presentation.capabilities.full_booking_management ? `<button class="btn-sm primary" type="button" data-phw-existing-flow="bookings">${html(text('openBookingManagement'))}</button>` : ''}
@@ -2089,8 +2323,9 @@
       <nav class="phw-mobile-nav" aria-label="${html(text('workspace'))}">${primary.map(([key, label]) => navButton(key, label, true)).join('')}<button type="button" data-phw-more aria-haspopup="dialog">${icon('more')}<span>${html(text('more'))}</span></button></nav>
       <dialog class="phw-drawer" data-phw-drawer aria-labelledby="phwDrawerTitle"></dialog>`;
     state.root.querySelectorAll('[data-phw-panel] > h2').forEach((heading) => { heading.tabIndex = -1; });
-    if(state.section==='calendar_availability' && state.workspace.availability && capability('manage_availability')){
-      window.CEHotelIcal?.bind(state.root,state.workspace.hotel_id,state.partnerId,state.language);
+    if((state.section==='calendar_availability' && state.workspace.availability && capability('manage_availability')) ||
+       (state.section==='bookings' && reservationAccess())){
+      if(state.section==='calendar_availability')window.CEHotelIcal?.bind(state.root,state.workspace.hotel_id,state.partnerId,state.language);
       if(monthRead?.workspace!==state.workspace)void requestMonth(state.calendarMonth||localMonth());
       else markMonth(state.root);
     }
@@ -2478,11 +2713,27 @@
       }
       refreshIndicators();
     }
+    async function readManualWeek(){
+      if(!reservationAccess()||!Repository.reservations)return;
+      const start=hotelDay(),end=addDays(start,6);
+      try{
+        const data=await Repository.reservations(partnerId,workspace,null,'week',{start,end});
+        if(!current()||!Array.isArray(data.stays))return;
+        state.manualWeek=data.stays;
+        const block=state.root.querySelector('.phw-stays');
+        if(block && data.stays.length)block.outerHTML=overviewStays(start,end,data.stays);
+      }catch{ /* Keep the verified CyprusEye snapshot if the optional count is unavailable. */ }
+    }
+    void readManualWeek();
     await Promise.all([readRequests(), readPricing(), readCalendar()]);
   }
 
-  async function load() {
+  async function load(pagingHistory=false) {
+    // Paging the separate 31-day website history does not change the calendar month.
+    // Reuse only a completed month after verifying the same subject and access snapshot.
+    const prior=pagingHistory===true && monthRead?.data && monthRead.workspace===state.workspace ? monthRead : null;
     state.approval = null;
+    state.manualWeek = [];
     state.reads = {};
     state.roomEditor = null;
     const generation = ++state.generation; state.roomPhotoReview = null; state.roomPhotoReviewError = null; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
@@ -2502,6 +2753,11 @@
         : { workspace: await Repository.getWorkspace(partnerId, hotelId, from, to) };
       if (generation !== state.generation) return;
       if (workspace.assignment.id !== state.assignment.assignment_id) throw new Error(text('unavailable'));
+      if(prior && prior===monthRead && prior.workspace.hotel_id===workspace.hotel_id &&
+          prior.workspace.assignment.id===workspace.assignment.id && prior.workspace.assignment.access_snapshot_token &&
+          prior.workspace.assignment.access_snapshot_token===workspace.assignment.access_snapshot_token &&
+          prior.workspace.partner.id===workspace.partner.id && workspace.partner.id===partnerId &&
+          prior.month===state.calendarMonth) monthRead={...prior,workspace};
       state.workspace = workspace;
       state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.pricingControl = null; state.pricingControlError = null;
       state.presentation = null; state.presentationError = null;
@@ -2550,7 +2806,7 @@
 
   async function open(options = {}) {
     if (!Core || !Repository || !state.root) return;
-    monthRead=null; state.calendarRoom=null; state.calendarMonth=null; state.windowFrom = null; state.requestOnlyCapability = null; Repository.resetWorkspaceSession?.();
+    monthRead=null; state.bookingFocus=null; state.calendarRoom=null; state.calendarMonth=null; state.windowFrom = null; state.requestOnlyCapability = null; Repository.resetWorkspaceSession?.();
     state.partnerId = Core.requireCanonicalUuid(options.partnerId, 'partner_id');
     Core.requireCanonicalUuid(options.assignment?.assignment_id, 'assignment_id'); Core.requireCanonicalUuid(options.assignment?.hotel_id, 'hotel_id');
     if (state.root.hidden) begin();
@@ -2563,7 +2819,7 @@
   function close(options = {}) {
     document.body.classList.remove('phw-open');
     state.loading = false; state.roomEditor = null; state.reads = {};
-    monthRead=null; state.generation += 1; state.bookingHistory = null; state.windowFrom = null; state.requestOnlyCapability = null; Repository?.resetWorkspaceSession?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    monthRead=null; state.bookingFocus=null; state.manualWeek=[]; state.generation += 1; state.bookingHistory = null; state.windowFrom = null; state.requestOnlyCapability = null; Repository?.resetWorkspaceSession?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     if (state.root) { state.root.hidden = true; state.root.innerHTML = ''; }
     if (options.restorePortal !== false && state.portal) state.portal.hidden = false;
     state.opener?.focus?.(); state.opener = null;
@@ -2587,6 +2843,17 @@
       void requestMonth(calendar.querySelector('[data-phw-calendar-year]').value+'-'+calendar.querySelector('[data-phw-calendar-month]').value);
     });
     state.root.addEventListener('input', (event) => {
+      if(event.target.matches('[data-res-search]')){
+        const list=event.target.closest('[data-res-list]');
+        const query=event.target.value.trim().toLocaleLowerCase(state.language);
+        let count=0;
+        list.querySelectorAll('[data-cancelled=false]').forEach(card=>{
+          card.hidden=!card.textContent.toLocaleLowerCase(state.language).includes(query);
+          if(!card.hidden)count++;
+        });
+        list.querySelector('[data-res-empty]').hidden=count>0;
+        return;
+      }
       if (event.target.matches('[data-phw-history-search]')) { filterBookingHistory(); return; }
       if (!event.target.matches('[data-phw-booking-search]')) return;
       const query = event.target.value.trim().toLocaleLowerCase(state.language);
@@ -2600,6 +2867,12 @@
     });
     state.root.addEventListener('click', (event) => {
       const button = event.target.closest('button'); if (!button) return;
+      if(button.matches('[data-res-new]')){reservationDialog(button);return;}
+      if(button.matches('[data-res-id]')){
+        const row=reservationRows().find(r=>r.id===button.dataset.resId);
+        if(row)reservationDialog(button,row);
+        return;
+      }
       if(button.matches('[data-stay-action]')){stayDialog(button);return;}
       if(button.matches('[data-ce-shift]')){
         const action=button.dataset.ceShift,current=state.calendarMonth||localMonth();
@@ -2619,7 +2892,7 @@
         catch (_) { setStatus(operationText('windowInvalid'), 'warning'); return; }
         if (from === state.workspace.availability.from) return;
         state.windowFrom = from;
-        closeReview(); Repository.clearReviewedPlans(); void load(); return;
+        closeReview(); Repository.clearReviewedPlans(); void load(true); return;
       }
       if (button.matches('[data-phw-request-decline]')) {
         if (!requestOnlyInboxEnabled() || button.disabled || state.loading) return;
@@ -2881,6 +3154,7 @@
         const meta = monthRead?.workspace===state.workspace ? monthRead.meta : null;
         const day=calendarData()?.cells?.find(c=>c.room_type_id===payload.room_type_id && c.stay_date===payload.stay_date);
         if (!day || !meta || day.committed_units || day.safety_closed || day.blocked_unit_count
+          || reservationRows().some(r=>r.active&&(r.rooms||[r.room]).includes(payload.room_type_id)&&r.start<=payload.stay_date&&r.end>payload.stay_date)
           || meta.external[payload.room_type_id]?.includes(payload.stay_date)
           || meta.manual.some(([id,date])=>id===payload.room_type_id && date===payload.stay_date)) {
           setStatus(albumText('Noc chroniona. Własne blokady zmienisz, klikając kłódkę w kalendarzu.','Protected night. Use the calendar lock to release your own block.','לילה מוגן. שחררו את החסימה שלכם דרך המנעול בלוח.'),'warning');

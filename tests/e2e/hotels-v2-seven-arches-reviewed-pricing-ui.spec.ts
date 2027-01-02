@@ -1673,3 +1673,27 @@ test('Administrator reviews a partner season without disturbing base rates',asyn
   await expect(page.locator('[data-guests]')).toBeVisible();
   expect(await page.evaluate(()=>(window as any).__rateCall)).toEqual({p_hotel:HOTEL,p_ticket:'review1',p_accept:true});
 });
+
+test('Administrator reviews a manual stay separately from website orders',async({page})=>{
+  await installAdminHarness(page,true,true);
+  await page.evaluate(({hotel,room})=>{
+    const w=window as any,original=w.getSupabase;
+    const proposal={ticket:'r1',target:'stay1',partner:'Sample',action:'add',name:'Test guest',room,start:'2027-02-01',end:'2027-02-03',total:198,guests:2};
+    w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
+      if(name!=='ce_review_reservations')return original().rpc(name,args);
+      if(args.p_ticket)w.__decision=args;
+      return {data:{hotel,pending:args.p_ticket?[]:[proposal],stays:[]}};
+    }});
+  },{hotel:HOTEL,room:UPPER_ROOM});
+  await page.locator('[data-hd="bookings"]:visible').first().click();
+  const review=page.locator('[data-reservation-review]');
+  await expect(review).toContainText('Test guest');
+  await expect(review).toContainText('198');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await review.locator('[data-approve]').click();
+  expect(await page.evaluate(()=>(window as any).__decision)).toBeUndefined();
+  page.once('dialog',dialog=>dialog.accept());
+  await review.locator('[data-approve]').click();
+  await expect(review).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).__decision)).toMatchObject({p_hotel:HOTEL,p_ticket:'r1',p_accept:true});
+});

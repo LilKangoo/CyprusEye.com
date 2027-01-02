@@ -475,6 +475,24 @@
     return result;
   }
 
+  async function reservations(partnerId,workspace,revision,op,data) {
+    const partner=exactUuid(partnerId,'partner_id'),hotel=exactUuid(workspace.hotel_id,'hotel_id');
+    const key=partner+':'+hotel;
+    if(currentWorkspaces.get(key)!==workspace || !workspace.assignment.access_snapshot_token ||
+       workspace.sections?.bookings?.available!==true || workspace.assignment.capabilities.process_bookings!==true ||
+       !['list','week','review','save'].includes(op) ||
+       (['review','save'].includes(op) && (workspace.assignment.capabilities.manage_availability!==true ||
+        workspace.assignment.capabilities.request_booking_changes!==true))) {
+      throw new Error('Current booking access required.');
+    }
+    const result=await call('ce_partner_reservations',{
+      p_partner:partner,p_hotel:hotel,p_access:workspace.assignment.access_snapshot_token,
+      p_revision:revision,p_op:op,p_data:data
+    },'bookings');
+    if(currentWorkspaces.get(key)!==workspace||result?.hotel!==hotel)throw new Error('Expired workspace.');
+    return result;
+  }
+
   async function stayDesk(partnerId, workspace, revision, op, data) {
     const partner = exactUuid(partnerId,'partner_id'), hotel = exactUuid(workspace.hotel_id,'hotel_id');
     const key = partner+':'+hotel;
@@ -841,6 +859,7 @@
     previewAvailabilityPlan: (draft, revision) => preview('availability', draft, revision),
     applyAvailabilityPlan: (plan, correlationId, idempotencyKey, revision) => apply('availability', plan, correlationId, idempotencyKey, revision),
     getCalendarMonth,
+    reservations,
     stayDesk,
     rateCalendar,
     getExternalCalendarControl,

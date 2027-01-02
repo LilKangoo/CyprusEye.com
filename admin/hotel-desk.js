@@ -177,6 +177,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <button type="button" class="dh-switch" role="switch" aria-label="${labels.automatic}" aria-describedby="policy-readout" disabled id="policy-switch">…</button>
       </section>
       <button type="button" class="btn" hidden style="display:none" id="ce-partner-stays" data-hd="booking_setup"></button>
+      <button type="button" class="btn" hidden style="display:none" id="ce-partner-reservations" data-hd="bookings"></button>
       <button type="button" class="btn" hidden style="display:none" id="ce-partner-rates" data-hd="pricing"></button>
       ${detailHeading||`<div class="deskbody">
         <div class="intro between"><div><h1>${labels.title}</h1><div class="sub row">${icon('RefreshCw')}<span id="last" aria-live="polite">${labels.loading}</span></div></div>
@@ -245,12 +246,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     }
     async function readRange(a,b){
       const db=await root.getSupabase();
-      const [control,res]=await Promise.all([
+      const [control,res,manual]=await Promise.all([
         Repository.getAvailabilityControl(id,a,b),
-        db.rpc('ce_ical_busy_nights',{p_hotel:id,p_partner:null,p_scope:'external',p_from:a,p_to:b})
+        db.rpc('ce_ical_busy_nights',{p_hotel:id,p_partner:null,p_scope:'external',p_from:a,p_to:b}),
+        paymentsEnabled?readManual(a,b).catch(()=>null):null
       ]);
       if (res.error||!rooms.length||rooms.some(r=>!Array.isArray(res.data?.[r.id]))) throw Error('Incomplete room coverage');
-      return {control,at:indexDays(control,res.data)};
+      const at=indexDays(control,res.data);
+      return {control,manual,at:(room,d)=>manual?.stays.some(s=>s.active&&s.room===room&&s.start<=d&&s.end>d)?'booked':at(room,d)};
     }
     async function load(){
       function readSync(){
@@ -278,6 +281,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         get('#grid').innerHTML=`<div class="empty" role="alert">${labels.bad} ${link('refresh')}</div>`;
       } else {
         cal.data=result.value.control;
+        cal.ceManual=result.value.manual;
+        reservationBadge(cal.ceManual?.pending.length||0);
         lookup=result.value.at;
         get('#grid').innerHTML=view<=14?timeline():
           `<div class="roomkey">${rooms.map((r,i)=>`<span>${i+1} · ${name(r)}</span>`).join('')}</div>`+
@@ -342,6 +347,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         (j==null || row.allocation?.some(x=>x.room_type_id===rooms[j].id)));
       popup(fmt(a)+' → '+fmt(b),selected.map(r=>`<article><b>${name(r)}</b><p>${labels[lookup(r.id,a)]} · ${t('Liczba nocy','Nights','לילות')} ${nights(a,b).length}</p></article>`).join('')+
         `<p>${t('Pokazany zakres obejmuje kolejne noce o tym samym statusie w bieżącym widoku. Dzień wyjazdu nie jest zajęty przez ten pobyt.','The range shows consecutive nights with the same status in this view. The departure date is excluded.','הטווח מציג לילות רצופים עם אותו מצב, ללא יום העזיבה.')}</p>`+
+        (cal.ceManual?.stays||[]).filter(s=>s.active&&s.start<b&&s.end>a&&selected.some(r=>r.id===s.room)).map(manualCard).join('')+
         inside.map(r=>api.card(r,false)).join(''),
         [...(selected.some(r=>lookup(r.id,a)==='free')?[['quote:'+a+':'+b+':'+(j??''),labels.quote],['lock:'+a+':'+b+':'+(j??''),labels.lock]]:[]),
           ...[selected.some(r=>lookup(r.id,a)==='ical')?['sync']:['calendar']]],api.bindCancel);
@@ -587,12 +593,78 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           }catch{node.textContent=labels.bad;}
         });
     }
+    async function readManual(a,b,ticket=null,accept=null){
+      const db=await root.getSupabase();
+      const {data,error}=await db.rpc('ce_review_reservations',{p_hotel:id,p_start:a,p_end:b,p_ticket:ticket,p_accept:accept});
+      if(error||data?.hotel!==id||!Array.isArray(data.stays)||!Array.isArray(data.pending))throw Error(error?.message||'Unavailable');
+      return data;
+    }
+    function reservationBadge(count){
+      const badge=dom.querySelector('#ce-partner-reservations');
+      if(!badge||!alive())return;
+      badge.hidden=!count;badge.style.display=count?'inline-flex':'none';
+      badge.textContent=count?labels.bookings+' · '+count:'';
+    }
+    function stayLine(s){
+      const units=(s.rooms||[s.room]).map(key=>rooms.find(r=>r.id===key)).filter(Boolean).map(name).join(' + ');
+      return `<p>${units} · <bdi>${esc(s.start)} → ${esc(s.end)}</bdi> · ${t('Goście','Guests','אורחים')} ${esc(String(s.guests))}
+        ${s.total!=null?' · '+esc(new Intl.NumberFormat(lang,{style:'currency',currency:'EUR'}).format(s.total)):''}</p>`;
+    }
+    function manualCard(s){
+      return `<article><strong dir="auto">${esc(s.name)}</strong> · ${t('Rezerwacja ręczna','Manual booking','הזמנה ידנית')}${stayLine(s)}</article>`;
+    }
+    function reservationInbox(el){
+      const box=el.querySelector('[data-reservation-review]');
+      if(!box||!paymentsEnabled)return;
+      const current=()=>alive()&&state.modal===el&&box.isConnected;
+      let busy=false;
+      const titles={
+        add:t('Nowa rezerwacja','New booking','הזמנה חדשה'),edit:t('Zmiana pobytu','Change stay','שינוי שהייה'),
+        cancel:t('Anulowanie','Cancellation','ביטול'),web_edit:t('Prośba o zmianę','Change request','בקשת שינוי'),
+        web_cancel:t('Prośba o anulowanie','Cancellation request','בקשת ביטול')
+      };
+      async function display(ticket=null,accept=null){
+        if(!current()||busy)return;
+        busy=true;
+        if(ticket)api.setModalSaving(el,true);
+        box.textContent=labels.loading;
+        try{
+          const data=await readManual(api.today(),add(api.today(),365),ticket,accept);
+          if(!current())return;
+          reservationBadge(data.pending.length);
+          if(ticket){closeModal({force:true});handle('refresh');return;}
+          const rows=data.stays.filter(s=>s.active);
+          box.innerHTML=data.pending.map((q,i)=>`<article>
+            <strong>${esc(q.partner)} · ${titles[q.action]}</strong><p dir="auto">${esc(q.name||'')} · #${esc(q.target)}</p>
+            ${q.previous?`<small>${t('Poprzednio','Previously','בעבר')}</small>${stayLine(q.previous)}<small>${t('Po zmianie','Proposed','מוצע')}</small>`:''}
+            ${stayLine(q)}
+            ${[q.contact,q.email,q.notes,q.reason].filter(Boolean).map(v=>`<p dir="auto">${esc(v)}</p>`).join('')}
+            ${q.online?hint(t('Najpierw obsłuż rezerwację w historii CyprusEye. Tutaj oznaczysz tylko zakończenie obsługi.','Manage this booking in CyprusEye history first. This only closes the request.','קודם טפלו בהזמנה בהיסטוריה. כאן רק סוגרים את הבקשה.')):''}
+            <button type="button" class="btn-primary" data-approve="${i}">${q.online?t('Obsłużono','Mark handled','טופל'):t('Zatwierdź','Approve','אישור')}</button>
+            <button type="button" class="btn-secondary" data-decline="${i}">${t('Odrzuć','Decline','דחייה')}</button></article>`).join('')+
+            (rows.length?`<details><summary>${t('Pobyty ręczne w ciągu roku','Manual stays in the next year','הזמנות ידניות בשנה הקרובה')} · ${rows.length}</summary>${rows.map(manualCard).join('')}</details>`:'');
+          box.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+            const yes=button.hasAttribute('data-approve');
+            const q=data.pending[Number(button.dataset.approve??button.dataset.decline)];
+            if(q&&root.confirm([button.textContent,titles[q.action],q.name||q.target,q.start+' → '+q.end].join(' · ')+'?'))
+              void display(q.ticket,yes);
+          });
+        }catch(error){
+          if(current())box.textContent=String(error.message).includes('use_existing_cancellation_first')?
+            t('Najpierw anuluj w historii rezerwacji.','Cancel in booking history first.','בטלו בהיסטוריית ההזמנות תחילה.'):
+            t('Sprawdź dostępność i odśwież przed kolejną próbą.','Check availability and refresh before retrying.','בדקו זמינות ורעננו לפני ניסיון חוזר.');
+        }finally{busy=false;if(ticket&&current())api.setModalSaving(el,false);}
+      }
+      void display();
+    }
+
     function bookingList(){
       const find=t('Szukaj po numerze, dacie lub apartamencie','Search by reference, date or apartment','חיפוש לפי מספר, תאריך או דירה');
-      popup(labels.bookings,`<input type="search" data-find aria-label="${find}" placeholder="${find}">
+      popup(labels.bookings,`<div data-reservation-review></div><input type="search" data-find aria-label="${find}" placeholder="${find}">
         <div class="dh-seg"><button type="button" aria-pressed="true" data-filter="up">${infoTitle}</button>
         <button type="button" aria-pressed="false" data-filter="all">${t('Ostatnie','Latest','אחרונות')} (${bookings?.length||0})</button></div><div data-rows></div>`,
         [...(paymentsEnabled?[['unpaid',unpaidTitle]]:[]),['section:bookings',t('Pełna historia i anulowanie','History & cancellations','היסטוריה וביטולים')]],el=>{
+          reservationInbox(el);
           const input=el.querySelector('[data-find]'),list=el.querySelector('[data-rows]');
           let choice=upcoming;
           function draw(){
