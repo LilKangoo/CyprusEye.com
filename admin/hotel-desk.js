@@ -476,7 +476,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     const roomImage=r=>`<div class="dh-photo">${photo(r)}</div>`;
     const roomList=()=>rooms.map((r,j)=>`<article class="dh-room">${roomImage(r)}<div><b>${name(r)}</b>
       <small>${r.effective_max_occupancy?t('Goście','Guests','אורחים')+' · '+esc(r.effective_max_occupancy)+' · ':''}${t('Zdjęcia','Photos','תמונות')} · ${r.gallery?.length||0}</small></div>
-      ${action('editRoom:'+j,edit)}</article>`).join('');
+      <div class="cea-room-actions">${action('album:'+j,t('Zdjęcia','Photos','תמונות'),true)}${action('editRoom:'+j,edit)}</div></article>`).join('');
     const stampDate=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'});
     const statusName=s=>({
       confirmed:t('Potwierdzona','Confirmed','אושרה'),cancelled:t('Anulowana','Cancelled','בוטלה'),
@@ -676,9 +676,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         case 'rooms':popup(labels.rooms,roomList(),[['addRoom',t('Dodaj apartament','Add apartment','הוספת דירה')],more('rooms')]);break;
         case 'content':{
           const gallery=Core.normalizeGallery(property.photos).filter(s=>/^(https:\/\/|\/[^/])/.test(s));
-          popup(labels.content,`<article><h3>${esc(api.title)}</h3><small>${esc(property.city)} · ${gallery.length} ${t('zdjęć','photos','תמונות')}</small>
+          popup(labels.content,`${state.roomPhotoProposals?.length||state.partnerPropertyProposals?.proposals?.length?action('section:overview',t('Rozpatrz zmiany partnera','Review partner changes','בדיקת שינויים')):''}<article><h3>${esc(api.title)}</h3><small>${esc(property.city)} · ${gallery.length} ${t('zdjęć','photos','תמונות')}</small>
           <div class="dh-pics">${gallery.map(url=>`<img loading="lazy" src="${attr(url)}" alt="">`).join('')}</div>
-          ${action('media',t('Edytuj galerię','Edit gallery','עריכת תמונות'),true)}</article>${roomList()}`,[['section:overview',t('Dane i opisy obiektu','Property details & descriptions','פרטי הנכס')]]);break;
+          ${action('media',t('Zdjęcia obiektu','Property photos','תמונות הנכס'),true)}</article>${roomList()}`,[['section:overview',t('Dane i opisy obiektu','Property details & descriptions','פרטי הנכס')]]);break;
         }
         case 'pricing':rates();break;
         case 'partner':{
@@ -703,6 +703,105 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }
     }
 
+    function editAlbum(room=null){
+      if(!alive())return;
+      if(!root.CEHotelAlbum){
+        if(!room)api.media();else api.room(room.id);
+        return;
+      }
+      const pending=room?(state.roomPhotoProposals||[]).some(p=>p.room_id===room.id):
+        (state.partnerPropertyProposals?.proposals||[]).some(p=>p.status==='pending_admin_review');
+      const title=t('Zdjęcia','Photos','תמונות')+' · '+(room?(Core.i18nText(room.name_i18n,lang)||room.code):api.title);
+      if(pending){
+        popup(title,hint(t('Najpierw rozpatrz zmiany partnera.','Review the partner’s changes first.','תחילה יש לבדוק את שינויי השותף.')),
+          [['section:overview',t('Sprawdź zmiany','Review changes','בדיקת שינויים')]]);
+        return;
+      }
+      const initial=Core.normalizeGallery(room?room.gallery:property.photos);
+      const files=new Map(),uploaded=new Map();
+      const version=Number(state.contentControl?.operational_profile?.version||0);
+      const publish=t('Zapisz i opublikuj','Save and publish','שמירה ופרסום');
+      const review=t('Sprawdź zmiany','Review changes','בדיקת שינויים');
+      const failed=t('Nie udało się potwierdzić zapisu. Odśwież panel i sprawdź galerię.','Could not verify the save. Refresh and check this album.','לא ניתן לאמת את השמירה. רעננו ובדקו את הגלריה.');
+      openModal({title,className:'cehd-popup',body:`<div class="cea-admin" dir="${lang==='he'?'rtl':'ltr'}">
+        <div class="cea-toolbar"><label>${t('Dodaj zdjęcia','Add photos','הוספת תמונות')}
+          <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"></label>
+          <small>JPG, PNG, WebP, AVIF · 20 MB · ${t('do 30 nowych zdjęć','up to 30 new photos','עד 30 תמונות חדשות')}</small></div>
+        <div data-album-list></div>
+        <div role="alert"></div></div>`,
+        footer:`<span role="status" data-album-status></span><button type="button" class="btn-primary" data-album-save disabled>${review}</button>`,
+        onClose(){for(const url of files.keys())URL.revokeObjectURL(url);},
+        onReady(overlay){
+          const body=overlay.querySelector('.cea-admin'),input=body.querySelector('input');
+          const msg=overlay.querySelector('[data-album-status]'),error=body.querySelector('[role=alert]');
+          const save=overlay.querySelector('[data-album-save]');
+          let reviewed=false,busy=false;
+          function changes({photos,cover}){
+            reviewed=false;save.textContent=review;error.textContent='';msg.textContent='';
+            save.disabled=JSON.stringify(photos)===JSON.stringify(initial)&&(room!=null||cover===(property.cover_image_url||null));
+          }
+          const editor=root.CEHotelAlbum.mount(body.querySelector('[data-album-list]'),{
+            lang,urls:initial,available:room?Core.normalizeGallery(property.photos):[],
+            property:!room,cover:room?null:property.cover_image_url,onChange:changes
+          });
+          input.onchange=()=>{
+            try{
+              const selected=api.validateSelectedImages(input.files);
+              if(selected.length)editor.add(selected.map(f=>{const url=URL.createObjectURL(f);files.set(url,f);return url;}));
+            }catch(err){msg.textContent=err.message;}
+            input.value='';
+          };
+          save.onclick=async()=>{
+            if(busy||!alive()||state.modal!==overlay)return;
+            const {photos,cover}=editor.get();
+            const added=photos.filter(u=>!initial.includes(u)).length,removed=initial.filter(u=>!photos.includes(u)).length;
+            const fresh=photos.filter(u=>files.has(u)&&!uploaded.has(u));
+            if(fresh.length>30||photos.length>50){
+              msg.textContent=t('Za dużo zdjęć','Too many photos','יותר מדי תמונות')+' · max '+(fresh.length>30?30:50);return;
+            }
+            if(!reviewed){
+              msg.textContent=t('Po zmianach','After changes','אחרי השינויים')+' · '+photos.length+'  (+'+added+' / −'+removed+')';
+              save.textContent=publish;reviewed=true;return;
+            }
+            busy=true;api.setModalSaving(overlay,true);body.inert=true;save.disabled=true;
+            msg.textContent=t('Zapisuję…','Saving…','שומר…');
+            let writing=false;
+            try{
+              if(fresh.length){
+                const media=window.HotelsV2AdminMedia, batch=fresh.map(u=>files.get(u));
+                const urls=room?await media.uploadRoomGallery(property.slug,room.id,batch):await media.uploadPropertyGallery(property.slug,batch);
+                if(urls.length!==fresh.length)throw Error('upload');
+                fresh.forEach((url,i)=>uploaded.set(url,urls[i]));
+              }
+              if(!alive()||state.modal!==overlay)return;
+              const resolve=u=>uploaded.get(u)||u;
+              const final=photos.map(resolve);
+              writing=true;
+              if(room){
+                await Repository.saveRoomAlbum(id,room.id,room.version,initial,final);
+              }else{
+                await Repository.applyPropertyControlPlan({
+                  contract_version:'hotels_v2_admin_b_property_control_v1',hotel_id:id,
+                  expected_property_updated_at:property.updated_at,reviewed_at:new Date().toISOString(),
+                  expected_operational_profile_version:version,
+                  expected_original:{photos:initial,cover_image_url:property.cover_image_url||null},
+                  payload:{photos:final,cover_image_url:resolve(cover)}
+                },Core.newUuid());
+              }
+              if(state.modal!==overlay)return;
+              closeModal({force:true});
+              api.toast(t('Zapisano zdjęcia','Photos saved','התמונות נשמרו'),'success');
+              await api.reload();
+            }catch(err){
+              msg.textContent=writing?failed:t('Nie udało się przesłać zdjęć. Sprawdź pliki.','Upload failed. Check the selected files.','העלאה נכשלה. בדקו את הקבצים.');
+              save.textContent=review;reviewed=false;
+            }finally{
+              busy=false;api.setModalSaving(overlay,false);body.inert=false;save.disabled=false;
+            }
+          };
+        }
+      });
+    }
     function handle(key) {
       if(!alive())return;
       const [k,x,y,z]=key.split(':');
@@ -724,7 +823,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         case 'unpaid':if(paymentsEnabled)unpaidList();break;
         case 'section':if(tools.some(([id])=>id===x))api.section(x);break;
         case 'rules':api.rules();break;
-        case 'media':api.media();break;
+        case 'media':editAlbum();break;
+        case 'album':if(rooms[+x])editAlbum(rooms[+x]);break;
         case 'addRoom':api.room();break;
         case 'editRoom':api.room(rooms[+x].id);break;
         case 'editRates':api.editRates(null);break;
@@ -784,6 +884,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     if(flip)flip.onclick=()=>updatePolicy(true);
     updatePolicy();
     const paymentQuery=stripe().catch(()=>{if(alive()&&get('#stripe'))get('#stripe').textContent=labels.bad;});
+    return editAlbum;
   }
   root.CEHotelDesk=Object.freeze({mount,range,nights,indexDays,runs});
 })(globalThis);

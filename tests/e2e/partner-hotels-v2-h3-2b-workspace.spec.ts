@@ -250,6 +250,21 @@ export async function installHarness(
     root.getSupabase = () => ({
       rpc: async (name: string, params: any) => {
         store.rpcCalls.push({ name, params: clone(params) });
+        if (name === 'ce_partner_calendar_month') {
+          if (!availabilityEnabled || params.p_partner !== partnerId || params.p_hotel !== hotelId ||
+              params.p_access !== store.workspace.assignment.access_snapshot_token) return {error:{code:'42501'}};
+          const month=clone(store.workspace.availability);
+          month.from=params.p_start;
+          const end=new Date(month.from+'T12:00:00Z');
+          end.setUTCMonth(end.getUTCMonth()+1,0);
+          month.to=end.toISOString().slice(0,10);
+          for(const key of ['cells','product_cells']){
+            const template=month[key][0];
+            month[key]=Array.from({length:end.getUTCDate()},(_,i)=>({...template,stay_date:month.from.slice(0,8)+String(i+1).padStart(2,'0')}));
+          }
+          (store as any).lastMonth=month;
+          return {data:clone(month),error:null};
+        }
         if (name === 'hotel_v2_partner_get_workspace') {
           if (availabilityEnabled) {
             const dates: string[] = [];
@@ -355,6 +370,8 @@ export async function installHarness(
       uploadRoom: async () => [],
     };
   }, { hotelId: HOTEL_ID, partnerId: PARTNER_ID, assignmentId: ASSIGNMENT_ID, roomId: ROOM_ID, planId: PLAN_ID, rateId: RATE_ID, scheduleId: SCHEDULE_ID, scheduleTierId: SCHEDULE_TIER_ID, proposalId: PROPOSAL_ID, reviewId: REVIEW_ID, activityId: ACTIVITY_ID, policyId: POLICY_ID, externalSourceId: EXTERNAL_SOURCE_ID, token: TOKEN, nextToken: NEXT_TOKEN, planFingerprint: PLAN_FINGERPRINT, externalCalendar: options.externalCalendar === true, commercialOwnerPreset: options.commercialOwnerPreset === true, providerTypes: options.providerTypes !== false, secretConfigured: options.secretConfigured !== false, failExternalPreview: options.failExternalPreview === true });
+  await page.addStyleTag({path:path.join(process.cwd(),'assets/css/hotel-album-editor.css')});
+  await page.addScriptTag({path:path.join(process.cwd(),'js/hotel-album-editor.js')});
   await page.addScriptTag({ path: path.join(process.cwd(), 'js/hotels-v2-partner-workspace.js') });
   await page.evaluate(async ({ partnerId, assignmentId, hotelId }) => {
     await (window as any).HotelsV2PartnerWorkspace.open({ partnerId, assignment: { assignment_id: assignmentId, hotel_id: hotelId } });
@@ -594,15 +611,15 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await expect(page.locator('[data-phw-property-content] [name="city"]')).toHaveValue('Unsaved local proposal');
     await navigatePartner(page, 'calendar_availability');
     await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveCount(1);
-    const options = await page.locator('[data-phw-calendar-month] option').allTextContents();
-    expect(options.length).toBeGreaterThanOrEqual(1);
-    if (options.length > 1) await page.locator('[data-phw-calendar-month]').selectOption({ index: 1 });
-    await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveCount(1);
-    const activeMonth = await page.locator('[data-phw-calendar-month]').inputValue();
+    await expect(page.locator('[data-phw-calendar-month] option')).toHaveCount(12);
+    await page.locator('[data-ce-shift="1"]').click();
+    const activeMonth=(await page.locator('[data-phw-calendar-year]').inputValue())+'-'+(await page.locator('[data-phw-calendar-month]').inputValue());
     await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveAttribute('data-month', activeMonth);
     const data = await page.evaluate(() => (window as any).__h32b);
-    expect(data.rpcCalls.length).toBe(callsBefore);
-    expect(await page.locator('[data-calendar-state="open"]').count()).toBe(data.workspace.availability.cells.filter((cell: any) => cell.available_units > 0 && !cell.operational_closed && !cell.safety_closed).length);
+    const reads=data.rpcCalls.slice(callsBefore);
+    expect(reads.map((call:any)=>call.name)).toEqual(['ce_partner_calendar_month','ce_partner_calendar_month']);
+    expect(reads[1].params.p_start).toBe(activeMonth+'-01');
+    expect(await page.locator('[data-calendar-state="open"]').count()).toBe(data.lastMonth.cells.filter((cell: any) => cell.available_units > 0 && !cell.operational_closed && !cell.safety_closed).length);
     await expect(page.locator('[data-phw-availability]')).not.toBeVisible();
     await page.locator('.phw-availability-editor > summary').click();
     await expect(page.locator('[data-phw-availability]')).toBeVisible();
@@ -628,6 +645,34 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     expect(calls.filter((call: any) => /preview|apply|submit/.test(call.name))).toHaveLength(0);
   });
 
+  test('partner album shortcuts keep apartment and property drafts separate on mobile',async ({page})=>{
+    await installHarness(page,{width:375,height:760});
+    await page.evaluate(()=>{
+      const w=window as any;
+      w.HotelsV2PartnerMedia.uploadRoom=async (options:any)=>['https://example.test/'+options.roomId+'.webp'];
+    });
+    await page.locator('[data-phw-album="'+ROOM_ID+'"]').click();
+    const room=page.locator('[data-phw-room-form="photos"]');
+    await expect(room).toBeVisible();
+    await room.locator('input[type=file]').setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
+    await room.locator('[data-phw-upload-room]').click();
+    const list=room.locator('.cea-editor > .cea-list');
+    await expect(list.locator('img')).toHaveCount(2);
+    await list.locator('.cea-next').first().click();
+    await expect(list.locator('img').first()).toHaveAttribute('src','https://example.test/'+ROOM_ID+'.webp');
+    expect(await list.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await list.locator('.cea-remove').last().click();
+    await expect(list.locator('img')).toHaveCount(1);
+    await room.locator('summary').click();
+    await room.locator('.cea-add').first().click();
+    await expect(list.locator('img')).toHaveCount(2);
+    await navigatePartner(page,'overview');
+    await page.locator('[data-phw-album="property"]').click();
+    await expect(page.locator('[data-phw-property-photos] .cea-editor > .cea-list img')).toHaveCount(1);
+    await navigatePartner(page,'overview');
+    await page.locator('[data-phw-album="'+ROOM_ID+'"]').click();
+    await expect(list.locator('img').first()).toHaveAttribute('src','https://example.test/'+ROOM_ID+'.webp');
+  });
   test('redesign Property photos remain a reviewed proposal distinct from active photos', async ({ page }) => {
     await installHarness(page, { width: 390, height: 844 });
     await page.evaluate(() => (window as any).__h32b.workspace.property.photos.push('https://example.test/property-b.webp'));
@@ -636,7 +681,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await navigatePartner(page, 'property_content');
     const form = page.locator('[data-phw-property-photos]');
     await page.locator('[data-phw-property-tab="photos"]').click();
-    await form.locator('input[name="photo"]').last().uncheck();
+    await form.locator('.cea-remove').last().click();
     await form.locator('[name="reason"]').fill('Synthetic photo proposal for local UI validation');
     await form.getByRole('button', { name: 'Review', exact: true }).click();
     await expect(page.locator('#partnerHotelWorkspaceReview')).toBeVisible();
@@ -742,7 +787,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await mediaForm.locator('input[type="file"]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('synthetic') });
     await mediaForm.locator('[data-phw-upload-property]').click();
     await expect(workspace.locator('[data-phw-status]')).toContainText('Only some photos uploaded');
-    await expect(mediaForm.locator('input[type="checkbox"][value="https://example.test/property-partial.webp"]')).toBeChecked();
+    await expect(mediaForm.locator('.cea-editor > .cea-list img').last()).toHaveAttribute('src','https://example.test/property-partial.webp');
 
     await navigatePartner(page, 'bookings');
     await workspace.locator('[data-phw-panel="bookings"] [data-phw-existing-flow]').click();

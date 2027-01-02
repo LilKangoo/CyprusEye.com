@@ -1,0 +1,29 @@
+.cea-editor,.cea-editor *,.cea-quick,.cea-toolbar{box-sizing:border-box}
+.cea-editor,.cea-toolbar,.cea-quick,.cea-admin{--ink:#122f39;--teal:#00766b;--stroke:#dbe8e6;--tint:#e7f7f3;color:var(--ink);font-size:14px;min-width:0}
+.cea-editor,.cea-quick{padding:12px;border-radius:16px;border:1px solid var(--stroke);background:white;display:grid;gap:12px}
+.cea-quick{margin-block:12px 20px}
+.cea-status{font-weight:700;color:var(--teal)}
+.cea-editor .cea-list,.cea-quick>div{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,152px),1fr))}
+.cea-editor .cea-item{position:relative;min-width:0;overflow:hidden;border:1px solid var(--stroke);background:#fff;border-radius:13px}
+.cea-editor .cea-item img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#eef5f5}
+.cea-editor .cea-index{position:absolute;inset-block-start:7px;inset-inline-start:7px;background:#102e3de0;color:white;font-size:12px;line-height:24px;text-align:center;padding:0 6px;min-width:24px;border-radius:10px;font-weight:700}
+.cea-editor .cea-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}
+.cea-editor .cea-item button,.cea-quick button,.cea-toolbar button{width:100%;background:var(--tint);color:var(--teal);display:block;font:inherit;font-weight:700;line-height:1.3;min-height:44px;border-radius:9px;border:0;cursor:pointer;padding:7px;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.cea-editor .cea-item .cea-tools button{font-size:21px;padding:0}
+.cea-editor .cea-item button.cea-remove{color:#ad2828;background:#fff2ef}
+.cea-editor .cea-item button.cea-cover,.cea-editor .cea-item button.cea-add{font-size:13px;border-radius:0}
+.cea-editor .cea-item button[aria-pressed=true],.cea-quick button:hover,.cea-editor .cea-item button:hover:not(:disabled){color:white;background:var(--teal)}
+.cea-editor .cea-item button.cea-remove:hover{background:#a92222}
+.cea-editor button:disabled{opacity:.35;cursor:default}
+.cea-editor button:focus-visible,.cea-quick button:focus-visible{outline:3px solid #00766b;outline-offset:-3px;box-shadow:inset 0 0 0 5px white}
+.cea-editor .cea-extra[hidden]{display:none}
+.cea-editor .cea-extra summary{font-weight:650;cursor:pointer;padding:10px 0}
+.cea-toolbar,.cea-admin{display:grid;gap:10px}
+.cea-toolbar{padding:12px;border-radius:14px;border:1px dashed #7eb8b2;background:#f6fcfb}
+.cea-toolbar input[type=file]{max-width:100%;width:100%;color:#153743;min-width:0;background:#fff}
+.cea-toolbar input::file-selector-button{border:0;border-radius:8px;min-height:40px;padding:8px 12px;color:#fff;background:#00766b;cursor:pointer}
+.cea-toolbar label{font-weight:700;color:#153743;min-width:0}
+.cea-admin [role=alert]{color:#a02222}
+.cea-room-actions{display:flex;flex-direction:column;gap:5px}
+[data-cea-partner]{display:block;min-width:0;max-width:100%}
+@media(max-width:540px){.cea-editor{padding:7px}.cea-editor .cea-list{gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr))}}

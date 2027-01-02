@@ -1263,6 +1263,16 @@
     return { ...payload, correlation_id: payload.correlation_id || correlation, workspace };
   }
 
+  async function saveRoomAlbum(hotelId, roomId, version, before, after) {
+    if (hotelId !== PUBLISHED_CONVERSION_HOTEL || !Core.normalizeUuid(roomId)
+        || !Number.isInteger(version) || !Array.isArray(before) || !Array.isArray(after)) throw new Error('Invalid album');
+    const result = await runRpc('ce_admin_save_room_album', {
+      p_hotel: hotelId, p_room: roomId, p_version: version, p_before: before, p_after: after,
+    }, 'Save room album');
+    if (result?.id !== roomId || JSON.stringify(result.gallery) !== JSON.stringify(after)) throw new Error('Album verification failed');
+    return result;
+  }
+
   async function applyPropertyControlPlan(plan, correlationId) {
     const reviewedPlan = Core.clone(plan);
     const id = Core.normalizeUuid(reviewedPlan?.hotel_id);
@@ -2001,6 +2011,7 @@
     resolveRate,
     applyGuestPolicyPlan,
     applyRoomTypePlan,
+    saveRoomAlbum,
     applyPropertyControlPlan,
     applyRoomControlPlan,
     applyOperationalAssignmentPlan,

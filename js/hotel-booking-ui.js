@@ -424,9 +424,7 @@
         urls:urls(data[r.id]?.photos)
       }));
       for(const room of rooms){
-        // Lead with a room-specific photo where the first image is shared.
-        const first=room.urls.findIndex(url=>!rooms.some(other=>other!==room&&other.urls.includes(url)));
-        if(first>0)room.urls.unshift(...room.urls.splice(first,1));
+        // Respect the saved order even when apartments share a photo.
         if(room.urls.length)albums.push(room);
       }
       const holder=stayNode('div','ce-stay-rooms offer-span-full');

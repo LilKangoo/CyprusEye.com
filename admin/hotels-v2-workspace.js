@@ -2549,10 +2549,11 @@
   }
 
   function renderHotelDesk(container, property) {
-    root.CEHotelDesk.mount(container, {
+    container.editHotelAlbum = root.CEHotelDesk.mount(container, {
       state, Repository, Core, lang: pricingUiLanguage(), esc: escapeHtml, attr: escapeAttr,
       today: todayIsoDate, title: propertyTitle(property), closeWorkspace, openModal, closeModal,
       room: openRoomEditor, rules: openH3ConfigurationEditor, media: openPropertyMediaEditor,
+      validateSelectedImages, setModalSaving, toast, reload: () => openWorkspace(property.id, { tab: 'desk' }),
       tiers: sevenArchesReviewedPricingTierRows, editRates: openSevenArchesReviewedPricingEditor,
       partnerName: p => operationalAssignmentPartner(p.partner_id, p)?.name,
       sync: sourceId => openExternalCalendarAction(sourceId, 'calendar_sync', 'trigger'),
@@ -4070,7 +4071,7 @@
       <div class="hotel-room-card__guest-policy"><span>Children</span><strong>${escapeHtml(childPolicy)}</strong><button class="btn-secondary" type="button" data-edit-room-child-policy="${escapeAttr(room.id)}">Edit</button></div>
       <div class="hotel-room-card__rates">${roomRates.length ? roomRates.map(renderRoomRateLine).join('') : '<p>No Rate Plans connected.</p>'}</div>
       ${room.inventory_mode === 'unitized' ? `<details class="hotel-room-card__units"><summary>${units.length} physical units</summary>${units.length ? units.map(renderUnitLine).join('') : '<p>No units configured.</p>'}<button class="btn-secondary" type="button" data-add-unit="${escapeAttr(room.id)}">Add unit</button></details>` : ''}
-      <footer><button class="btn-secondary" type="button" data-edit-room="${escapeAttr(room.id)}">Edit</button><button class="btn-secondary" type="button" data-connect-room-rate="${escapeAttr(room.id)}">Rates</button><button class="btn-secondary" type="button" data-duplicate-room="${escapeAttr(room.id)}">Duplicate</button>${room.status !== 'disabled' ? `<button class="btn-secondary hotel-danger-action" type="button" data-disable-room="${escapeAttr(room.id)}">Disable</button>` : ''}</footer>
+      <footer>${isPublishedPilot(state.workspace.property) && root.CEHotelAlbum && ['draft','active'].includes(room.status) ? `<button class="btn-secondary" type="button" data-edit-album="${escapeAttr(room.id)}">${({pl:'Zdjęcia',he:'תמונות'})[pricingUiLanguage()] || 'Photos'}</button>` : ''}<button class="btn-secondary" type="button" data-edit-room="${escapeAttr(room.id)}">Edit</button><button class="btn-secondary" type="button" data-connect-room-rate="${escapeAttr(room.id)}">Rates</button><button class="btn-secondary" type="button" data-duplicate-room="${escapeAttr(room.id)}">Duplicate</button>${room.status !== 'disabled' ? `<button class="btn-secondary hotel-danger-action" type="button" data-disable-room="${escapeAttr(room.id)}">Disable</button>` : ''}</footer>
     </article>`;
   }
 
@@ -4118,6 +4119,10 @@
   }
 
   function bindRoomPanelActions(panel) {
+    panel.querySelectorAll('[data-edit-album]').forEach(button => button.addEventListener('click', () => {
+      const room = state.workspace.room_types.find(r => r.id === button.dataset.editAlbum);
+      if (room) byId('hotelPropertyWorkspace').editHotelAlbum?.(room);
+    }));
     panel.querySelectorAll('[data-edit-room]').forEach((button) => button.addEventListener('click', () => openRoomEditor(button.dataset.editRoom)));
     panel.querySelectorAll('[data-duplicate-room]').forEach((button) => button.addEventListener('click', () => duplicateRoom(button.dataset.duplicateRoom)));
     panel.querySelectorAll('[data-disable-room]').forEach((button) => button.addEventListener('click', () => disableRoom(button.dataset.disableRoom)));
@@ -7625,6 +7630,7 @@
   }
 
   function openRoomEditor(roomId = null, options = {}) {
+    const separateAlbum = roomId && isPublishedPilot(state.workspace.property) && root.CEHotelAlbum;
     const existing = roomId ? state.workspace.room_types.find((room) => room.id === roomId) : null;
     const legacyPreparation = !existing ? Core.asObject(options.legacyPreparation) : {};
     const isLegacyPreparation = legacyPreparation.legacy_product?.kind === 'property_level_accommodation';
@@ -7672,7 +7678,7 @@
         </div><p class="hotel-inventory-mode-note" data-inventory-note></p></fieldset>
         <fieldset><legend>Bed configuration</legend>${room.bed_configuration.length ? '<p>Configured exact Room value. Review every change before Save.</p>' : '<p class="hotel-workspace-safety-note">Requires review — no exact bed configuration is confirmed. Do not infer it from marketing text or photos.</p>'}<div data-bed-rows>${room.bed_configuration.map(bedRowMarkup).join('')}</div><button class="btn-secondary" type="button" data-add-bed>+ Add bed</button></fieldset>
         <fieldset><legend>Room amenities</legend>${isLegacyPreparation ? '<p>Property amenities are not copied. Select only amenities confirmed for this exact accommodation.</p>' : ''}<p>Balcony and terrace are exact Room amenity capabilities; they are not inferred from photos or duplicated as separate flags.</p>${amenitiesMarkup(room.amenities)}</fieldset>
-        ${galleryEditorMarkup(room)}
+        ${separateAlbum ? '' : galleryEditorMarkup(room)}
         ${isLegacyPreparation ? legacyPropertyPhotoSelectionMarkup(legacyPreparation) : ''}
         ${isLegacyPreparation ? '<p class="hotel-workspace-safety-note">This operation creates one draft Room Type only. It does not create a Rate Plan, Room Rate, Calendar row, booking, or pricing conversion.</p>' : ''}
       </form>`,
@@ -7769,7 +7775,7 @@
             sort_order: Number(fd.get('sort_order')),
             bed_configuration: bedConfiguration,
             amenities: fd.getAll('room_amenity'),
-            gallery: Core.normalizeGallery([
+            gallery: separateAlbum ? room.gallery.slice() : Core.normalizeGallery([
               ...fd.getAll('room_gallery_url'),
               ...fd.getAll('property_gallery_photo'),
               ...(isLegacyPreparation ? fd.getAll('legacy_property_photo') : []),
@@ -10392,7 +10398,10 @@
       <div class="hotel-workspace-summary-grid"><section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Property gallery</span><h4>${photos.length} image${photos.length === 1 ? '' : 's'}</h4>${photos.length ? `<div class="hotel-content-preview">${photos.slice(0, 6).map((url) => `<img src="${escapeAttr(url)}" alt="" loading="lazy" />`).join('')}</div>` : '<p>No property gallery images.</p>'}<button class="btn-primary" type="button" data-edit-property-media>Edit property gallery</button></section>
       <section class="hotel-workspace-card"><span class="hotel-workspace-eyebrow">Room galleries</span><h4>${roomPhotoCount} room image${roomPhotoCount === 1 ? '' : 's'}</h4><p>Edit a Room Type to upload images to its exact normalized gallery. Property photos are not duplicated automatically.</p><button class="btn-secondary" type="button" data-open-rooms-media>Open Rooms & Rates</button></section></div>
       ${property.architecture_version === 'legacy' ? `<section class="hotel-workspace-card hotel-legacy-advanced"><details><summary>Advanced / legacy content</summary><p>The current editor remains available for legacy JSON room information and public-page compatibility. It never writes normalized Room Types.</p><button class="btn-secondary" type="button" data-edit-legacy-content>Open legacy editor</button><code>${escapeHtml(property.id)}</code></details></section>` : ''}`;
-    panel.querySelector('[data-edit-property-media]')?.addEventListener('click', openPropertyMediaEditor);
+    panel.querySelector('[data-edit-property-media]')?.addEventListener('click', () => {
+      if (isPublishedPilot(property) && root.CEHotelAlbum) byId('hotelPropertyWorkspace').editHotelAlbum?.();
+      else openPropertyMediaEditor();
+    });
     panel.querySelector('[data-edit-legacy-content]')?.addEventListener('click', () => window.editHotel?.(property.id));
     panel.querySelector('[data-open-rooms-media]')?.addEventListener('click', () => { state.activeTab = 'rooms'; renderWorkspace(); });
   }

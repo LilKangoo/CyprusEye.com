@@ -700,6 +700,7 @@
     state.roomEditor = { id: roomId, mode: 'photos' };
     state.roomPhotoReview = null; state.roomPhotoReviewError = null;
     render();
+    state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
     if (state.workspace?.hotel_id !== Core.PUBLISHED_ARCHITECTURE_TARGET) return;
     const generation = state.generation;
     try {
@@ -711,6 +712,7 @@
       state.roomPhotoReviewError = error.userMessage || error.message;
     }
     render();
+    if (state.section==='rooms') state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
   }
   let roomPhotoRemovalInFlight = false;
   async function removePhotoFromDraft(button) {
@@ -765,7 +767,46 @@
     capturePhotoDrafts();
   }
 
+  const albumEditors = new WeakMap();
+  function albumText(pl,en,he) { return state.language==='pl'?pl:state.language==='he'?he:en; }
+  function albumShortcuts() {
+    if (!root.CEHotelAlbum) return '';
+    const button = (key,title) => `<button type="button" data-phw-album="${html(key)}">${html(title)}</button>`;
+    const property = capability('edit_property_photos') ? button('property',albumText('Cały obiekt','Entire property','כל הנכס')) : '';
+    const rooms = capability('edit_room_photos') ? (state.workspace.rooms || []).filter(r => ['active','draft'].includes(r.status))
+      .map(r => button(r.id,localized(r.name_i18n,r.code))).join('') : '';
+    return property || rooms ? `<section class="cea-quick"><strong>${html(text('photos'))}</strong><div>${property}${rooms}</div></section>` : '';
+  }
+  function bindAlbums() {
+    if (!root.CEHotelAlbum) return;
+    state.root.querySelectorAll('[data-phw-property-photos],[data-phw-room-form="photos"]').forEach(form => {
+      const roomId=form.dataset.roomId;
+      const grid=form.querySelector('.partner-hotel-workspace__grid');
+      const available=Array.from(grid.querySelectorAll('input[type=checkbox]'),input=>input.value);
+      const urls=orderedPhotos(form,roomId?'gallery':'photo');
+      const cover=form.querySelector('input[name=cover]:checked')?.value;
+      const field=document.createElement('input');
+      field.type='hidden';field.name='cover';
+      if (!roomId) form.append(field);
+      const upload=form.querySelector('[data-phw-upload-property],[data-phw-upload-room]');
+      const toolbar=document.createElement('div');
+      toolbar.className='cea-toolbar';
+      upload.before(toolbar);
+      toolbar.append(form.elements.uploads.closest('label'),upload);
+      const tip=document.createElement('small');
+      tip.textContent=albumText('Po przesłaniu ustaw kolejność strzałkami. Zmiany zatwierdzi administrator.','After upload, use the arrows to reorder. An administrator reviews changes before publication.','לאחר ההעלאה סדרו את התמונות בעזרת החצים. הפרסום כפוף לאישור מנהל.');
+      toolbar.append(tip);
+      grid.className='';grid.dataset.ceaPartner='';
+      const reason=form.elements.reason;
+      if (reason && !reason.value) reason.value=albumText('Aktualizacja zdjęć','Photo update','עדכון תמונות');
+      const editor=root.CEHotelAlbum.mount(grid,{lang:state.language,urls,available,cover,property:!roomId,
+        onChange(value){field.value=value.cover||'';}
+      });
+      albumEditors.set(form,editor);
+    });
+  }
   function orderedPhotos(form, inputName) {
+    if (albumEditors.has(form)) return albumEditors.get(form).get().photos;
     return Array.from(form.querySelectorAll(`input[name="${inputName}"]:checked`))
       .map((input, index) => ({ url: input.value, order: Number(input.closest('[data-phw-photo-card]')?.querySelector('[data-phw-photo-order]')?.value || index + 1), index }))
       .sort((a, b) => a.order - b.order || a.index - b.index)
@@ -777,6 +818,7 @@
     state.root?.querySelectorAll('[data-phw-room-form="photos"]').forEach((form) => { state.photoDraft.rooms[form.dataset.roomId] = orderedPhotos(form, 'gallery'); });
   }
   function appendUploadedPhotos(form, urls, inputName) {
+    if (albumEditors.has(form)) { if(urls.length) albumEditors.get(form).add(urls); return; }
     const grid = form.querySelector('.partner-hotel-workspace__grid');
     if (!grid || !urls.length) return;
     const existing = new Set(Array.from(form.querySelectorAll(`input[name="${inputName}"]`)).map((input) => input.value));
@@ -806,6 +848,7 @@
     ].join('');
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="overview">
       <h2>${html(text('overview'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('overviewSummary'))}</p>
+      ${albumShortcuts()}
       <div class="phw-metrics">${workspaceStatuses().map(([label, value, tone], i) => metricCard(label, value, tone, text(details[i]), symbols[i])).join('')}</div>
       <div class="phw-overview-details">
         <article class="phw-section-card phw-permissions"><header><span class="phw-section-icon">${icon('shield')}</span><div><h3>${html(text('access'))}</h3><p>${html(text('permissionsHint'))}</p></div></header>
@@ -867,11 +910,11 @@
       if (isPilot && !roomReview) return `<div class="partner-hotel-workspace__card" role="status">${html(state.roomPhotoReviewError || text('loading'))}<button type="button" class="btn-sm" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></div>`;
       if (roomReview?.pending) return `<section class="partner-hotel-workspace__card"><h3>${html(text('pendingReview'))}</h3><p>${html(galleryCopy('pending'))}</p>${galleryPreview(roomReview.pending.gallery)}<p>${html(roomReview.pending.reason)}</p><button class="btn-sm" type="button" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></section>`;
       const uploaded = state.mediaDraft.rooms[room.id] || [];
-      const removed = new Set(roomReview?.removed || []);
+      const removed = new Set((roomReview?.removed || []).filter(url => !room.gallery.includes(url)));
       const selected = Array.from(new Set(state.photoDraft.rooms[room.id] || [...room.gallery, ...uploaded])).filter(url => !removed.has(url));
       const proposedPropertyPhotos = isPilot ? [] : (state.workspace.property_draft?.photos?.photos || []);
       const sources = Array.from(new Set([...selected, ...room.gallery, ...uploaded, ...(roomReview?.uploads || []), ...proposedPropertyPhotos, ...(isPilot ? [] : state.mediaDraft.property), ...(state.workspace.property.photos || [])])).filter(url => !removed.has(url));
-      return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3>${isPilot ? `<p>${html(galleryCopy('instructions'))}</p>${roomReview.latest_status === 'rejected' ? `<p>${html(galleryCopy('rejected'))}</p>` : ''}` : ''}<label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
+      return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3>${isPilot ? `${root.CEHotelAlbum?'':`<p>${html(galleryCopy('instructions'))}</p>`}${roomReview.latest_status === 'rejected' ? `<p>${html(galleryCopy('rejected'))}</p>` : ''}` : ''}<label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     }
     if (mode === 'structure' && capability('edit_room_structure')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="structure" data-room-id="${room.id}"><h3>${html(text('roomStructure'))}</h3><div class="partner-hotel-workspace__form-grid">${['capacity_adults', 'capacity_children', 'max_occupancy', 'bathrooms', 'size_sqm', 'base_inventory_count', 'sort_order'].map((key) => `<label class="partner-hotel-workspace__field">${html(structureLabel(key))}<input name="${key}" type="number" step="${['bathrooms', 'size_sqm'].includes(key) ? '0.1' : '1'}" value="${room[key] ?? ''}" />${['bathrooms', 'size_sqm'].includes(key) && room[key] == null ? `<small>${html(text('notConfirmed'))}</small>` : ''}</label>`).join('')}<label class="partner-hotel-workspace__field">${html(text('inventoryMode'))}<select name="inventory_mode"><option value="pooled" ${room.inventory_mode === 'pooled' ? 'selected' : ''}>${html(text('pooled'))}</option><option value="unitized" ${room.inventory_mode === 'unitized' ? 'selected' : ''}>${html(text('unitized'))}</option></select></label></div><fieldset><legend>${html(text('bedConfiguration'))}</legend>${room.bed_configuration.length ? '' : `<p>${html(text('notConfirmed'))}</p>`}<div data-phw-bed-rows>${room.bed_configuration.map((bed) => bedRow(bed)).join('')}</div><button class="btn-sm" type="button" data-phw-add-bed>${html(text('addBed'))}</button></fieldset><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     return '';
@@ -1446,6 +1489,7 @@
       if(monthRead?.workspace!==state.workspace)void requestMonth(state.calendarMonth||localMonth());
       else markMonth(state.root);
     }
+    bindAlbums();
     syncPricingTargets();
     decorateHelp();
     filterBookingHistory();
@@ -1636,11 +1680,17 @@
     if (!Media) { setStatus(text('mediaUnavailable'), 'error'); return; }
     const files = form.elements.uploads?.files;
     if (!files?.length) { form.elements.uploads?.focus(); return; }
+    if (button.disabled) return;
+    const workspace=state.workspace,generation=state.generation;
+    const submit=form.querySelector('button[type=submit],button:not([type])');
+    if(submit)submit.disabled=true;
     button.disabled = true;
+    form.elements.uploads.disabled=true;
     setStatus(text('uploading'));
     try {
       const options = { slug: state.workspace.property.slug, assignmentId: state.workspace.assignment.id, files };
       const urls = roomId ? await Media.uploadRoom({ ...options, roomId }) : await Media.uploadProperty(options);
+      if (workspace!==state.workspace || generation!==state.generation) return;
       if (roomId) state.mediaDraft.rooms[roomId] = Array.from(new Set([...(state.mediaDraft.rooms[roomId] || []), ...urls]));
       else state.mediaDraft.property = Array.from(new Set([...state.mediaDraft.property, ...urls]));
       appendUploadedPhotos(form, urls, roomId ? 'gallery' : 'photo');
@@ -1648,6 +1698,7 @@
       form.elements.uploads.value = '';
       setStatus(text('uploadReady'), 'success');
     } catch (error) {
+      if (workspace!==state.workspace || generation!==state.generation) return;
       if (roomId) state.mediaDraft.rooms[roomId] = Array.from(new Set([...(state.mediaDraft.rooms[roomId] || []), ...(error.uploadedUrls || [])]));
       else state.mediaDraft.property = Array.from(new Set([...state.mediaDraft.property, ...(error.uploadedUrls || [])]));
       appendUploadedPhotos(form, error.uploadedUrls || [], roomId ? 'gallery' : 'photo');
@@ -1656,6 +1707,8 @@
       setStatus(error.partialUpload ? text('uploadPartial') : definitiveMessage, error.partialUpload ? 'warning' : 'error');
     } finally {
       button.disabled = false;
+      form.elements.uploads.disabled=false;
+      if(submit)submit.disabled=false;
     }
   }
 
@@ -1895,6 +1948,18 @@
       if (button.matches('[data-phw-diagnostics]')) { openUtilityDrawer('diagnostics', button); return; }
       if (button.matches('[data-phw-support]')) { openUtilityDrawer('support', button); return; }
       if (button.matches('[data-phw-drawer-close]')) { button.closest('dialog').close(); return; }
+      if (button.matches('[data-phw-album]')) {
+        const id=button.dataset.phwAlbum;
+        capturePhotoDrafts();
+        if (id==='property' && capability('edit_property_photos')) {
+          state.section='property_content'; render();
+          state.root.querySelector('[data-phw-property-tab="photos"]')?.click();
+          state.root.querySelector('[data-phw-property-photos]')?.scrollIntoView?.({block:'start'});
+        } else if (capability('edit_room_photos') && state.workspace.rooms.some(r=>r.id===id)) {
+          state.section='rooms'; void openRoomPhotoEditor(id);
+        }
+        return;
+      }
       if (button.matches('[data-phw-section]')) { state.root.querySelector('[data-phw-drawer]')?.close(); capturePhotoDrafts(); state.section = button.dataset.phwSection; render(); state.root.querySelector(`[data-phw-panel="${state.section}"] h2`)?.focus(); return; }
       if (button.matches('[data-phw-existing-flow]')) {
         const destination = button.dataset.phwExistingFlow || 'bookings';
@@ -1962,6 +2027,11 @@
     });
     state.root.addEventListener('submit', async (event) => {
       event.preventDefault(); const form = event.target; const data = new FormData(form); const opener = form.querySelector('button[type="submit"],button:not([type])');
+      if (albumEditors.has(form) && (form.elements.uploads.disabled || form.elements.uploads.files?.length)) {
+        const upload=form.querySelector('[data-phw-upload-property],[data-phw-upload-room]');
+        if(!upload.disabled) await uploadPhotos(form,form.dataset.roomId||null,upload);
+        return;
+      }
       if (form.matches('[data-phw-history-form]')) { await loadBookingHistory(form); return; }
       if (form.matches('[data-phw-property-content]')) {
         const payload = { title_i18n: formI18n(data, 'title'), description_i18n: formI18n(data, 'description'), city: nullableText(data.get('city')), address_line: nullableText(data.get('address_line')), district: nullableText(data.get('district')), postal_code: nullableText(data.get('postal_code')), country: nullableText(data.get('country')), latitude: nullableNumber(data.get('latitude')), longitude: nullableNumber(data.get('longitude')), google_maps_url: nullableText(data.get('google_maps_url')), amenities: list(data.get('amenities')), check_in_from: nullableText(data.get('check_in_from')), check_out_until: nullableText(data.get('check_out_until')) };
