@@ -5,7 +5,14 @@ const callbackError = params.has('error');
 // Do this before importing the Supabase SDK. Never persist code/state or expose
 // them in DOM, logs, sessionStorage or referrer headers.
 if (callback) history.replaceState(null, '', location.pathname);
-const lang = ['pl', 'he'].includes(params.get('lang')) ? params.get('lang') : 'en';
+let requested=params.get('lang');
+if (callback) {
+  try {
+    requested=sessionStorage.getItem('ce-connect-language') || requested;
+    sessionStorage.removeItem('ce-connect-language');
+  } catch {}
+}
+const lang = ['pl', 'he'].includes(requested) ? requested : 'en';
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
 const copy = {
@@ -25,6 +32,12 @@ const copy = {
 document.querySelectorAll('[data-copy]').forEach(el => { el.textContent = copy[el.dataset.copy]; });
 document.querySelector('h1').textContent = lang === 'pl' ? 'Połączenie Stripe' : lang === 'he' ? 'חיבור Stripe' : 'Stripe connection';
 document.querySelector('a[href="/partners/"]').textContent = lang === 'pl' ? 'Wróć do panelu Partnera' : lang === 'he' ? 'חזרה לפורטל השותף' : 'Back to Partner portal';
+if (callback) {
+  const back=document.querySelector('a[href="/partners/"]');
+  back.href='/partners/?lang='+lang+'#payments';
+  back.textContent=lang==='pl'?'Wróć do płatności':lang==='he'?'חזרה לתשלומים':'Back to payments';
+  document.querySelector('[data-copy="routing"]').textContent=lang==='pl'?'Po powrocie sprawdź status połączenia i dostępność pełnych płatności online.':lang==='he'?'בחזרה לפורטל בדקו אם החיבור והתשלום המלא זמינים.':'Check connection status and full online payment availability in your portal.';
+}
 const status = document.querySelector('[data-stripe-status]');
 const begin = document.querySelector('[data-stripe-begin]');
 const refresh = document.querySelector('[data-stripe-refresh]');

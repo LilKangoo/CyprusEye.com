@@ -14085,7 +14085,9 @@
         && partner.status !== 'suspended' && !partner.can_manage_shop && !partner.can_manage_cars
         && !partner.can_manage_trips && !partner.can_manage_blog && !partner.can_manage_transport;
       const plainEntry = !location.hash && [...new URLSearchParams(location.search).keys()].every(key => key === 'lang');
-      const enterHotel = firstVisit && hotelOnly && plainEntry && state.selectedCategory === 'all'
+      const paymentsReturn = location.hash === '#payments' && selectedAccount && partner?.can_manage_hotels
+        && partner.status !== 'suspended' && [...new URLSearchParams(location.search).keys()].every(key => key === 'lang');
+      const enterHotel = firstVisit && ((hotelOnly && plainEntry) || paymentsReturn) && state.selectedCategory === 'all'
           && !els.partnerPortalView?.hidden && window.HotelsV2PartnerWorkspace?.begin;
       // Only profile/referral controls need this read. Start the verified hotel
       // load without waiting on the profile or its network retries.

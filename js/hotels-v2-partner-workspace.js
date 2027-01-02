@@ -549,6 +549,7 @@
       support: 'M9 8a3 3 0 116 0c0 2-3 2-3 4m0 4h.01M22 12a10 10 0 11-20 0 10 10 0 0120 0',
       check: 'M5 12l4 4L19 6', menu: 'M4 6h16M4 12h16M4 18h16',
       location: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1116 0zM15 10a3 3 0 11-6 0 3 3 0 016 0',
+      refresh: 'M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5m5 5a9 9 0 0 1-15 6l-3-3m0 5v-5h5',
       shield: 'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6',
       public: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18',
     };
@@ -1019,7 +1020,8 @@
     const content = covered ? overviewStays(day, last, state.manualWeek) + overviewWeek(day, last)
       : `<button class="btn-sm" type="button" data-phw-window="today">${html(text('showWeek'))}</button>`;
     const enabled = Core.CAPABILITIES.filter((key) => capability(key));
-    const deferred = reservationAccess()?['initiate_stripe_onboarding']:['request_booking_changes', 'initiate_stripe_onboarding'];
+    const deferred = reservationAccess()?[]:['request_booking_changes'];
+    if(!root.CEPartnerPayments || !state.workspace.stripe_connection?.onboarding_authorized)deferred.push('initiate_stripe_onboarding');
     return `<section class="partner-hotel-workspace__panel phw-desk" data-phw-panel="overview">
       <h2>${html(text('overview'))}<time datetime="${day}">${html(deskDate(day, {weekday:'long', day:'numeric', month:'long'}))}</time></h2>
       ${overviewActions()}
@@ -2211,6 +2213,13 @@
   }
 
   function renderPayments() {
+    // Use the independent, permission-scoped history instead of the calendar projection.
+    if(root.CEPartnerPayments && (state.workspace.hotel_id===Core.PUBLISHED_ARCHITECTURE_TARGET ||
+        state.workspace.pricing?.commission_policy?.currency==='EUR') &&
+        state.workspace.sections.payments.available && capability('view_payment_status')){
+      return `<section class="partner-hotel-workspace__panel ce-pay" data-phw-panel="payments">
+        <h2>${html(text('payments'))}</h2><div data-pay-body></div></section>`;
+    }
     const presentation = state.presentation;
     const connection = state.workspace.stripe_connection;
     const stripeView = Core.stripeConnectionPresentation(connection);
@@ -2221,7 +2230,7 @@
     const stripeAction = stripeView.canConnect
       ? `<a class="partner-stripe-tile__action" data-phw-stripe-connection href="/partners/stripe-connect?partner=${encodeURIComponent(state.partnerId)}&amp;hotel=${encodeURIComponent(state.workspace.hotel_id)}&amp;lang=${encodeURIComponent(state.language)}"><span>${html(text('openStripeConnect'))}</span><span class="partner-stripe-tile__arrow" aria-hidden="true">→</span></a>`
       : showStripeTile ? `<button class="partner-stripe-tile__action" data-phw-stripe-connection-disabled type="button" disabled aria-describedby="phw-stripe-readiness">${html(text('openStripeConnect'))}</button>` : '';
-    const connectCard = `<article class="partner-hotel-workspace__card partner-stripe-card${showStripeTile ? ' partner-stripe-tile' : ''}" data-phw-stripe-lifecycle data-stripe-state="${html(stripeView.state)}"><header class="partner-stripe-tile__heading">${showStripeTile ? '<img class="partner-stripe-logo" src="/assets/stripe-wordmark.svg" width="78" height="33" alt="Stripe">' : ''}<h3>Stripe Connect</h3></header><p id="phw-stripe-readiness">${html(stripeLabel)}</p>${connection ? `<dl><div><dt>Partner onboarding authorization</dt><dd>${connection.onboarding_authorized ? 'Authorized' : 'Not authorized'}</dd></div><div><dt>Global Stripe capability</dt><dd>${connection.platform_enabled ? 'ON' : 'OFF'}</dd></div><div><dt>Account state</dt><dd>${html(connection.account_status)}</dd></div><div><dt>Platform readiness</dt><dd>${html(stripeView.readiness || 'UNKNOWN')}</dd></div></dl>` : ''}<p>One Partner-owned Standard account serves all assigned Hotels. Connection does not change payment routing or the EUR10 commission per allocated Room/night.</p>${stripeAction}</article>`;
+    const connectCard = `<article class="partner-hotel-workspace__card partner-stripe-card${showStripeTile ? ' partner-stripe-tile' : ''}" data-phw-stripe-lifecycle data-stripe-state="${html(stripeView.state)}"><header class="partner-stripe-tile__heading">${showStripeTile ? '<img class="partner-stripe-logo" src="/assets/stripe-wordmark.svg" width="78" height="33" alt="Stripe">' : ''}<h3>Stripe Connect</h3></header><p id="phw-stripe-readiness">${html(stripeLabel)}</p>${connection ? `<dl><div><dt>Partner onboarding authorization</dt><dd>${connection.onboarding_authorized ? 'Authorized' : 'Not authorized'}</dd></div><div><dt>Global Stripe capability</dt><dd>${connection.platform_enabled ? 'ON' : 'OFF'}</dd></div><div><dt>Account state</dt><dd>${html(connection.account_status)}</dd></div><div><dt>Platform readiness</dt><dd>${html(stripeView.readiness || 'UNKNOWN')}</dd></div></dl>` : ''}<p>One Partner-owned Standard account serves all assigned Hotels. The current commission policy remains unchanged.</p>${stripeAction}</article>`;
     const visible = presentation?.capabilities.payments_visible === true;
     const rows = visible ? presentation.bookings.filter((booking) => booking.payment !== null) : [];
     const policy = state.workspace.pricing?.commission_policy;
@@ -2261,6 +2270,7 @@
     };
     Object.entries(sectionTopics).forEach(([section, topic]) => {
       const heading = state.root.querySelector(`[data-phw-panel="${section}"] > h2`);
+      if (section==='payments' && heading?.closest('.ce-pay')) return;
       if (heading && !heading.querySelector('[data-hv2-section-help]')) heading.insertAdjacentHTML('beforeend', Help.helpButton(topic, { section: true }));
     });
     const controls = [
@@ -2333,6 +2343,12 @@
     if (state.section === 'rates_pricing') syncPricingTargets();
     decorateHelp();
     if (state.section === 'bookings') filterBookingHistory();
+    const payments=state.root.querySelector('.ce-pay[data-phw-panel="payments"]');
+    if(payments){
+      const {workspace,generation}=state;
+      root.CEPartnerPayments.mount(payments,{workspace,language:state.language,html,formatMoney,roomName,commissionRule,icon,
+        current:()=>state.generation===generation && state.workspace===workspace && state.section==='payments'});
+    }
   }
 
   function openUtilityDrawer(kind, opener) {
@@ -2813,7 +2829,7 @@
     state.assignment = options.assignment;
     state.roomEditor = null;
     state.propertyTab = 'content';
-    state.language = initialLanguage(); state.section = 'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
+    state.language = initialLanguage(); state.section = root.location?.hash==='#payments'?'payments':'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     await load();
   }
   function close(options = {}) {

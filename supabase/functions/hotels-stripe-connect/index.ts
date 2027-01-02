@@ -53,7 +53,27 @@ Deno.serve(async (request: Request) => {
       const { data, error } = await db.auth.getUser(authorization.slice(7));
       if (error || !data.user) return new Response(null, { status: 401, headers });
       const body = JSON.parse(raw);
-      if (body?.action === 'verify_platform_configuration') {
+      if (['owner_status','owner_begin','owner_refresh'].includes(body?.action)) {
+        // Verify current server configuration for this owner only. Do not write an
+        // admin attestation, change settlement settings or start OAuth on a read.
+        const action = body.action.slice(6);
+        const keys = action === 'begin' ? 'action,hotel_id,partner_id,request_id' : 'action,hotel_id,partner_id';
+        if (Object.keys(body).sort().join() !== keys || typeof body.hotel_id !== 'string'
+          || typeof body.partner_id !== 'string') throw new Error('invalid_scope');
+        const ownerDb = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
+          global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const access = await ownerDb.rpc('ce_partner_connect_scope', {p_partner:body.partner_id,p_hotel:body.hotel_id});
+        if (access.error || access.data !== true) return new Response(null, {status:403,headers});
+        const mode = config.liveMode ? 'live' : 'test';
+        if (!env('STRIPE_SECRET_KEY').startsWith(`sk_${mode}_`) || !env('STRIPE_CONNECT_WEBHOOK_SECRET').startsWith('whsec_')
+          || (config.origin === 'https://cypruseye.com' && !config.liveMode)) throw new Error('configuration_invalid');
+        if (action === 'begin') {
+          const current = await service.request(data.user.id, {action:'status',partner_id:body.partner_id,hotel_id:body.hotel_id});
+          if (!['NOT_CONNECTED','ONBOARDING_INCOMPLETE'].includes(current.status)) throw new Error('onboarding_unavailable');
+        }
+        result = await service.request(data.user.id, {...body, action});
+      } else if (body?.action === 'verify_platform_configuration') {
         if (Object.keys(body).join() !== 'action') throw new Error('invalid_request');
         // Administrative configuration attestation, NOT a Stripe account connection.
         // Verify Admin using the user's JWT; the browser cannot supply readiness or account identity.
