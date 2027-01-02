@@ -6,7 +6,7 @@
 
   const COPY = Object.freeze({
     en: {
-      openWorkspace: 'Open workspace', back: 'Back to Hotel bookings', refresh: 'Refresh exact workspace',
+      openWorkspace: 'Manage property', back: 'Back to Hotel bookings', refresh: 'Refresh exact workspace',
       workspace: 'Hotel workspace', loading: 'Loading exact assigned Hotel…', overview: 'Overview',
       property: 'Property', rooms: 'Rooms', pricing: 'Rates & Pricing', availability: 'Calendar',
       bookings: 'Bookings', payments: 'Payments', access: 'Exact access', publicOff: 'Legacy public behavior remains authoritative. Hotels V2 flags remain OFF.',
@@ -17,7 +17,7 @@
       stale: 'State changed after Review. Reload and review again; nothing was retried.',
       unavailable: 'This capability is not available for the exact assignment.', future: 'This capability is recorded but remains unavailable in this stage.',
       existingFlow: 'Open existing flow', technical: 'Technical diagnostics', reason: 'Reason for Admin/audit',
-      content: 'Property content proposal', photos: 'Property photos proposal', editContent: 'Edit content',
+      content: 'Property content proposal', photos: 'Property photos', editContent: 'Edit content',
       editPhotos: 'Edit photos', editStructure: 'Edit structure', createRoom: 'Create draft Room',
       roomContent: 'Room content', roomPhotos: 'Room photos', roomStructure: 'Room structure',
       basePrice: 'Room base nightly price', sharedTier: 'Shared schedule tier price', directTier: 'Independent occupancy tier price', exactDate: 'Exact-date nightly price',
@@ -94,7 +94,7 @@
       privateUrlRequired: 'A private export URL is required before activation.',
       adminReviewRequired: 'Admin review is required before activation.',
       providerProposalHistory: 'Provider changes awaiting Admin review', providerProposalSubmitted: 'Provider change submitted for Admin review. Live calendar state is unchanged.',
-      locationUnknown: 'Location not specified', allOff: 'All capabilities OFF', assignedHotels: 'exact assigned Hotels', loadingAssignments: 'Loading exact assigned Hotels…',
+      locationUnknown: 'Location not specified', allOff: 'All capabilities OFF', assignedHotels: 'properties', loadingAssignments: 'Loading exact assigned Hotels…',
       reviewedPricingIntro: 'Propose exact independent Room prices for Admin review. Live prices do not change when this proposal is submitted.',
       reviewedPricingMatrix: 'Reviewed Room pricing matrix', minimumNights: 'Minimum nights', currentPrice: 'Current price', requestedPrice: 'Requested price',
       previewProposal: 'Preview proposal', submitProposal: 'Submit for Admin review', proposalSubmitted: 'Pricing proposal submitted for Admin review. Live pricing is unchanged.',
@@ -130,7 +130,7 @@
       stale: 'Stan zmienił się po weryfikacji. Odśwież i sprawdź ponownie; niczego nie ponowiono automatycznie.',
       unavailable: 'Ta możliwość nie jest dostępna dla dokładnego przypisania.', future: 'Ta możliwość jest zapisana, ale pozostaje niedostępna na tym etapie.',
       existingFlow: 'Otwórz istniejący proces', technical: 'Diagnostyka techniczna', reason: 'Powód dla Admina/audytu',
-      content: 'Propozycja treści obiektu', photos: 'Propozycja zdjęć obiektu', editContent: 'Edytuj treść',
+      content: 'Propozycja treści obiektu', photos: 'Zdjęcia obiektu', editContent: 'Edytuj treść',
       editPhotos: 'Edytuj zdjęcia', editStructure: 'Edytuj strukturę', createRoom: 'Utwórz szkic pokoju',
       roomContent: 'Treść pokoju', roomPhotos: 'Zdjęcia pokoju', roomStructure: 'Struktura pokoju',
       basePrice: 'Bazowa cena pokoju za noc', sharedTier: 'Cena progu wspólnego harmonogramu', directTier: 'Cena niezależnego progu obłożenia', exactDate: 'Cena za noc dla dokładnej daty',
@@ -243,7 +243,7 @@
       stale: 'המצב השתנה לאחר הבדיקה. יש לרענן ולבדוק מחדש; דבר לא נוסה שוב אוטומטית.',
       unavailable: 'יכולת זו אינה זמינה לשיוך המדויק.', future: 'יכולת זו רשומה אך אינה זמינה בשלב זה.',
       existingFlow: 'פתיחת התהליך הקיים', technical: 'אבחון טכני', reason: 'סיבה עבור Admin/ביקורת',
-      content: 'הצעת תוכן לנכס', photos: 'הצעת תמונות לנכס', editContent: 'עריכת תוכן',
+      content: 'הצעת תוכן לנכס', photos: 'תמונות הנכס', editContent: 'עריכת תוכן',
       editPhotos: 'עריכת תמונות', editStructure: 'עריכת מבנה', createRoom: 'יצירת טיוטת חדר',
       roomContent: 'תוכן החדר', roomPhotos: 'תמונות החדר', roomStructure: 'מבנה החדר',
       basePrice: 'מחיר בסיס ללילה', sharedTier: 'מחיר מדרגה בלוח משותף', directTier: 'מחיר מדרגת תפוסה עצמאית', exactDate: 'מחיר ללילה בתאריך מדויק',
@@ -349,7 +349,7 @@
   // Presentation-only copy. Backend permission and review contracts remain in Core/Repository.
   const PORTAL_COPY = {
     en: {
-      basicInfo: 'Basic information', locationInfo: 'Location', stayInfo: 'Stay information', proposalHelp: 'Your changes, reviewed', proposalHelpCopy: 'Prepare a proposal here, then review its exact changes before saving. Active property information stays separate until Admin approval.', roomHint: 'Manage room content, photos and structure through the approval workflow.', contentTab: 'Content proposal', photosTab: 'Photos proposal', month: 'Month', unknownDay: 'No availability returned', commercialHint: 'Exact stay and commercial impact are returned by the server when you preview a pricing proposal. No totals are estimated here.', paymentOverview: 'Payment overview', noSources: 'No external calendars configured',
+      basicInfo: 'Basic information', locationInfo: 'Location', stayInfo: 'Stay information', proposalHelp: 'Your changes, reviewed', proposalHelpCopy: 'Prepare a proposal here, then review its exact changes before saving. Active property information stays separate until Admin approval.', roomHint: 'Manage room content, photos and structure through the approval workflow.', contentTab: 'Details', photosTab: 'Photos', chooseHotel: 'Choose a property', noHotels: 'No properties assigned yet.', checking: 'Checking…', month: 'Month', unknownDay: 'No availability returned', commercialHint: 'Exact stay and commercial impact are returned by the server when you preview a pricing proposal. No totals are estimated here.', paymentOverview: 'Payment overview', noSources: 'No external calendars configured',
       portalLabel: 'PARTNER PORTAL', permissionsHint: 'The actions available to your assignment',
       approvalNote: 'Some changes need Admin approval before they become active.',
       statusSummary: 'Hotel status summary', overviewSummary: 'Summary of your hotel status and permissions',
@@ -380,7 +380,7 @@
       noResults: 'No matching results', retry: 'Try refresh again', ratesShort: 'Rates', roomList: 'Room list',
     },
     pl: {
-      basicInfo: 'Podstawowe informacje', locationInfo: 'Lokalizacja', stayInfo: 'Informacje o pobycie', proposalHelp: 'Zmiany pod Twoją kontrolą', proposalHelpCopy: 'Przygotuj propozycję i sprawdź dokładny zakres zmian przed zapisaniem. Aktywne informacje o obiekcie pozostają bez zmian do akceptacji Admina.', roomHint: 'Zarządzaj treścią, zdjęciami i strukturą pokoi w procesie akceptacji.', contentTab: 'Propozycja treści', photosTab: 'Propozycja zdjęć', month: 'Miesiąc', unknownDay: 'Brak danych dostępności', commercialHint: 'Serwer zwraca dokładny pobyt i wpływ finansowy podczas podglądu propozycji cen. Panel nie szacuje kwot.', paymentOverview: 'Przegląd płatności', noSources: 'Nie skonfigurowano kalendarzy zewnętrznych',
+      basicInfo: 'Podstawowe informacje', locationInfo: 'Lokalizacja', stayInfo: 'Informacje o pobycie', proposalHelp: 'Zmiany pod Twoją kontrolą', proposalHelpCopy: 'Przygotuj propozycję i sprawdź dokładny zakres zmian przed zapisaniem. Aktywne informacje o obiekcie pozostają bez zmian do akceptacji Admina.', roomHint: 'Zarządzaj treścią, zdjęciami i strukturą pokoi w procesie akceptacji.', contentTab: 'Informacje', photosTab: 'Zdjęcia', chooseHotel: 'Wybierz obiekt', noHotels: 'Brak przypisanych obiektów.', checking: 'Sprawdzam…', month: 'Miesiąc', unknownDay: 'Brak danych dostępności', commercialHint: 'Serwer zwraca dokładny pobyt i wpływ finansowy podczas podglądu propozycji cen. Panel nie szacuje kwot.', paymentOverview: 'Przegląd płatności', noSources: 'Nie skonfigurowano kalendarzy zewnętrznych',
       portalLabel: 'PORTAL PARTNERA', permissionsHint: 'Działania dostępne dla Twojego przypisania',
       approvalNote: 'Niektóre zmiany wymagają zgody Admina przed aktywacją.',
       statusSummary: 'Stan hotelu', overviewSummary: 'Podsumowanie stanu hotelu i Twoich uprawnień',
@@ -411,7 +411,7 @@
       noResults: 'Brak pasujących wyników', retry: 'Spróbuj odświeżyć ponownie', ratesShort: 'Ceny', roomList: 'Lista pokoi',
     },
     he: {
-      basicInfo: 'מידע בסיסי', locationInfo: 'מיקום', stayInfo: 'פרטי השהייה', proposalHelp: 'השינויים שלך, לבדיקה', proposalHelpCopy: 'הכינו הצעה ובדקו את השינויים המדויקים לפני השמירה. המידע הפעיל על הנכס נשאר ללא שינוי עד לאישור מנהל.', roomHint: 'ניהול תוכן, תמונות ומבנה החדרים בתהליך האישור.', contentTab: 'הצעת תוכן', photosTab: 'הצעת תמונות', month: 'חודש', unknownDay: 'לא הוחזרו נתוני זמינות', commercialHint: 'פרטי השהייה וההשפעה הכספית המדויקים מוחזרים מהשרת בתצוגה המקדימה של הצעת המחיר. אין כאן הערכת סכומים.', paymentOverview: 'סקירת תשלומים', noSources: 'לא הוגדרו לוחות שנה חיצוניים',
+      basicInfo: 'מידע בסיסי', locationInfo: 'מיקום', stayInfo: 'פרטי השהייה', proposalHelp: 'השינויים שלך, לבדיקה', proposalHelpCopy: 'הכינו הצעה ובדקו את השינויים המדויקים לפני השמירה. המידע הפעיל על הנכס נשאר ללא שינוי עד לאישור מנהל.', roomHint: 'ניהול תוכן, תמונות ומבנה החדרים בתהליך האישור.', contentTab: 'פרטים', photosTab: 'תמונות', chooseHotel: 'בחירת נכס', noHotels: 'עדיין לא הוקצו נכסים.', checking: 'בבדיקה…', month: 'חודש', unknownDay: 'לא הוחזרו נתוני זמינות', commercialHint: 'פרטי השהייה וההשפעה הכספית המדויקים מוחזרים מהשרת בתצוגה המקדימה של הצעת המחיר. אין כאן הערכת סכומים.', paymentOverview: 'סקירת תשלומים', noSources: 'לא הוגדרו לוחות שנה חיצוניים',
       portalLabel: 'פורטל שותפים', permissionsHint: 'הפעולות הזמינות בהתאם להרשאות שלך',
       approvalNote: 'חלק מהשינויים דורשים אישור מנהל לפני הפעלתם.',
       statusSummary: 'סיכום מצב המלון', overviewSummary: 'סיכום מצב המלון וההרשאות שלך',
@@ -446,7 +446,7 @@
   const state = {
     root: null, dialog: null, portal: null, partnerId: null, assignment: null, workspace: null,
     language: 'en', section: 'overview', loading: false, generation: 0, pending: null,
-    opener: null, roomEditor: null, commercialPreview: null, commercialRequest: null,
+    propertyTab: 'content', reads: {}, opener: null, roomEditor: null, commercialPreview: null, commercialRequest: null,
     pricingProposal: null, pricingControl: null, pricingControlError: null,
     mediaDraft: { property: [], rooms: {} }, photoDraft: { property: null, rooms: {} },
     windowFrom: null, requestOnlyCapability: null, bookingHistory: null, externalCalendar: null, externalCalendarError: null, externalCalendarDirect: false,
@@ -464,6 +464,7 @@
   function text(key) {
     if (directRevision()) {
       if (['approvalNote','adminReview','reviewedPricingIntro','localDraft'].includes(key)) return directNotice();
+      if (key === 'content') return albumText('Informacje o obiekcie','Property details','פרטי הנכס');
       if (key === 'propertyHint') return albumText('Zarządzaj informacjami i zdjęciami obiektu.','Manage property information and photos.','ניהול פרטי הנכס והתמונות.');
       if (key === 'draftProposal') return albumText('Zmiana cen','Update prices','עדכון מחירים');
       if (key === 'previewProposal') return text('review');
@@ -579,11 +580,13 @@
       [text('pricing'), text(!pricing ? 'statusUnavailable' : pricesActive ? 'active' : 'inactive'), pricesActive ? 'success' : 'muted'],
       directRevision() ? [text('approval'), albumText('Niewymagana','Not required','לא נדרש'), 'success']
         : [text('approval'), text(capability('edit_property_content') || capability('edit_property_photos') || state.pricingControl ? 'required' : 'readOnly'), 'warning'],
-      [text('externalCalendars'), releaseStatusText(calendar.key), calendar.tone],
+      state.reads.calendar ? [text('externalCalendars'), text('checking'), 'muted']
+        : [text('externalCalendars'), releaseStatusText(calendar.key), calendar.tone],
     ];
   }
   function publicStatusRow() {
     if (state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+      if (state.reads.capability) return [releaseStatusText('requestOnly'), text('checking'), 'muted'];
       const can = state.requestOnlyCapability;
       return [releaseStatusText('requestOnly'), releaseStatusText(can === true ? 'requestOn' : can === false ? 'requestOff' : 'requestUnknown'), can === true ? 'success' : 'muted'];
     }
@@ -714,22 +717,29 @@
   async function openRoomPhotoEditor(roomId) {
     if (roomPhotoRemovalInFlight) return;
     capturePhotoDrafts();
-    state.roomEditor = { id: roomId, mode: 'photos' };
+    const editor = { id: roomId, mode: 'photos', inProperty: state.section === 'property_content' };
+    state.roomEditor = editor;
     state.roomPhotoReview = null; state.roomPhotoReviewError = null;
-    render();
-    state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
+    if (editor.inProperty) updateAlbumPane();
+    else {
+      render();
+      state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
+    }
     if (state.workspace?.hotel_id !== Core.PUBLISHED_ARCHITECTURE_TARGET) return;
     const generation = state.generation;
     try {
       const review = await Repository.getRoomPhotoReview(state.partnerId, state.workspace.hotel_id, roomId);
-      if (generation !== state.generation || state.roomEditor?.id !== roomId || state.roomEditor?.mode !== 'photos') return;
+      if (generation !== state.generation || state.roomEditor !== editor) return;
       state.roomPhotoReview = review;
     } catch (error) {
-      if (generation !== state.generation || state.roomEditor?.id !== roomId || state.roomEditor?.mode !== 'photos') return;
+      if (generation !== state.generation || state.roomEditor !== editor) return;
       state.roomPhotoReviewError = error.userMessage || error.message;
     }
-    render();
-    if (state.section==='rooms') state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
+    if (editor.inProperty) updateAlbumPane();
+    else if (state.section==='rooms') {
+      render();
+      state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
+    }
   }
   let roomPhotoRemovalInFlight = false;
   async function removePhotoFromDraft(button) {
@@ -786,17 +796,37 @@
 
   const albumEditors = new WeakMap();
   function albumText(pl,en,he) { return state.language==='pl'?pl:state.language==='he'?he:en; }
+  function currentAlbum() {
+    return state.roomEditor?.inProperty ? state.roomEditor.id : 'property';
+  }
+  function albumRoom() {
+    if (!capability('edit_room_photos') || !state.roomEditor?.inProperty) return null;
+    return state.workspace.rooms.find(room => room.id === currentAlbum() && ['active','draft'].includes(room.status));
+  }
+  // Update just the selected apartment. Leave the property form and its file input intact.
+  function updateAlbumPane() {
+    const pane = state.root.querySelector('[data-phw-property-pane="photos"]');
+    if (!pane) return;
+    pane.querySelectorAll('[data-phw-album]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.phwAlbum === currentAlbum()));
+    });
+    const room = albumRoom();
+    pane.querySelector('[data-phw-whole-album]').hidden = !!room;
+    pane.querySelector('[data-phw-unit-album]').innerHTML = renderRoomEditor(room);
+    bindAlbums();
+  }
   function albumShortcuts() {
     if (!root.CEHotelAlbum) return '';
-    const button = (key,title) => `<button type="button" data-phw-album="${html(key)}">${html(title)}</button>`;
+    const button = (key,title) => `<button type="button" data-phw-album="${html(key)}" aria-pressed="${key === currentAlbum()}">${html(title)}</button>`;
     const property = capability('edit_property_photos') ? button('property',albumText('Cały obiekt','Entire property','כל הנכס')) : '';
     const rooms = capability('edit_room_photos') ? (state.workspace.rooms || []).filter(r => ['active','draft'].includes(r.status))
       .map(r => button(r.id,localized(r.name_i18n,r.code))).join('') : '';
-    return property || rooms ? `<section class="cea-quick"><strong>${html(text('photos'))}</strong><div>${property}${rooms}</div></section>` : '';
+    return property || rooms ? `<section class="cea-quick"><div role="group" aria-label="${html(text('photosTab'))}">${property}${rooms}</div></section>` : '';
   }
   function bindAlbums() {
     if (!root.CEHotelAlbum) return;
     state.root.querySelectorAll('[data-phw-property-photos],[data-phw-room-form="photos"]').forEach(form => {
+      if (albumEditors.has(form)) return;
       const roomId=form.dataset.roomId;
       const grid=form.querySelector('.partner-hotel-workspace__grid');
       const available=Array.from(grid.querySelectorAll('input[type=checkbox]'),input=>input.value);
@@ -852,6 +882,7 @@
       ['bookings', 'bookings'], ['payments', 'payments'],
     ].filter(([key]) => key === 'property_content'
       ? state.workspace?.sections?.property_content?.visible || state.workspace?.sections?.property_photos?.visible
+        || (state.workspace?.sections?.rooms?.visible && capability('edit_room_photos') && !!root.CEHotelAlbum)
       : state.workspace?.sections?.[key]?.visible);
   }
 
@@ -865,7 +896,6 @@
     ].join('');
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="overview">
       <h2>${html(text('overview'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('overviewSummary'))}</p>
-      ${albumShortcuts()}
       <div class="phw-metrics">${workspaceStatuses().map(([label, value, tone], i) => metricCard(label, value, tone, text(details[i]), symbols[i])).join('')}</div>
       <div class="phw-overview-details">
         <article class="phw-section-card phw-permissions"><header><span class="phw-section-icon">${icon('shield')}</span><div><h3>${html(text('access'))}</h3><p>${html(text('permissionsHint'))}</p></div></header>
@@ -912,10 +942,15 @@
       <label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label>
       <button class="btn-sm primary" type="submit">${html(text('review'))}</button>
     </form>` : '';
-    const tabs = [[contentForm, 'content', 'contentTab'], [photosForm, 'photos', 'photosTab']].filter(([form]) => form);
     const pending = draft.exists && draft.status === 'pending_admin_review';
-    if (pending && directRevision()) return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p>${html(albumText('Wcześniejsza propozycja wymaga decyzji administratora przed kolejną zmianą.', 'An earlier request needs an admin decision before you can make another change.', 'יש להמתין להחלטת מנהל לגבי הבקשה הקודמת לפני ביצוע שינוי נוסף.'))}</p></section>`;
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('propertyHint'))}</p><div class="phw-room-tabs" role="group" aria-label="${html(text('property'))}">${tabs.map(([, key, label], index) => `<button class="btn-sm" type="button" data-phw-property-tab="${key}" aria-pressed="${index === 0}">${html(text(label))}</button>`).join('')}</div><div class="phw-module-layout"><div class="phw-module-main">${tabs.map(([form, key], index) => `<div data-phw-property-pane="${key}" ${index ? 'hidden' : ''}>${form}</div>`).join('')}</div><aside class="phw-module-aside">${directRevision() ? '' : `<article class="partner-hotel-workspace__card"><h3>${html(text('proposalStatus'))}</h3><ol class="phw-proposal-stages">${['draftProposal', 'pendingReview', 'approvalStep', 'active'].map((key, index) => `<li data-stage="${index === (pending ? 1 : 0) ? 'current' : index < (pending ? 1 : 0) ? 'complete' : 'future'}" ${index === (pending ? 1 : 0) ? 'aria-current="step"' : ''}><span>${index + 1}</span><strong>${html(text(key))}</strong></li>`).join('')}</ol></article>`}<article class="partner-hotel-workspace__card phw-property-current">${statusBadge(text('activeData'), 'success')}<h3 dir="auto">${html(localized(canonical.title_i18n))}</h3><p>${html([canonical.address_line, canonical.city, canonical.country].filter(Boolean).join(', '))}</p><details><summary>${html(text('description'))}</summary><p>${html(localized(canonical.description_i18n, text('notProvided')))}</p></details></article>${directRevision() ? '' : `<details class="partner-hotel-workspace__card"><summary>${html(text('proposalHelp'))}</summary><p>${html(text('proposalHelpCopy'))}</p></details>`}</aside></div></section>`;
+    const locked = pending && directRevision();
+    const notice = `<p>${html(albumText('Wcześniejsza propozycja wymaga decyzji administratora przed kolejną zmianą.', 'An earlier request needs an admin decision before you can make another change.', 'יש להמתין להחלטת מנהל לגבי הבקשה הקודמת לפני ביצוע שינוי נוסף.'))}</p>`;
+    const shortcuts = albumShortcuts();
+    const room = albumRoom();
+    const albums = photosForm || shortcuts ? `${shortcuts}<div data-phw-whole-album ${room ? 'hidden' : ''}>${locked && photosForm ? notice : photosForm}</div><div data-phw-unit-album>${renderRoomEditor(room)}</div>` : '';
+    const tabs = [[contentForm && locked ? notice : contentForm, 'content', 'contentTab'], [albums, 'photos', 'photosTab']].filter(([form]) => form);
+    const activeTab = tabs.some(([, key]) => key === state.propertyTab) ? state.propertyTab : tabs[0]?.[1];
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('propertyHint'))}</p><div class="phw-room-tabs" role="group" aria-label="${html(text('property'))}">${tabs.map(([, key, label], index) => `<button class="btn-sm" type="button" data-phw-property-tab="${key}" aria-pressed="${activeTab === key}">${html(text(label))}</button>`).join('')}</div><div class="phw-module-layout"><div class="phw-module-main">${tabs.map(([form, key], index) => `<div data-phw-property-pane="${key}" ${activeTab !== key ? 'hidden' : ''}>${form}</div>`).join('')}</div><aside class="phw-module-aside">${directRevision() ? '' : `<article class="partner-hotel-workspace__card"><h3>${html(text('proposalStatus'))}</h3><ol class="phw-proposal-stages">${['draftProposal', 'pendingReview', 'approvalStep', 'active'].map((key, index) => `<li data-stage="${index === (pending ? 1 : 0) ? 'current' : index < (pending ? 1 : 0) ? 'complete' : 'future'}" ${index === (pending ? 1 : 0) ? 'aria-current="step"' : ''}><span>${index + 1}</span><strong>${html(text(key))}</strong></li>`).join('')}</ol></article>`}<article class="partner-hotel-workspace__card phw-property-current">${statusBadge(text('activeData'), 'success')}<h3 dir="auto">${html(localized(canonical.title_i18n))}</h3><p>${html([canonical.address_line, canonical.city, canonical.country].filter(Boolean).join(', '))}</p><details><summary>${html(text('description'))}</summary><p>${html(localized(canonical.description_i18n, text('notProvided')))}</p></details></article>${directRevision() ? '' : `<details class="partner-hotel-workspace__card"><summary>${html(text('proposalHelp'))}</summary><p>${html(text('proposalHelpCopy'))}</p></details>`}</aside></div></section>`;
   }
 
   function renderRoomEditor(room) {
@@ -942,7 +977,7 @@
     const rooms = state.workspace.rooms || [];
     const roomTabs = [['all', 'roomList'], ...(capability('edit_room_content') ? [['content', 'roomContent']] : []), ...(capability('edit_room_photos') ? [['photos', 'roomPhotos']] : []), ...(capability('edit_room_structure') ? [['structure', 'roomStructure']] : [])];
     const tabs = `<div class="phw-room-tabs" role="group" aria-label="${html(text('rooms'))}">${roomTabs.map(([key, label]) => `<button type="button" class="btn-sm" data-phw-room-tab="${key}" aria-pressed="${key === 'all'}">${html(text(label))}</button>`).join('')}</div>`;
-    const selected = rooms.find((room) => room.id === state.roomEditor?.id) || null;
+    const selected = state.roomEditor?.inProperty ? null : rooms.find((room) => room.id === state.roomEditor?.id) || null;
     const cards = rooms.map((room) => `<article class="partner-hotel-workspace__card phw-room-card"><div class="phw-room-visual">${room.gallery[0] ? `<img src="${html(room.gallery[0])}" alt="${html(localized(room.name_i18n, room.code))}" loading="lazy">` : icon('rooms')}</div><div class="phw-room-info"><h3 dir="auto">${html(localized(room.name_i18n, room.code))}</h3>${statusBadge(enumLabel(room.status), room.status === 'active' ? 'success' : room.status === 'draft' ? 'info' : 'muted')}<ul class="partner-hotel-workspace__room-facts">${roomFacts(room).map((fact) => `<li>${html(fact)}</li>`).join('')}</ul><p>${html(room.amenities.length ? room.amenities.join(' · ') : text('noneConfigured'))}</p><div class="partner-hotel-workspace__actions">${capability('edit_room_content') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="content" data-room-id="${room.id}">${html(text('editContent'))}</button>` : ''}${capability('edit_room_photos') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="photos" data-room-id="${room.id}">${html(text('editPhotos'))}</button>` : ''}${capability('edit_room_structure') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="structure" data-room-id="${room.id}">${html(text('editStructure'))}</button>` : ''}</div>${diagnostics(room.id)}</div></article>`).join('');
     const create = capability('create_rooms') ? `<details class="partner-hotel-workspace__card"><summary>${html(text('createRoom'))}</summary><form class="partner-hotel-workspace__form" data-phw-room-create><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('code'))}<input name="code" required /></label>${i18nFields('name', {})}${i18nFields('description', {}, true)}<label class="partner-hotel-workspace__field">${html(text('maximumOccupancy'))}<input name="max_occupancy" type="number" min="1" max="50" required /></label><label class="partner-hotel-workspace__field">${html(text('bathrooms'))}<input name="bathrooms" type="number" min="0" max="20" step="0.5" value="1" /></label><label class="partner-hotel-workspace__field">${html(text('size'))}<input name="size_sqm" type="number" min="1" step="0.1" /></label><label class="partner-hotel-workspace__field">${html(text('baseInventory'))}<input name="base_inventory_count" type="number" min="0" value="1" /></label><label class="partner-hotel-workspace__field">${html(text('inventoryMode'))}<select name="inventory_mode"><option value="pooled">${html(text('pooled'))}</option><option value="unitized">${html(text('unitized'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('amenities'))}<input name="amenities" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form></details>` : '';
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="rooms"><h2>${html(text('rooms'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('roomHint'))}</p>${tabs}<div class="phw-room-list">${cards || `<p>${html(text('empty'))}</p>`}</div>${create}${selected ? `<section class="phw-room-editor"><header><span class="phw-quick-icon">${icon('rooms')}</span><h3 dir="auto">${html(localized(selected.name_i18n, selected.code))}</h3></header>${renderRoomEditor(selected)}</section>` : ''}</section>`;
@@ -979,6 +1014,7 @@
   }
 
   function renderPricing() {
+    if (state.reads.pricing) return `<section class="partner-hotel-workspace__panel" data-phw-panel="rates_pricing" data-phw-await-rates><h2>${html(text('pricing'))}</h2><p role="status">${html(text('checking'))}</p><div class="phw-skeleton"></div></section>`;
     const pricing = state.workspace.pricing;
     if (!pricing) return '';
     const reviewedTargets = Core.sevenArchesReviewedPricingTargets(state.workspace);
@@ -1105,6 +1141,7 @@
   }
 
   function renderExternalCalendars() {
+    if (state.reads.calendar) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><p role="status">${html(text('checking'))}</p></section>`;
     if (state.externalCalendarError) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><div class="partner-hotel-workspace__status" data-tone="warning">${html(text('unavailable'))}</div>${diagnostics(state.externalCalendarError)}</section>`;
     const control = state.externalCalendar;
     if (!control) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><p>${html(text('loading'))}</p></section>`;
@@ -1240,7 +1277,7 @@
   function renderAvailability(){
     if(!state.workspace.availability)return '';
     const eligibleRooms=state.workspace.rooms.filter(room=>room.status==='active');
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="calendar_availability"><h2>${html(text('availability'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('availabilityHint'))}</p><div data-ce-calendar-content style="display:grid;gap:16px;min-width:0">${calendarContent(eligibleRooms)}</div>${renderExternalCalendars()}</section>`;
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="calendar_availability"><h2>${html(text('availability'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('availabilityHint'))}</p><div data-ce-calendar-content style="display:grid;gap:16px;min-width:0">${calendarContent(eligibleRooms)}</div><div data-phw-provider-slot>${renderExternalCalendars()}</div></section>`;
   }
 
   function presentationMoney(value, currency) {
@@ -1297,6 +1334,7 @@
   function renderPartnerRequestInbox() {
     if (state.workspace?.hotel_id!==Core.PUBLISHED_ARCHITECTURE_TARGET
       || state.workspace?.assignment?.capabilities?.process_bookings!==true) return '';
+    if (state.reads.requests) return `<section class="partner-hotel-workspace__card" data-phw-request-inbox><h3>${html(text('pendingPartnerRequests'))}</h3><p role="status">${html(text('checking'))}</p></section>`;
     if (state.requestOnlyCapability !== true || state.partnerRequestInboxError) {
       const message = state.requestOnlyCapability === true
         ? text('partnerRequestInboxUnavailable')
@@ -1439,7 +1477,7 @@
     return `<aside class="partner-hotel-workspace__lifecycle" data-phw-lifecycle><strong>${html(text('lifecycleTitle'))}</strong><ul>${messages.map((message) => `<li>${html(message)}</li>`).join('')}</ul></aside>`;
   }
 
-  function decorateHelp() {
+  function decorateHelp(updateOnly = false) {
     const Help = root.HotelsV2WorkspaceHelp;
     if (!Help?.helpButton || !Help?.createController) return;
     const sectionTopics = {
@@ -1449,7 +1487,7 @@
     };
     Object.entries(sectionTopics).forEach(([section, topic]) => {
       const heading = state.root.querySelector(`[data-phw-panel="${section}"] > h2`);
-      if (heading) heading.insertAdjacentHTML('beforeend', Help.helpButton(topic, { section: true }));
+      if (heading && !heading.querySelector('[data-hv2-section-help]')) heading.insertAdjacentHTML('beforeend', Help.helpButton(topic, { section: true }));
     });
     const controls = [
       ['property_content', '[data-phw-property-content] > h3', 'controls.property'],
@@ -1465,6 +1503,7 @@
       const target = state.root.querySelector(selector) || panel?.querySelector('h2');
       if (target && target.tagName !== 'H2') target.insertAdjacentHTML('beforeend', Help.helpButton(topic));
     });
+    if (updateOnly) return;
     state.helpController?.destroy?.();
     state.helpController = Help.createController({ root: state.root, language: state.language });
   }
@@ -1480,13 +1519,13 @@
     state.root.innerHTML = `
       <div class="phw-shell">
         <aside class="phw-sidebar">
-          <div class="phw-brand"><span class="phw-brand-mark" aria-hidden="true">C</span><div>CYPRUSEYE<small>${html(text('portalLabel'))}</small></div></div>
+          ${brand()}
           <span class="partner-hotel-workspace__eyebrow">${html(text('management'))}</span>
           <nav class="partner-hotel-workspace__nav" aria-label="${html(text('workspace'))}">${definitions.map(([key, label]) => navButton(key, label)).join('')}</nav>
           <div class="phw-sidebar-footer"><div class="phw-sidebar-status"><span>${html(text('workspace'))}</span>${statusBadge(workspaceStatuses()[0][1], workspaceStatuses()[0][2])}<button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div><div class="phw-sidebar-support">${icon('support')}<strong>${html(text('needHelp'))}</strong><button type="button" data-phw-support>${html(text('contactSupport'))}<span aria-hidden="true">↗</span></button></div></div>
         </aside>
         <div class="phw-main">
-          <div class="phw-mobile-header"><button type="button" data-phw-menu aria-label="${html(text('menu'))}" aria-haspopup="dialog">${icon('menu')}</button><span class="phw-mobile-wordmark"><b class="phw-brand-mark" aria-hidden="true">C</b>CYPRUSEYE</span><button type="button" data-phw-support aria-label="${html(text('support'))}">${icon('support')}</button></div>
+          <div class="phw-mobile-header"><button type="button" data-phw-menu aria-label="${html(text('menu'))}" aria-haspopup="dialog">${icon('menu')}</button>${brand(true)}<button type="button" data-phw-support aria-label="${html(text('support'))}">${icon('support')}</button></div>
           <header class="partner-hotel-workspace__header">
             <div class="partner-hotel-workspace__identity"><div class="partner-hotel-workspace__eyebrow">${html(text('hotel'))}</div><div class="phw-hotel-heading"><h1 id="partnerHotelWorkspaceTitle" dir="auto">${html(propertyName())}</h1><span class="phw-mobile-workspace-state">${statusBadge(workspaceStatuses()[0][1], workspaceStatuses()[0][2])}</span></div><div class="partner-hotel-workspace__meta">${icon('location')}${html([state.workspace.property.city, state.workspace.property.country].filter(Boolean).join(', '))}</div></div>
             <div class="partner-hotel-workspace__header-actions"><label class="partner-hotel-workspace__field">${html(text('language'))}<select data-phw-language><option value="en" ${state.language === 'en' ? 'selected' : ''}>English</option><option value="pl" ${state.language === 'pl' ? 'selected' : ''}>Polski</option><option value="he" ${state.language === 'he' ? 'selected' : ''}>עברית</option></select></label><button type="button" class="btn-sm" data-phw-refresh>${html(text('refresh'))}</button><button type="button" class="btn-sm phw-back" data-phw-close>${html(text('back'))}</button></div>
@@ -1631,7 +1670,11 @@
               ? await Repository.applyExternalCalendarDirect114496(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null)
               : await Repository.submitExternalCalendarProposal(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null);
       if (generation !== state.generation || state.pending !== pending) return;
-      if (result.workspace) state.workspace = result.workspace;
+      if (result.workspace && state.workspace !== result.workspace) {
+        state.workspace = result.workspace;
+        // A successful write can replace the validated workspace while secondary reads are pending.
+        if (Object.values(state.reads).some(Boolean)) void loadControls(state.workspace);
+      }
       if (domain === 'external_calendar') state.externalCalendar = result.control;
       const roomPhotoSubmission = domain === 'content' && preview.reviewed_plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && preview.reviewed_plan.operations?.[0]?.entity === 'room_photos';
       if (domain === 'content') {
@@ -1749,31 +1792,171 @@
     }
   }
 
-  async function load() {
-    state.approval = null;
-    const generation = ++state.generation; state.roomPhotoReview = null; state.roomPhotoReviewError = null; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
-    const partnerId = state.partnerId, hotelId = state.assignment.hotel_id;
-    state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
-    const current = () => generation === state.generation && state.partnerId === partnerId && state.assignment?.hotel_id === hotelId;
-    state.root.innerHTML = `<div class="phw-empty" role="status" aria-busy="true"><h2>${html(text('loading'))}</h2><div class="phw-skeleton"></div><div class="phw-skeleton"></div></div>`;
-    try {
-      const from = state.windowFrom || todayIso(); const to = addDays(from, 30);
-      const workspace = await Repository.getWorkspace(partnerId, hotelId, from, to);
-      if (generation !== state.generation) return;
-      state.workspace = workspace;
-      state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.pricingControl = null; state.pricingControlError = null;
-      state.presentation = null; state.presentationError = null;
-      state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
-      if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
-        if (Repository.getApproval) {
-          const revision = await Repository.getApproval(partnerId, workspace.hotel_id).catch(() => null);
-          if (!current()) return;
-          if (revision) state.approval = { assignment: workspace.assignment.id, revision };
-        }
+  function brand(mobile = false) {
+    return `<div class="${mobile ? 'phw-mobile-wordmark' : 'phw-brand'}"><img class="phw-brand-mark" src="/assets/cyprus_logo-128.png" width="40" height="40" alt=""><div>Cyprus<span>Eye</span>${mobile ? '' : `<small>${html(text('portalLabel'))}</small>`}</div></div>`;
+  }
+  function loadingShell() {
+    state.root.lang = state.language;
+    state.root.dir = state.language === 'he' ? 'rtl' : 'ltr';
+    state.root.innerHTML = `<div class="phw-welcome">
+      <header>${brand()}<button type="button" class="btn-sm" data-phw-close>${html(text('back'))}</button></header>
+      <section role="status" aria-busy="true"><h2 id="partnerHotelWorkspaceTitle">${html(text('loading'))}</h2>
+      <div class="phw-skeleton"></div><div class="phw-skeleton"></div></section></div>`;
+  }
+  function begin() {
+    if (!Core || !Repository || !state.root) return null;
+    state.language = initialLanguage();
+    state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    state.loading = true;
+    document.body.classList.add('phw-open');
+    if (state.portal) state.portal.hidden = true;
+    state.root.hidden = false;
+    loadingShell();
+    state.root.focus?.({preventScroll:true});
+    root.scrollTo?.(0, 0);
+    return ++state.generation;
+  }
+
+  // Never replace an unrelated form, reset focus, or discard a file selection when a read completes.
+  function refreshIndicators() {
+    const cells = state.root.querySelectorAll('[data-phw-public-status] .phw-status-cell');
+    const metrics = state.root.querySelectorAll('.phw-metrics .phw-metric');
+    const summary = state.root.querySelectorAll('.phw-status-summary dd .phw-badge');
+    statusGroups().forEach(([,value,tone], index) => {
+      const cell = cells[index], metric = metrics[index];
+      if (cell) { cell.dataset.tone = tone; cell.querySelector('strong').textContent = value; }
+      if (metric) metric.dataset.tone = tone;
+      for (const badge of [metric?.querySelector('.phw-badge'), summary[index]]) {
+        if (badge) { badge.textContent = value; badge.dataset.state = tone; }
+      }
+    });
+    const lifecycle = state.root.querySelector('[data-phw-lifecycle]');
+    if (lifecycle) lifecycle.outerHTML = lifecycleBannerMarkup();
+  }
+  async function loadControls(workspace) {
+    const { partnerId, generation, reads } = state;
+    const current = () => generation === state.generation && state.workspace === workspace && state.reads === reads;
+    async function readRequests() {
+      if (!reads.capability && !reads.requests) return;
+      if (reads.capability) {
         let canSubmit = null;
         try { canSubmit = await Repository.getRequestOnlyCapability114497(workspace.hotel_id); } catch (_) { /* Optional read; unknown is not enabled. */ }
         if (!current()) return;
         state.requestOnlyCapability = typeof canSubmit === 'boolean' ? canSubmit : null;
+        reads.capability = false;
+        refreshIndicators();
+      }
+      if (state.requestOnlyCapability === true
+        && workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+        && workspace.assignment.capabilities.process_bookings === true) {
+        try {
+          const requests=await Repository.listPendingRequests114497(
+            partnerId,workspace.hotel_id
+          );
+          // Never render a previous Partner/Hotel's in-flight private customer rows.
+          if (generation!==state.generation || state.workspace!==workspace) return;
+          state.pendingPartnerRequests=requests;
+          state.partnerRequestInboxReady = true;
+        } catch (_error) {
+          if (generation!==state.generation || state.workspace!==workspace) return;
+          state.pendingPartnerRequests=[];
+          state.partnerRequestInboxError='INBOX_UNAVAILABLE';
+        }
+      }
+      if (!current()) return;
+      reads.requests = false;
+      const slot = state.root.querySelector('[data-phw-request-inbox]');
+      if (slot) slot.outerHTML = renderPartnerRequestInbox();
+    }
+    async function readPricing() {
+      if (!reads.pricing) return;
+      if (Core.isSevenArchesReviewedPricingWorkspace(workspace)) {
+        try {
+          const pricingControl = await Repository.getSevenArchesPricingControl(partnerId, workspace.hotel_id);
+          if (!current()) return;
+          state.pricingControl = pricingControl;
+        } catch (error) {
+          if (!current()) return;
+          state.pricingControlError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
+        }
+      }
+      if (!current()) return;
+      reads.pricing = false;
+      const slot = state.root.querySelector('[data-phw-await-rates]');
+      if (slot) {
+        const template = document.createElement('template');
+        template.innerHTML = renderPricing();
+        const panel = template.content.firstElementChild;
+        if (panel) {
+          panel.hidden = state.section !== 'rates_pricing';
+          const title = panel.querySelector('h2');
+          if (title) title.tabIndex = -1;
+          const focused = slot.contains(document.activeElement);
+          slot.replaceWith(panel);
+          syncPricingTargets();
+          decorateHelp(true);
+          if (focused) title?.focus({preventScroll:true});
+        } else slot.remove();
+      }
+      refreshIndicators();
+    }
+    async function readCalendar() {
+      if (!reads.calendar) return;
+      if (workspace.assignment.capabilities.manage_availability === true) {
+        try {
+          const control = await Repository.getExternalCalendarControl(partnerId, workspace.hotel_id);
+          if (!current()) return;
+          state.externalCalendar = control;
+          if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+            // Missing/denied/invalid capability leaves the explicit legacy proposal path intact.
+            let enabled = false;
+            try { enabled = await Repository.getExternalCalendarDirectCapability114496(partnerId, workspace.hotel_id); }
+            catch (_) { enabled = false; }
+            if (!current()) return;
+            state.externalCalendarDirect = enabled === true;
+          }
+        } catch (error) {
+          if (!current()) return;
+          state.externalCalendarError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
+        }
+      }
+      if (!current()) return;
+      reads.calendar = false;
+      const slot = state.root.querySelector('[data-phw-provider-slot]');
+      if (slot) {
+        slot.innerHTML = renderExternalCalendars();
+        if (state.section === 'calendar_availability' && state.workspace.availability && capability('manage_availability')) {
+          window.CEHotelIcal?.bind(slot, state.workspace.hotel_id, state.partnerId, state.language);
+        }
+        decorateHelp(true);
+      }
+      refreshIndicators();
+    }
+    await Promise.all([readRequests(), readPricing(), readCalendar()]);
+  }
+
+  async function load() {
+    state.approval = null;
+    state.reads = {};
+    state.roomEditor = null;
+    const generation = ++state.generation; state.roomPhotoReview = null; state.roomPhotoReviewError = null; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
+    const partnerId = state.partnerId, hotelId = state.assignment.hotel_id;
+    state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
+    const current = () => generation === state.generation && state.partnerId === partnerId && state.assignment?.hotel_id === hotelId;
+    loadingShell();
+    try {
+      const from = state.windowFrom || todayIso(); const to = addDays(from, 30);
+      const workspace = await Repository.getWorkspace(partnerId, hotelId, from, to);
+      if (generation !== state.generation) return;
+      if (workspace.assignment.id !== state.assignment.assignment_id) throw new Error(text('unavailable'));
+      state.workspace = workspace;
+      state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.pricingControl = null; state.pricingControlError = null;
+      state.presentation = null; state.presentationError = null;
+      state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
+      if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && Repository.getApproval) {
+        const revision = await Repository.getApproval(partnerId, workspace.hotel_id).catch(() => null);
+        if (!current()) return;
+        if (revision) state.approval = { assignment: workspace.assignment.id, revision };
       }
       try {
         const presentation = await Repository.getBookingsPaymentsPresentation(
@@ -1795,54 +1978,17 @@
         if (!current()) return;
         state.presentationError = error.userMessage || error.message;
       }
-      if (state.requestOnlyCapability === true
-        && workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
-        && workspace.assignment.capabilities.process_bookings === true) {
-        try {
-          const requests=await Repository.listPendingRequests114497(
-            partnerId,workspace.hotel_id
-          );
-          // Never render a previous Partner/Hotel's in-flight private customer rows.
-          if (generation!==state.generation || state.workspace!==workspace) return;
-          state.pendingPartnerRequests=requests;
-          state.partnerRequestInboxReady = true;
-        } catch (_error) {
-          if (generation!==state.generation || state.workspace!==workspace) return;
-          state.pendingPartnerRequests=[];
-          state.partnerRequestInboxError='INBOX_UNAVAILABLE';
-        }
-      }
-      if (Core.isSevenArchesReviewedPricingWorkspace(workspace)) {
-        try {
-          const pricingControl = await Repository.getSevenArchesPricingControl(partnerId, workspace.hotel_id);
-          if (!current()) return;
-          state.pricingControl = pricingControl;
-        } catch (error) {
-          if (!current()) return;
-          state.pricingControlError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
-        }
-      }
-      if (workspace.assignment.capabilities.manage_availability === true) {
-        try {
-          const control = await Repository.getExternalCalendarControl(partnerId, workspace.hotel_id);
-          if (generation !== state.generation) return;
-          state.externalCalendar = control;
-          if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
-            // Missing/denied/invalid capability leaves the explicit legacy proposal path intact.
-            let enabled = false;
-            try { enabled = await Repository.getExternalCalendarDirectCapability114496(partnerId, workspace.hotel_id); }
-            catch (_) { enabled = false; }
-            if (generation !== state.generation) return;
-            state.externalCalendarDirect = enabled === true;
-          }
-        } catch (error) {
-          if (!current()) return;
-          state.externalCalendarError = /^[A-Z0-9_]{1,48}$/.test(String(error.code || '')) ? error.code : 'CONTROL_UNAVAILABLE';
-        }
-      }
+      const pilot = workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET;
+      state.reads = {
+        capability: pilot, requests: pilot && workspace.assignment.capabilities.process_bookings === true,
+        pricing: !!Core.isSevenArchesReviewedPricingWorkspace(workspace),
+        calendar: workspace.assignment.capabilities.manage_availability === true,
+      };
       if (generation !== state.generation) return;
       if (state.commercialRequest?.pricing_snapshot_token !== workspace.pricing?.snapshot_token) { state.commercialRequest = null; state.commercialPreview = null; }
       state.lastRefresh = new Date(); state.loading = false; render();
+      // Controls are independent of property editing. Their placeholders remain read-only.
+      await loadControls(workspace);
     } catch (error) {
       if (generation !== state.generation) return;
       state.loading = false; state.workspace = null; state.root.innerHTML = `<div class="phw-empty" role="alert"><h2>${html(text('unavailable'))}</h2><p>${html(error.userMessage || error.message)}</p><div class="partner-hotel-workspace__actions"><button class="btn-sm primary" data-phw-refresh>${html(text('retry'))}</button><button class="btn-sm" data-phw-close>${html(text('back'))}</button></div></div>`;
@@ -1854,12 +2000,16 @@
     monthRead=null; state.calendarRoom=null; state.calendarMonth=null; state.windowFrom = null; state.requestOnlyCapability = null; Repository.resetWorkspaceSession?.();
     state.partnerId = Core.requireCanonicalUuid(options.partnerId, 'partner_id');
     Core.requireCanonicalUuid(options.assignment?.assignment_id, 'assignment_id'); Core.requireCanonicalUuid(options.assignment?.hotel_id, 'hotel_id');
-    state.assignment = options.assignment; state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (state.root.hidden) begin();
+    state.assignment = options.assignment;
+    state.roomEditor = null;
+    state.propertyTab = 'content';
     state.language = initialLanguage(); state.section = 'overview'; state.workspace = null; state.commercialPreview = null; state.commercialRequest = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
-    document.body.classList.add('phw-open'); if (state.portal) state.portal.hidden = true; state.root.hidden = false; await load(); state.root.focus?.();
+    await load();
   }
   function close(options = {}) {
     document.body.classList.remove('phw-open');
+    state.loading = false; state.roomEditor = null; state.reads = {};
     monthRead=null; state.generation += 1; state.bookingHistory = null; state.windowFrom = null; state.requestOnlyCapability = null; Repository?.resetWorkspaceSession?.(); closeReview(); state.helpController?.destroy?.(); state.helpController = null; state.workspace = null; state.assignment = null; state.partnerId = null; state.commercialRequest = null; state.commercialPreview = null; state.pricingProposal = null; state.pricingControl = null; state.pricingControlError = null; state.externalCalendar = null; state.externalCalendarError = null; state.externalCalendarDirect = false; state.presentation = null; state.presentationError = null; state.mediaDraft = { property: [], rooms: {} }; state.photoDraft = { property: null, rooms: {} };
     if (state.root) { state.root.hidden = true; state.root.innerHTML = ''; }
     if (options.restorePortal !== false && state.portal) state.portal.hidden = false;
@@ -1902,7 +2052,11 @@
         void requestMonth(action==='today'?localMonth():action==='retry'?current:shiftMonth(current,Number(action)),action==='retry'||action==='today');
         return;
       }
-      if (button.matches('[data-phw-close]')) { close({ restorePortal: true }); return; }
+      if (button.matches('[data-phw-close]')) {
+        close({ restorePortal: true });
+        root.dispatchEvent(new CustomEvent('ce:partner-hotel-bookings', { detail: { destination: 'bookings' } }));
+        return;
+      }
       if (button.matches('[data-phw-refresh]')) { if (state.loading) return; Repository.clearReviewedPlans(); void load(); return; }
       if (button.matches('[data-phw-window]')) {
         if (state.loading || !state.workspace?.availability) return;
@@ -1993,13 +2147,24 @@
       if (button.matches('[data-phw-drawer-close]')) { button.closest('dialog').close(); return; }
       if (button.matches('[data-phw-album]')) {
         const id=button.dataset.phwAlbum;
+        if (state.section !== 'property_content' || roomPhotoRemovalInFlight || state.pending) return;
+        if (id === currentAlbum()) return;
+        const uploads = state.root.querySelector('[data-phw-unit-album] input[type=file]');
+        if (uploads && (uploads.disabled || uploads.files?.length)) {
+          uploads.focus();
+          setStatus(uploads.disabled ? text('uploading') : albumText(
+            'Prześlij wybrane pliki lub wyczyść wybór przed zmianą albumu.',
+            'Upload or clear the selected files before switching albums.',
+            'יש להעלות את הקבצים או לנקות את הבחירה לפני מעבר לאלבום אחר.'), 'warning');
+          return;
+        }
         capturePhotoDrafts();
+        state.propertyTab = 'photos';
         if (id==='property' && capability('edit_property_photos')) {
-          state.section='property_content'; render();
-          state.root.querySelector('[data-phw-property-tab="photos"]')?.click();
-          state.root.querySelector('[data-phw-property-photos]')?.scrollIntoView?.({block:'start'});
-        } else if (capability('edit_room_photos') && state.workspace.rooms.some(r=>r.id===id)) {
-          state.section='rooms'; void openRoomPhotoEditor(id);
+          state.roomEditor=null;
+          updateAlbumPane();
+        } else if (capability('edit_room_photos') && state.workspace.rooms.some(r=>r.id===id && ['active','draft'].includes(r.status))) {
+          void openRoomPhotoEditor(id);
         }
         return;
       }
@@ -2018,6 +2183,7 @@
       }
       if (button.matches('[data-phw-property-tab]')) {
         const panel = button.closest('[data-phw-panel]');
+        state.propertyTab = button.dataset.phwPropertyTab;
         panel.querySelectorAll('[data-phw-property-tab]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab === button)));
         panel.querySelectorAll('[data-phw-property-pane]').forEach((pane) => { pane.hidden = pane.dataset.phwPropertyPane !== button.dataset.phwPropertyTab; });
         return;
@@ -2175,6 +2341,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
   return Object.freeze({
+    begin,
+    isEntering: ticket => state.generation === ticket && !state.root?.hidden,
     open,
     close,
     text: (key) => PORTAL_COPY[initialLanguage()]?.[key] || COPY[initialLanguage()]?.[key] || COPY.en[key] || key,

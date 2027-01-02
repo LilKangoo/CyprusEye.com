@@ -246,6 +246,9 @@ function seedHotelsH1aPartnerPortal() {
             return { data: rows, error: null };
           },
         );
+        stub.setRpcHandler('hotel_v2_partner_get_workspace', () => ({
+          data: null, error: { code: '42501', message: 'Fixture access denied' }
+        }));
         stub.setRpcHandler('hotel_v2_partner_list_assigned_properties', () => {
           throw new Error('historical_catalog_sensitive_read_must_not_run');
         });
@@ -310,6 +313,17 @@ test.describe('Hotels H1A Partner Portal security and manual fulfillment', () =>
     await page.goto('/partners/', { waitUntil: 'domcontentloaded' });
     await waitForSupabaseStub(page);
 
+    // One scoped assignment goes straight to its workspace. A denial must leave a route back.
+    const desk = page.locator('#partnerHotelWorkspaceView');
+    await expect(desk.locator('[role="alert"]')).toBeVisible();
+    await expect(desk).not.toContainText('Other Partner Hotel');
+    await expect(desk.locator('[data-phw-panel]')).toHaveCount(0);
+    const opened = await page.evaluate(() => (window as any).__supabaseStub.getRpcCalls()
+      .filter((call: any) => call.name === 'hotel_v2_partner_get_workspace'));
+    expect(opened).toEqual([expect.objectContaining({params:expect.objectContaining({
+      p_partner_id:PARTNER_A_ID,p_hotel_id:HOTEL_A_ID
+    })})]);
+    await desk.locator('[data-phw-close]').click();
     await expect(page.locator('#partnerPortalApp:not([hidden])')).toBeVisible();
     await expect(page.locator('#partnerPortalStatus')).toHaveText('Loaded 1 fulfillments.');
     await expect(page.locator('#fulfillmentsHint')).toContainText('1 fulfillment(s) awaiting acceptance');
@@ -323,15 +337,8 @@ test.describe('Hotels H1A Partner Portal security and manual fulfillment', () =>
     await expect(page.locator('#fulfillmentsTableBody')).not.toContainText('Other Partner Hotel');
     await expect(page.locator('#fulfillmentsTableBody')).not.toContainText('999.00 EUR');
 
-    await page.locator('#partnerNavHotels').click();
-    const assignedHotels = page.locator('#partnerAssignedHotelsCard');
-    await expect(assignedHotels).toBeVisible();
-    await expect(assignedHotels).toContainText('Synthetic Boutique Hotel');
-    await expect(assignedHotels).toContainText('Reviewed workspace');
-    await expect(assignedHotels).toContainText('Payments');
-    await expect(assignedHotels).not.toContainText('Other Partner Hotel');
-    await expect(assignedHotels.locator('[data-assigned-hotel-workspace]')).toHaveCount(1);
-    await expect(assignedHotels.locator('[data-action="accept"], [data-action="reject"], [type="submit"]')).toHaveCount(0);
+    await expect(page.locator('#partnerAssignedHotelsCard')).toBeHidden();
+    await expect(desk).toBeHidden();
     const assignedHotelAudit = await page.evaluate(() => (window as any).__supabaseStub.getRpcCalls()
       .filter((call: any) => call.name === 'hotel_v2_partner_list_assigned_properties_114491'));
     expect(assignedHotelAudit).toEqual([
@@ -428,4 +435,48 @@ test.describe('Hotels H1A Partner Portal security and manual fulfillment', () =>
     }));
     expect(result.rawSelects).toBe(0);
   });
+});
+
+test('Hotels handles a cancelled lookup and lets a multi-property partner choose an exact assignment', async ({page})=>{
+  await page.addInitScript(seedHotelsH1aPartnerPortal());
+  await enableSupabaseStub(page);
+  await page.goto('/partners/?lang=en&view=orders', {waitUntil:'domcontentloaded'});
+  await waitForSupabaseStub(page);
+  await expect(page.locator('#partnerNavHotels')).toBeVisible();
+  await page.evaluate(()=>{
+    const w=window as any, stub=w.__supabaseStub;
+    const name='hotel_v2_partner_list_assigned_properties_114491';
+    const original=stub.rpcHandlers[name];
+    let count=0;
+    stub.setRpcHandler(name,async (args:any)=>{
+      const result=original(args);
+      if (++count===1) {
+        await new Promise(resolve=>{w.__resumeDiscovery=resolve;});
+        return result;
+      }
+      result.data.properties.push({...result.data.properties[0],name_i18n:{en:'Second',pl:'Drugi',he:'שני'},
+        assignment_id:'80000000-0000-4000-8000-000000000003',hotel_id:'50000000-0000-4000-8000-000000000003'});
+      return result;
+    });
+  });
+  const desk=page.locator('#partnerHotelWorkspaceView');
+  await page.locator('#partnerNavHotels').click();
+  await expect(desk.locator('[aria-busy=true]')).toBeVisible();
+  await desk.locator('[data-phw-close]').click();
+  await page.evaluate(()=>(window as any).__resumeDiscovery());
+  await expect(desk).toBeHidden();
+  await expect(page.locator('#partnerAssignedHotelsCard')).toBeHidden();
+  await page.locator('#partnerNavHotels').click();
+  const chooser=page.locator('#partnerAssignedHotelsCard');
+  await expect(chooser).toBeVisible();
+  await expect(chooser.locator('[data-assigned-hotel-workspace]')).toHaveCount(2);
+  await expect(chooser).toContainText('Synthetic Boutique Hotel');
+  await expect(chooser).toContainText('Payments');
+  await expect(chooser).not.toContainText('Other Partner Hotel');
+  await expect(chooser.locator('[data-action="accept"],[data-action="reject"],[type="submit"]')).toHaveCount(0);
+  await chooser.locator('[data-assigned-hotel-workspace]').last().click();
+  await expect(desk.locator('[role=alert]')).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).__supabaseStub.getRpcCalls()
+    .filter((c:any)=>c.name==='hotel_v2_partner_get_workspace').map((c:any)=>c.params.p_hotel_id)))
+    .toEqual(['50000000-0000-4000-8000-000000000003']);
 });

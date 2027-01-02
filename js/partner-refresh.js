@@ -199,7 +199,10 @@
           source.id === "partnerNavAll"
             ? "All"
             : source.querySelector("span")?.textContent || source.textContent;
-        button.addEventListener("click", () => source.click());
+        button.addEventListener("click", () => {
+          if (source.id === "partnerNavHotels") window.dispatchEvent(new CustomEvent("ce:partner-hotel-bookings"));
+          else source.click();
+        });
         chips.append(button);
         return { source, button };
       });

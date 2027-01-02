@@ -741,3 +741,64 @@ body.phw-open .hotels-v2-help-dialog__body p { color: var(--phw-muted); margin: 
   .phw-calendar-wizard__options { grid-template-columns: minmax(0,1fr); }
   .phw-calendar-wizard__provider { grid-template-columns: 24px 1fr auto; align-items: center; }
 }
+
+/* Hotel workspace only. The public gallery and Admin editor use the light theme. */
+.partner-hotel-workspace .phw-sidebar { overflow-y:auto; overscroll-behavior:contain; }
+.partner-hotel-workspace img.phw-brand-mark {
+  display:block; flex:none; width:40px; height:40px; border-radius:12px;
+  background:#fff; object-fit:contain; box-shadow:0 3px 14px #0003;
+}
+.partner-hotel-workspace :is(.phw-brand,.phw-mobile-wordmark) { color:var(--phw-text); letter-spacing:-.035em; font-weight:800; }
+.partner-hotel-workspace :is(.phw-brand,.phw-mobile-wordmark) span { color:#53d9be; }
+.partner-hotel-workspace .phw-brand small { letter-spacing:.12em; color:var(--phw-muted); }
+.partner-hotel-workspace .phw-mobile-wordmark img.phw-brand-mark { width:32px; height:32px; border-radius:9px; }
+.partner-hotel-workspace .phw-welcome { min-height:100dvh; padding:clamp(16px,3vw,40px); background:var(--phw-bg); }
+.partner-hotel-workspace .phw-welcome header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; }
+.partner-hotel-workspace .phw-welcome section { margin-block-start:32px; padding:24px; background:var(--phw-surface); border:1px solid var(--phw-border); border-radius:var(--phw-radius); }
+.partner-hotel-workspace .phw-welcome h2 { font-size:18px; margin:0 0 16px; }
+.partner-hotel-workspace [data-phw-property-pane="photos"] { min-width:0; }
+.partner-hotel-workspace :is(.cea-editor,.cea-toolbar,.cea-quick) {
+  --ink:var(--phw-text); --teal:var(--phw-accent); --stroke:var(--phw-border); --tint:var(--phw-raised);
+  background:var(--phw-surface); color:var(--ink); border-color:var(--stroke);
+}
+.partner-hotel-workspace .cea-quick { margin:0 0 14px; padding:0; border:0; background:transparent; }
+.partner-hotel-workspace .cea-quick > div { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:8px; }
+.partner-hotel-workspace .cea-quick button { border:1px solid var(--phw-border); color:var(--phw-muted); background:var(--phw-surface-soft); padding:10px; }
+.partner-hotel-workspace .cea-quick button:hover,
+.partner-hotel-workspace .cea-quick button[aria-pressed=true] {
+  border-color:#9485ef; background:linear-gradient(115deg,#423783,#262447); color:var(--phw-text);
+}
+.partner-hotel-workspace .cea-toolbar { background:var(--phw-surface-soft); border-color:#475577; gap:12px; }
+.partner-hotel-workspace .cea-toolbar label { color:var(--phw-text); }
+.partner-hotel-workspace .cea-toolbar small { color:var(--phw-muted); line-height:1.55; }
+.partner-hotel-workspace .cea-toolbar input[type=file] { color:var(--phw-text); background:var(--phw-bg); border:1px solid var(--phw-border); padding:6px; }
+.partner-hotel-workspace .cea-toolbar input::file-selector-button { background:var(--phw-raised); color:var(--phw-text); margin-inline-end:10px; }
+.partner-hotel-workspace .cea-toolbar button.btn-sm { background:var(--phw-accent-fill); color:white; }
+.partner-hotel-workspace .cea-toolbar button.btn-sm:hover { background:#7660de; }
+.partner-hotel-workspace .cea-editor { border:0; padding:0; background:transparent; }
+.partner-hotel-workspace .cea-editor .cea-item,
+.partner-hotel-workspace .cea-editor .cea-item img { background:var(--phw-surface-soft); }
+.partner-hotel-workspace .cea-editor .cea-index { background:#090d18e6; }
+.partner-hotel-workspace .cea-editor .cea-item button:hover:not(:disabled) { background:#393068; color:#fff; }
+.partner-hotel-workspace .cea-editor .cea-item button[aria-pressed=true] { color:var(--phw-success); background:var(--phw-success-bg); }
+.partner-hotel-workspace .cea-editor .cea-item button.cea-remove { color:var(--phw-error); background:var(--phw-error-bg); }
+.partner-hotel-workspace .cea-editor .cea-item button.cea-remove:hover:not(:disabled) { background:#85243e; color:white; }
+.partner-hotel-workspace .cea-editor .cea-extra summary { color:var(--phw-accent); }
+.partner-hotel-workspace :is(.cea-editor,.cea-quick,.cea-toolbar) button:focus-visible { outline:2px solid var(--phw-accent); outline-offset:-3px; box-shadow:none; }
+@media (max-width:540px) {
+  .partner-hotel-workspace .cea-quick > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .partner-hotel-workspace .cea-quick [data-phw-album=property] { grid-column:1/-1; }
+  .partner-hotel-workspace .cea-editor .cea-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .partner-hotel-workspace .cea-editor .cea-tools { padding:2px; gap:2px; }
+  .partner-hotel-workspace .cea-editor .cea-item .cea-tools button { font-size:18px; }
+}
+@media (max-width:360px) {
+  .partner-hotel-workspace .cea-editor .cea-list { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:1024px) {
+  .partner-hotel-workspace .partner-hotel-workspace__header-actions { flex-wrap:wrap; }
+  .partner-hotel-workspace .partner-hotel-workspace__header-actions .phw-back {
+    display:inline-flex; justify-content:center; align-items:center;
+    grid-column:1/-1; flex:1 0 100%; min-height:44px;
+  }
+}

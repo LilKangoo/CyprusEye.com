@@ -267,11 +267,15 @@ describe('Hotels V2 H3.2A exact-assignment Partner permissions client', () => {
     expect(admin).toContain('Nothing was retried automatically.');
     expect(partner).toContain("state.sb.rpc('hotel_v2_partner_list_assigned_properties_114491'");
     expect(partner).not.toContain("state.sb.rpc('hotel_v2_partner_list_assigned_properties'");
-    expect(partner).toContain('No raw-table fallback was used.');
+    const discovery = partner.slice(partner.indexOf('  async function refreshAssignedHotels()'), partner.indexOf('  async function refreshAssignedHotels()') + 2400);
+    expect(discovery).toContain('normalizeAssignedHotelsEnvelope');
+    expect(discovery).not.toMatch(/\.from\s*\(/);
+    expect(discovery).toContain('if (!current()) return');
+    expect(discovery).toContain('state.assignedHotels.properties.length === 1');
     expect(partner).toContain("hasExactKeys(source, ['contract_version', 'partner', 'foundation_only', 'workspace_available', 'properties'])");
     expect(partner).toContain("hasExactKeys(row, ['assignment_id', 'hotel_id', 'slug', 'name_i18n', 'city', 'cover_image_url'");
     expect(html).toContain('id="partnerAssignedHotelsCard"');
-    expect(html).toContain('Reviewed workspace');
+    expect(html).toContain('id="partnerAssignedHotelsTitle">Choose a property');
     expect(partner).toContain('data-assigned-hotel-workspace');
     // Match the approved source/build release, not the pre-redesign pins.
     expect(dashboard).toContain('/admin/admin.css?v=20261207_blog_mobile_gutter');

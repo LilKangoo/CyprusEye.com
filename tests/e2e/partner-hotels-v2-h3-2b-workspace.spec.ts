@@ -645,15 +645,46 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     expect(calls.filter((call: any) => /preview|apply|submit/.test(call.name))).toHaveLength(0);
   });
 
+  test('calendar export controls bind on early navigation while the provider read is pending', async ({page}) => {
+    await installHarness(page, {width:1280, height:850}, 'en', {externalCalendar:true, secretConfigured:true});
+    await page.evaluate(()=>{
+      const w=window as any, db=w.getSupabase();
+      const delay=new Promise<void>(resolve=>{w.__finishProviderRead=resolve;});
+      w.__boundExports=0;
+      w.CEHotelIcal={mark(){},bind(node:Element){w.__boundExports+=node.querySelectorAll('[data-ce-export]').length;}};
+      w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
+        if(name==='hotel_v2_partner_get_external_calendar_control')await delay;
+        return db.rpc(name,args);
+      }});
+    });
+    await page.locator('[data-phw-refresh]').click();
+    await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
+    await navigatePartner(page,'calendar_availability');
+    await expect(page.locator('[data-phw-provider-slot]')).toContainText('Checking');
+    await page.evaluate(()=>(window as any).__finishProviderRead());
+    await expect(page.locator('[data-phw-provider-slot] [data-ce-export]').first()).toBeAttached();
+    expect(await page.evaluate(()=>(window as any).__boundExports)).toBe(await page.locator('[data-ce-export]').count());
+  });
+
   test('partner album shortcuts keep apartment and property drafts separate on mobile',async ({page})=>{
     await installHarness(page,{width:375,height:760});
     await page.evaluate(()=>{
       const w=window as any;
       w.HotelsV2PartnerMedia.uploadRoom=async (options:any)=>['https://example.test/'+options.roomId+'.webp'];
     });
+    await expect(page.locator('[data-phw-panel="overview"] .cea-quick')).toHaveCount(0);
+    await expect(page.locator('.phw-mobile-wordmark img')).toHaveAttribute('src','/assets/cyprus_logo-128.png');
+    await navigatePartner(page,'property_content');
+    const city = page.locator('[data-phw-property-content] [name="city"]');
+    await city.fill('Local change');
+    await page.getByRole('button',{name:'Photos',exact:true}).click();
+    await expect(page.locator('[data-phw-album="property"]')).toHaveAttribute('aria-pressed','true');
     await page.locator('[data-phw-album="'+ROOM_ID+'"]').click();
     const room=page.locator('[data-phw-room-form="photos"]');
     await expect(room).toBeVisible();
+    await expect(room.locator('.cea-toolbar')).toHaveCSS('background-color','rgb(21, 29, 48)');
+    await expect(page.locator('[data-phw-property-photos]')).toBeHidden();
+    await expect(page.locator('[data-phw-property-pane="photos"]')).toBeVisible();
     await room.locator('input[type=file]').setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
     await room.locator('[data-phw-upload-room]').click();
     const list=room.locator('.cea-editor > .cea-list');
@@ -666,12 +697,12 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await room.locator('summary').click();
     await room.locator('.cea-add').first().click();
     await expect(list.locator('img')).toHaveCount(2);
-    await navigatePartner(page,'overview');
     await page.locator('[data-phw-album="property"]').click();
     await expect(page.locator('[data-phw-property-photos] .cea-editor > .cea-list img')).toHaveCount(1);
-    await navigatePartner(page,'overview');
     await page.locator('[data-phw-album="'+ROOM_ID+'"]').click();
     await expect(list.locator('img').first()).toHaveAttribute('src','https://example.test/'+ROOM_ID+'.webp');
+    await page.locator('[data-phw-property-tab="content"]').click();
+    await expect(city).toHaveValue('Local change');
   });
   test('redesign Property photos remain a reviewed proposal distinct from active photos', async ({ page }) => {
     await installHarness(page, { width: 390, height: 844 });
@@ -818,7 +849,8 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await expect(workspace).toContainText('Panel Partnera nie publikuje rezerwacji publicznych');
     await navigatePartner(page, 'property_content');
     await expect(workspace).toContainText('Propozycja treści obiektu');
-    await expect(workspace).toContainText('Propozycja zdjęć obiektu');
+    await expect(workspace.locator('[data-phw-property-tab="photos"]')).toHaveText('Zdjęcia');
+    await expect(workspace).toContainText('Zdjęcia obiektu');
     expect(await workspace.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     await expectNoBrowserErrors(page);
   });

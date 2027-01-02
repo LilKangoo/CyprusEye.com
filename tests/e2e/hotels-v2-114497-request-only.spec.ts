@@ -437,6 +437,43 @@ for (const gate of ['enabled','disabled','unknown','invalid','unavailable','fail
 });
 
 
+test('Partner can edit property before secondary reads finish and keeps unsaved fields', async ({page})=>{
+  const dto=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
+  await page.clock.setFixedTime(new Date(dto.availability.from+'T12:00:00Z'));
+  await page.setContent('<!doctype html><html lang="en"><div id="partnerPortalView"></div><section id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></html>');
+  await page.evaluate(dto=>{
+    const w=window as any;
+    const delayed=new Promise<void>(resolve=>{w.__completeSecondary=resolve;});
+    w.__secondary=[];
+    w.getSupabase=()=>({rpc:async(name:string)=>{
+      if(name==='hotel_v2_partner_get_workspace_114493')return {data:structuredClone(dto)};
+      if(name!=='ce_hotel_approval'){
+        w.__secondary.push(name);
+        await delayed;
+      }
+      if(name==='hotel_v2_public_request_capability_114497')return {data:{
+        contract_version:'hotels_v2_public_request_only_capability_114497_v1',hotel_id:dto.hotel_id,can_submit:false}};
+      return {error:{code:'PGRST202',message:'optional read unavailable'}};
+    }});
+  },dto);
+  for(const path of ['admin/hotels-v2-workspace-core.js','js/hotels-v2-partner-workspace-core.js','js/hotels-v2-partner-workspace-repository.js','js/hotels-v2-workspace-help.js','js/hotels-v2-partner-workspace.js']) await page.addScriptTag({path});
+  await page.evaluate(d=>{
+    const w=window as any;
+    w.__opening=w.HotelsV2PartnerWorkspace.open({partnerId:d.partner.id,assignment:{assignment_id:d.assignment.id,hotel_id:d.hotel_id}});
+  },dto);
+  await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).__secondary)).toEqual(expect.arrayContaining([
+    'hotel_v2_public_request_capability_114497','hotel_v2_partner_get_external_calendar_control_114493'
+  ]));
+  await page.locator('[data-phw-section="property_content"]').first().click();
+  const city=page.locator('[data-phw-property-content] input[name="city"]');
+  await city.fill('Local edit');
+  await page.evaluate(async()=>{const w=window as any;w.__completeSecondary();await w.__opening;});
+  await expect(city).toHaveValue('Local edit');
+  await expect(city).toBeFocused();
+  await expect(page.locator('[data-phw-public-status]')).toContainText('Requests disabled');
+});
+
 for (const delayedRead of ['capability','inbox'] as const) test('Partner workspace switch discards a stale '+delayedRead,async({page})=>{
   const raw=readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8');
   const first=JSON.parse(raw);

@@ -2056,22 +2056,27 @@
     const visible = String(state.selectedCategory || '') === 'hotels'
       && Boolean(state.selectedPartnerId)
       && getSelectedPartnerCapabilities().canHotels;
-    setHidden(els.assignedHotelsCard, !visible);
-    if (!visible) return;
+    const showChooser = visible && getSelectedPartnerCapabilities().partner?.status !== 'suspended'
+      && state.assignedHotels.partnerId === String(state.selectedPartnerId).toLowerCase()
+      && (state.assignedHotels.properties.length !== 1 || !window.HotelsV2PartnerWorkspace?.begin);
+    setHidden(els.assignedHotelsCard, !showChooser);
+    if (!showChooser) {
+      setHtml(els.assignedHotelsList, '');
+      return;
+    }
     if (state.assignedHotels.loading) {
       setText(els.assignedHotelsStatus, window.HotelsV2PartnerWorkspace?.text?.('loadingAssignments') || 'Loading exact assigned Hotels…');
       setHtml(els.assignedHotelsList, '');
       return;
     }
-    if (state.assignedHotels.error) {
-      setText(els.assignedHotelsStatus, `Assigned Hotels unavailable: ${state.assignedHotels.error}`);
-      setHtml(els.assignedHotelsList, '<div class="partner-warning">The secure assigned-property list could not be loaded. No raw-table fallback was used.</div>');
-      return;
-    }
+    const label = (key) => window.HotelsV2PartnerWorkspace?.text?.(key);
+    setText(els.assignedHotelsCard?.querySelector('h3'), label('chooseHotel') || 'Choose a property');
     const properties = state.assignedHotels.properties || [];
-    setText(els.assignedHotelsStatus, `${properties.length} ${window.HotelsV2PartnerWorkspace?.text?.('assignedHotels') || 'exact assigned Hotels'}`);
+    setText(els.assignedHotelsStatus, state.assignedHotels.error ? label('unavailable')
+      : properties.length ? '' : label('noHotels'));
     if (!properties.length) {
-      setHtml(els.assignedHotelsList, '<div class="muted small">No Hotel property is available through this exact partner/staff assignment scope.</div>');
+      setHtml(els.assignedHotelsList, `<button type="button" class="btn-sm">${escapeHtml(label('retry') || 'Retry')}</button>`);
+      els.assignedHotelsList?.querySelector('button')?.addEventListener('click', () => navToCategory('hotels', true));
       return;
     }
     setHtml(els.assignedHotelsList, properties.map((property) => {
@@ -2097,20 +2102,36 @@
       renderAssignedHotels();
       return;
     }
-    state.assignedHotels = { loading: true, error: null, properties: [], partnerId };
+    const desk = window.HotelsV2PartnerWorkspace;
+    const userId = state.user?.id;
+    const loading = { loading: true, error: null, properties: [], partnerId };
+    state.assignedHotels = loading;
+    const started = desk?.begin?.();
+    const current = () => state.assignedHotels === loading && userId === state.user?.id
+      && String(state.selectedPartnerId || '').trim().toLowerCase() === partnerId
+      && state.selectedCategory === 'hotels' && (!started || desk.isEntering(started));
     renderAssignedHotels();
     try {
       const { data, error } = await state.sb.rpc('hotel_v2_partner_list_assigned_properties_114491', { p_partner_id: partnerId });
       if (error) throw error;
       const envelope = normalizeAssignedHotelsEnvelope(Array.isArray(data) && data.length === 1 ? data[0] : data, partnerId);
-      if (String(state.selectedPartnerId || '').trim().toLowerCase() !== partnerId) return;
+      if (!current()) return;
       state.assignedHotels = { loading: false, error: null, properties: envelope.properties, partnerId };
     } catch (error) {
+      if (!current()) return;
       console.error('Assigned Hotels secure list failed:', error);
-      if (String(state.selectedPartnerId || '').trim().toLowerCase() !== partnerId) return;
-      state.assignedHotels = { loading: false, error: String(error?.message || 'Secure list failed'), properties: [], partnerId };
+      state.assignedHotels = { loading: false, error: true, properties: [], partnerId };
     }
+    const { partner, canHotels } = getSelectedPartnerCapabilities();
+    if (started && canHotels && partner?.status !== 'suspended' && state.assignedHotels.properties.length === 1) {
+      await desk.open({ partnerId, assignment: state.assignedHotels.properties[0] });
+      return;
+    }
+    if (started) desk.close({ restorePortal: true });
     renderAssignedHotels();
+    if (!state.fulfillments?.length) void refreshFulfillments();
+    else refreshOrdersPanelViews();
+    els.assignedHotelsCard?.scrollIntoView?.({ block: 'center' });
   }
 
   function updateServiceSectionVisibility() {
@@ -3645,7 +3666,7 @@
     updateAffiliateSummaryCardVisibility();
   }
 
-  function navToCategory(category) {
+  function navToCategory(category, enterHotel = false) {
     const next = category || 'all';
     state.selectedCategory = next;
     state.orders.selectedDateIso = localDateIso();
@@ -3674,7 +3695,15 @@
     }
 
     showTabOnly('fulfillments');
-    if (next !== 'hotels') renderAssignedHotels();
+    if (next === 'hotels' && enterHotel) {
+      const { partner, canHotels } = getSelectedPartnerCapabilities();
+      if (canHotels && partner.status !== 'suspended') {
+        closeSidebar();
+        void refreshAssignedHotels();
+        return;
+      }
+    }
+    renderAssignedHotels();
     try {
       refreshAffiliateSummaryCard();
     } catch (_e) {
@@ -3685,7 +3714,6 @@
       refreshOrdersPanelViews();
       startAnalyticsRealtime();
       refreshPortalResponseInsights();
-      if (next === 'hotels') void refreshAssignedHotels();
     }
     closeSidebar();
   }
@@ -13805,8 +13833,7 @@
         await refreshAffiliateSummaryCard();
       } catch (_e) {
       }
-      if (String(state.selectedCategory || '') === 'hotels') await refreshAssignedHotels();
-      else renderAssignedHotels();
+      renderAssignedHotels();
       setText(els.status, `Loaded ${state.fulfillments.length} fulfillments.`);
     } catch (error) {
       console.error(error);
@@ -13902,7 +13929,7 @@
   async function handlePartnerChange(nextPartnerId) {
     window.HotelsV2PartnerWorkspace?.close?.({ restorePortal: true });
     state.selectedPartnerId = nextPartnerId || null;
-    state.assignedHotels = { loading: false, error: null, properties: [], partnerId: state.selectedPartnerId };
+    state.assignedHotels = { loading: false, error: null, properties: [], partnerId: null };
     state.partnerBlog.resourcesByType = {};
     state.partnerBlog.items = [];
     if (state.selectedPartnerId) {
@@ -13993,6 +14020,7 @@
     setActiveTab(els.tabBtnCalendar?.classList.contains('is-active') ? 'calendar' : 'fulfillments');
   }
 
+  let landingUserId = null;
   async function bootstrapPortal() {
     if (bootstrapInFlight) {
       bootstrapPending = true;
@@ -14027,6 +14055,8 @@
       const bootstrapUserId = String(state.user?.id || '').trim();
 
       if (!state.session || !bootstrapUserId) {
+        landingUserId = null;
+        state.assignedHotels = { loading: false, error: null, properties: [], partnerId: null };
         setMainView('portal');
         setHidden(els.loginPrompt, false);
         setHidden(els.app, true);
@@ -14045,14 +14075,12 @@
         els.partnerUserName.textContent = name;
       }
 
-      await loadMyProfile();
-      renderProfileSettings();
-      await refreshReferralWidget();
-
       setHidden(els.loginPrompt, true);
-
       try {
-        await loadMemberships(bootstrapUserId);
+        await Promise.all([loadMyProfile(), loadMemberships(bootstrapUserId)]);
+        if (state.user?.id !== bootstrapUserId) return;
+        renderProfileSettings();
+        void refreshReferralWidget().catch(() => setHidden(els.partnerReferralWidget, true));
       } catch (error) {
         console.error(error);
         showWarning(partnerUserMessage(error, 'Failed to load partner.'));
@@ -14090,9 +14118,20 @@
         }
       }
 
-      if (els.partnerAnalyticsView && !els.partnerAnalyticsView.hidden) {
+      // A hotel-only account can start at its property. Never override utility views,
+      // deep links, an explicit return to orders or an in-progress editing session.
+      const firstVisit = landingUserId !== bootstrapUserId;
+      landingUserId = bootstrapUserId;
+      const hotelOnly = Object.keys(state.partnersById).length === 1 && partner?.can_manage_hotels
+        && partner.status !== 'suspended' && !partner.can_manage_shop && !partner.can_manage_cars
+        && !partner.can_manage_trips && !partner.can_manage_blog && !partner.can_manage_transport;
+      const plainEntry = !location.hash && [...new URLSearchParams(location.search).keys()].every(key => key === 'lang');
+      if (firstVisit && hotelOnly && plainEntry && state.selectedCategory === 'all'
+          && !els.partnerPortalView?.hidden && window.HotelsV2PartnerWorkspace?.begin) {
+        navToCategory('hotels', true);
+      } else if (els.partnerAnalyticsView && !els.partnerAnalyticsView.hidden) {
         await refreshPartnerAnalyticsView({ silent: true });
-      } else {
+      } else if (!document.body.classList.contains('phw-open')) {
         setActiveTab('fulfillments');
       }
       setText(els.status, 'Ready.');
@@ -14265,8 +14304,13 @@
     els.partnerNavShop?.addEventListener('click', () => navToCategory('shop'));
     els.partnerNavCars?.addEventListener('click', () => navToCategory('cars'));
     els.partnerNavTrips?.addEventListener('click', () => navToCategory('trips'));
-    els.partnerNavHotels?.addEventListener('click', () => navToCategory('hotels'));
-    window.addEventListener('ce:partner-hotel-bookings', () => navToCategory('hotels'));
+    els.partnerNavHotels?.addEventListener('click', () => navToCategory('hotels', true));
+    window.addEventListener('ce:partner-hotel-bookings', () => {
+      if (state.assignedHotels.loading) {
+        state.assignedHotels = { loading: false, error: null, properties: [], partnerId: null };
+      }
+      navToCategory('hotels');
+    });
     els.partnerNavTransport?.addEventListener('click', () => navToCategory('transport'));
     els.partnerNavBlog?.addEventListener('click', () => {
       void navToBlog();
