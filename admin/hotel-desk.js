@@ -671,6 +671,60 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <div class="dh-line"><button type="button" class="btn-primary" data-verify disabled>${verifyLabel}</button><span role="status"></span></div>`,
         [['section:partner',t('Dostęp partnera','Partner access','הרשאות שותף')],['section:payments',t('Rozliczenia','Payment history','תשלומים')]],render);
     }
+    function approvalEditor(overlay) {
+      const area=overlay.querySelector('[data-ce-approval]');
+      const label=t('Akceptacja administratora','Admin approval','אישור מנהל');
+      const current=()=>alive()&&state.modal===overlay&&area.isConnected;
+      let busy=false;
+      async function update(previous=null){
+        if(busy||!current())return;
+        busy=true;
+        area.setAttribute('aria-busy','true');
+        area.textContent=labels.loading;
+        if(previous)api.setModalSaving(overlay,true);
+        try{
+          const db=await root.getSupabase();
+          if(!current())return;
+          const params={p_hotel:id};
+          if(previous)Object.assign(params,{p_partner:previous.partner_id,p_version:previous.permission_version,
+            p_revision:previous.revision,p_required:!previous.approval_required});
+          const {data:v,error}=await db.rpc('ce_hotel_approval',params);
+          if(!current())return;
+          if(error||v?.hotel_id!==id||!v.partner_id||!v.assignment_id||!v.name||
+              !Number.isSafeInteger(v.permission_version)||typeof v.approval_required!=='boolean'||
+              (!v.approval_required&&!v.revision)||
+              (previous&&(v.partner_id!==previous.partner_id||v.assignment_id!==previous.assignment_id||
+               v.approval_required!==params.p_required||!v.revision||v.revision===previous.revision)))throw Error('approval');
+          const on=v.approval_required;
+          const status=on?t('Włączona','On','פעיל'):t('Wyłączona','Off','כבוי');
+          const help=on?t('Zmiany wymagające akceptacji trafiają do administratora.','Changes that require approval go to the admin for review.','שינויים הדורשים אישור מועברים למנהל לבדיקה.'):
+            t('Partner publikuje zmiany w ramach swoich uprawnień bez czekania na akceptację.','The partner can publish permitted changes without waiting for approval.','השותף יכול לפרסם שינויים במסגרת ההרשאות שלו ללא המתנה לאישור.');
+          area.innerHTML=row(label,esc(v.name),`<button type="button" class="btn-secondary" role="switch" aria-label="${label}" aria-checked="${on}" aria-describedby="ce-approval-help">${status}</button>`)+
+            `<p id="ce-approval-help">${help}</p><small>${t('Dotyczy tylko tego obiektu. Wcześniejsze zgłoszenia nadal wymagają decyzji.','Applies to this property only. Existing requests still need a decision.','חל רק על נכס זה. בקשות קודמות עדיין ממתינות להחלטה.')}</small><div data-confirm-approval></div>`;
+          const button=area.querySelector('[role=switch]');
+          const confirm=area.querySelector('[data-confirm-approval]');
+          button.onclick=()=>{
+            if(!on)return update(v);
+            button.disabled=true;
+            confirm.innerHTML=`<p>${t('Zezwolić na publikację wszystkich dozwolonych zmian, w tym zdjęć i cen, bez akceptacji?','Allow all permitted changes, including photos and prices, to go live without admin approval?','לאפשר לכל השינויים המורשים, כולל תמונות ומחירים, להתפרסם ללא אישור מנהל?')}</p>
+              <div class="dh-line"><button type="button" class="btn-secondary">${t('Anuluj','Cancel','ביטול')}</button>
+              <button type="button" class="btn-primary" data-allow-direct>${t('Zezwól na publikację','Allow direct publishing','אישור פרסום ישיר')}</button></div>`;
+            confirm.querySelector('button').onclick=()=>{confirm.replaceChildren();button.disabled=false;button.focus();};
+            confirm.querySelector('[data-allow-direct]').onclick=()=>update(v);
+            confirm.querySelector('button').focus();
+          };
+          if(previous)button.focus();
+        }catch{
+          if(!current())return;
+          area.innerHTML=`<p role="alert">${t('Nie udało się potwierdzić ustawienia. Sprawdź aktualny stan.','Could not verify the setting. Check the current status.','לא ניתן לאמת את ההגדרה. בדקו את המצב הנוכחי.')}</p><button type="button" class="btn-secondary">${labels.refresh}</button>`;
+          area.querySelector('button').onclick=()=>update();
+        }finally{
+          busy=false;area.removeAttribute('aria-busy');
+          if(previous&&current())api.setModalSaving(overlay,false);
+        }
+      }
+      void update();
+    }
     function pane(key) {
       switch(key){
         case 'rooms':popup(labels.rooms,roomList(),[['addRoom',t('Dodaj apartament','Add apartment','הוספת דירה')],more('rooms')]);break;
@@ -683,10 +737,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         case 'pricing':rates();break;
         case 'partner':{
           const team=stripeView.partners;
-          popup(labels.partner,`<article>${row(t('Właściciel oferty','Listing owner','בעל הנכס'),esc(property.owner_partner?.name||'—'))}
+          popup(labels.partner,`<article data-ce-approval aria-live="polite"></article><article>${row(t('Właściciel oferty','Listing owner','בעל הנכס'),esc(property.owner_partner?.name||'—'))}
           ${team.map(p=>row(t('Obsługa rezerwacji','Booking management','ניהול הזמנות'),esc(p.partner?.name||api.partnerName(p)||'—'))).join('')}</article>
           ${hint(t('Każda firma łączy własne konto Stripe w panelu partnera. Tutaj sprawdzisz jej uprawnienia.','Each company connects its Stripe account in its partner portal. Check its permissions here.','כל עסק מחבר את החשבון שלו בפורטל השותף. כאן בודקים הרשאות.'))}`,
-          [['stripe','Stripe Connect'],['section:partner',t('Zarządzaj dostępem','Manage access','ניהול גישה')]]);break;
+          [['stripe','Stripe Connect'],['section:partner',t('Zarządzaj dostępem','Manage access','ניהול גישה')]],approvalEditor);break;
         }
         case 'booking_setup':{
           const c=state.h3Configuration&&!state.h3ConfigurationError?Core.normalizeH3Configuration(state.h3Configuration):null;
@@ -793,7 +847,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               api.toast(t('Zapisano zdjęcia','Photos saved','התמונות נשמרו'),'success');
               await api.reload();
             }catch(err){
-              msg.textContent=writing?failed:t('Nie udało się przesłać zdjęć. Sprawdź pliki.','Upload failed. Check the selected files.','העלאה נכשלה. בדקו את הקבצים.');
+              msg.textContent=writing&&err?.code==='57014'
+                ?t('Upłynął czas zapisu. Zmiany wycofano. Spróbuj ponownie.','Save timed out. No changes were made. Please try again.','הזמן לשמירה הסתיים. השינויים בוטלו. נסו שוב.')
+                :writing&&(err?.isStale||err?.code==='PT409')
+                ?t('Galeria zmieniła się podczas edycji. Odśwież panel przed kolejnym zapisem.','The album changed during editing. Refresh before saving again.','האלבום השתנה בזמן העריכה. רעננו לפני שמירה נוספת.')
+                :writing?failed:t('Nie udało się przesłać zdjęć. Sprawdź pliki.','Upload failed. Check the selected files.','העלאה נכשלה. בדקו את הקבצים.');
               save.textContent=review;reviewed=false;
             }finally{
               busy=false;api.setModalSaving(overlay,false);body.inert=false;save.disabled=false;

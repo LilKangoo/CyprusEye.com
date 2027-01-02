@@ -250,7 +250,18 @@
       : Presentation.unavailablePresentation({ ...presentationOptions, bookingsVisible: false });
   }
 
-  async function preview(domain, draft) {
+  // The server checks this exact assignment again inside each write transaction.
+  async function getApproval(partnerId, hotelId) {
+    const current = currentWorkspaces.get(`${partnerId}:${hotelId}`);
+    if (!current || hotelId !== Core.PUBLISHED_ARCHITECTURE_TARGET) return null;
+    const mode = await call('ce_hotel_approval', { p_hotel: hotelId, p_partner: partnerId }, 'workspace');
+    if (mode?.hotel_id !== hotelId || mode.partner_id !== partnerId
+        || mode.assignment_id !== current.assignment.id || mode.permission_version !== current.assignment.permission_version
+        || mode.approval_required !== false) return null;
+    return exactUuid(mode.revision, 'approval_revision');
+  }
+
+  async function preview(domain, draft, revision) {
     const names = {
       content: RPC.previewContent,
       pricing: RPC.previewPricing,
@@ -262,7 +273,11 @@
     if (!current) throw new Error('Load the exact Partner Hotel workspace before Review.');
     const exactProperty = domain === 'content' && cleanDraft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['property_content', 'property_photos'].includes(cleanDraft.intent?.entity);
     const roomPhotos = domain === 'content' && cleanDraft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && cleanDraft.intent?.entity === 'room_photos';
-    const value = await call(roomPhotos ? RPC.previewRoomPhotosStage41 : exactProperty ? RPC.previewContentStage40 : names[domain], { p_draft: cleanDraft }, domain);
+    const direct = revision && cleanDraft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
+      && (domain === 'availability' || (domain === 'content' && !roomPhotos && !exactProperty));
+    const value = direct
+      ? await call('ce_partner_hotel_direct_preview', { p_draft: cleanDraft, p_revision: exactUuid(revision, 'approval_revision') }, domain)
+      : await call(roomPhotos ? RPC.previewRoomPhotosStage41 : exactProperty ? RPC.previewContentStage40 : names[domain], { p_draft: cleanDraft }, domain);
     const result = Core.validatePlanPreview(domain, value, cleanDraft, current);
     const plan = result.reviewed_plan;
     if (result.changed) {
@@ -277,7 +292,7 @@
     return result;
   }
 
-  async function apply(domain, reviewedPlan, correlationId, idempotencyKey) {
+  async function apply(domain, reviewedPlan, correlationId, idempotencyKey, revision) {
     const names = {
       content: RPC.applyContent,
       pricing: RPC.applyPricing,
@@ -296,7 +311,9 @@
     try {
       const exactProperty = domain === 'content' && plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['property_content', 'property_photos'].includes(plan.operations?.[0]?.entity);
       const roomPhotos = domain === 'content' && plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && plan.operations?.[0]?.entity === 'room_photos';
-      value = await call(roomPhotos ? RPC.applyRoomPhotosStage41 : exactProperty ? RPC.applyPropertyNoticeStage41 : names[domain], {
+      const direct = revision && plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && ['content', 'availability'].includes(domain);
+      value = await call(direct ? 'ce_partner_hotel_direct_save' : roomPhotos ? RPC.applyRoomPhotosStage41 : exactProperty ? RPC.applyPropertyNoticeStage41 : names[domain], {
+        ...(direct ? { p_revision: exactUuid(revision, 'approval_revision') } : {}),
         p_reviewed_plan: plan,
         p_correlation_id: correlation,
         p_idempotency_key: idempotency,
@@ -375,18 +392,20 @@
     return Core.validateSevenArchesReviewedPricingControl(value, current);
   }
 
-  async function submitSevenArchesPricingProposal(planValue, correlationId, idempotencyKey) {
+  async function submitSevenArchesPricingProposal(planValue, correlationId, idempotencyKey, revision) {
     const correlation = exactUuid(correlationId, 'correlation_id');
     const idempotency = exactUuid(idempotencyKey, 'idempotency_key');
     const cache = reviewedSevenArchesPricingPlans.get(planValue?.plan_fingerprint);
     if (!cache || cache.plan !== planValue || cache.bytes !== stable(planValue)) {
       throw new Error('Only the exact unchanged server-reviewed 7 Arches pricing proposal can be submitted. Run Preview again.');
     }
+    const direct = revision && planValue.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET;
     let value;
     try {
       const rpc = planValue.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET
         ? RPC.submitSevenArchesPricingProposal114493 : RPC.submitSevenArchesPricingProposal;
-      value = await call(rpc, {
+      value = await call(direct ? 'ce_partner_hotel_direct_save' : rpc, {
+        ...(direct ? { p_revision: exactUuid(revision, 'approval_revision') } : {}),
         p_reviewed_plan: planValue,
         p_correlation_id: correlation,
         p_idempotency_key: idempotency,
@@ -395,16 +414,20 @@
       reviewedSevenArchesPricingPlans.delete(planValue.plan_fingerprint);
     }
     try {
-      return Core.validateSevenArchesReviewedPricingSubmit(value, {
+      if (direct && (value?.published !== true || value.revision !== revision || value.proposal_id !== value.submission?.proposal_id)) {
+        throw new Error('Unverified price publication.');
+      }
+      const receipt = Core.validateSevenArchesReviewedPricingSubmit(direct ? value.submission : value, {
         plan: planValue,
         correlationId: correlation,
         idempotencyKey: idempotency,
       });
+      return direct ? { ...receipt, status: 'accepted', changed: true } : receipt;
     } catch (error) {
       const wrapped = error instanceof Error ? error : new Error(String(error));
       wrapped.saveSucceeded = true;
       wrapped.isAmbiguousOutcome = false;
-      wrapped.userMessage = 'Proposal submission returned success, but its exact pending-review receipt could not be verified. Nothing was retried.';
+      wrapped.userMessage = direct ? 'Refresh to check the current prices before trying again.' : 'Proposal submission returned success, but its exact pending-review receipt could not be verified. Nothing was retried.';
       throw wrapped;
     }
   }
@@ -738,6 +761,7 @@
   return Object.freeze({
     RPC,
     getWorkspace,
+    getApproval,
     getRoomPhotoReview,
     removeRoomPhoto,
     getBookingsPaymentsPresentation,
@@ -746,16 +770,16 @@
     listPendingRequests114497,
     acceptRequest114497,
     declineRequest114497,
-    previewContentPlan: (draft) => preview('content', draft),
-    applyContentPlan: (plan, correlationId, idempotencyKey) => apply('content', plan, correlationId, idempotencyKey),
+    previewContentPlan: (draft, revision) => preview('content', draft, revision),
+    applyContentPlan: (plan, correlationId, idempotencyKey, revision) => apply('content', plan, correlationId, idempotencyKey, revision),
     previewPricingPlan: (draft) => preview('pricing', draft),
     applyPricingPlan: (plan, correlationId, idempotencyKey) => apply('pricing', plan, correlationId, idempotencyKey),
     previewSevenArchesPricingProposal,
     submitSevenArchesPricingProposal,
     getSevenArchesPricingControl,
     previewCommercialStay,
-    previewAvailabilityPlan: (draft) => preview('availability', draft),
-    applyAvailabilityPlan: (plan, correlationId, idempotencyKey) => apply('availability', plan, correlationId, idempotencyKey),
+    previewAvailabilityPlan: (draft, revision) => preview('availability', draft, revision),
+    applyAvailabilityPlan: (plan, correlationId, idempotencyKey, revision) => apply('availability', plan, correlationId, idempotencyKey, revision),
     getCalendarMonth,
     getExternalCalendarControl,
     getExternalCalendarDirectCapability114496,

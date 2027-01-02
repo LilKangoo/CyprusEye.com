@@ -453,7 +453,23 @@
     presentation: null, presentationError: null, pendingPartnerRequests: [], partnerRequestInboxReady: false, partnerRequestInboxError: null, helpController: null, lastRefresh: null,
   };
 
-  function text(key) { return PORTAL_COPY[state.language]?.[key] || COPY[state.language]?.[key] || COPY.en[key] || key; }
+  function directNotice() {
+    return albumText('Po sprawdzeniu i zapisaniu zmiany obowiązują od razu, bez akceptacji administratora.',
+      'After you review and save, changes take effect immediately without admin approval.',
+      'לאחר בדיקה ושמירה השינויים ייכנסו לתוקף מיד ללא אישור מנהל.');
+  }
+  function publishLabel() {
+    return albumText('Zapisz i opublikuj','Save and publish','שמירה ופרסום');
+  }
+  function text(key) {
+    if (directRevision()) {
+      if (['approvalNote','adminReview','reviewedPricingIntro','localDraft'].includes(key)) return directNotice();
+      if (key === 'propertyHint') return albumText('Zarządzaj informacjami i zdjęciami obiektu.','Manage property information and photos.','ניהול פרטי הנכס והתמונות.');
+      if (key === 'draftProposal') return albumText('Zmiana cen','Update prices','עדכון מחירים');
+      if (key === 'previewProposal') return text('review');
+      if (key === 'approvalCard') return albumText('Tylko w zakresie Twoich uprawnień.','Only within your permissions.','במסגרת ההרשאות שלך בלבד.');
+    }
+    return PORTAL_COPY[state.language]?.[key] || COPY[state.language]?.[key] || COPY.en[key] || key; }
   function html(value) { return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
   function initialLanguage() {
     let candidate = '';
@@ -561,7 +577,8 @@
     return [
       [text('workspace'), text(state.workspace.sections.overview.available ? 'active' : 'statusUnavailable'), state.workspace.sections.overview.available ? 'success' : 'muted'],
       [text('pricing'), text(!pricing ? 'statusUnavailable' : pricesActive ? 'active' : 'inactive'), pricesActive ? 'success' : 'muted'],
-      [text('approval'), text(capability('edit_property_content') || capability('edit_property_photos') || state.pricingControl ? 'required' : 'readOnly'), 'warning'],
+      directRevision() ? [text('approval'), albumText('Niewymagana','Not required','לא נדרש'), 'success']
+        : [text('approval'), text(capability('edit_property_content') || capability('edit_property_photos') || state.pricingControl ? 'required' : 'readOnly'), 'warning'],
       [text('externalCalendars'), releaseStatusText(calendar.key), calendar.tone],
     ];
   }
@@ -794,7 +811,7 @@
       upload.before(toolbar);
       toolbar.append(form.elements.uploads.closest('label'),upload);
       const tip=document.createElement('small');
-      tip.textContent=albumText('Po przesłaniu ustaw kolejność strzałkami. Zmiany zatwierdzi administrator.','After upload, use the arrows to reorder. An administrator reviews changes before publication.','לאחר ההעלאה סדרו את התמונות בעזרת החצים. הפרסום כפוף לאישור מנהל.');
+      tip.textContent=directRevision()?directNotice():albumText('Po przesłaniu ustaw kolejność strzałkami. Zmiany zatwierdzi administrator.','After upload, use the arrows to reorder. An administrator reviews changes before publication.','לאחר ההעלאה סדרו את התמונות בעזרת החצים. הפרסום כפוף לאישור מנהל.');
       toolbar.append(tip);
       grid.className='';grid.dataset.ceaPartner='';
       const reason=form.elements.reason;
@@ -897,13 +914,14 @@
     </form>` : '';
     const tabs = [[contentForm, 'content', 'contentTab'], [photosForm, 'photos', 'photosTab']].filter(([form]) => form);
     const pending = draft.exists && draft.status === 'pending_admin_review';
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('propertyHint'))}</p><div class="phw-room-tabs" role="group" aria-label="${html(text('property'))}">${tabs.map(([, key, label], index) => `<button class="btn-sm" type="button" data-phw-property-tab="${key}" aria-pressed="${index === 0}">${html(text(label))}</button>`).join('')}</div><div class="phw-module-layout"><div class="phw-module-main">${tabs.map(([form, key], index) => `<div data-phw-property-pane="${key}" ${index ? 'hidden' : ''}>${form}</div>`).join('')}</div><aside class="phw-module-aside"><article class="partner-hotel-workspace__card"><h3>${html(text('proposalStatus'))}</h3><ol class="phw-proposal-stages">${['draftProposal', 'pendingReview', 'approvalStep', 'active'].map((key, index) => `<li data-stage="${index === (pending ? 1 : 0) ? 'current' : index < (pending ? 1 : 0) ? 'complete' : 'future'}" ${index === (pending ? 1 : 0) ? 'aria-current="step"' : ''}><span>${index + 1}</span><strong>${html(text(key))}</strong></li>`).join('')}</ol></article><article class="partner-hotel-workspace__card phw-property-current">${statusBadge(text('activeData'), 'success')}<h3 dir="auto">${html(localized(canonical.title_i18n))}</h3><p>${html([canonical.address_line, canonical.city, canonical.country].filter(Boolean).join(', '))}</p><details><summary>${html(text('description'))}</summary><p>${html(localized(canonical.description_i18n, text('notProvided')))}</p></details></article><details class="partner-hotel-workspace__card"><summary>${html(text('proposalHelp'))}</summary><p>${html(text('proposalHelpCopy'))}</p></details></aside></div></section>`;
+    if (pending && directRevision()) return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p>${html(albumText('Wcześniejsza propozycja wymaga decyzji administratora przed kolejną zmianą.', 'An earlier request needs an admin decision before you can make another change.', 'יש להמתין להחלטת מנהל לגבי הבקשה הקודמת לפני ביצוע שינוי נוסף.'))}</p></section>`;
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('propertyHint'))}</p><div class="phw-room-tabs" role="group" aria-label="${html(text('property'))}">${tabs.map(([, key, label], index) => `<button class="btn-sm" type="button" data-phw-property-tab="${key}" aria-pressed="${index === 0}">${html(text(label))}</button>`).join('')}</div><div class="phw-module-layout"><div class="phw-module-main">${tabs.map(([form, key], index) => `<div data-phw-property-pane="${key}" ${index ? 'hidden' : ''}>${form}</div>`).join('')}</div><aside class="phw-module-aside">${directRevision() ? '' : `<article class="partner-hotel-workspace__card"><h3>${html(text('proposalStatus'))}</h3><ol class="phw-proposal-stages">${['draftProposal', 'pendingReview', 'approvalStep', 'active'].map((key, index) => `<li data-stage="${index === (pending ? 1 : 0) ? 'current' : index < (pending ? 1 : 0) ? 'complete' : 'future'}" ${index === (pending ? 1 : 0) ? 'aria-current="step"' : ''}><span>${index + 1}</span><strong>${html(text(key))}</strong></li>`).join('')}</ol></article>`}<article class="partner-hotel-workspace__card phw-property-current">${statusBadge(text('activeData'), 'success')}<h3 dir="auto">${html(localized(canonical.title_i18n))}</h3><p>${html([canonical.address_line, canonical.city, canonical.country].filter(Boolean).join(', '))}</p><details><summary>${html(text('description'))}</summary><p>${html(localized(canonical.description_i18n, text('notProvided')))}</p></details></article>${directRevision() ? '' : `<details class="partner-hotel-workspace__card"><summary>${html(text('proposalHelp'))}</summary><p>${html(text('proposalHelpCopy'))}</p></details>`}</aside></div></section>`;
   }
 
   function renderRoomEditor(room) {
     if (!room) return '';
     const mode = state.roomEditor?.mode;
-    if (mode === 'content' && capability('edit_room_content')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="content" data-room-id="${room.id}"><h3>${html(text('roomContent'))}</h3><div class="partner-hotel-workspace__form-grid">${i18nFields('name', room.name_i18n)}${i18nFields('description', room.description_i18n, true)}<label class="partner-hotel-workspace__field">${html(text('amenities'))}<input name="amenities" value="${html(room.amenities.join(', '))}" /></label>${i18nFields('floor', room.floor_label_i18n)}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
+    if (mode === 'content' && capability('edit_room_content')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="content" data-room-id="${room.id}"><h3>${html(text('roomContent'))}</h3><div class="partner-hotel-workspace__form-grid">${directRevision() && room.status === 'active' ? `<p>${html(localized(room.name_i18n))}<small> · ${html(albumText('Nazwa powiązana z cennikiem','Name linked to pricing','השם משויך למחירון'))}</small></p>` : i18nFields('name', room.name_i18n)}${i18nFields('description', room.description_i18n, true)}<label class="partner-hotel-workspace__field">${html(text('amenities'))}<input name="amenities" value="${html(room.amenities.join(', '))}" /></label>${i18nFields('floor', room.floor_label_i18n)}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     if (mode === 'photos' && capability('edit_room_photos')) {
       const isPilot = state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET;
       const roomReview = state.roomPhotoReview?.room_id === room.id ? state.roomPhotoReview : null;
@@ -914,7 +932,7 @@
       const selected = Array.from(new Set(state.photoDraft.rooms[room.id] || [...room.gallery, ...uploaded])).filter(url => !removed.has(url));
       const proposedPropertyPhotos = isPilot ? [] : (state.workspace.property_draft?.photos?.photos || []);
       const sources = Array.from(new Set([...selected, ...room.gallery, ...uploaded, ...(roomReview?.uploads || []), ...proposedPropertyPhotos, ...(isPilot ? [] : state.mediaDraft.property), ...(state.workspace.property.photos || [])])).filter(url => !removed.has(url));
-      return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3>${isPilot ? `${root.CEHotelAlbum?'':`<p>${html(galleryCopy('instructions'))}</p>`}${roomReview.latest_status === 'rejected' ? `<p>${html(galleryCopy('rejected'))}</p>` : ''}` : ''}<label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
+      return `<form class="partner-hotel-workspace__form" data-phw-room-form="photos" data-room-id="${room.id}"><h3>${html(text('roomPhotos'))}</h3>${isPilot ? `${root.CEHotelAlbum?'':`<p>${html(directRevision() ? directNotice() : galleryCopy('instructions'))}</p>`}${roomReview.latest_status === 'rejected' ? `<p>${html(galleryCopy('rejected'))}</p>` : ''}` : ''}<label class="partner-hotel-workspace__field">${html(text('photo'))}<input type="file" name="uploads" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple /></label><button class="btn-sm" type="button" data-phw-upload-room>${html(text('upload'))}</button><div class="partner-hotel-workspace__grid">${photoChoices(sources, selected, null, 'gallery')}</div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     }
     if (mode === 'structure' && capability('edit_room_structure')) return `<form class="partner-hotel-workspace__form" data-phw-room-form="structure" data-room-id="${room.id}"><h3>${html(text('roomStructure'))}</h3><div class="partner-hotel-workspace__form-grid">${['capacity_adults', 'capacity_children', 'max_occupancy', 'bathrooms', 'size_sqm', 'base_inventory_count', 'sort_order'].map((key) => `<label class="partner-hotel-workspace__field">${html(structureLabel(key))}<input name="${key}" type="number" step="${['bathrooms', 'size_sqm'].includes(key) ? '0.1' : '1'}" value="${room[key] ?? ''}" />${['bathrooms', 'size_sqm'].includes(key) && room[key] == null ? `<small>${html(text('notConfirmed'))}</small>` : ''}</label>`).join('')}<label class="partner-hotel-workspace__field">${html(text('inventoryMode'))}<select name="inventory_mode"><option value="pooled" ${room.inventory_mode === 'pooled' ? 'selected' : ''}>${html(text('pooled'))}</option><option value="unitized" ${room.inventory_mode === 'unitized' ? 'selected' : ''}>${html(text('unitized'))}</option></select></label></div><fieldset><legend>${html(text('bedConfiguration'))}</legend>${room.bed_configuration.length ? '' : `<p>${html(text('notConfirmed'))}</p>`}<div data-phw-bed-rows>${room.bed_configuration.map((bed) => bedRow(bed)).join('')}</div><button class="btn-sm" type="button" data-phw-add-bed>${html(text('addBed'))}</button></fieldset><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form>`;
     return '';
@@ -1528,22 +1546,28 @@
   function externalCalendarDraft(intent) { return Core.buildExternalCalendarDraft(state.externalCalendar, intent); }
 
   let roomPhotoReviewInFlight = false;
+  function directRevision() {
+    return state.workspace?.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET &&
+      state.workspace?.assignment?.id === state.approval?.assignment ? state.approval?.revision || null : null;
+  }
+
   async function review(domain, draft, opener) {
     const isPilotRoomPhoto = domain === 'content' && draft.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && draft.intent?.entity === 'room_photos';
     if (isPilotRoomPhoto && (roomPhotoReviewInFlight || roomPhotoRemovalInFlight || state.pending)) return;
     if (isPilotRoomPhoto) { roomPhotoReviewInFlight = true; if (opener) opener.disabled = true; }
     const generation = state.generation;
+    const revision = ['content','availability','seven_arches_pricing'].includes(domain) ? directRevision() : null;
     const directCalendar = domain === 'external_calendar' && directExternalCalendarEnabled();
     setStatus(text('loading'));
     try {
-      const preview = domain === 'content' ? await Repository.previewContentPlan(draft)
+      const preview = domain === 'content' ? await Repository.previewContentPlan(draft, revision)
         : domain === 'pricing' ? await Repository.previewPricingPlan(draft)
           : domain === 'seven_arches_pricing' ? await Repository.previewSevenArchesPricingProposal(draft)
-          : domain === 'availability' ? await Repository.previewAvailabilityPlan(draft)
+          : domain === 'availability' ? await Repository.previewAvailabilityPlan(draft, revision)
             : await Repository.previewExternalCalendarPlan(draft, state.externalCalendar);
       if (generation !== state.generation) return;
       if (!preview.changed) { setStatus(text('noChange'), 'success'); return; }
-      state.pending = { domain, preview, opener, directCalendar };
+      state.pending = { domain, preview, opener, directCalendar, revision };
       openReview();
     } catch (error) { if (!isPilotRoomPhoto || generation === state.generation) setStatus(error.userMessage || error.message, error.isStale ? 'warning' : 'error'); }
     finally { if (isPilotRoomPhoto) { roomPhotoReviewInFlight = false; if (opener) opener.disabled = false; } }
@@ -1562,11 +1586,11 @@
   }
   function focusables(node) { return Array.from(node.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')); }
   function openReview() {
-    const { preview, domain } = state.pending;
+    const { preview, domain, revision } = state.pending;
     if (domain === 'seven_arches_pricing') {
       const policy = preview.reviewed_plan.commission_policy;
       state.dialog.dir = state.language === 'he' ? 'rtl' : 'ltr';
-      state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><p>${html(text('reviewedPricingIntro'))}</p><div class="partner-hotel-workspace__grid">${preview.commercial_impacts.map(reviewedPricingImpact).join('')}</div><article class="partner-hotel-workspace__card"><h3>${html(text('commissionPolicy'))}</h3><strong>${html(commissionRule(policy))}</strong><p>${html(text('commissionReadOnly'))}</p></article><p>${html(text('readOnly'))}</p></div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save>${html(text('submitProposal'))}</button></footer></div>`;
+      state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><p>${html(text('reviewedPricingIntro'))}</p><div class="partner-hotel-workspace__grid">${preview.commercial_impacts.map(reviewedPricingImpact).join('')}</div><article class="partner-hotel-workspace__card"><h3>${html(text('commissionPolicy'))}</h3><strong>${html(commissionRule(policy))}</strong><p>${html(text('commissionReadOnly'))}</p></article><p>${html(text('readOnly'))}</p></div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save>${html(revision ? publishLabel() : text('submitProposal'))}</button></footer></div>`;
       state.dialog.showModal();
       focusables(state.dialog)[0]?.focus();
       return;
@@ -1574,11 +1598,11 @@
     const impact = preview.impacts[0];
     const isRoomPhotoProposal = domain === 'content' && preview.reviewed_plan.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && preview.reviewed_plan.operations?.[0]?.entity === 'room_photos';
     const roomOperation = isRoomPhotoProposal ? preview.reviewed_plan.operations[0] : null;
-    const roomGalleryComparison = roomOperation ? `<p>${html(galleryCopy('pending'))}</p><h3>${html(galleryCopy('before'))}</h3>${galleryPreview(roomOperation.expected_original.gallery)}<h3>${html(galleryCopy('after'))}</h3>${galleryPreview(roomOperation.payload.gallery)}` : '';
+    const roomGalleryComparison = roomOperation ? `<p>${html(revision ? directNotice() : galleryCopy('pending'))}</p><h3>${html(galleryCopy('before'))}</h3>${galleryPreview(roomOperation.expected_original.gallery)}<h3>${html(galleryCopy('after'))}</h3>${galleryPreview(roomOperation.payload.gallery)}` : '';
     state.dialog.dir = state.language === 'he' ? 'rtl' : 'ltr';
     const affectedRooms = impact.affected_room_type_ids || [];
     const affectedRates = impact.affected_room_rate_ids || [];
-    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${roomGalleryComparison}${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(isRoomPhotoProposal ? galleryCopy('submit') : text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
+    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${roomGalleryComparison}${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(revision && (roomOperation || ['property_content','property_photos'].includes(impact.entity)) ? publishLabel() : isRoomPhotoProposal ? galleryCopy('submit') : text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
     state.dialog.showModal();
     focusables(state.dialog)[0]?.focus();
   }
@@ -1588,7 +1612,7 @@
     if (!state.pending) return;
     button.disabled = true;
     const pending = state.pending;
-    const { domain, preview, directCalendar } = pending;
+    const { domain, preview, directCalendar, revision } = pending;
     const generation = state.generation;
     try {
       if (domain === 'external_calendar' && directCalendar !== directExternalCalendarEnabled()) {
@@ -1596,13 +1620,13 @@
       }
       const correlation = Core.newUuid(); const idempotency = Core.newUuid();
       const result = domain === 'content'
-        ? await Repository.applyContentPlan(preview.reviewed_plan, correlation, idempotency)
+        ? await Repository.applyContentPlan(preview.reviewed_plan, correlation, idempotency, revision)
         : domain === 'pricing'
           ? await Repository.applyPricingPlan(preview.reviewed_plan, correlation, idempotency)
           : domain === 'seven_arches_pricing'
-            ? await Repository.submitSevenArchesPricingProposal(preview.reviewed_plan, correlation, idempotency)
+            ? await Repository.submitSevenArchesPricingProposal(preview.reviewed_plan, correlation, idempotency, revision)
           : domain === 'availability'
-            ? await Repository.applyAvailabilityPlan(preview.reviewed_plan, correlation, idempotency)
+            ? await Repository.applyAvailabilityPlan(preview.reviewed_plan, correlation, idempotency, revision)
             : directCalendar
               ? await Repository.applyExternalCalendarDirect114496(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null)
               : await Repository.submitExternalCalendarProposal(preview.reviewed_plan, correlation, idempotency, pending.secretUrl || null);
@@ -1620,6 +1644,13 @@
       }
       if (domain === 'pricing') { state.commercialPreview = null; state.commercialRequest = null; }
       if (domain === 'seven_arches_pricing') {
+        if (revision) {
+          state.pricingProposal = null;
+          closeReview();
+          await load();
+          if (state.generation === generation + 1 && state.workspace) setStatus(text('saved'), 'success');
+          return;
+        }
         state.pricingProposal = result;
         try {
           state.pricingControl = await Repository.getSevenArchesPricingControl(state.partnerId, state.workspace.hotel_id);
@@ -1633,11 +1664,17 @@
       closeReview();
       if (roomPhotoSubmission) { render(); await openRoomPhotoEditor(preview.reviewed_plan.operations[0].id); }
       else render();
-      setStatus(text(roomPhotoSubmission ? 'pendingReview' : domain === 'seven_arches_pricing'
+      setStatus(text(roomPhotoSubmission && !revision ? 'pendingReview' : domain === 'seven_arches_pricing'
         ? 'proposalSubmitted' : domain === 'external_calendar' ? (directCalendar ? 'directSaved' : 'providerProposalSubmitted') : 'saved'), 'success');
     } catch (error) {
       if (generation !== state.generation || state.pending !== pending) return;
       closeReview();
+      if (revision && ['PT409','42501'].includes(error.code)) {
+        setStatus(albumText('Dane lub uprawnienia się zmieniły. Odśwież panel przed kolejną zmianą.',
+          'Data or permissions changed. Refresh the workspace before making another change.',
+          'הנתונים או ההרשאות השתנו. רעננו את הלוח לפני ביצוע שינוי נוסף.'), 'warning');
+        return;
+      }
       setStatus(error.userMessage || error.message, error.isStale || error.saveSucceeded ? 'warning' : 'error');
     }
   }
@@ -1713,6 +1750,7 @@
   }
 
   async function load() {
+    state.approval = null;
     const generation = ++state.generation; state.roomPhotoReview = null; state.roomPhotoReviewError = null; state.bookingHistory = null; state.loading = true; state.externalCalendarDirect = false; state.requestOnlyCapability = null;
     const partnerId = state.partnerId, hotelId = state.assignment.hotel_id;
     state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
@@ -1727,6 +1765,11 @@
       state.presentation = null; state.presentationError = null;
       state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
       if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET) {
+        if (Repository.getApproval) {
+          const revision = await Repository.getApproval(partnerId, workspace.hotel_id).catch(() => null);
+          if (!current()) return;
+          if (revision) state.approval = { assignment: workspace.assignment.id, revision };
+        }
         let canSubmit = null;
         try { canSubmit = await Repository.getRequestOnlyCapability114497(workspace.hotel_id); } catch (_) { /* Optional read; unknown is not enabled. */ }
         if (!current()) return;
@@ -2044,7 +2087,7 @@
       if (form.matches('[data-phw-room-form]')) {
         const mode = form.dataset.phwRoomForm; const id = form.dataset.roomId; let payload;
         if (mode === 'photos' && state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && (state.roomPhotoReview?.room_id !== id || state.roomPhotoReview.pending)) { setStatus(text('pendingReview'), 'warning'); return; }
-        if (mode === 'content') payload = { name_i18n: formI18n(data, 'name'), description_i18n: formI18n(data, 'description'), amenities: list(data.get('amenities')), floor_label_i18n: formI18n(data, 'floor') };
+        if (mode === 'content') payload = { ...(directRevision() && !data.has('name_en') ? {} : { name_i18n: formI18n(data, 'name') }), description_i18n: formI18n(data, 'description'), amenities: list(data.get('amenities')), floor_label_i18n: formI18n(data, 'floor') };
         else if (mode === 'photos') payload = { gallery: orderedPhotos(form, 'gallery') };
         else {
           let beds;
