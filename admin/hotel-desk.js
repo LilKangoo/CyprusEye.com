@@ -177,6 +177,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <button type="button" class="dh-switch" role="switch" aria-label="${labels.automatic}" aria-describedby="policy-readout" disabled id="policy-switch">…</button>
       </section>
       <button type="button" class="btn" hidden style="display:none" id="ce-partner-stays" data-hd="booking_setup"></button>
+      <button type="button" class="btn" hidden style="display:none" id="ce-partner-rates" data-hd="pricing"></button>
       ${detailHeading||`<div class="deskbody">
         <div class="intro between"><div><h1>${labels.title}</h1><div class="sub row">${icon('RefreshCw')}<span id="last" aria-live="polite">${labels.loading}</span></div></div>
           <div class="actions hero-actions">${btn('quote',labels.quote,'btn','Calculator','disabled')+btn('lock',labels.lock,'btn primary','LockKeyhole','disabled')}</div></div>
@@ -429,6 +430,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
                 const db=await root.getSupabase();
                 const {data:context,error}=await db.rpc('hotel_v2_public_request_context_114497',{});
                 if(error||context?.hotel_id!==id)throw Error('Unavailable');
+                const minimum=Math.max(context.minimum_stay_nights||2,...context.rooms.filter(r=>together||r.id===room)
+                  .map(r=>r.stay_limits?.find(a=>a.start<=s&&s<a.end)?.minimum||2));
+                if(days.length<minimum){msg.textContent=t('Minimalna liczba nocy','Minimum nights','מינימום לילות')+' · '+minimum;return;}
                 const session=customer.createSession(db,context);
                 const {canSubmit,quote:q}=await session.preview(request);
                 if(!el.isConnected||!alive())return;
@@ -624,6 +628,55 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           }catch{/* No deletion action unless the server verifies this order. */}
         });
     }
+    function rateInbox(overlay){
+      const box=overlay.querySelector('[data-rate-review]');
+      const current=()=>alive() && state.modal===overlay && box?.isConnected;
+      let busy=false;
+      async function display(ticket=null,accept=null){
+        if(!current()||busy)return;
+        busy=true;
+        if(ticket)api.setModalSaving(overlay,true);
+        box.textContent=labels.loading;
+        try{
+          const data=await getRateInbox(ticket,accept);
+          if(!current())return;
+          rateBadge(data.pending.length);
+          const title=t('Sezony i wyjątki','Seasons and exceptions','עונות וחריגים');
+          const line=d=>{
+            const unit=rooms.find(r=>r.id===d.room);
+            return `<article><strong>${esc(unit?name(unit):d.room)} · ${esc(d.label||t('Wybrane daty','Specific dates','תאריכים נבחרים'))}</strong>
+            <p><bdi>${esc(fmt(d.start))} – ${esc(fmt(add(d.end,-1)))}</bdi> · ${d.amount!=null?esc(new Intl.NumberFormat(lang,{style:'currency',currency:'EUR'}).format(d.amount)):t('Cena z cennika','Inherited price','מחיר קיים')}
+            · ${t('Min. nocy','Min. nights','מינ׳ לילות')} ${esc(String(d.minimum??'–'))}</p></article>`;
+          };
+          box.innerHTML=(data.rules.length||data.pending.length)?`<h3>${title}</h3>
+            ${hint(t('Zakres obejmuje pierwszą i ostatnią noc. Cena stała dotyczy wszystkich gości i długości pobytu. Wybrane daty mają pierwszeństwo. Minimum dotyczy dnia przyjazdu.','Dates include the last night. Fixed rates cover all occupancies and stay lengths. Specific dates take priority. Minimum applies at arrival.','כולל הלילה האחרון. מחיר קבוע לכל הרכב ומשך שהייה. תאריכים נבחרים קודמים לעונה. המינימום חל בהגעה.'))}
+            ${data.pending.map((q,i)=>`<article><strong>${esc(q.partner)} · ${q.detail.remove?t('Usunięcie','Removal','מחיקה'):q.detail.id?t('Zmiana','Update','שינוי'):t('Nowa reguła','New rule','כלל חדש')}</strong>
+              ${line(q.detail)}<button type="button" class="btn-primary" data-yes="${i}">${t('Zatwierdź','Approve','אישור')}</button>
+              <button type="button" class="btn-secondary" data-no="${i}">${t('Odrzuć','Decline','דחייה')}</button></article>`).join('')}
+            ${data.rules.map(line).join('')}<h3>${t('Ceny bazowe','Base rates','תעריפי בסיס')}</h3>`:'';
+          box.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+            const yes=button.dataset.yes!=null;
+            const q=data.pending[Number(button.dataset.yes??button.dataset.no)];
+            if(q)display(q.id,yes);
+          });
+        }catch{
+          if(current())box.textContent=t('Nie udało się potwierdzić zmian cen. Odśwież panel.','Could not verify rate changes. Refresh the panel.','לא ניתן לאמת שינויים במחיר. רעננו את העמוד.');
+        }finally{busy=false;if(ticket&&current())api.setModalSaving(overlay,false);}
+      }
+      void display();
+    }
+    async function getRateInbox(ticket=null,accept=null){
+      const db=await root.getSupabase();
+      const {data,error}=await db.rpc('ce_review_rate_calendar',{p_hotel:id,p_ticket:ticket,p_accept:accept});
+      if(error||data?.hotel!==id||!Array.isArray(data.pending)||!Array.isArray(data.rules))throw Error('Rate calendar unavailable');
+      return data;
+    }
+    function rateBadge(count){
+      const badge=dom.querySelector('#ce-partner-rates');
+      if(!badge||!alive())return;
+      badge.hidden=!count;badge.style.display=count?'inline-flex':'none';
+      badge.textContent=count?labels.pricing+' · '+count:'';
+    }
     function rates(){
       const rows=api.tiers();
       const canEdit=rows.length===54 && state.reviewedPricingControl && !state.reviewedPricingError &&
@@ -631,9 +684,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const guest=t('Liczba gości','Guests','אורחים');
       const guests=[...new Set(rows.map(r=>r.guest_count))].sort((a,b)=>a-b);
       popup(labels.pricing,rows.length?
-        `<label>${guest}<select data-guests>${guests.map(g=>`<option value="${g}" ${g===2?'selected':''}>${g}</option>`).join('')}</select></label>
+        `<section data-rate-review></section><label>${guest}<select data-guests>${guests.map(g=>`<option value="${g}" ${g===2?'selected':''}>${g}</option>`).join('')}</select></label>
         <div data-rates></div>${hint(t('Ceny bazowe za noc dla wybranej liczby gości. Aby poznać cenę na konkretne daty, wybierz „Sprawdź pobyt”.','Base rates per night for this party size. Use Check stay for specific dates.','מחירי בסיס ללילה לפי אורחים. לבדיקת תאריכים בחרו בדיקת שהייה.'))}`:hint(labels.bad),
         [...(canEdit?[['editRates',t('Zmień ceny','Edit rates','עדכון מחירים')]]:[]),...(loaded?[['quote',labels.quote]]:[]),more('pricing')],el=>{
+          rateInbox(el);
           const input=el.querySelector('[data-guests]');if(!input)return;
           input.onchange=()=>{
             const guests=+input.value;
@@ -1000,6 +1054,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }finally{flip.removeAttribute?.('aria-busy');}
     }
     if(flip)flip.onclick=()=>updatePolicy(true);
+    if(!detail)void getRateInbox().then(data=>rateBadge(data.pending.length)).catch(()=>{});
     if(!detail)void stayInbox().then(data=>showPendingCount(data.pending.length)).catch(()=>{});
     updatePolicy();
     const paymentQuery=stripe().catch(()=>{if(alive()&&get('#stripe'))get('#stripe').textContent=labels.bad;});

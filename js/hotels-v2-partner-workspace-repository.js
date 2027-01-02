@@ -460,6 +460,21 @@
     }
   }
 
+  async function rateCalendar(partnerId,workspace,revision,op,data) {
+    const partner=exactUuid(partnerId,'partner_id'),hotel=exactUuid(workspace.hotel_id,'hotel_id');
+    const key=partner+':'+hotel;
+    if(currentWorkspaces.get(key)!==workspace || !workspace.assignment.access_snapshot_token ||
+       workspace.assignment.capabilities.manage_prices!==true || !['list','review','save'].includes(op)) {
+      throw new Error('Current pricing access required.');
+    }
+    const result=await call('ce_partner_rate_calendar',{
+      p_partner:partner,p_hotel:hotel,p_access:workspace.assignment.access_snapshot_token,
+      p_revision:revision,p_op:op,p_data:data
+    },'pricing');
+    if(currentWorkspaces.get(key)!==workspace||result?.hotel!==hotel)throw new Error('Expired workspace.');
+    return result;
+  }
+
   async function stayDesk(partnerId, workspace, revision, op, data) {
     const partner = exactUuid(partnerId,'partner_id'), hotel = exactUuid(workspace.hotel_id,'hotel_id');
     const key = partner+':'+hotel;
@@ -827,6 +842,7 @@
     applyAvailabilityPlan: (plan, correlationId, idempotencyKey, revision) => apply('availability', plan, correlationId, idempotencyKey, revision),
     getCalendarMonth,
     stayDesk,
+    rateCalendar,
     getExternalCalendarControl,
     getExternalCalendarDirectCapability114496,
     previewExternalCalendarPlan,

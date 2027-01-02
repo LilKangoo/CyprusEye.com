@@ -73,24 +73,45 @@
       select.after(availability);
     }
     // A single unit must cover every night. For a required bundle both units must be free.
-    function matchingRooms(start,end){
+    const minimumFor=(r,start)=>Math.max(minNights,r.stay_limits?.find(v=>v.start<=start&&start<v.end)?.minimum||0);
+    const stayHint=make('small','ce-busy-hint');
+    stayHint.hidden=true;
+    stayHint.setAttribute('role','status');
+    if(check&&select)departure.closest('label')?.after(stayHint);
+    function matchingRooms(start,end,earliest=false){
       if(!calendar||!start||!end||end<=start||start<today||end>addDays(today,731))return null;
       const guests=Number(form.elements.adults.value)+Number(form.elements.children.value);
       const rule=context.allocation_rules.find(r=>r.min_guest_count<=guests&&r.max_guest_count>=guests);
       if(!rule)return null;
       const choice=rule.allocation_mode==='customer_choice';
       const eligible=context.rooms.filter(r=>!choice||r.max_occupancy>=guests);
-      const free=eligible.filter(r=>!calendar[r.id].some(d=>d>=start&&d<end));
+      const together=Math.max(minNights,...eligible.map(r=>minimumFor(r,start)));
+      const free=eligible.filter(r=>{
+        const required=addDays(start,choice?minimumFor(r,start):together);
+        const until=earliest?required:end;
+        return until>=required && until<=addDays(today,731) && !calendar[r.id].some(d=>d>=start&&d<until);
+      });
       return {choice,free,ok:choice?free.length>0:free.length===eligible.length,partial:choice&&free.length>0&&free.length<eligible.length};
     }
     function syncRoom(changed){
       if(!check||!select)return;
       const start=arrival.value;
       const minimum=start&&addDays(start,minNights);
-      let result=matchingRooms(start,departure.value||minimum);
-      if(changed===arrival&&departure.value&&result&&!result.ok&&matchingRooms(start,minimum)?.ok){
+      stayHint.hidden=true;
+      if(start && context.rooms.some(r=>minimumFor(r,start)>minNights)){
+        const guests=Number(form.elements.adults.value)+Number(form.elements.children.value);
+        const choice=context.allocation_rules.find(r=>r.min_guest_count<=guests&&r.max_guest_count>=guests)?.allocation_mode==='customer_choice';
+        const limits=context.rooms.map(r=>minimumFor(r,start));
+        const count=choice?Math.min(...limits):Math.max(...limits);
+        departure.min=addDays(start,count);
+        const copy=({en:'Minimum nights',pl:'Minimalna liczba nocy',he:'מינימום לילות'})[locale]||'Minimum nights';
+        stayHint.textContent=copy+' · '+(choice?context.rooms.map((r,i)=>(r.name_i18n?.[locale]||r.name_i18n?.en||r.code)+' '+limits[i]).join(' · '):count);
+        stayHint.hidden=false;
+      }else departure.min=addDays(start||today,minNights);
+      let result=matchingRooms(start,departure.value||minimum,!departure.value);
+      if(changed===arrival&&departure.value&&result&&!result.ok&&matchingRooms(start,minimum,true)?.ok){
         departure.value='';
-        result=matchingRooms(start,minimum);
+        result=matchingRooms(start,minimum,true);
       }
       availability.hidden=true;
       for(const opt of select.options)opt.disabled=false;
@@ -108,6 +129,7 @@
         availability.hidden=false;
       }
     }
+    if(arrival.value)syncRoom(null);
     form.addEventListener('input',e=>{
       if(e.target===arrival||e.target===departure)syncDates(e.target);
       if(['arrival_date','departure_date','adults','children'].includes(e.target.name))syncRoom(e.target);
@@ -163,7 +185,7 @@
           for(let day=1;day<=count;day++){
             const date=new Date(Date.UTC(y,m,day,12)),iso=date.toISOString().slice(0,10);
             const cell=button('ce-v2-calendar-day',String(day),new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'UTC'}).format(date));
-            const match=pending?null:input===arrival?matchingRooms(iso,addDays(iso,minNights)):matchingRooms(arrival.value,iso);
+            const match=pending?null:input===arrival?matchingRooms(iso,addDays(iso,minNights),true):matchingRooms(arrival.value,iso);
             const busy=match&&!match.ok;
             if(match?.partial&&iso>=lower&&iso<=upper){
               cell.dataset.partial='true';
@@ -200,7 +222,7 @@
               if(!dialog.open)return;
               if(error||!context.rooms.length||context.rooms.some(r=>!Array.isArray(data?.[r.id])))throw Error();
               calendar=data;
-              note.textContent=notices[0];
+              note.textContent=notices[0]+(input===departure&&!stayHint.hidden?' '+stayHint.textContent:'');
             }catch{if(dialog.open){calendar=null;note.textContent=msgs[2];}}
             finally{pending=false;if(dialog.open)draw();}
           })();
@@ -700,7 +722,7 @@
   function ensureModalAssets() {
     if (!modalAssets) {
       modalAssets = Promise.all([
-        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102rooms'),
+        globalScope.HotelsV2PublicRequest114497 || import('/js/hotels-v2-public-request-114497.js?v=20270102rooms&rev=20270102rates'),
         globalScope.HotelsV2PaidBookingV1 || import('/js/hotels-v2-paid-booking-v1.js?v=20270102status'),
         document.querySelector('link[href*="hotels-v2-request.css?v=20270102sea"]') || new Promise((resolve,reject) => {
           const link=document.createElement('link');

@@ -174,6 +174,9 @@
     if (!exactDate(arrival)||!exactDate(departure)||!Number.isInteger(nights)||nights<context.minimum_stay_nights||nights>context.maximum_stay_nights) {
       throw new Error('INVALID_DATES');
     }
+    if (context.rooms.some(r=>(!room||room===r.id) && nights<(r.stay_limits?.find(v=>v.start<=arrival&&arrival<v.end)?.minimum||0))) {
+      throw new Error('INVALID_DATES');
+    }
     const selectedExtras=Array.from(form.querySelectorAll('[data-request-extra]:checked'),
       input=>input.value);
     if (selectedExtras.some(id=>!context.extras.some(extra=>extra.id===id))) {

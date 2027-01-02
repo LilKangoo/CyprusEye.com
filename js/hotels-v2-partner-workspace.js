@@ -1157,6 +1157,244 @@
     </section>`;
   }
 
+  // Calendar overrides use the existing reviewed rate for the guest count and
+  // whole-stay length. A blank field falls through independently to the next layer.
+  async function mountRateCalendar() {
+    const host=state.root?.querySelector('[data-rate-desk]');
+    if (!host || state.section!=='rates_pricing' || host.dataset.started) return;
+    host.dataset.started='1';
+    const {partnerId,workspace,generation}=state, revision=directRevision();
+    const targets=Core.sevenArchesReviewedPricingTargets(workspace);
+    const current=()=>host.isConnected && state.workspace===workspace && state.generation===generation &&
+      partnerId===state.partnerId && directRevision()===revision;
+    const t=albumText, today=hotelDay();
+    const L={
+      title:t('Ceny za noc','Nightly rates','מחיר ללילה'),
+      season:t('Sezon','Season','עונה'),dates:t('Wybrane daty','Specific dates','תאריכים נבחרים'),
+      seasonName:t('Nazwa sezonu','Season name','שם העונה'),
+      min:t('Min. nocy','Min. nights','מינ׳ לילות'),
+      from:t('Pierwsza noc','First night','לילה ראשון'),until:t('Do dnia wyjazdu (bez tej nocy)','Until checkout (night excluded)','עד העזיבה (לא כולל הלילה)'),
+      amount:t('Stała cena za noc (€)','Fixed price per night (€)','מחיר קבוע ללילה (€)'),
+      flat:t('Stała cena zastępuje cennik dla wszystkich gości i długości pobytu w tym apartamencie. Zostaw pole puste, aby użyć wartości z sezonu lub cennika bazowego.','A fixed rate replaces all guest and length-of-stay prices for this apartment. Leave a field blank to use the underlying rate or minimum.','מחיר קבוע מחליף את התעריפים לכל מספר אורחים ומשך שהייה בדירה זו. שדה ריק יורש את המחיר או המינימום הקיים.'),
+      minNote:t('Minimum dotyczy dnia przyjazdu.','Minimum applies on arrival.','המינימום נקבע ביום ההגעה.'),
+      example:t('Podgląd cen','Price preview','תצוגה מקדימה'),
+      base:t('Cennik bazowy','Base rates','תעריפי בסיס'),
+      active:t('Sezony i wyjątki','Seasons and exceptions','עונות וחריגים'),
+      help:t('Wybierz noc w tabeli, aby ustawić cenę lub minimum. Wybrane daty mają pierwszeństwo przed sezonem.','Tap a night to set its price or minimum. Specific dates take priority over a season.','בחרו לילה לשינוי מחיר או מינימום. תאריכים נבחרים קודמים לעונה.'),
+      edit:t('Edytuj','Edit','עריכה'),remove:t('Usuń regułę','Remove rule','מחיקת כלל'),back:t('Wróć','Back','חזרה'),
+      save:revision?t('Zapisz','Save','שמירה'):t('Wyślij do akceptacji','Submit for approval','שליחה לאישור'),
+      success:revision?t('Zapisano ceny i zasady pobytu.','Rates and stay rules saved.','התעריפים והכללים נשמרו.'):t('Wysłano do akceptacji.','Sent for approval.','נשלח לאישור.'),
+      inherit:t('Bez nadpisania','Inherit','לפי הכללים'),
+      pending:t('Oczekuje na akceptację','Pending approval','ממתין לאישור'),
+      retry:t('Wczytaj ponownie','Reload rates','טעינה מחדש'),
+      issue:t('Nie udało się potwierdzić danych. Odśwież cennik przed kolejną zmianą.','Could not verify rates. Reload before editing again.','לא ניתן לאמת מחירים. טענו שוב לפני עריכה.'),
+      invalid:t('Podaj cenę lub minimalną liczbę nocy.','Enter a price or a minimum stay.','הזינו מחיר או מינימום לילות.'),
+      rate_overlap:t('Te daty pokrywają się z inną regułą tego typu. Edytuj istniejącą lub skróć zakres.','Another rule of this type covers these dates. Edit it or shorten the range.','יש חפיפה עם כלל מאותו סוג. ערכו אותו או קצרו את הטווח.'),
+      rate_busy:t('Trwa rezerwacja w tym terminie. Spróbuj później.','A booking is in progress for these dates. Try later.','מתבצעת הזמנה בתאריכים אלה. נסו מאוחר יותר.'),
+      rate_pending:t('Zmiana dla tego apartamentu czeka na decyzję administratora.','This apartment has a change awaiting approval.','שינוי בדירה זו ממתין לאישור.'),
+      today:t('Dziś','Today','היום')
+    };
+    let month=state.calendarMonth && state.calendarMonth>=localMonth()?state.calendarMonth:localMonth();
+    let guests=2,nights=2,model;
+    const roomName=id=>{const r=targets.find(a=>a.room.id===id)?.room;return r?localized(r.name_i18n,r.code):'';};
+    const money=amount=>new Intl.NumberFormat(state.language,{currency:'EUR',style:'currency',minimumFractionDigits:Number.isInteger(amount)?0:2,maximumFractionDigits:2}).format(amount);
+    const when=iso=>new Intl.DateTimeFormat(state.language,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso+'T12:00Z'));
+    const matches=(a,room,iso)=>a.room===room && a.start<=iso && a.end>iso;
+    const waiting=id=>model.pending.some(q=>q.detail.room===id);
+    function rateFor(room,iso,rules=model.rules) {
+      const match=k=>rules.find(v=>v.kind===k && matches(v,room,iso));
+      const dates=match('dates'),season=match('season');
+      const base=targets.find(a=>a.room.id===room).tiers.find(r=>r.guest_count===guests && r.threshold_nights===nights);
+      return {amount:dates?.amount??season?.amount??base.nightly_rate,minimum:dates?.minimum??season?.minimum??2,
+        source:dates?'dates':season?'season':'base',dates};
+    }
+    function summary(rule) {
+      return (rule.remove?L.remove+' · ':'')+(rule.label||L[rule.kind])+' · '+roomName(rule.room)+'\n'+
+        when(rule.start)+' – '+when(addDays(rule.end,-1))+'\n'+
+        [rule.amount!=null?money(rule.amount):'',rule.minimum!=null?L.min+' '+rule.minimum:''].filter(Boolean).join(' · ');
+    }
+    const field=(title,control)=>`<label class="partner-hotel-workspace__field">${html(title)}${control}</label>`;
+    const options=(values,current)=>values.map(n=>`<option value="${n}" ${n===current?'selected':''}>${n===10?'10+':n}</option>`).join('');
+    function layout(message='') {
+      host.innerHTML=`<div role="status">${html(message)}</div>
+        <div class="ce-pr-line"><h3>${L.title}</h3>
+        <div class="ce-pr-tools"><button class="btn-sm" data-new="season" type="button">+ ${L.season}</button>
+        <button class="btn-sm primary" data-new="dates" type="button">+ ${L.dates}</button></div></div>
+        <div class="ce-pr-line">
+        <div class="ce-pr-tools"><button class="btn-sm" type="button" aria-label="${t('Poprzedni miesiąc','Previous month','חודש קודם')}" data-step="-1">‹</button>
+        <input type="month" data-month aria-label="${t('Miesiąc','Month','חודש')}" min="${localMonth()}" max="9998-12" value="${month}">
+        <button class="btn-sm" type="button" aria-label="${t('Następny miesiąc','Next month','חודש הבא')}" data-step="1">›</button>
+        <button class="btn-sm" type="button" data-step="0">${L.today}</button></div>
+        <div class="ce-pr-preview"><small>${L.example}</small>
+        ${field(text('guests'),`<select data-guests>${options([2,3,4],guests).replace('>2<','>1–2<')}</select>`)}
+        ${field(text('nights'),`<select data-length>${options([2,3,4,5,6,7,8,9,10],nights)}</select>`)}</div></div>
+        <div class="ce-night-rail ce-pr-grid" tabindex="0" role="region" aria-label="${L.title}"></div>
+        <div class="ce-pr-key">${['base','season','dates'].map(k=>`<span data-kind="${k}">${L[k]}</span>`).join('')}<span>${L.min} ↓</span></div>
+        <small>${L.help} ${L.minNote}</small>
+        ${model.rules.length+model.pending.length?`<h3>${L.active}</h3>`:''}
+        ${model.pending.map(q=>`<div class="ce-pr-rule"><strong>${L.pending}</strong><span>${html(summary(q.detail))}</span></div>`).join('')}
+        ${model.rules.map((r,i)=>`<div class="ce-pr-rule" data-kind="${r.kind}"><span>${html(summary(r))}</span><button class="btn-sm" type="button" data-rule="${i}" ${waiting(r.room)?'disabled':''}>${L.edit}</button></div>`).join('')}`;
+      draw(true);
+    }
+    function draw(recenter) {
+      const rail=host.querySelector('.ce-pr-grid'),{from,to}=monthRange(month),days=[];
+      host.querySelector('[data-month]').value=month;
+      host.querySelector('[data-step="0"]').disabled=month===localMonth();
+      host.querySelector('[data-step="-1"]').disabled=month<=localMonth();
+      host.querySelector('[data-step="1"]').disabled=month>='9998-12';
+      const weekday=new Intl.DateTimeFormat(state.language,{weekday:'short',timeZone:'UTC'});
+      for(let d=from;d<=to;d=addDays(d,1)) days.push(d);
+      rail.innerHTML=`<table><thead><tr><th scope="col">${html(text('room'))}</th>${days.map(d=>`<th scope="col" ${d===today?'aria-current="date"':''}>${weekday.format(new Date(d+'T12:00Z'))}<b>${+d.slice(-2)}</b></th>`).join('')}</tr></thead>
+        <tbody>${targets.map(({room})=>`<tr><th scope="row">${html(roomName(room.id))}</th>${days.map(d=>{
+          const r=rateFor(room.id,d);
+          return `<td><button type="button" data-date="${d}" data-room="${room.id}" data-kind="${r.source}"
+            aria-label="${html([roomName(room.id),when(d),money(r.amount),L.min+' '+r.minimum,L[r.source]].join(' · '))}"
+            ${d<today||waiting(room.id)?'disabled':''}><b>${d<today?'–':money(r.amount)}</b><small>${d<today?'':('↓ '+r.minimum)}</small></button></td>`;
+        }).join('')}</tr>`).join('')}</tbody></table>`;
+      if(recenter){
+        const todayIndex=days.indexOf(today);
+        rail.scrollLeft=(state.language==='he'?-1:1)*Math.max(0,todayIndex)*(rail.querySelector('td')?.offsetWidth||0);
+      }
+    }
+    async function reload(message=''){
+      host.innerHTML=`<small role="status">${t('Wczytywanie stawek…','Loading rates…','טוען מחירים…')}</small>`;
+      try{
+        const result=await Repository.rateCalendar(partnerId,workspace,revision,'list',{});
+        if(!current())return;
+        if(!Array.isArray(result.rules)||!Array.isArray(result.pending)||!targets.every(x=>result.bases?.[x.room.id]))throw Error();
+        model=result;
+        layout(message);
+      }catch{
+        if(current())host.innerHTML=`<small role="alert">${L.issue}</small><button class="btn-sm" data-reload type="button">${L.retry}</button>`;
+      }
+    }
+    host.onchange=e=>{
+      if(!current())return;
+      const n=e.target;
+      if(n.matches('[data-month]')){
+        if(/^\d{4}-(0[1-9]|1[0-2])$/.test(n.value)&&n.value>=localMonth()&&n.value<='9998-12')month=n.value;
+        draw(true);
+      }
+      if(n.matches('[data-guests]')){guests=+n.value;draw(false);}
+      if(n.matches('[data-length]')){nights=+n.value;draw(false);}
+    };
+    host.onclick=e=>{
+      const btn=e.target.closest('button');
+      if(!btn||!current())return;
+      const data=btn.dataset;
+      if(data.reload!=null)return void reload();
+      if(data.step!=null){month=+data.step?shiftMonth(month,+data.step):localMonth();draw(true);return;}
+      if(data.rule!=null){const r=model.rules[+data.rule];edit(r.kind,r.room,r.start,r);return;}
+      if(data.date){const r=rateFor(data.room,data.date);edit('dates',data.room,data.date,r.dates);return;}
+      if(data.new)edit(data.new,(targets.find(a=>!waiting(a.room.id))||targets[0]).room.id,month===localMonth()?today:month+'-01');
+    };
+    function edit(kind,room,start,old) {
+      if(state.loading || state.pending || state.root.querySelector('.ce-stay-dialog'))return;
+      const dialog=document.createElement('dialog');
+      dialog.className='ce-stay-dialog ce-pr-dialog';
+      dialog.setAttribute('aria-labelledby','cePriceTitle');
+      dialog.innerHTML=`<form class="partner-hotel-workspace__form">
+        <header><h2 id="cePriceTitle">${L[kind]}</h2><button class="btn-sm" data-dismiss type="button" aria-label="${html(text('close'))}">×</button></header>
+        <fieldset>
+        ${field(text('room'),`<select name="unit" ${old?'disabled':''}>${targets.map(a=>`<option value="${a.room.id}" ${a.room.id===room?'selected':''}>${html(roomName(a.room.id))}</option>`).join('')}</select>`)}
+        ${kind==='season'?field(L.seasonName,`<input name="season" maxlength="64" required pattern=".*\\S.*" value="${html(old?.label||'')}">`):''}
+        <div class="ce-pr-pair">
+        ${field(L.from,`<input name="start" type="date" min="${old?.start<today?old.start:today}" value="${old?.start||start}" required>`)}
+        ${field(L.until,`<input name="end" type="date" value="${old?.end||(kind==='dates'?addDays(start,1):addDays(monthRange(month).to,1))}" required>`)}
+        </div><div class="ce-pr-pair">
+        ${field(L.amount,`<input name="amount" type="number" inputmode="decimal" min="10" max="99999.99" step=".01" placeholder="${L.inherit}" value="${old?.amount??''}">`)}
+        ${field(L.min,`<input name="minimum" type="number" inputmode="numeric" min="2" max="365" placeholder="2–365" value="${old?.minimum??''}">`)}
+        </div><small>${L.flat} ${L.minNote}</small>
+        </fieldset>
+        <div data-summary aria-live="polite"></div><small>${revision?t('Zmiana zacznie obowiązywać po zapisie.','Changes take effect on save.','השינויים יחולו בשמירה.'):t('Wymagana akceptacja administratora.','Admin approval required.','נדרש אישור מנהל.')}</small>
+        <span role="alert"></span><button type="submit" class="btn-sm primary">${html(text('review'))}</button>
+        <button data-back type="button" class="btn-sm" hidden>${L.back}</button>
+        ${old?`<button data-remove class="btn-sm" type="button">${L.remove}</button>`:''}</form>`;
+      state.root.append(dialog);
+      const form=dialog.querySelector('form'),f=form.elements,fieldset=form.querySelector('fieldset');
+      const err=form.querySelector('[role=alert]'),out=form.querySelector('[data-summary]');
+      const submit=form.querySelector('[type=submit]'),back=form.querySelector('[data-back]'),remove=form.querySelector('[data-remove]');
+      let pending=null,busy=false;
+      function range(reset=false){
+        const s=f.start.value;if(!s)return;
+        f.end.min=addDays(s<today?today:s,1);
+        f.end.max=addDays(s,730);
+        if(reset && f.end.value<=s) f.end.value=kind==='season'?addDays(monthRange(s.slice(0,7)).to,1):f.end.min;
+      }
+      range();
+      f.start.onchange=()=>range(true);
+      form.oninput=()=>{err.textContent='';};
+      form.querySelector('[data-dismiss]').onclick=()=>dialog.close();
+      dialog.oncancel=e=>{if(busy && pending)e.preventDefault();};
+      dialog.onclose=()=>dialog.remove();
+      function toggle(locked){
+        fieldset.hidden=locked;
+        fieldset.disabled=locked;
+        back.hidden=!locked;
+        if(remove)remove.hidden=locked;
+        submit.textContent=locked?(pending.detail.remove&&revision?L.remove:L.save):text('review');
+      }
+      back.onclick=()=>{pending=null;toggle(false);out.textContent='';err.textContent='';};
+      function preview(d){
+        const updated=model.rules.filter(r=>r.id!==d.id);
+        if(!d.remove)updated.push(d);
+        const first=d.start<today?today:d.start;
+        const groups=[];
+        for(let date=first;date<d.end;date=addDays(date,1)){
+          const {amount,minimum}=rateFor(d.room,date,updated);
+          const last=groups[groups.length-1];
+          if(last && last.amount===amount && last.minimum===minimum)last.end=date;
+          else groups.push({start:date,end:date,amount,minimum});
+        }
+        return summary(d)+'\n\n'+L.example+' · '+text('guests')+' '+guests+' · '+text('nights')+' '+(nights===10?'10+':nights)+'\n'+
+          groups.map(r=>when(r.start)+(r.start!==r.end?' – '+when(r.end):'')+' · '+money(r.amount)+' · '+L.min+' '+r.minimum).join('\n');
+      }
+      async function send(deleting) {
+        if(busy||!current())return;
+        const saving=!!pending;
+        const detail=pending?.detail||{id:old?.id||null,room:f.unit.value,kind,start:f.start.value,end:f.end.value,
+          label:f.season?.value.trim()||'',amount:f.amount.value?Number(f.amount.value):null,
+          minimum:f.minimum.value?Number(f.minimum.value):null,remove:false,base:model.bases[f.unit.value]};
+        if(deleting)Object.assign(detail,{id:old.id,start:old.start,end:old.end,label:old.label,amount:old.amount,minimum:old.minimum,remove:true});
+        if(waiting(detail.room)){err.textContent=L.rate_pending;return;}
+        if(detail.amount==null&&detail.minimum==null){err.textContent=L.invalid;return;}
+        err.textContent='';busy=true;
+        const buttons=[...form.querySelectorAll('button')];
+        buttons.forEach(b=>b.disabled=true);
+        fieldset.disabled=true;
+        try{
+          const reply=await Repository.rateCalendar(partnerId,workspace,revision,saving?'save':'review',pending||{detail});
+          if(!current()||!dialog.open)return;
+          if(reply?.immediate!==!!revision || (saving?!reply.id:!reply.stamp))throw Error();
+          if(!saving){
+            out.textContent=preview(detail);
+            pending={detail,stamp:reply.stamp};toggle(true);
+            dialog.scrollTop=0;
+          }else{
+            dialog.close();
+            month=detail.start<today?localMonth():detail.start.slice(0,7);
+            await reload(L.success);
+          }
+        }catch(e){
+          if(!current()||!dialog.open)return;
+          const key=['rate_pending','rate_busy','rate_overlap'].find(k=>String(e.message).includes(k));
+          err.textContent=L[key]||L.issue;
+          if(saving||!key){
+            submit.hidden=true;back.hidden=true;if(remove)remove.hidden=true;
+            const retry=document.createElement('button');retry.type='button';retry.className='btn-sm';retry.textContent=L.retry;
+            retry.onclick=()=>{dialog.close();reload();};form.append(retry);
+          }
+        }finally{
+          buttons.forEach(b=>b.disabled=false);busy=false;fieldset.disabled=!!pending;
+        }
+      }
+      if(remove)remove.onclick=()=>send(true);
+      form.onsubmit=e=>{e.preventDefault();e.stopPropagation();send(false);};
+      dialog.showModal();
+    }
+    await reload();
+  }
+
   function renderSevenArchesReviewedPricing(pricing, targets) {
     const policy = pricing.commission_policy;
     const policyCard = policy ? `<article class="partner-hotel-workspace__card" data-phw-commission-policy><h3>${html(text('commissionPolicy'))}</h3><p><strong>${html(commissionRule(policy))}</strong></p><p>${html(text('commissionReadOnly'))}</p><small>${html(policy.code)}</small></article>` : '';
@@ -1186,7 +1424,7 @@
     const selectors = `<div class="phw-pricing-selectors" role="group" aria-label="${html(text('rooms'))}">${targets.map((target, index) => `<button class="phw-pricing-selector" type="button" data-phw-pricing-room="${html(target.roomKey)}" aria-pressed="${index === 0}"><span class="phw-quick-icon">${icon('rooms')}</span><span><strong dir="auto">${html(localized(target.room.name_i18n, target.room.code))}</strong><small>${html(localized(target.schedule.name_i18n, target.schedule.code))}</small></span><span>${statusBadge(text(target.rate.is_active ? 'active' : 'inactive'), target.rate.is_active ? 'success' : 'muted')}<small>${html(target.schedule.currency)} · ${target.tiers.length} ${html(text('reviewed'))}</small></span></button>`).join('')}</div>`;
     const layout = `${selectors}<div class="phw-module-layout phw-pricing-layout"><div class="phw-module-main">${matrices}${canPropose ? `<section class="partner-hotel-workspace__card"><h3>${html(text('draftProposal'))}</h3><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" minlength="3" maxlength="500" required></label><div class="partner-hotel-workspace__actions"><button class="btn-sm primary" type="submit">${html(text('previewProposal'))}</button></div><p>${html(text('localDraft'))}</p></section>` : ''}</div><aside class="phw-module-aside">${policyCard}<article class="partner-hotel-workspace__card"><span class="phw-quick-icon">${icon('pricing')}</span><h3>${html(text('stayPreview'))}</h3>${statusBadge(text('notCalculated'), 'muted')}<p>${html(text('commercialHint'))}</p></article></aside></div>`;
     const form = canPropose ? `<form class="phw-pricing-form" data-phw-seven-arches-pricing>${layout}</form>` : `${layout}<div class="partner-hotel-workspace__status" data-tone="warning">${html(text(hasPending ? 'pendingReview' : 'pricingControlUnavailable'))}</div>`;
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="rates_pricing"><h2>${html(text('pricing'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('reviewedPricingIntro'))}</p>${proposal}${unavailable}${form}</section>`;
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="rates_pricing"><h2>${html(text('pricing'))}</h2>${capability('manage_prices') && state.pricingControl ? `<section class="partner-hotel-workspace__card ce-price-desk" data-rate-desk></section><h3>${albumText('Cennik bazowy według liczby gości i nocy','Base rates by guests and nights','מחירי בסיס לפי אורחים ולילות')}</h3>` : ''}<p class="partner-hotel-workspace__panel-copy">${html(text('reviewedPricingIntro'))}</p>${proposal}${unavailable}${form}</section>`;
   }
 
   // Release gate: keep the current Admin-proposal UI until the 114496
@@ -2057,6 +2295,7 @@
   }
 
   function syncPricingTargets() {
+    void mountRateCalendar();
     const form = state.root?.querySelector('[data-phw-pricing]'); if (!form) return;
     const entity = form.elements.entity.value;
     form.elements.target.innerHTML = pricingTargetOptions(entity);

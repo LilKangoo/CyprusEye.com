@@ -930,3 +930,62 @@ body.phw-open .hotels-v2-help-dialog__body p { color: var(--phw-muted); margin: 
  .ce-night-rail th:first-child {padding-inline:6px}
 }
 
+
+/* Rates use the same sticky apartment / night axis as availability. */
+.partner-hotel-workspace .ce-price-desk {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;max-width:100%;margin-bottom:20px}
+.ce-price-desk [role=status]:empty,.ce-pr-dialog [hidden]{display:none!important}
+.ce-price-desk [role=status]{color:var(--phw-success)}
+.ce-price-desk h3 {margin:0}
+.ce-pr-line,.ce-pr-tools,.ce-pr-preview,.ce-pr-rule,.ce-pr-key {display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.ce-pr-line,.ce-pr-rule{justify-content:space-between}
+.ce-pr-tools{gap:6px}
+.ce-price-desk .btn-sm,.ce-pr-dialog .btn-sm{min-height:44px;min-width:44px}
+.ce-pr-tools [data-step]:not([data-step="0"]){font-size:20px;line-height:1}
+[dir=rtl] .ce-pr-tools [data-step]:not([data-step="0"]){transform:scaleX(-1)}
+.partner-hotel-workspace .ce-pr-tools [data-month]{width:170px;max-width:100%;min-width:0;height:44px;padding-inline:8px}
+.partner-hotel-workspace .ce-pr-preview label{display:flex;align-items:center;flex-direction:row;gap:6px;font-size:13px;width:auto;min-width:0}
+.partner-hotel-workspace .ce-pr-preview select{width:auto;min-width:78px;min-height:44px;padding:5px 9px}
+.ce-price-desk small,.ce-pr-key {color:var(--phw-muted);font-size:13px;line-height:1.55}
+.ce-price-desk [data-kind=season]{--ink:var(--phw-success);--paint:var(--phw-success-bg)}
+.ce-price-desk [data-kind=dates]{--ink:var(--phw-accent);--paint:#32285e}
+.ce-price-desk [data-kind=base]{--ink:var(--phw-text);--paint:var(--phw-raised)}
+.partner-hotel-workspace .ce-pr-grid button[data-kind]{min-width:67px;min-height:64px;gap:2px;align-content:center;white-space:nowrap;font-size:14px;padding:6px}
+.partner-hotel-workspace .ce-pr-grid button:disabled{opacity:.52}
+.ce-pr-grid button small{font-weight:500;font-size:12px;color:inherit}
+.ce-pr-key span[data-kind]{color:var(--ink);background:var(--paint);padding:4px 9px;border-radius:8px}
+.ce-pr-rule{border-inline-start:3px solid var(--ink,var(--phw-warning));background:var(--phw-surface-soft);padding:10px 14px;border-radius:10px;font-size:14px}
+.ce-pr-rule span{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+.ce-pr-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
+.ce-pr-dialog .partner-hotel-workspace__field{min-width:0}
+.ce-pr-dialog :is(input,select) {min-height:44px;width:100%;max-width:100%}
+.ce-pr-dialog input[type=date]{-webkit-appearance:none;display:block}
+.ce-pr-dialog [data-remove]{color:var(--phw-error)}
+.ce-pr-dialog [data-summary]:not(:empty){border-radius:12px;padding:12px;background:var(--phw-raised);font-size:14px;line-height:1.65}
+@media(max-width:600px){
+ .partner-hotel-workspace .ce-price-desk{padding:10px;gap:12px}
+ .ce-pr-tools,.ce-pr-preview{width:100%}
+ .ce-pr-preview>small{width:100%}
+ .ce-pr-tools:has([data-month]){display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto}
+ .partner-hotel-workspace .ce-pr-tools [data-month]{width:100%;font-size:14px}
+ .ce-pr-tools .btn-sm{flex:1;padding-inline:7px;white-space:normal}
+ .ce-pr-preview{justify-content:space-between;gap:6px}
+ .partner-hotel-workspace .ce-pr-preview label{display:grid;flex:1}
+ .partner-hotel-workspace .ce-pr-preview select,.ce-pr-dialog select{font-size:16px}
+ .ce-pr-grid th:first-child {min-width:84px;max-width:90px}
+ .ce-pr-key{gap:6px;font-size:12px}
+ .ce-pr-rule{font-size:13px}
+}
+@media(max-width:405px){
+ .ce-pr-pair{grid-template-columns:minmax(0,1fr)}
+ .ce-pr-dialog form header{position:sticky;top:0;background:var(--phw-surface);z-index:2;padding-block:4px}
+ .ce-pr-dialog[open]{max-height:94dvh}
+ .ce-pr-tools:has([data-month]){grid-template-columns:44px minmax(0,1fr) 44px}
+ .ce-pr-tools [data-step="0"]{grid-column:1/-1}
+}
+
+.partner-hotel-workspace .ce-pr-tools [data-month]{background:var(--phw-raised);color:var(--phw-text);border:1px solid var(--phw-border);border-radius:11px;font:inherit;font-size:14px;color-scheme:dark;box-sizing:border-box}
+.ce-pr-rule button{min-width:76px}
+@media(max-width:405px){
+ .ce-pr-tools [data-step="0"]{width:100%;margin-bottom:2px}
+ .ce-pr-tools [data-step="0"]:disabled{display:none}
+}

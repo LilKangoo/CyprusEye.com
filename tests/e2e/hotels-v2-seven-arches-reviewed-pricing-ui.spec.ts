@@ -1585,3 +1585,91 @@ test('published Admin reads verified post-Stripe Partner permissions and refresh
   await expect(panel.locator('[data-saved-partner-permissions]')).toContainText('12/12 saved permissions');
   expect(await page.evaluate(()=>!!(window as any).HotelsV2Workspace.state.partnerPermissions)).toBe(true);
 });
+
+test.describe('Nightly calendar',()=>{
+  test.use({hasTouch:true});
+  for(const [width,language] of [[320,'pl'],[390,'en'],[414,'he'],[1440,'en']] as const) {
+    test(`Nightly calendar ${width}px ${language}`,async({page},testInfo)=>{
+      await page.setViewportSize({width,height:844});
+      await installPartnerHarness(page,{language});
+      await page.evaluate(()=>{
+        const w=window as any;
+        let rules:any[]=[];
+        w.HotelsV2PartnerWorkspaceRepository.rateCalendar=async(_:string,workspace:any,revision:string,op:string,payload:any)=>{
+          const hotel=workspace.hotel_id;
+          if(op==='list')return {rules:structuredClone(rules),pending:[],hotel,bases:Object.fromEntries(workspace.rooms.map((r:any)=>[r.id,'revision']))};
+          if(op==='review')return {immediate:Boolean(revision),hotel,stamp:'reviewed'};
+          if(op!=='save'||payload.stamp!=='reviewed')throw Error('missing review');
+          const d=payload.detail;
+          rules=rules.filter(r=>r.id!==d.id);
+          if(!d.remove)rules.push({...d,id:d.id||d.kind});
+          return {immediate:Boolean(revision),hotel,id:'saved'};
+        };
+      });
+      await page.locator('[data-phw-section="rates_pricing"]:visible').first().tap();
+      const desk=page.locator('[data-rate-desk]'),modal=page.locator('.ce-pr-dialog');
+      const first=desk.locator('tbody tr').first().locator('button:enabled').first();
+      const second=desk.locator('tbody tr').last().locator('button:enabled').first();
+      const within=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+      await expect(desk.locator('tbody tr')).toHaveCount(2);
+      await within();
+      await desk.locator('[data-step="1"]').tap();
+      const original=await first.innerText();
+      const submit=modal.locator('button[type=submit]');
+      await desk.locator('[data-new=season]').tap();
+      await modal.locator('[name=season]').fill('Summer');
+      await modal.locator('[name=amount]').fill('177');
+      await modal.locator('[name=minimum]').fill('4');
+      await expect(modal).toBeVisible();
+      expect(await modal.evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({path:testInfo.outputPath('dialog.png')});
+      await submit.tap();
+      await expect(modal.locator('[data-summary]')).toContainText('177');
+      await submit.tap();
+      await expect(first).toHaveAttribute('data-kind','season');
+      await expect(second).toHaveAttribute('data-kind','base');
+      await first.tap();
+      await modal.locator('[name=amount]').fill('215.5');
+      await submit.tap();await submit.tap();
+      await expect(first).toHaveAttribute('data-kind','dates');
+      await expect(first).toContainText('↓ 4');
+      await expect(first).toContainText('215');
+      await within();
+      await desk.scrollIntoViewIfNeeded();
+      await page.screenshot({path:testInfo.outputPath('calendar.png')});
+      await first.tap();
+      await modal.locator('[data-remove]').tap();
+      await submit.tap();
+      await expect(first).toHaveAttribute('data-kind','season');
+      await second.tap();
+      await modal.locator('[name=minimum]').fill('5');
+      await submit.tap();await submit.tap();
+      await expect(second).toContainText('↓ 5');
+      await expect(first).toContainText('177');
+      await desk.locator('[data-step="1"]').tap();
+      await expect(first).toHaveText(original,{useInnerText:true});
+    });
+  }
+});
+
+test('Administrator reviews a partner season without disturbing base rates',async({page})=>{
+  await installAdminHarness(page,true,true);
+  await page.evaluate(({hotel,room})=>{
+    const w=window as any,original=w.getSupabase;
+    const proposal={id:'review1',partner:'Sample',detail:{room,label:'Spring',kind:'season',start:'2027-03-01',end:'2027-04-01',amount:157,minimum:4}};
+    w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
+      if(name!=='ce_review_rate_calendar')return original().rpc(name,args);
+      w.__rateCall=args;
+      return {data:{hotel,pending:args.p_ticket?[]:[proposal],rules:args.p_ticket?[proposal.detail]:[]}};
+    }});
+  },{hotel:HOTEL,room:UPPER_ROOM});
+  await page.locator('[data-hd="pricing"]:visible').first().click();
+  const review=page.locator('[data-rate-review]');
+  await expect(review).toContainText('Spring');
+  await expect(review).toContainText('157');
+  await review.locator('[data-yes]').click();
+  await expect(review.locator('[data-yes]')).toHaveCount(0);
+  await expect(review).toContainText('Spring');
+  await expect(page.locator('[data-guests]')).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).__rateCall)).toEqual({p_hotel:HOTEL,p_ticket:'review1',p_accept:true});
+});

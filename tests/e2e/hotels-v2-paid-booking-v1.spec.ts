@@ -1,21 +1,23 @@
 import {test,expect} from '@playwright/test';
 const P='9b6d99a0-923a-4fbc-be54-c066e856e6ca',ROOM='10000000-0000-4000-8000-000000000001',RATE='10000000-0000-4000-8000-000000000002',PLAN='10000000-0000-4000-8000-000000000003',ORDER='10000000-0000-4000-8000-000000000004';
 const checkout='https://checkout.stripe.com/c/pay/cs_Synthetic';
-async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false,fee=false,rooms=false){
+async function mount(page:any,mode='B',enabled=true,available=true,publicSurface=false,fee=false,rooms=false,seasonal=false){
  await page.route('https://checkout.stripe.com/**',(r:any)=>r.fulfill({status:204}));
  await page.setContent('<section id="fixture"></section>');
  if(publicSurface){await page.addStyleTag({path:'assets/css/hotels-v2-request.css'});await page.addScriptTag({path:'js/hotel-booking-ui.js'});await page.evaluate(()=>{const l=document.createElement('link');l.href='/assets/css/hotels-v2-request.css?v=20270102sea';document.head.append(l);});}
  await page.addScriptTag({path:'js/hotels-v2-public-request-114497.js'});
  await page.addScriptTag({path:'js/hotels-v2-paid-booking-v1.js'});
- await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee,rooms}:any)=>{
+ await page.evaluate(async ({P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee,rooms,seasonal}:any)=>{
   const w=window as any,A=w.HotelsV2PublicRequest114497,api=w.HotelsV2PaidBookingV1,R=api.RPC;
   const q={contract_version:'hotels_public_booking_114494_v1',hotel_id:P,arrival_date:'2027-10-10',departure_date:'2027-10-12',adults:2,child_ages:[],allocation:[{room_type_id:ROOM,room_rate_id:RATE,rate_plan_id:PLAN,units:1,allocated_guests:2,pricing_guests:2,room_version:1,rate_version:1,stay_total:200,nightly_breakdown:[]}],mode,calendar_ready:mode!=='A',available,currency:'EUR',base_total:200,extras_total:0,extras:[],gross:200,due_now:mode==='C'?200:fee?20:0,due_to_partner:mode==='C'?0:mode==='B'&&!fee?200:180};
   const context={contract_version:'hotels_v2_public_request_context_114497_v1',hotel_id:P,can_submit:true,minimum_stay_nights:2,maximum_stay_nights:365,currency:'EUR',children_policy:'minimum_age',minimum_child_age:15,rooms:[{id:ROOM,code:'ground',name_i18n:{en:'Ground'},max_occupancy:4,children_policy_override:null,minimum_child_age_override:null}],allocation_rules:[{min_guest_count:1,max_guest_count:4,allocation_mode:'customer_choice'},{min_guest_count:5,max_guest_count:8,allocation_mode:'required_bundle'}],extras:[],booking_codes_version:'hotels_v2_mode_a_codes_v1',booking_gate_snapshot_version:'hotels_v2_gate_snapshot_v1',paid_enabled:enabled,auto_enabled:mode==='B'&&enabled};
   const other='20000000-0000-4000-8000-000000000022';
   if(rooms)context.rooms.push({...context.rooms[0],id:other,code:'upper',name_i18n:{en:'Upper'}});
+  if(seasonal)Object.assign(context.rooms[0],{stay_limits:[{start:'2027-10-18',end:'2027-10-21',minimum:4}]});
   let activeQuote=q;const withCoupon=(request:any)=>request?.coupon_code?{...q,coupon_code:request.coupon_code,discount_amount:20,pre_discount_total:200,gross:180,due_to_partner:160}:q;
   w.__paidCalls=[];const receipt=(confirmed=false)=>({order_id:ORDER,mode,status:confirmed||(mode==='B'&&!fee)?'confirmed':mode==='A'?'request_pending':'payment_pending',payment_required:mode==='C'||fee,hold_expires_at:mode!=='C'&&!fee?null:new Date(Date.now()+60000).toISOString(),checkout_url:mode!=='C'||confirmed?null:checkout,quote:activeQuote});
   const client={rpc:async(name:string,args:any)=>{w.__paidCalls.push(name);
+    if(name==='ce_guest_stay_info')return {data:{body:{}}};
     if(rooms&&name==='ce_hotel_room_media')return {data:{
       [ROOM]:{description:{en:'Ground terrace'},photos:['https://images.invalid/shared','https://images.invalid/ground']},
       [other]:{description:{en:'Upper balcony'},photos:['https://images.invalid/shared','https://images.invalid/upper']}
@@ -35,7 +37,7 @@ async function mount(page:any,mode='B',enabled=true,available=true,publicSurface
     })});
   }
   w.__paidMounted=publicSurface?(await w.CE_HOTEL_BOOKING_UI.mountPublicPilotBooking({hotel:{id:P},target:document.querySelector('#fixture'),supabase:client,lang:'en'}))==='paid':!!await api.mount({hotelId:P,target:document.querySelector('#fixture'),client,lang:'en'});
- },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee,rooms});
+ },{P,ROOM,RATE,PLAN,ORDER,mode,enabled,available,checkout,publicSurface,fee,rooms,seasonal});
 }
 async function fill(page:any){const f=page.locator('[data-paid-form]');await f.locator('[name=name]').fill('Synthetic Guest');await f.locator('[name=email]').fill('guest@example.invalid');await f.locator('[name=phone]').fill('+357 22 000 000');await f.locator('[name=arrival_date]').fill('2027-10-10');await f.locator('[name=departure_date]').fill('2027-10-12');await page.locator('[data-paid-preview]').click();return f;}
 for(const mode of ['A','B','C'])test('paid widget routes '+mode+' and uses exact amounts',async({page})=>{
@@ -345,5 +347,28 @@ test('returning to guest tab after admin cancellation removes the old payment co
  await expect(page.getByText('Booking not confirmed',{exact:true})).toBeVisible();
  await expect(page.locator('.ce-stay-pay')).toHaveCount(0);
  const calls=await page.evaluate(()=>(window as any).__paidCalls.filter((x:string)=>x.startsWith('ce_')));
- expect(calls).toEqual(['ce_hotel_room_media','ce_begin_hotel_web_checkout']);
+ expect(calls).toEqual(['ce_hotel_room_media','ce_guest_stay_info','ce_begin_hotel_web_checkout']);
+});
+
+test('guest minimum follows the arrival date, selected room and combined stay',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.setFixedTime(new Date('2027-10-09T22:10:00Z'));
+ await mount(page,'B',true,true,true,true,true,true);
+ const dates=page.locator('.ce-v2-calendar-trigger'),day=(d:number)=>page.locator('.ce-v2-calendar-day').filter({hasText:new RegExp('^'+d+'$')});
+ await dates.first().click();
+ await day(18).click();
+ await expect(page.getByText('Minimum nights · Ground 4 · Upper 2')).toBeVisible();
+ await dates.last().click();
+ await expect(day(20)).toHaveAttribute('data-partial','true');
+ await day(20).click();
+ await expect(page.locator('[name=room_type_id] :checked')).toHaveText('Upper');
+ await page.locator('[name=adults]').fill('5');
+ await expect(page.locator('[name=departure_date]')).toHaveAttribute('min','2027-10-22');
+ await dates.last().click();
+ await expect(day(21)).toBeDisabled();
+ await expect(day(22)).toBeEnabled();
+ await day(22).click();
+ await dates.first().click();
+ await day(21).click();
+ await expect(page.locator('[name=departure_date]')).toHaveAttribute('min','2027-10-23');
 });
