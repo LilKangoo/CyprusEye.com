@@ -313,11 +313,11 @@ for (const lang of ['en','pl','he'] as const) test('Partner loaded date windows 
     const w=window as any;w.__windows=[];w.__months=[];w.__mutations=[];w.getCurrentLanguage=()=>lang;
     function shift(date:string,n:number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
     w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
-      if(name==='ce_partner_calendar_month'){
+      if(name==='ce_partner_stay_desk' && args.p_op==='month'){
         if(args.p_partner!==dto.partner.id||args.p_hotel!==dto.hotel_id||args.p_access!==dto.assignment.access_snapshot_token)
           return {error:{code:'42501'}};
         const a=structuredClone(dto.availability);
-        const first=args.p_start, end=new Date(first+'T12:00:00Z');
+        const first=args.p_data.start, end=new Date(first+'T12:00:00Z');
         end.setUTCMonth(end.getUTCMonth()+1,0);
         const delta=Math.round((Date.parse(first)-Date.parse(a.from))/86400000);
         a.from=first;a.to=end.toISOString().slice(0,10);
@@ -326,7 +326,7 @@ for (const lang of ['en','pl','he'] as const) test('Partner loaded date windows 
         a.cells=a.cells.filter((row:any)=>row.stay_date<=a.to);
         a.product_cells=a.product_cells.filter((row:any)=>row.stay_date<=a.to);
         for(const row of a.unmapped_booking_blockers){row.arrival_date=shift(row.arrival_date,delta);row.departure_date=shift(row.departure_date,delta);}
-        return {data:a};
+        return {data:{month:a,external:Object.fromEntries(dto.rooms.map((r:any)=>[r.id,[]])),manual:[]}};
       }
       if(name==='hotel_v2_partner_get_workspace_114493'){
         w.__windows.push([args.p_from,args.p_to]);
@@ -368,11 +368,19 @@ for (const lang of ['en','pl','he'] as const) test('Partner loaded date windows 
   const month=base.slice(0,7);
   const previous=add(month+'-01',-1).slice(0,7);
   const grid=calendar.locator('[data-phw-calendar-grid]:visible');
-  await expect(grid).toHaveAttribute('data-month',month);
-  await expect(grid.locator('[data-ce-night]')).toHaveCount(new Date(Date.UTC(+base.slice(0,4),+base.slice(5,7),0)).getUTCDate());
+  await expect(grid).toHaveCount(2);
+  for (const room of dto.rooms) {
+    const row=calendar.locator(`[data-room-id="${room.id}"][data-phw-calendar-grid]`);
+    await expect(row).toHaveAttribute('data-month',month);
+    await expect(row.locator('[data-ce-night]')).toHaveCount(new Date(Date.UTC(+base.slice(0,4),+base.slice(5,7),0)).getUTCDate());
+  }
   await calendar.locator('[data-ce-shift="-1"]').click();
-  await expect(grid).toHaveAttribute('data-month',previous);
-  await expect(grid.locator('[data-ce-night]')).toHaveCount(+add(month+'-01',-1).slice(8));
+  await expect(grid).toHaveCount(2);
+  for (const room of dto.rooms) {
+    const row=calendar.locator(`[data-room-id="${room.id}"][data-phw-calendar-grid]`);
+    await expect(row).toHaveAttribute('data-month',previous);
+    await expect(row.locator('[data-ce-night]')).toHaveCount(+add(month+'-01',-1).slice(8));
+  }
   expect(await page.evaluate(()=>(window as any).__months)).toEqual([month+'-01',previous+'-01']);
   await expect(calendar.locator('.phw-availability-editor')).toBeHidden();
   expect(await page.evaluate(()=>(window as any).__mutations)).toEqual([]);
@@ -664,3 +672,97 @@ test('invalid promo blocks begin rather than silently dropping discount',async({
   await expect(page.locator('[data-request-submit]')).toBeDisabled();
   expect(await page.evaluate(()=>(window as any).__rpcCalls)).not.toContain('hotel_v2_public_begin_request_114497');
 });
+
+test.describe('One property workspace and shared stay calendar',()=>{
+  test.use({hasTouch:true});
+  for (const [width,lang] of [[320,'pl'],[390,'en'],[414,'he'],[1440,'en']] as const) {
+    test(`Stay desk · ${width}px ${lang}`,async({page},testInfo)=>{
+      const dto=JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
+      await page.setViewportSize({width,height:844});
+      await page.clock.setFixedTime(new Date(dto.availability.from+'T09:00Z'));
+      await page.setContent(`<!doctype html><html lang="${lang}"><style>body{margin:0}*{box-sizing:border-box}</style><body class="partners-page"><div id="partnerPortalView"></div><section class="partner-hotel-workspace" id="partnerHotelWorkspaceView" hidden></section><dialog id="partnerHotelWorkspaceReview"></dialog></body></html>`);
+      await page.addStyleTag({path:'partners/hotels-v2-workspace.css'});
+      await page.evaluate(({dto,lang})=>{
+        const w=window as any;w.getCurrentLanguage=()=>lang;w.__writes=[];
+        const a=dto.assignment;
+        const upper=dto.rooms[0].id,lower=dto.rooms[1].id;
+        w.getSupabase=()=>({rpc:async(name:string,args:any)=>{
+          if(name==='hotel_v2_partner_get_workspace_114493')return {data:structuredClone(dto)};
+          if(name==='ce_hotel_approval')return {data:{hotel_id:dto.hotel_id,partner_id:dto.partner.id,assignment_id:a.id,permission_version:a.permission_version,approval_required:false,revision:'11111111-1111-4111-8111-111111111111'}};
+          if(name==='ce_partner_stay_desk'){
+            if(args.p_access!==a.access_snapshot_token)return {error:{code:'42501'}};
+            if(args.p_op==='rules')return {data:{body:{house:{en:'Quiet hours'}},minimum:2,rates:[{type:'non_refundable',name:{en:'Standard'}}],revision:null}};
+            if(args.p_op==='month'){
+              const m=structuredClone(dto.availability), delta=(Date.parse(args.p_data.start)-Date.parse(m.from))/86400000;
+              const shift=(s:string)=>new Date(Date.parse(s)+delta*86400000).toISOString().slice(0,10);
+              m.from=args.p_data.start;m.to='2026-09-30';
+              for(const key of ['cells','product_cells']){
+                for(const row of m[key])row.stay_date=shift(row.stay_date);
+                m[key]=m[key].filter((r:any)=>r.stay_date<=m.to);
+              }
+              for(const b of m.unmapped_booking_blockers){b.arrival_date=shift(b.arrival_date);b.departure_date=shift(b.departure_date);}
+              return {data:{month:m,external:{[upper]:[],[lower]:['2026-09-23']},manual:[[upper,'2026-09-24']]}};
+            }
+            if(args.p_op==='save')w.__writes.push(args);
+            return {data:{kind:args.p_data.kind,hotel:dto.hotel_id,immediate:!!args.p_revision,stamp:'review-1',id:'saved'}};
+          }
+          return {error:{code:'PGRST202'}};
+        }});
+      },{dto,lang});
+      for(const path of ['admin/hotels-v2-workspace-core.js','js/hotels-v2-partner-workspace-core.js','js/hotels-v2-partner-workspace-repository.js','js/hotels-v2-workspace-help.js','js/hotels-v2-partner-workspace.js']) await page.addScriptTag({path});
+      await page.evaluate(async d=>{await (window as any).HotelsV2PartnerWorkspace.open({partnerId:d.partner.id,assignment:{assignment_id:d.assignment.id,hotel_id:d.hotel_id}});},dto);
+      const nav=(id:string)=>page.locator(`[data-phw-section="${id}"]:visible`).first();
+      const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      await nav('calendar_availability').tap();
+      await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveCount(2);
+      await expect(page.locator('[data-kind=ical][data-ce-night]')).toBeDisabled();
+      await noOverflow();
+      const photo=async(name:string)=>page.screenshot({path:testInfo.outputPath(name+'.png')});
+      await photo('calendar');
+      const bottom = await page.locator('[data-phw-calendar-grid]').last().evaluate(r=>r.getBoundingClientRect().bottom);
+      const visibleHeight = await page.evaluate(()=>document.querySelector('.phw-mobile-nav')?.getBoundingClientRect().top || innerHeight);
+      expect(bottom).toBeLessThanOrEqual(visibleHeight);
+      const first=page.locator('[data-stay-action=block][data-ce-night="2026-09-23"]');
+      await first.tap();
+      const box=page.locator('dialog.ce-stay-dialog[open]');
+      await expect(box).toBeVisible();
+      await box.locator('[name=end]').fill('2026-09-25');
+      await box.locator('[type=submit]').tap();
+      await expect(box.locator('[data-summary]')).toContainText('2026-09-25');
+      await photo('review');
+      await box.locator('[data-dismiss]').tap();
+      expect(await page.evaluate(()=>(window as any).__writes)).toEqual([]);
+      await page.locator('[data-stay-action=release]').tap();
+      await box.locator('[type=submit]').tap();
+      await expect(box.locator('[data-summary]')).toContainText('2026-09-25');
+      await box.locator('[type=submit]').tap();
+      await expect(box).toHaveCount(0);
+      await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveCount(2);
+      await nav('property_content').tap();
+      const city=page.locator('input[name=city]');
+      await city.fill('Local edit');
+      await page.locator('[data-phw-property-tab=rooms]').tap();
+      await expect(page.locator('.phw-room-card:visible')).toHaveCount(2);
+      await noOverflow();
+      await page.locator('[data-phw-room-edit=content]').first().tap();
+      await expect(page.locator('[data-phw-room-form=content]')).toBeVisible();
+      await page.locator('[data-phw-property-tab=policies]').tap();
+      await page.locator('[data-notes-lang=pl]').tap();
+      await page.locator('textarea[name=cancellation_pl]').fill('Napisz przed przyjazdem.');
+      await noOverflow();
+      await photo('policies');
+      await page.locator('[data-stay-notes] [type=submit]').tap();
+      await expect(box.locator('[data-summary]')).toContainText('Napisz przed przyjazdem.');
+      await box.locator('[type=submit]').tap();
+      await expect(box).toHaveCount(0);
+      await page.locator('[data-phw-property-tab=content]').tap();
+      await expect(city).toHaveValue('Local edit');
+      const writes=await page.evaluate(()=>(window as any).__writes);
+      expect(writes).toHaveLength(2);
+      expect(writes[0].p_revision).toBeTruthy();
+      expect(writes[0].p_data).toMatchObject({kind:'release',detail:{room:dto.rooms[0].id,start:'2026-09-24',end:'2026-09-25'},stamp:'review-1'});
+      expect(writes[1].p_data).toMatchObject({kind:'notes',detail:{house:{en:'Quiet hours'},cancellation:{pl:'Napisz przed przyjazdem.'}}});
+    });
+  }
+});
+

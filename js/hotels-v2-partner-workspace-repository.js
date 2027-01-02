@@ -460,6 +460,22 @@
     }
   }
 
+  async function stayDesk(partnerId, workspace, revision, op, data) {
+    const partner = exactUuid(partnerId,'partner_id'), hotel = exactUuid(workspace.hotel_id,'hotel_id');
+    const key = partner+':'+hotel;
+    const permission = op === 'rules' || data.kind === 'notes' ? 'edit_property_content' : 'manage_availability';
+    if (currentWorkspaces.get(key) !== workspace || !workspace.assignment.access_snapshot_token ||
+        workspace.assignment.capabilities[permission] !== true || !['month','rules','review','save'].includes(op)) {
+      throw new Error('Current workspace required.');
+    }
+    const result = await call('ce_partner_stay_desk', {
+      p_partner:partner,p_hotel:hotel,p_access:workspace.assignment.access_snapshot_token,
+      p_revision:revision,p_op:op,p_data:data
+    },permission === 'manage_availability' ? 'availability' : 'content');
+    if (currentWorkspaces.get(key) !== workspace) throw new Error('Expired workspace.');
+    return result;
+  }
+
   async function getCalendarMonth(partnerId, hotelId, start, end) {
     const partner = exactUuid(partnerId, 'partner_id');
     const hotel = exactUuid(hotelId, 'hotel_id');
@@ -810,6 +826,7 @@
     previewAvailabilityPlan: (draft, revision) => preview('availability', draft, revision),
     applyAvailabilityPlan: (plan, correlationId, idempotencyKey, revision) => apply('availability', plan, correlationId, idempotencyKey, revision),
     getCalendarMonth,
+    stayDesk,
     getExternalCalendarControl,
     getExternalCalendarDirectCapability114496,
     previewExternalCalendarPlan,

@@ -82,9 +82,10 @@ for (const width of [1440, 390]) test(`114493 installed workspace with 114492 DT
   await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
   await expect(page.locator('#partnerHotelWorkspaceView')).not.toContainText('hotels_lifecycle_catalog_drift');
   for (const section of ['rooms', 'rates_pricing', 'calendar_availability', 'payments']) {
-    const direct = page.locator(`.phw-sidebar [data-phw-section="${section}"]:visible, .phw-mobile-nav [data-phw-section="${section}"]:visible`).first();
+    const direct = page.locator(`.phw-sidebar [data-phw-section="${section==='rooms'?'property_content':section}"]:visible, .phw-mobile-nav [data-phw-section="${section==='rooms'?'property_content':section}"]:visible`).first();
     if (await direct.count()) await direct.click();
-    else { await page.locator('[data-phw-more]').click(); await page.locator(`[data-phw-drawer] [data-phw-section="${section}"]`).click(); }
+    else { await page.locator('[data-phw-more]').click(); await page.locator(`[data-phw-drawer] [data-phw-section="${section==='rooms'?'property_content':section}"]`).click(); }
+    if(section==='rooms')await page.locator('[data-phw-property-tab="rooms"]').click();
     await expect(page.locator(`[data-phw-panel="${section}"]`)).toBeVisible();
     if (section === 'calendar_availability') await expect(page.locator('[data-phw-calendar-room]')).toBeVisible();
     if (section === 'payments') {
@@ -132,7 +133,8 @@ for (const width of [1440,390]) test(`Stage40 converted Property Review and Save
 
 test('Stage41 room gallery recovers upload, removes wrong selection and submits privately', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});await setup(page,false,true);
-  await page.locator('.phw-sidebar [data-phw-section="rooms"]:visible').first().click();
+  await page.locator('.phw-sidebar [data-phw-section="property_content"]:visible').first().click();
+  await page.locator('[data-phw-property-tab="rooms"]').click();
   const room=dto.rooms[1];
   await page.locator(`[data-phw-room-edit="photos"][data-room-id="${room.id}"]`).click();
   const form=page.locator('[data-phw-room-form="photos"]');
@@ -165,7 +167,8 @@ test('Stage41 room gallery recovers upload, removes wrong selection and submits 
 
 test('Stage41 durable removal reconciles the replacement editor while RPC is pending', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});await setup(page,false,true);
-  await page.locator('.phw-sidebar [data-phw-section="rooms"]:visible').first().click();
+  await page.locator('.phw-sidebar [data-phw-section="property_content"]:visible').first().click();
+  await page.locator('[data-phw-property-tab="rooms"]').click();
   const room=dto.rooms[1];
   await page.locator(`[data-phw-room-edit="photos"][data-room-id="${room.id}"]`).click();
   const form=page.locator('[data-phw-room-form="photos"]');
@@ -176,7 +179,8 @@ test('Stage41 durable removal reconciles the replacement editor while RPC is pen
   await form.locator('[data-phw-photo-card]').filter({has:page.locator('input[name="gallery"][value="/images/discard-me.webp"]')}).locator('[data-phw-remove-photo]').click();
   await expect.poll(()=>page.evaluate(()=>typeof (window as any).__finishRemoval41)).toBe('function');
   await page.locator('.phw-sidebar [data-phw-section="overview"]:visible').first().click();
-  await page.locator('.phw-sidebar [data-phw-section="rooms"]:visible').first().click();
+  await page.locator('.phw-sidebar [data-phw-section="property_content"]:visible').first().click();
+  await page.locator('[data-phw-property-tab="rooms"]').click();
   await expect(wrong).toBeVisible();
   await page.evaluate(()=>{(window as any).__finishRemoval41();});
   await expect(wrong).toHaveCount(0);

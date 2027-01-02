@@ -16,12 +16,12 @@ describe('Partner hotel redesign presentation boundaries', () => {
   });
 
   test('calendar groups returned availability without adding events or polling', () => {
-    const calendar = ui.slice(ui.indexOf('  function availabilityCalendar('), ui.indexOf('  function presentationMoney('));
-    expect(calendar).toContain('availability.cells.find');
-    expect(calendar).toContain('entry.room_type_id === room.id');
-    expect(calendar).toContain("text('unknownDay')");
+    const calendar = ui.slice(ui.indexOf('  function availabilityCalendar('), ui.indexOf('  function deskMessage('));
+    expect(calendar).toContain('new Map(availability.cells.map');
+    expect(calendar).toContain('cells.get(key)');
+    expect(ui).toContain("unknown:text('unknownDay')");
     expect(calendar).not.toMatch(/Repository\.|setInterval|setTimeout|fetch\(/);
-    expect(ui).toContain('grid.dataset.roomId !== room || grid.dataset.month !== month');
+    expect(ui).toContain('grid.dataset.focused = String(grid.dataset.roomId === room)');
   });
 
   test('booking totals and payment fields are omitted when the server projection does not return them', () => {

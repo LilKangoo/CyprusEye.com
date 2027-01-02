@@ -110,7 +110,7 @@ test('PL EN HE copy and safe scoped responsive/RTL styling', () => {
 test('both Partner entrypoints load the same cache-busted wizard JS and CSS', () => {
   for (const page of htmlPages) {
     assert.match(page, /hotel-ical-controls\.js\?v=20261231_sync"[\s\S]+hotels-v2-partner-workspace\.js/);
-    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20270102approval&amp;rev=20270102today1"/);
+    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20270102approval&amp;rev=20270102stay2"/);
     assert.match(page, /hotel-album-editor\.css\?v=20270102albums"/);
     assert.match(page, /hotel-album-editor\.js\?v=20270102albums"/);
     const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
@@ -119,8 +119,8 @@ test('both Partner entrypoints load the same cache-busted wizard JS and CSS', ()
     for (const preload of page.matchAll(/<link rel="preload" as="script" href="([^"]+)"/g)) {
       assert.ok(scripts.includes(preload[1]), 'Preloaded script must match its exact entrypoint URL');
     }
-    assert.match(page, /hotels-v2-workspace\.css\?v=20261123_calendar_wizard&amp;rev=20270102today1"/);
-    assert.match(page, /hotels-v2-partner-workspace-repository\.js\?v=20270102approval&amp;rev=20270102fast1"/);
+    assert.match(page, /hotels-v2-workspace\.css\?v=20261123_calendar_wizard&amp;rev=20270102stay2"/);
+    assert.match(page, /hotels-v2-partner-workspace-repository\.js\?v=20270102approval&amp;rev=20270102stay2"/);
   }
 });
 

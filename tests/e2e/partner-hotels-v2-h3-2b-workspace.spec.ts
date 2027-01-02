@@ -250,11 +250,11 @@ export async function installHarness(
     root.getSupabase = () => ({
       rpc: async (name: string, params: any) => {
         store.rpcCalls.push({ name, params: clone(params) });
-        if (name === 'ce_partner_calendar_month') {
+        if (name === 'ce_partner_stay_desk' && params.p_op==='month') {
           if (!availabilityEnabled || params.p_partner !== partnerId || params.p_hotel !== hotelId ||
               params.p_access !== store.workspace.assignment.access_snapshot_token) return {error:{code:'42501'}};
           const month=clone(store.workspace.availability);
-          month.from=params.p_start;
+          month.from=params.p_data.start;
           const end=new Date(month.from+'T12:00:00Z');
           end.setUTCMonth(end.getUTCMonth()+1,0);
           month.to=end.toISOString().slice(0,10);
@@ -263,7 +263,7 @@ export async function installHarness(
             month[key]=Array.from({length:end.getUTCDate()},(_,i)=>({...template,stay_date:month.from.slice(0,8)+String(i+1).padStart(2,'0')}));
           }
           (store as any).lastMonth=month;
-          return {data:clone(month),error:null};
+          return {data:{month:clone(month),external:Object.fromEntries(store.workspace.rooms.map((r:any)=>[r.id,[]])),manual:[]},error:null};
         }
         if (name === 'hotel_v2_partner_get_workspace') {
           if (availabilityEnabled) {
@@ -379,6 +379,11 @@ export async function installHarness(
 }
 
 export async function navigatePartner(page: Page, section: string): Promise<void> {
+  if(section==='rooms'){
+    await navigatePartner(page,'property_content');
+    await page.locator('[data-phw-property-tab="rooms"]').click();
+    return;
+  }
   const direct = page.locator(`.phw-sidebar [data-phw-section="${section}"]:visible, .phw-mobile-nav [data-phw-section="${section}"]:visible`).first();
   if (await direct.count()) { await direct.click(); return; }
   await page.locator('[data-phw-more]').click();
@@ -482,7 +487,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
         await expect(page.locator('.phw-mobile-nav')).toBeVisible();
         await expect(overview.locator('.phw-desk-actions')).toBeVisible();
         await page.locator('[data-phw-menu]').click();
-        await expect(page.locator('[data-phw-drawer] [data-phw-section]')).toHaveCount(7);
+        await expect(page.locator('[data-phw-drawer] [data-phw-section]')).toHaveCount(6);
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-phw-menu]')).toBeFocused();
       } else {
@@ -520,7 +525,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
           await navigatePartner(page, section);
           const panel = page.locator(`[data-phw-panel="${section}"]`);
           await expect(panel).toBeVisible();
-          await expect(panel.locator('h2 [data-hv2-section-help]')).toHaveCount(1);
+          await expect(panel.locator(':scope > h2 [data-hv2-section-help]')).toHaveCount(1);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
           if (section === 'rooms') await expect(panel).toContainText({ en: 'Not provided', pl: 'Nie podano', he: 'לא נמסר' }[language]!);
           if (section === 'payments') {
@@ -537,16 +542,16 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     }
   }
 
-  test('redesign mobile More, diagnostics and help preserve focus without RPC polling', async ({ page }) => {
+  test('redesign mobile More and help preserve focus without RPC polling', async ({ page }) => {
     await installHarness(page, { width: 390, height: 844 }, 'he', { commercialOwnerPreset: true });
     const before = await page.evaluate(() => (window as any).__h32b.rpcCalls.length);
     await page.locator('[data-phw-more]').click();
-    await page.locator('[data-phw-drawer] [data-phw-diagnostics]').click();
+    await expect(page.locator('[data-phw-diagnostics]')).toHaveCount(0);
     await expect(page.locator('[data-phw-drawer]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-phw-more]')).toBeFocused();
     await navigatePartner(page, 'property_content');
-    await page.locator('[data-phw-panel="property_content"] h2 [data-hv2-section-help]').click();
+    await page.locator('[data-phw-panel="property_content"] > h2 [data-hv2-section-help]').click();
     await expect(page.locator('dialog[open]')).toBeVisible();
     await page.keyboard.press('Escape');
     expect(await page.evaluate(() => (window as any).__h32b.rpcCalls.length)).toBe(before);
@@ -656,8 +661,8 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveAttribute('data-month', activeMonth);
     const data = await page.evaluate(() => (window as any).__h32b);
     const reads=data.rpcCalls.slice(callsBefore);
-    expect(reads.map((call:any)=>call.name)).toEqual(['ce_partner_calendar_month','ce_partner_calendar_month']);
-    expect(reads[1].params.p_start).toBe(activeMonth+'-01');
+    expect(reads.map((call:any)=>call.name)).toEqual(['ce_partner_stay_desk','ce_partner_stay_desk']);
+    expect(reads[1].params.p_data.start).toBe(activeMonth+'-01');
     expect(await page.locator('[data-calendar-state="open"]').count()).toBe(data.lastMonth.cells.filter((cell: any) => cell.available_units > 0 && !cell.operational_closed && !cell.safety_closed).length);
     await expect(page.locator('[data-phw-availability]')).not.toBeVisible();
     await page.locator('.phw-availability-editor > summary').click();
@@ -668,12 +673,13 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
   test('redesign Room tabs retain permission-bound editors and draft-only creation controls', async ({ page }) => {
     await installHarness(page, { width: 390, height: 844 }, 'en', { commercialOwnerPreset: true });
     await navigatePartner(page, 'rooms');
-    await page.locator('[data-phw-room-tab="photos"]').click();
+    await expect(page.locator('[data-phw-section="rooms"]')).toHaveCount(0);
     await expect(page.locator('[data-phw-room-edit="photos"]')).toBeVisible();
-    await expect(page.locator('[data-phw-room-edit="content"]')).not.toBeVisible();
+    await expect(page.locator('[data-phw-room-edit="content"]')).toBeVisible();
     await page.locator('[data-phw-room-edit="photos"]').click();
     await expect(page.locator('[data-phw-room-form="photos"]')).toBeVisible();
-    await page.locator('[data-phw-room-tab="structure"]').click();
+    await page.locator('[data-phw-property-tab="rooms"]').click();
+    await expect(page.locator('[data-phw-room-edit="structure"]')).toBeVisible();
     await page.locator('[data-phw-room-edit="structure"]').click();
     await expect(page.locator('[data-phw-room-form="structure"] [name="max_occupancy"]')).toHaveValue('4');
     await page.getByText('Create draft Room', { exact: true }).filter({ hasNot: page.locator('span') }).last().click();
@@ -711,13 +717,13 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
       const w=window as any;
       w.HotelsV2PartnerMedia.uploadRoom=async (options:any)=>['https://example.test/'+options.roomId+'.webp'];
     });
-    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
+    await expect(page.locator('.partner-hotel-workspace__body > [data-phw-panel]')).toHaveCount(1);
     await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
     await expect(page.locator('[data-phw-panel] form, [data-phw-panel] .cea-quick')).toHaveCount(0);
     await expect(page.locator('.phw-mobile-wordmark img')).toHaveAttribute('src','/assets/cyprus_logo-128.png');
     await navigatePartner(page,'property_content');
     const city = page.locator('[data-phw-property-content] [name="city"]');
-    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
+    await expect(page.locator('.partner-hotel-workspace__body > [data-phw-panel]')).toHaveCount(1);
     await city.fill('Local change');
     await page.getByRole('button',{name:'Photos',exact:true}).click();
     await expect(page.locator('[data-phw-album="property"]')).toHaveAttribute('aria-pressed','true');
@@ -773,7 +779,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     const workspace = page.locator('#partnerHotelWorkspaceView');
 
     await expect(workspace.locator('.phw-sidebar [data-phw-section]')).toHaveText([
-      'Overview', 'Property', 'Rooms', 'Rates & Pricing', 'Calendar', 'Bookings', 'Payments',
+      'Overview', 'Property & rooms', 'Rates & Pricing', 'Calendar', 'Bookings', 'Payments',
     ]);
     await expect(workspace).not.toContainText('Booking changes');
     await expect(workspace).not.toContainText('Stripe onboarding');
@@ -808,7 +814,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     const workspace = page.locator('#partnerHotelWorkspaceView');
     await expect(workspace).toBeVisible();
     await expect(workspace).toHaveAttribute('dir', 'ltr');
-    await expect(workspace.locator('.phw-sidebar [data-phw-section]')).toHaveText(['Overview', 'Property', 'Rooms', 'Rates & Pricing', 'Bookings', 'Payments']);
+    await expect(workspace.locator('.phw-sidebar [data-phw-section]')).toHaveText(['Overview', 'Property & rooms', 'Rates & Pricing', 'Bookings', 'Payments']);
     await expect(workspace.locator('[data-phw-section="calendar_availability"]')).toHaveCount(0);
     await expect(workspace).toContainText('Booking changes');
     await expect(workspace).toContainText('Stripe onboarding');

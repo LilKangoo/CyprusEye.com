@@ -550,6 +550,47 @@
 
   // All three public entry points use this server-gated V2 mount. No legacy
   // quote, client price, or raw hotel_bookings insert can authorize the pilot.
+  // Supplemental, approved notes never control pricing, eligibility or payment.
+  async function guestStayNotes(client,hotelId,section,locale) {
+    try {
+      const {data,error}=await client.rpc('ce_guest_stay_info',{p_hotel:hotelId});
+      const form=section.querySelector('[data-request-form],[data-paid-form]');
+      if(error || !data?.body || !section.isConnected || !form)return;
+      const t=(en,pl,he)=>locale==='pl'?pl:locale==='he'?he:en;
+      const labels={
+        arrival:t('Check-in and keys','Zameldowanie i klucze','כניסה ומפתחות'),
+        departure:t('Check-out','Wymeldowanie','עזיבה'),
+        cancellation:t('Cancellation and changes','Anulowanie i zmiany','ביטולים ושינויים'),
+        children:t('Children and extra beds','Dzieci i dodatkowe łóżka','ילדים ומיטות נוספות'),
+        house:t('House rules','Zasady obiektu','כללי הבית'),
+        included:t('What’s included','W cenie pobytu','מה כלול')
+      };
+      const box=document.createElement('details');box.dataset.guestStayNotes='';
+      box.style.cssText='padding:12px 14px;border:1px solid #d5e5e2;border-radius:14px;margin:12px 0;overflow-wrap:anywhere';
+      const title=document.createElement('summary');
+      title.textContent=t('Stay policies','Zasady pobytu','מדיניות אירוח');
+      title.style.cssText='cursor:pointer;color:#006e65;font-weight:700';
+      box.append(title);
+      for(const [key,label] of Object.entries(labels)){
+        const translations=data.body[key];
+        const value=translations?.[locale]||translations?.en||translations?.pl||translations?.he;
+        if(!value)continue;
+        const item=document.createElement('p'),heading=document.createElement('strong'),copy=document.createElement('span');
+        heading.textContent=label;
+        copy.dir='auto';copy.style.whiteSpace='pre-line';copy.textContent=value;
+        item.append(heading,document.createElement('br'),copy);
+        box.append(item);
+      }
+      for(const rate of data.rates||[]){
+        if(rate.type!=='non_refundable')continue;
+        const line=document.createElement('strong');
+        line.textContent=(rate.name?.[locale]||rate.name?.en||'')+' · '+t('Non-refundable rate','Taryfa bezzwrotna','תעריף ללא החזר');
+        box.append(line);
+      }
+      if(box.children.length>1)form.before(box);
+    } catch { /* The underlying quote and terms remain available independently. */ }
+  }
+
   async function mountPublicPilotBooking({ hotel, target, supabase, lang, isCurrent = () => true }) {
     if (!isPublicDisplayOnly(hotel) || !target || !supabase?.rpc) return 'unavailable';
     const experience=target.__ceBookingExperience || createBookingExperience(target,lang,hotel);
@@ -595,6 +636,7 @@
       const requestWidget = paidWidget || await A.mount(options);
       if (!isCurrent()) return 'unavailable';
       target.querySelectorAll('[data-hotel-paid-lookup-v1],[data-hotel-request-lookup-114497]').forEach(node=>node.remove());
+      if(requestWidget)void guestStayNotes(supabase,hotel.id,requestWidget,normalizeBookingLanguage(lang));
       if (paidWidget?.querySelector('[data-paid-form]')) return 'paid';
       if (requestWidget?.matches('[data-hotel-request-only-114497]')) return 'request';
       const state=context.can_submit===false&&!paidWidget?'disabled':'unavailable';

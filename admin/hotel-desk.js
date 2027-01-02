@@ -176,6 +176,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <section class="dh-policy" aria-label="${labels.automatic}"><div><b>${labels.automatic}</b><small id="policy-readout" role="status">${labels.loading}</small></div>
         <button type="button" class="dh-switch" role="switch" aria-label="${labels.automatic}" aria-describedby="policy-readout" disabled id="policy-switch">…</button>
       </section>
+      <button type="button" class="btn" hidden style="display:none" id="ce-partner-stays" data-hd="booking_setup"></button>
       ${detailHeading||`<div class="deskbody">
         <div class="intro between"><div><h1>${labels.title}</h1><div class="sub row">${icon('RefreshCw')}<span id="last" aria-live="polite">${labels.loading}</span></div></div>
           <div class="actions hero-actions">${btn('quote',labels.quote,'btn','Calculator','disabled')+btn('lock',labels.lock,'btn primary','LockKeyhole','disabled')}</div></div>
@@ -671,6 +672,65 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <div class="dh-line"><button type="button" class="btn-primary" data-verify disabled>${verifyLabel}</button><span role="status"></span></div>`,
         [['section:partner',t('Dostęp partnera','Partner access','הרשאות שותף')],['section:payments',t('Rozliczenia','Payment history','תשלומים')]],render);
     }
+    const stayLabels = {
+      arrival:t('Zameldowanie','Check-in','כניסה'), departure:t('Wymeldowanie','Check-out','עזיבה'),
+      children:t('Dzieci','Children','ילדים'), cancellation:t('Anulowanie','Cancellation','ביטולים'),
+      house:t('Zasady obiektu','House rules','כללי הבית'), included:t('W cenie','Included','כלול'),
+      block:labels.lock, release:t('Odblokuj termin','Unblock dates','פתיחת תאריכים')
+    };
+    function guestNotes(body) {
+      return Object.entries(body || {}).map(([key,languages])=>Object.entries(languages).map(([locale,value])=>
+        `<p style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>${esc(stayLabels[key])} · ${esc(locale.toUpperCase())}</strong><br><span dir="auto">${esc(value)}</span></p>`
+      ).join('')).join('');
+    }
+    const stayInbox = async (ticket=null,accept=null)=>{
+      const db=await root.getSupabase();
+      const {data,error}=await db.rpc('ce_review_stay_desk',{p_hotel:id,p_ticket:ticket,p_accept:accept});
+      if(error || data?.hotel!==id || !Array.isArray(data.pending))throw Error('Stay review not verified');
+      return data;
+    };
+    function showPendingCount(count) {
+      const badge=dom.querySelector('#ce-partner-stays');
+      if(!badge || !alive())return;
+      badge.hidden=!count;
+      badge.style.display=count?'inline-flex':'none';
+      badge.textContent=count? t('Zmiany partnerów','Partner changes','שינויי שותפים')+' · '+count:'';
+    }
+    function stayReview(overlay) {
+      const area=overlay.querySelector('[data-stay-review]');
+      const current=()=>alive() && state.modal===overlay && area?.isConnected;
+      let busy=false;
+      async function display(ticket=null,accept=null){
+        if(!current() || busy)return;
+        busy=true;
+        if(ticket)api.setModalSaving(overlay,true);
+        area.textContent=labels.loading;
+        try{
+          const data=await stayInbox(ticket,accept);
+          if(!current())return;
+          showPendingCount(data.pending.length);
+          const live=guestNotes(data.rules?.body);
+          area.innerHTML=`<h3>${t('Informacje dla gości','Guest information','מידע לאורחים')}</h3>
+            ${live ? `<details><summary>${t('Opublikowane','Published','פורסם')}</summary>${live}</details>` : ''}
+            ${data.pending.map((q,i)=>{
+              const d=q.detail;
+              return `<article><strong>${esc(q.partner)} · ${q.kind==='notes'?labels.booking_setup:esc(stayLabels[q.kind])}</strong>
+                ${q.kind==='notes' ? hint(t('Po akceptacji te teksty zastąpią obecne informacje dla gości.','Approval replaces all current guest notes with the texts below.','אישור יחליף את כל המידע הקיים.'))+(guestNotes(d)||esc(t('Usuń wszystkie teksty','Remove all notes','מחיקת כל ההערות'))) :
+                  `<p>${esc(Core.i18nText(q.room,lang))}<br><bdi>${esc(d.start)} → ${esc(d.end)}</bdi> · ${t('bez nocy wyjazdu','checkout night excluded','ללא ליל עזיבה')}<br>${esc(d.reason)}</p>`}
+                <button class="btn-primary" data-approve="${i}">${t('Zatwierdź','Approve','אישור')}</button>
+                <button class="btn-secondary" data-decline="${i}">${t('Odrzuć','Decline','דחייה')}</button></article>`;
+            }).join('') || hint(t('Brak zmian do akceptacji.','No pending changes.','אין שינויים לאישור.'))}`;
+          area.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+            const entry=data.pending[Number(button.dataset.approve??button.dataset.decline)];
+            if(entry && current() && !busy && root.confirm(button.textContent+' · '+entry.partner+'?'))void display(entry.id,button.hasAttribute('data-approve'));
+          });
+          if(ticket && accept && loaded)await load().catch(()=>{if(alive())get('#grid').textContent=labels.bad;});
+        }catch{if(current())area.textContent=labels.bad;}
+        finally {busy=false;if(ticket && current())api.setModalSaving(overlay,false);}
+      }
+      void display();
+    }
+
     function approvalEditor(overlay) {
       const area=overlay.querySelector('[data-ce-approval]');
       const label=t('Akceptacja administratora','Admin approval','אישור מנהל');
@@ -744,10 +804,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         }
         case 'booking_setup':{
           const c=state.h3Configuration&&!state.h3ConfigurationError?Core.normalizeH3Configuration(state.h3Configuration):null;
-          popup(labels.booking_setup,c?`<article>${row(t('Minimalny pobyt','Minimum stay','שהייה מזערית'),t('Liczba nocy','Nights','לילות'),chip(esc(c.property.minimum_stay_nights??'—')))}
+          popup(labels.booking_setup,`<section data-stay-review></section>`+(c?`<article>${row(t('Minimalny pobyt','Minimum stay','שהייה מזערית'),t('Liczba nocy','Nights','לילות'),chip(esc(c.property.minimum_stay_nights??'—')))}
           ${rooms.map(r=>row(name(r),t('Maksymalna liczba gości','Maximum guests','מספר אורחים מרבי'),esc(r.effective_max_occupancy??'—'))).join('')}</article>
-          ${hint(t('Sprawdź warunki na wybrane daty przed zmianą zasad.','Check a stay for your dates before changing the rules.','בדקו שהייה בתאריכים הרצויים לפני שינוי הכללים.'))}`:hint(labels.bad),
-          [...(c?[['rules',t('Edytuj zasady','Edit policies','עריכת כללים')]]:[]),...(loaded?[['quote',labels.quote]]:[]),more('booking_setup')]);break;
+          ${hint(t('Sprawdź warunki na wybrane daty przed zmianą zasad.','Check a stay for your dates before changing the rules.','בדקו שהייה בתאריכים הרצויים לפני שינוי הכללים.'))}`:hint(labels.bad)),
+          [...(c?[['rules',t('Edytuj zasady','Edit policies','עריכת כללים')]]:[]),...(loaded?[['quote',labels.quote]]:[]),more('booking_setup')],stayReview);break;
         }
         case 'activity':popup(labels.activity,`<article>${(workspace.activity||[]).map(e=>row(esc(String(e.action||'').replaceAll('_',' ')),esc(String(e.entity_type||'').replaceAll('_',' '))+' · '+esc(e.source||''),esc(stamp(e.created_at)))).join('')||t('Brak zmian','No activity','אין שינויים')}</article>`,[more('activity')]);break;
         case 'advanced':popup(labels.advanced,
@@ -940,6 +1000,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }finally{flip.removeAttribute?.('aria-busy');}
     }
     if(flip)flip.onclick=()=>updatePolicy(true);
+    if(!detail)void stayInbox().then(data=>showPendingCount(data.pending.length)).catch(()=>{});
     updatePolicy();
     const paymentQuery=stripe().catch(()=>{if(alive()&&get('#stripe'))get('#stripe').textContent=labels.bad;});
     return editAlbum;

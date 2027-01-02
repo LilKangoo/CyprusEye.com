@@ -177,9 +177,10 @@ test('Partner renders exactly one section help trigger per main section and one 
 
   // The portal mounts the selected section only. Visit each to verify its help controls.
   for (const [section, topic] of Object.entries(SECTION_TOPICS)) {
-    if (section !== 'overview') await page.locator(`.phw-sidebar [data-phw-section="${section}"]`).click();
-    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
-    const triggers = page.locator(`[data-phw-panel="${section}"] [data-hv2-section-help]`);
+    if (section !== 'overview') await page.locator(`.phw-sidebar [data-phw-section="${section==='rooms'?'property_content':section}"]`).click();
+    if(section==='rooms')await page.locator('[data-phw-property-tab="rooms"]').click();
+    await expect(page.locator('.partner-hotel-workspace__body > [data-phw-panel]')).toHaveCount(1);
+    const triggers = page.locator(`[data-phw-panel="${section}"] > h2 [data-hv2-section-help]`);
     await expect(triggers).toHaveCount(1);
     await expect(triggers).toHaveAttribute('data-hv2-help-topic', topic);
     await expect(triggers).toHaveAttribute('type', 'button');
@@ -217,7 +218,8 @@ test('Partner renders exactly one section help trigger per main section and one 
   await expect(visibleHelpDialog(page)).toBeHidden();
   await expect(overview).toBeFocused();
 
-  await page.locator('.phw-sidebar [data-phw-section="rooms"]').click();
+  await page.locator('.phw-sidebar [data-phw-section="property_content"]').click();
+  await page.locator('[data-phw-property-tab="rooms"]').click();
   const rooms = page.locator('[data-hv2-help-topic="section.rooms"]');
   const roomControls = page.locator('[data-hv2-help-topic="controls.rooms"]');
   await rooms.click();

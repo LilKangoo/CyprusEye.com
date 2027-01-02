@@ -480,10 +480,15 @@
     return albumText('Zapisz i opublikuj','Save and publish','שמירה ופרסום');
   }
   function text(key) {
+    if(key==='property')return albumText('Obiekt i pokoje','Property & rooms','נכס וחדרים');
+    if(key==='contentTab')return albumText('Dane obiektu','Details','פרטים');
+    if(key==='photosTab')return albumText('Zdjęcia','Photos','תמונות');
+    if(key==='policies')return albumText('Zasady pobytu','Stay policies','מדיניות אירוח');
+    if(key==='propertyHint')return albumText('Wybierz sekcję, uzupełnij dane i sprawdź je przed zapisaniem.','Choose a section, add your details and review before saving.','בחרו נושא, מלאו פרטים ובדקו לפני שמירה.');
+    if(key==='availabilityHint')return albumText('Dotknij +, aby zablokować noce. Kłódka otwiera Twoją blokadę. Rezerwacje i iCal są chronione.','Tap + to block nights or a lock to release your dates. Bookings and iCal are protected.','לחצו על + לחסימה או על מנעול לשחרור. הזמנות ויומני iCal מוגנים.');
     if (directRevision()) {
       if (['approvalNote','adminReview','reviewedPricingIntro','localDraft'].includes(key)) return directNotice();
       if (key === 'content') return albumText('Informacje o obiekcie','Property details','פרטי הנכס');
-      if (key === 'propertyHint') return albumText('Zarządzaj informacjami i zdjęciami obiektu.','Manage property information and photos.','ניהול פרטי הנכס והתמונות.');
       if (key === 'draftProposal') return albumText('Zmiana cen','Update prices','עדכון מחירים');
       if (key === 'previewProposal') return text('review');
       if (key === 'approvalCard') return albumText('Tylko w zakresie Twoich uprawnień.','Only within your permissions.','במסגרת ההרשאות שלך בלבד.');
@@ -533,6 +538,7 @@
   function capability(key) { return state.workspace?.assignment?.capabilities?.[key] === true; }
   function icon(key) {
     const paths = {
+      lock: 'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 14v3',
       overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
       property: 'M3 21V7l9-4 9 4v14M8 21v-5h8v5M7 9h2m6 0h2M7 12h2m6 0h2',
       rooms: 'M3 18V8m18 10V8M3 14h18M5 14V9h14v5M7 6h10',
@@ -637,7 +643,7 @@
     const plan = pricing.rate_plans.find((entry) => entry.id === rate.rate_plan_id);
     return `${room} · ${localized(plan?.name_i18n, plan?.code || 'Rate Plan')}`;
   }
-  function diagnostics(id) { return `<details class="partner-hotel-workspace__diagnostics"><summary>${html(text('technical'))}</summary><code>${html(id || '')}</code></details>`; }
+
   function enumLabel(value) {
     const keys = { active: 'active', inactive: 'inactive', draft: 'draft', disabled: 'disabled', requires_review: 'requiresReview', reviewed: 'reviewed', pooled: 'pooled', unitized: 'unitized', pending_admin_review: 'pendingReview', accepted: 'acceptedProposal', rejected: 'rejectedProposal' };
     return text(keys[value] || value);
@@ -733,7 +739,7 @@
   async function openRoomPhotoEditor(roomId) {
     if (roomPhotoRemovalInFlight) return;
     capturePhotoDrafts();
-    const editor = { id: roomId, mode: 'photos', inProperty: state.section === 'property_content' };
+    const editor = { id: roomId, mode: 'photos', inProperty: state.section === 'property_content' && state.propertyTab === 'photos' };
     state.roomEditor = editor;
     state.roomPhotoReview = null; state.roomPhotoReviewError = null;
     if (editor.inProperty) updateAlbumPane();
@@ -752,7 +758,7 @@
       state.roomPhotoReviewError = error.userMessage || error.message;
     }
     if (editor.inProperty) updateAlbumPane();
-    else if (state.section==='rooms') {
+    else if (state.propertyTab==='rooms') {
       render();
       state.root.querySelector('.phw-room-editor')?.scrollIntoView?.({block:'start'});
     }
@@ -893,12 +899,12 @@
 
   function sectionDefinitions() {
     return [
-      ['overview', 'overview'], ['property_content', 'property'], ['rooms', 'rooms'],
+      ['overview', 'overview'], ['property_content', 'property'],
       ['rates_pricing', 'pricing'], ['calendar_availability', 'availability'],
       ['bookings', 'bookings'], ['payments', 'payments'],
     ].filter(([key]) => key === 'property_content'
       ? state.workspace?.sections?.property_content?.visible || state.workspace?.sections?.property_photos?.visible
-        || (state.workspace?.sections?.rooms?.visible && capability('edit_room_photos') && !!root.CEHotelAlbum)
+        || state.workspace?.sections?.rooms?.visible
       : state.workspace?.sections?.[key]?.visible);
   }
 
@@ -921,7 +927,7 @@
       ['bookings', 'bookings', 'viewBookings'],
       ['rates_pricing', 'pricing', 'viewRates'],
       ['property_content', photos ? 'photos' : 'property', photos ? 'managePhotos' : 'property'],
-      ['rooms', 'rooms', 'rooms'], ['payments', 'payments', 'payments'],
+      ['payments', 'payments', 'payments'],
     ].filter(([key]) => visible.has(key) && (key === 'property_content' || state.workspace.sections[key].available)).slice(0, 4);
     if (!links.length) return '';
     return `<nav class="phw-desk-actions" aria-label="${html(text('quickTitle'))}">${links.map(([key, symbol, label]) =>
@@ -1033,7 +1039,7 @@
 
   function renderProperty() {
     const canonical = state.workspace.property;
-    const draft = state.workspace.property_draft;
+    const draft = state.workspace.property_draft || {};
     const source = Object.keys(draft.content || {}).length ? draft.content : canonical;
     const photoSource = state.photoDraft.property || (Object.keys(draft.photos || {}).length ? draft.photos : canonical);
     const contentForm = capability('edit_property_content') ? `<form class="partner-hotel-workspace__form" data-phw-property-content>
@@ -1043,7 +1049,7 @@
         ${['city', 'address_line', 'district', 'postal_code', 'country', 'google_maps_url'].map((key) => `<label class="partner-hotel-workspace__field">${html(propertyLabel(key))}<input name="${key}" value="${html(source[key] || '')}" /></label>`).join('')}
         <label class="partner-hotel-workspace__field">${html(text('latitude'))}<input name="latitude" type="number" step="any" value="${source.latitude ?? ''}" /></label>
         <label class="partner-hotel-workspace__field">${html(text('longitude'))}<input name="longitude" type="number" step="any" value="${source.longitude ?? ''}" /></label>
-      </div></fieldset><fieldset class="phw-field-section"><legend>${html(text('stayInfo'))}</legend><div class="partner-hotel-workspace__form-grid">${['check_in_from', 'check_out_until'].map((key) => `<label class="partner-hotel-workspace__field">${html(propertyLabel(key))}<input name="${key}" value="${html(source[key] || '')}" /></label>`).join('')}</div></fieldset>
+      </div></fieldset><fieldset class="phw-field-section"><legend>${html(text('stayInfo'))}</legend><div class="partner-hotel-workspace__form-grid">${['check_in_from', 'check_out_until'].map((key) => `<label class="partner-hotel-workspace__field">${html(propertyLabel(key))}<input type="time" step="1" name="${key}" value="${html(source[key] || '')}" /></label>`).join('')}</div></fieldset>
       <fieldset class="phw-field-section"><legend>${html(text('amenities'))}</legend><label class="partner-hotel-workspace__field">${html(text('amenities'))}<input name="amenities" value="${html((source.amenities || []).join(', '))}" /></label></fieldset>
       <label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label>
       <div class="partner-hotel-workspace__actions"><button class="btn-sm primary" type="submit">${html(text('review'))}</button></div>
@@ -1062,8 +1068,10 @@
     const shortcuts = albumShortcuts();
     const room = albumRoom();
     const albums = photosForm || shortcuts ? `${shortcuts}<div data-phw-whole-album ${room ? 'hidden' : ''}>${locked && photosForm ? notice : photosForm}</div><div data-phw-unit-album>${renderRoomEditor(room)}</div>` : '';
-    const tabs = [[contentForm && locked ? notice : contentForm, 'content', 'contentTab'], [albums, 'photos', 'photosTab']].filter(([form]) => form);
+    const tabs = [[contentForm && locked ? notice : contentForm, 'content', 'contentTab'], [state.workspace.sections.rooms?.visible ? renderRooms() : '', 'rooms', 'rooms'], [albums, 'photos', 'photosTab'],
+      [capability('edit_property_content') ? '<div data-stay-notes></div>' : '', 'policies', 'policies']].filter(([form]) => form);
     const activeTab = tabs.some(([, key]) => key === state.propertyTab) ? state.propertyTab : tabs[0]?.[1];
+    state.propertyTab = activeTab;
     return `<section class="partner-hotel-workspace__panel" data-phw-panel="property_content"><h2>${html(text('property'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('propertyHint'))}</p><div class="phw-room-tabs" role="group" aria-label="${html(text('property'))}">${tabs.map(([, key, label], index) => `<button class="btn-sm" type="button" data-phw-property-tab="${key}" aria-pressed="${activeTab === key}">${html(text(label))}</button>`).join('')}</div><div class="phw-module-layout"><div class="phw-module-main">${tabs.map(([form, key], index) => `<div data-phw-property-pane="${key}" ${activeTab !== key ? 'hidden' : ''}>${form}</div>`).join('')}</div><aside class="phw-module-aside">${directRevision() ? '' : `<article class="partner-hotel-workspace__card"><h3>${html(text('proposalStatus'))}</h3><ol class="phw-proposal-stages">${['draftProposal', 'pendingReview', 'approvalStep', 'active'].map((key, index) => `<li data-stage="${index === (pending ? 1 : 0) ? 'current' : index < (pending ? 1 : 0) ? 'complete' : 'future'}" ${index === (pending ? 1 : 0) ? 'aria-current="step"' : ''}><span>${index + 1}</span><strong>${html(text(key))}</strong></li>`).join('')}</ol></article>`}<article class="partner-hotel-workspace__card phw-property-current">${statusBadge(text('activeData'), 'success')}<h3 dir="auto">${html(localized(canonical.title_i18n))}</h3><p>${html([canonical.address_line, canonical.city, canonical.country].filter(Boolean).join(', '))}</p><details><summary>${html(text('description'))}</summary><p>${html(localized(canonical.description_i18n, text('notProvided')))}</p></details></article>${directRevision() ? '' : `<details class="partner-hotel-workspace__card"><summary>${html(text('proposalHelp'))}</summary><p>${html(text('proposalHelpCopy'))}</p></details>`}</aside></div></section>`;
   }
 
@@ -1092,12 +1100,10 @@
 
   function renderRooms() {
     const rooms = state.workspace.rooms || [];
-    const roomTabs = [['all', 'roomList'], ...(capability('edit_room_content') ? [['content', 'roomContent']] : []), ...(capability('edit_room_photos') ? [['photos', 'roomPhotos']] : []), ...(capability('edit_room_structure') ? [['structure', 'roomStructure']] : [])];
-    const tabs = `<div class="phw-room-tabs" role="group" aria-label="${html(text('rooms'))}">${roomTabs.map(([key, label]) => `<button type="button" class="btn-sm" data-phw-room-tab="${key}" aria-pressed="${key === 'all'}">${html(text(label))}</button>`).join('')}</div>`;
     const selected = state.roomEditor?.inProperty ? null : rooms.find((room) => room.id === state.roomEditor?.id) || null;
-    const cards = rooms.map((room) => `<article class="partner-hotel-workspace__card phw-room-card"><div class="phw-room-visual">${room.gallery[0] ? `<img src="${html(room.gallery[0])}" alt="${html(localized(room.name_i18n, room.code))}" loading="lazy">` : icon('rooms')}</div><div class="phw-room-info"><h3 dir="auto">${html(localized(room.name_i18n, room.code))}</h3>${statusBadge(enumLabel(room.status), room.status === 'active' ? 'success' : room.status === 'draft' ? 'info' : 'muted')}<ul class="partner-hotel-workspace__room-facts">${roomFacts(room).map((fact) => `<li>${html(fact)}</li>`).join('')}</ul><p>${html(room.amenities.length ? room.amenities.join(' · ') : text('noneConfigured'))}</p><div class="partner-hotel-workspace__actions">${capability('edit_room_content') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="content" data-room-id="${room.id}">${html(text('editContent'))}</button>` : ''}${capability('edit_room_photos') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="photos" data-room-id="${room.id}">${html(text('editPhotos'))}</button>` : ''}${capability('edit_room_structure') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="structure" data-room-id="${room.id}">${html(text('editStructure'))}</button>` : ''}</div>${diagnostics(room.id)}</div></article>`).join('');
+    const cards = rooms.map((room) => `<article class="partner-hotel-workspace__card phw-room-card"><div class="phw-room-visual">${room.gallery[0] ? `<img src="${html(room.gallery[0])}" alt="${html(localized(room.name_i18n, room.code))}" loading="lazy">` : icon('rooms')}</div><div class="phw-room-info"><h3 dir="auto">${html(localized(room.name_i18n, room.code))}</h3>${statusBadge(enumLabel(room.status), room.status === 'active' ? 'success' : room.status === 'draft' ? 'info' : 'muted')}<ul class="partner-hotel-workspace__room-facts">${roomFacts(room).map((fact) => `<li>${html(fact)}</li>`).join('')}</ul><p>${html(room.amenities.length ? room.amenities.join(' · ') : text('noneConfigured'))}</p><div class="partner-hotel-workspace__actions">${capability('edit_room_content') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="content" data-room-id="${room.id}">${html(text('editContent'))}</button>` : ''}${capability('edit_room_photos') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="photos" data-room-id="${room.id}">${html(text('editPhotos'))}</button>` : ''}${capability('edit_room_structure') && room.status !== 'disabled' ? `<button class="btn-sm" data-phw-room-edit="structure" data-room-id="${room.id}">${html(text('editStructure'))}</button>` : ''}</div></div></article>`).join('');
     const create = capability('create_rooms') ? `<details class="partner-hotel-workspace__card"><summary>${html(text('createRoom'))}</summary><form class="partner-hotel-workspace__form" data-phw-room-create><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('code'))}<input name="code" required /></label>${i18nFields('name', {})}${i18nFields('description', {}, true)}<label class="partner-hotel-workspace__field">${html(text('maximumOccupancy'))}<input name="max_occupancy" type="number" min="1" max="50" required /></label><label class="partner-hotel-workspace__field">${html(text('bathrooms'))}<input name="bathrooms" type="number" min="0" max="20" step="0.5" value="1" /></label><label class="partner-hotel-workspace__field">${html(text('size'))}<input name="size_sqm" type="number" min="1" step="0.1" /></label><label class="partner-hotel-workspace__field">${html(text('baseInventory'))}<input name="base_inventory_count" type="number" min="0" value="1" /></label><label class="partner-hotel-workspace__field">${html(text('inventoryMode'))}<select name="inventory_mode"><option value="pooled">${html(text('pooled'))}</option><option value="unitized">${html(text('unitized'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('amenities'))}<input name="amenities" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary">${html(text('review'))}</button></form></details>` : '';
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="rooms"><h2>${html(text('rooms'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('roomHint'))}</p>${tabs}<div class="phw-room-list">${cards || `<p>${html(text('empty'))}</p>`}</div>${create}${selected ? `<section class="phw-room-editor"><header><span class="phw-quick-icon">${icon('rooms')}</span><h3 dir="auto">${html(localized(selected.name_i18n, selected.code))}</h3></header>${renderRoomEditor(selected)}</section>` : ''}</section>`;
+    return `<section class="partner-hotel-workspace__panel" data-phw-panel="rooms"><h2>${html(text('rooms'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('roomHint'))}</p><div class="phw-room-list">${cards || `<p>${html(text('empty'))}</p>`}</div>${create}${selected ? `<section class="phw-room-editor"><header><span class="phw-quick-icon">${icon('rooms')}</span><h3 dir="auto">${html(localized(selected.name_i18n, selected.code))}</h3></header>${renderRoomEditor(selected)}</section>` : ''}</section>`;
   }
 
   function pricingTargetOptions(entity) {
@@ -1140,8 +1146,8 @@
       return `<section class="partner-hotel-workspace__panel" data-phw-panel="rates_pricing"><h2>${html(text('pricing'))}</h2><div class="partner-hotel-workspace__status" data-tone="error">${html(text('pricingControlUnavailable'))}</div></section>`;
     }
     const blocked = pricing.mutation_blocked_reasons || [];
-    const plans = pricing.rate_plans.map((row) => `<article class="partner-hotel-workspace__card"><h3>${html(localized(row.name_i18n, row.code))}</h3><p>${html(enumLabel(row.review_status))} · ${html(text(row.is_active ? 'active' : 'inactive'))}</p>${diagnostics(row.id)}</article>`).join('');
-    const rates = pricing.room_rates.map((row) => `<article class="partner-hotel-workspace__card" data-phw-room-rate-product><h3>${html(rateName(row.id))}</h3><p>${html(enumLabel(row.review_status))} · ${html(text(row.is_active ? 'active' : 'inactive'))}</p><dl><div><dt>${html(text('pricingSource'))}</dt><dd>${html(pricingSourceLabel(row))}</dd></div><div><dt>${html(text('currentNightlyPrice'))}</dt><dd>${html(formatMoney(row.base_nightly_rate, row.currency))}</dd></div></dl><p>${html(text(row.base_nightly_rate_authoritative ? 'editableBasePrice' : 'tierOwnedPrice'))}</p>${diagnostics(row.id)}</article>`).join('');
+    const plans = pricing.rate_plans.map((row) => `<article class="partner-hotel-workspace__card"><h3>${html(localized(row.name_i18n, row.code))}</h3><p>${html(enumLabel(row.review_status))} · ${html(text(row.is_active ? 'active' : 'inactive'))}</p></article>`).join('');
+    const rates = pricing.room_rates.map((row) => `<article class="partner-hotel-workspace__card" data-phw-room-rate-product><h3>${html(rateName(row.id))}</h3><p>${html(enumLabel(row.review_status))} · ${html(text(row.is_active ? 'active' : 'inactive'))}</p><dl><div><dt>${html(text('pricingSource'))}</dt><dd>${html(pricingSourceLabel(row))}</dd></div><div><dt>${html(text('currentNightlyPrice'))}</dt><dd>${html(formatMoney(row.base_nightly_rate, row.currency))}</dd></div></dl><p>${html(text(row.base_nightly_rate_authoritative ? 'editableBasePrice' : 'tierOwnedPrice'))}</p></article>`).join('');
     const policy = pricing.commission_policy;
     const policyCard = policy ? `<article class="partner-hotel-workspace__card" data-phw-commission-policy><h3>${html(text('commissionPolicy'))}</h3><p><strong>${html(commissionRule(policy))}</strong></p><p>${html(text('immutableCommercialRule'))} · ${html(text('readOnly'))}</p><small>${html(policy.code)}</small></article>` : '';
     const hasAuthoritativeBase = pricing.room_rates.some((row) => row.base_nightly_rate_authoritative);
@@ -1162,7 +1168,7 @@
       && entry.expires_at && Date.parse(entry.expires_at) <= Date.now()
       ? 'expired'
       : entry.status;
-    const proposal = proposals.length ? `<section data-phw-reviewed-pricing-status><h3>${html(text('pricingProposalHistory'))}</h3><div class="partner-hotel-workspace__grid">${proposals.map((entry) => `<article class="partner-hotel-workspace__card"><strong>${html(enumLabel(proposalStatus(entry)))}</strong><p>${entry.reason ? html(entry.reason) : ''}</p>${diagnostics(entry.proposal_id)}${entry.expires_at ? `<br><small>${html(text('expires'))}: ${html(entry.expires_at)}</small>` : ''}${entry.consumed_at ? `<br><small>${html(text('consumed'))}: ${html(entry.consumed_at)}</small>` : ''}</article>`).join('')}</div></section>` : '';
+    const proposal = proposals.length ? `<section data-phw-reviewed-pricing-status><h3>${html(text('pricingProposalHistory'))}</h3><div class="partner-hotel-workspace__grid">${proposals.map((entry) => `<article class="partner-hotel-workspace__card"><strong>${html(enumLabel(proposalStatus(entry)))}</strong><p>${entry.reason ? html(entry.reason) : ''}</p>${entry.expires_at ? `<br><small>${html(text('expires'))}: ${html(entry.expires_at)}</small>` : ''}${entry.consumed_at ? `<br><small>${html(text('consumed'))}: ${html(entry.consumed_at)}</small>` : ''}</article>`).join('')}</div></section>` : '';
     const hasPending = proposals.some((entry) => proposalStatus(entry) === 'pending_admin_review');
     const canPropose = capability('manage_prices') && state.pricingControl && !hasPending;
     const matrices = targets.map((target, targetIndex) => {
@@ -1174,9 +1180,9 @@
         if (!tier) return `<td ${guestAttrs(guest)}>${html(text('notProvided'))}</td>`;
         return `<td ${guestAttrs(guest)} data-phw-reviewed-tier-row><span class="phw-active-price">${html(formatMoney(tier.nightly_rate, target.schedule.currency))}</span><label class="partner-hotel-workspace__field"><span class="phw-sr-only">${html(text('requestedPrice'))}</span><input data-phw-reviewed-tier name="price_${html(tier.id)}" data-tier-id="${html(tier.id)}" data-before-price="${html(tier.nightly_rate)}" type="number" min="10" max="9999999999.99" step="0.01" value="${html(tier.nightly_rate)}" ${canPropose ? '' : 'disabled'} aria-label="${html(`${localized(target.room.name_i18n, target.room.code)} · ${guest} ${text('guests')} · ${night} ${text('nights')} · ${text('requestedPrice')}`)}"></label></td>`;
       }).join('')}</tr>`).join('');
-      return `<article class="partner-hotel-workspace__card phw-pricing-room" data-phw-reviewed-room="${html(target.roomKey)}" ${targetIndex ? 'hidden' : ''}><header><div>${statusBadge(text('activePricing'), 'success')}<h3>${html(localized(target.room.name_i18n, target.room.code))}</h3></div><span class="phw-tier-count">${target.tiers.length} · ${html(target.schedule.currency)}</span></header><p>${html(localized(target.schedule.name_i18n, target.schedule.code))} · ${html(text('reviewedPricingMatrix'))}</p><p>${html(text('localDraft'))}</p><label class="partner-hotel-workspace__field phw-guest-selector">${html(text('guests'))}<select data-phw-guest-filter>${guests.map((guest) => `<option value="${guest}">${guest} ${html(text('guests'))}</option>`).join('')}</select></label><div class="partner-hotel-workspace__table-wrap"><table class="phw-price-matrix"><caption>${html(text('currentPrice'))} / ${html(text('draftProposal'))}</caption><thead><tr><th scope="col">${html(text('minimumNights'))}</th>${guests.map((guest) => `<th scope="col" ${guestAttrs(guest)}>${guest} ${html(text('guests'))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${diagnostics(target.room.id)}${diagnostics(target.rate.id)}</article>`;
+      return `<article class="partner-hotel-workspace__card phw-pricing-room" data-phw-reviewed-room="${html(target.roomKey)}" ${targetIndex ? 'hidden' : ''}><header><div>${statusBadge(text('activePricing'), 'success')}<h3>${html(localized(target.room.name_i18n, target.room.code))}</h3></div><span class="phw-tier-count">${target.tiers.length} · ${html(target.schedule.currency)}</span></header><p>${html(localized(target.schedule.name_i18n, target.schedule.code))} · ${html(text('reviewedPricingMatrix'))}</p><p>${html(text('localDraft'))}</p><label class="partner-hotel-workspace__field phw-guest-selector">${html(text('guests'))}<select data-phw-guest-filter>${guests.map((guest) => `<option value="${guest}">${guest} ${html(text('guests'))}</option>`).join('')}</select></label><div class="partner-hotel-workspace__table-wrap"><table class="phw-price-matrix"><caption>${html(text('currentPrice'))} / ${html(text('draftProposal'))}</caption><thead><tr><th scope="col">${html(text('minimumNights'))}</th>${guests.map((guest) => `<th scope="col" ${guestAttrs(guest)}>${guest} ${html(text('guests'))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></article>`;
     }).join('');
-    const unavailable = state.pricingControlError ? `<div class="partner-hotel-workspace__status" data-tone="warning">${html(text('pricingControlUnavailable'))}</div>${diagnostics(state.pricingControlError)}` : '';
+    const unavailable = state.pricingControlError ? `<div class="partner-hotel-workspace__status" data-tone="warning">${html(text('pricingControlUnavailable'))}</div>` : '';
     const selectors = `<div class="phw-pricing-selectors" role="group" aria-label="${html(text('rooms'))}">${targets.map((target, index) => `<button class="phw-pricing-selector" type="button" data-phw-pricing-room="${html(target.roomKey)}" aria-pressed="${index === 0}"><span class="phw-quick-icon">${icon('rooms')}</span><span><strong dir="auto">${html(localized(target.room.name_i18n, target.room.code))}</strong><small>${html(localized(target.schedule.name_i18n, target.schedule.code))}</small></span><span>${statusBadge(text(target.rate.is_active ? 'active' : 'inactive'), target.rate.is_active ? 'success' : 'muted')}<small>${html(target.schedule.currency)} · ${target.tiers.length} ${html(text('reviewed'))}</small></span></button>`).join('')}</div>`;
     const layout = `${selectors}<div class="phw-module-layout phw-pricing-layout"><div class="phw-module-main">${matrices}${canPropose ? `<section class="partner-hotel-workspace__card"><h3>${html(text('draftProposal'))}</h3><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" minlength="3" maxlength="500" required></label><div class="partner-hotel-workspace__actions"><button class="btn-sm primary" type="submit">${html(text('previewProposal'))}</button></div><p>${html(text('localDraft'))}</p></section>` : ''}</div><aside class="phw-module-aside">${policyCard}<article class="partner-hotel-workspace__card"><span class="phw-quick-icon">${icon('pricing')}</span><h3>${html(text('stayPreview'))}</h3>${statusBadge(text('notCalculated'), 'muted')}<p>${html(text('commercialHint'))}</p></article></aside></div>`;
     const form = canPropose ? `<form class="phw-pricing-form" data-phw-seven-arches-pricing>${layout}</form>` : `${layout}<div class="partner-hotel-workspace__status" data-tone="warning">${html(text(hasPending ? 'pendingReview' : 'pricingControlUnavailable'))}</div>`;
@@ -1259,7 +1265,7 @@
 
   function renderExternalCalendars() {
     if (state.reads.calendar) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><p role="status">${html(text('checking'))}</p></section>`;
-    if (state.externalCalendarError) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><div class="partner-hotel-workspace__status" data-tone="warning">${html(text('unavailable'))}</div>${diagnostics(state.externalCalendarError)}</section>`;
+    if (state.externalCalendarError) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><div class="partner-hotel-workspace__status" data-tone="warning">${html(text('unavailable'))}</div></section>`;
     const control = state.externalCalendar;
     if (!control) return `<section class="partner-hotel-workspace__form"><h3>${html(text('externalCalendars'))}</h3><p>${html(text('loading'))}</p></section>`;
     const capability = control.provider_capability;
@@ -1277,13 +1283,13 @@
         : source.review_status !== 'reviewed'
           ? 'adminReviewRequired'
           : !capability.worker_scheduler_ready ? 'providerWorkerUnavailable' : 'activationOff';
-      return `<article class="partner-hotel-workspace__card" data-phw-external-source="${source.id}" data-provider-stage="${html(capability.stage)}"><h4>${html(source.code)}</h4><p>${html(externalCalendarProviderLabel(source.source_type))} · ${html(localized(room?.name_i18n, source.room_type_id))} · ${html(source.secret_configured ? text('configured') : text('notConfigured'))} · ${html(source.review_status)}</p><p>${statusBadge(text(health.status), health.status === 'healthy' ? 'success' : 'muted')}</p><div data-ce-export="${source.room_type_id}" data-provider="${html(source.source_type)}"></div><details class="phw-source-health"><summary>${html(text('health'))}</summary><dl><div><dt>${html(text('attempts'))}</dt><dd>${html(health.last_attempt_at || '—')}</dd></div><div><dt>${html(text('success'))}</dt><dd>${html(health.last_success_at || '—')}</dd></div><div><dt>${html(text('failure'))}</dt><dd>${html(health.last_error_code || health.last_error_message || '—')}</dd></div><div><dt>${html(text('events'))}</dt><dd>${health.last_event_count}</dd></div><div><dt>${html(text('activeEvents'))}</dt><dd>${health.last_active_event_count}</dd></div><div><dt>${html(text('blocks'))}</dt><dd>${health.last_block_count}</dd></div></dl></details><details class="phw-source-settings"><summary>${html(text('externalCalendarEdit'))}</summary><form class="partner-hotel-workspace__form" data-phw-external-source-form data-source-id="${source.id}"><h5>${html(text('externalCalendarEdit'))}</h5><fieldset ${canReview ? '' : 'disabled'}><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('calendarProvider'))}<select name="source_type" required>${externalCalendarProviderOptions(source.source_type)}</select></label><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id">${roomOptions.replace(`value="${source.room_type_id}"`, `value="${source.room_type_id}" selected`)}</select></label><label class="partner-hotel-workspace__field">${html(text('code'))}<input name="code" value="${html(source.code)}" required maxlength="80"></label><label class="partner-hotel-workspace__field">${html(text('intervalMinutes'))}<input name="sync_interval_minutes" type="number" min="15" max="1440" value="${source.sync_interval_minutes}" required></label><label class="partner-hotel-workspace__field">${html(text('unitsPerEvent'))}<input name="units_per_event" type="number" min="1" max="100" value="${source.units_per_event}" required></label><label class="partner-hotel-workspace__field">${html(text('priority'))}<input name="priority" type="number" min="-32768" max="32767" value="${source.priority}" required></label></div><p class="partner-hotel-workspace__panel-copy">${html(text('calendarProviderNote'))}</p><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" minlength="3" maxlength="500" required></label><button class="btn-sm" type="submit">${html(text('review'))}</button></fieldset></form></details><div class="partner-hotel-workspace__actions"><button class="btn-sm" type="button" data-phw-external-secret="${source.secret_configured ? 'rotate' : 'set'}" data-source-id="${source.id}" ${canManageUrl ? '' : 'disabled'}>${html(text(source.secret_configured ? 'rotateUrl' : 'setUrl'))}</button>${source.secret_configured && !source.is_enabled ? `<button class="btn-sm" type="button" data-phw-external-secret="clear" data-source-id="${source.id}" ${canManageUrl ? '' : 'disabled'}>${html(text('clearUrl'))}</button>` : ''}${source.is_enabled ? `<button class="btn-sm" type="button" data-phw-external-lifecycle="disable" data-source-id="${source.id}" ${canReview ? '' : 'disabled'}>${html(text('disableSource'))}</button>` : `<button class="btn-sm" type="button" data-phw-external-lifecycle="enable" data-source-id="${source.id}" ${canEnable ? '' : `disabled title="${html(text(blocker))}"`}>${html(text('enableSource'))}</button>`}<button class="btn-sm" type="button" data-phw-external-sync data-source-id="${source.id}" ${source.is_enabled && capability.manual_sync_available ? '' : 'disabled'}>${html(text('triggerSync'))}</button></div>${!source.is_enabled && !canEnable ? `<p class="partner-hotel-workspace__panel-copy">${html(text(blocker))}</p>` : ''}${diagnostics(source.id)}</article>`;
+      return `<article class="partner-hotel-workspace__card" data-phw-external-source="${source.id}" data-provider-stage="${html(capability.stage)}"><h4>${html(source.code)}</h4><p>${html(externalCalendarProviderLabel(source.source_type))} · ${html(localized(room?.name_i18n, source.room_type_id))} · ${html(source.secret_configured ? text('configured') : text('notConfigured'))} · ${html(source.review_status)}</p><p>${statusBadge(text(health.status), health.status === 'healthy' ? 'success' : 'muted')}</p><div data-ce-export="${source.room_type_id}" data-provider="${html(source.source_type)}"></div><details class="phw-source-health"><summary>${html(text('health'))}</summary><dl><div><dt>${html(text('attempts'))}</dt><dd>${html(health.last_attempt_at || '—')}</dd></div><div><dt>${html(text('success'))}</dt><dd>${html(health.last_success_at || '—')}</dd></div><div><dt>${html(text('failure'))}</dt><dd>${html(health.last_error_code || health.last_error_message || '—')}</dd></div><div><dt>${html(text('events'))}</dt><dd>${health.last_event_count}</dd></div><div><dt>${html(text('activeEvents'))}</dt><dd>${health.last_active_event_count}</dd></div><div><dt>${html(text('blocks'))}</dt><dd>${health.last_block_count}</dd></div></dl></details><details class="phw-source-settings"><summary>${html(text('externalCalendarEdit'))}</summary><form class="partner-hotel-workspace__form" data-phw-external-source-form data-source-id="${source.id}"><h5>${html(text('externalCalendarEdit'))}</h5><fieldset ${canReview ? '' : 'disabled'}><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('calendarProvider'))}<select name="source_type" required>${externalCalendarProviderOptions(source.source_type)}</select></label><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id">${roomOptions.replace(`value="${source.room_type_id}"`, `value="${source.room_type_id}" selected`)}</select></label><label class="partner-hotel-workspace__field">${html(text('code'))}<input name="code" value="${html(source.code)}" required maxlength="80"></label><label class="partner-hotel-workspace__field">${html(text('intervalMinutes'))}<input name="sync_interval_minutes" type="number" min="15" max="1440" value="${source.sync_interval_minutes}" required></label><label class="partner-hotel-workspace__field">${html(text('unitsPerEvent'))}<input name="units_per_event" type="number" min="1" max="100" value="${source.units_per_event}" required></label><label class="partner-hotel-workspace__field">${html(text('priority'))}<input name="priority" type="number" min="-32768" max="32767" value="${source.priority}" required></label></div><p class="partner-hotel-workspace__panel-copy">${html(text('calendarProviderNote'))}</p><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" minlength="3" maxlength="500" required></label><button class="btn-sm" type="submit">${html(text('review'))}</button></fieldset></form></details><div class="partner-hotel-workspace__actions"><button class="btn-sm" type="button" data-phw-external-secret="${source.secret_configured ? 'rotate' : 'set'}" data-source-id="${source.id}" ${canManageUrl ? '' : 'disabled'}>${html(text(source.secret_configured ? 'rotateUrl' : 'setUrl'))}</button>${source.secret_configured && !source.is_enabled ? `<button class="btn-sm" type="button" data-phw-external-secret="clear" data-source-id="${source.id}" ${canManageUrl ? '' : 'disabled'}>${html(text('clearUrl'))}</button>` : ''}${source.is_enabled ? `<button class="btn-sm" type="button" data-phw-external-lifecycle="disable" data-source-id="${source.id}" ${canReview ? '' : 'disabled'}>${html(text('disableSource'))}</button>` : `<button class="btn-sm" type="button" data-phw-external-lifecycle="enable" data-source-id="${source.id}" ${canEnable ? '' : `disabled title="${html(text(blocker))}"`}>${html(text('enableSource'))}</button>`}<button class="btn-sm" type="button" data-phw-external-sync data-source-id="${source.id}" ${source.is_enabled && capability.manual_sync_available ? '' : 'disabled'}>${html(text('triggerSync'))}</button></div>${!source.is_enabled && !canEnable ? `<p class="partner-hotel-workspace__panel-copy">${html(text(blocker))}</p>` : ''}</article>`;
     }).join('');
     cards += control.provider_proposals.map((proposal) => {
       const room = control.rooms.find((entry) => entry.id === proposal.room_type_id);
       const status = proposal.status === 'pending_admin_review'
         ? text('pendingReview') : proposal.status === 'accepted' ? text('acceptedProposal') : text('rejectedProposal');
-      return `<article class="partner-hotel-workspace__card" data-phw-external-proposal="${proposal.proposal_id}" data-proposal-status="${proposal.status}"><h4>${html(text('providerProposalHistory'))}</h4><p><strong>${html(status)}</strong> · ${html(externalCalendarProviderLabel(proposal.source_type || 'ical'))} · ${html(localized(room?.name_i18n, proposal.room_type_id || proposal.source_id))}</p><p>${html(proposal.reason)}</p><p>${html(text('expires'))}: ${html(proposal.expires_at)}</p>${diagnostics(proposal.proposal_id)}</article>`;
+      return `<article class="partner-hotel-workspace__card" data-phw-external-proposal="${proposal.proposal_id}" data-proposal-status="${proposal.status}"><h4>${html(text('providerProposalHistory'))}</h4><p><strong>${html(status)}</strong> · ${html(externalCalendarProviderLabel(proposal.source_type || 'ical'))} · ${html(localized(room?.name_i18n, proposal.room_type_id || proposal.source_id))}</p><p>${html(proposal.reason)}</p><p>${html(text('expires'))}: ${html(proposal.expires_at)}</p></article>`;
     }).join('');
     return `<section class="partner-hotel-workspace__form" data-phw-external-calendars data-provider-stage="${html(capability.stage)}"><h3>${html(text('externalCalendars'))}</h3><p class="partner-hotel-workspace__panel-copy">${html(text('calendarUrlNeverShown'))}</p>${providerActive ? '' : `<div class="partner-hotel-workspace__status" data-tone="warning">${html(text('providerUnavailable'))}</div>`}<div class="partner-hotel-workspace__grid">${cards || `<p>${html(text('empty'))}</p>`}</div>${providerActive && capability.source_review_available ? renderCalendarWizard(roomOptions) : ''}</section>`;
   }
@@ -1320,7 +1326,7 @@
     const years=Array.from({length:Math.min(9999,year+10)-Math.max(1000,year-10)+1},(_,i)=>Math.max(1000,year-10)+i).map(y=>choice(y,String(y),year)).join('');
     const nav=(action,label,title)=>`<button type="button" class="btn-sm" data-ce-shift="${action}" aria-label="${html(title)}" style="min-height:40px;min-width:42px">${html(label)}</button>`;
     return `<div class="phw-calendar-filters" style="flex-wrap:wrap;align-items:end">
-      ${field(text('room'),'data-phw-calendar-room',rooms.map(r=>choice(r.id,localized(r.name_i18n,r.code),selectedRoom)).join(''))}
+      ${field(albumText('Wyróżnij pokój','Highlight room','הדגשת חדר'),'data-phw-calendar-room',rooms.map(r=>choice(r.id,localized(r.name_i18n,r.code),selectedRoom)).join(''))}
       ${field(text('month'),'data-phw-calendar-month',names)}
       ${field(t[0],'data-phw-calendar-year',years)}
       </div></header><div class="partner-hotel-workspace__actions" style="margin:0 0 16px;align-items:center;flex-wrap:wrap">
@@ -1337,8 +1343,12 @@
     const {from,to}=monthRange(month);
     refreshCalendar();
     try{
-      const data=await Repository.getCalendarMonth(partner,workspace.hotel_id,from,to);
+      const bundle=await Repository.stayDesk(partner,workspace,null,'month',{start:from});
       if(!current())return;
+      const data=bundle?.month;
+      if(data?.hotel_id!==workspace.hotel_id || data.from!==from || data.to!==to || !Array.isArray(bundle.manual)
+        || workspace.rooms.some(room=>room.status==='active' && !Array.isArray(bundle.external?.[room.id]))) throw new Error('Incomplete calendar');
+      read.meta=bundle;
       window.HotelsV2WorkspaceCore.normalizeAvailabilityControl(data,workspace.hotel_id);
       read.data=data;
     }catch{read.error=true;}
@@ -1354,42 +1364,214 @@
     preview.innerHTML=calendarContent(state.workspace.rooms.filter(r=>r.status==='active'));
     markMonth(preview);
   }
-  function markMonth(panel){
-    if(monthRead?.workspace!==state.workspace||!monthRead.data)return;
-    const {from,to}=monthRead.data;
-    window.CEHotelIcal?.mark(panel,state.workspace.hotel_id,state.partnerId,state.language,from,to);
+  function markMonth(panel) {
+    const rail = panel.querySelector('[data-stay-scroll]');
+    if (!rail) return;
+    const today = rail.querySelector('[aria-current="date"]');
+    if (today) rail.scrollLeft = (state.language === 'he' ? -1 : 1) * Math.max(0, today.cellIndex - 2) * today.offsetWidth;
+  }
+  function nightLabel(kind) {
+    return ({
+      open: text('open'), block: albumText('Zablokuj termin','Block dates','חסימת תאריכים'),
+      release: albumText('Odblokuj termin','Unblock dates','פתיחת תאריכים'),
+      manual: albumText('Twoja blokada','Your block','חסימה שלך'),
+      ical: 'iCal', booked: albumText('Rezerwacja','Booked','הוזמן'),
+      held: albumText('Wstrzymane','Held','שמור'), closed:text('closed'), unknown:text('unknownDay')
+    })[kind];
   }
   function availabilityCalendar(availability, rooms) {
-    const selectedMonth=state.calendarMonth||localMonth(),months=[selectedMonth];
-    const t=monthLabels[state.language]||monthLabels.en;
-    const selectedRoom=rooms.some(r=>r.id===state.calendarRoom)?state.calendarRoom:rooms[0]?.id;
-    const header=`<section class="partner-hotel-workspace__card phw-calendar-surface"><header style="flex-wrap:wrap"><div><span class="phw-quick-icon">${icon('availability')}</span><h3>${html(text('availabilitySnapshot'))}</h3></div>${calendarControls(rooms,selectedRoom,selectedMonth)}`;
-    if(!availability)return header+(monthRead?.workspace===state.workspace && monthRead.error
+    const selectedMonth = state.calendarMonth || localMonth(), today = hotelDay();
+    const t = monthLabels[state.language] || monthLabels.en;
+    const selectedRoom = rooms.some(r=>r.id===state.calendarRoom) ? state.calendarRoom : rooms[0]?.id;
+    const header=`<section class="partner-hotel-workspace__card phw-calendar-surface"><header><div><h3>${html(albumText('Wszystkie pokoje','All rooms','כל החדרים'))}</h3></div>${calendarControls(rooms,selectedRoom,selectedMonth)}`;
+    if (!availability) return header + (monthRead?.workspace===state.workspace && monthRead.error
       ? `<p role="alert">${html(t[4])} <button type="button" class="btn-sm" data-ce-shift="retry">${html(t[5])}</button></p>`
-      : `<p role="status" aria-busy="true">${html(text('loading'))}</p><div class="phw-skeleton"></div>`)+'</section>';
-    const weekdays = Array.from({ length: 7 }, (_, day) => new Intl.DateTimeFormat(state.language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 5 + day))));
-    const grids = rooms.flatMap((room, roomIndex) => months.map((month, monthIndex) => {
-      const first = new Date(`${month}-01T12:00:00Z`);
-      const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-      const leading = (first.getUTCDay() + 6) % 7;
-      const days = Array.from({ length: count }, (_, index) => {
-        const date = `${month}-${String(index + 1).padStart(2, '0')}`;
-        const cell = availability.cells.find((entry) => entry.stay_date === date && entry.room_type_id === room.id);
-        const open = cell && cell.available_units > 0 && !cell.operational_closed && !cell.safety_closed;
-        const inRange = date >= availability.from && date <= availability.to;
-        return `<div class="phw-calendar-day" data-ce-room="${room.id}" data-ce-night="${date}" data-ce-zero="${cell?.available_units===0}" ${cell&&!open?'style="background:#672839;color:#fff;border-color:#bc576c"':''} data-calendar-state="${cell ? open ? 'open' : 'closed' : 'unknown'}" ${inRange ? '' : 'data-outside-range'} aria-label="${html(`${date} · ${cell ? text(open ? 'open' : 'closed') : text('unknownDay')}`)}"><time datetime="${date}">${index + 1}</time>${cell ? `<span class="phw-calendar-dot" aria-hidden="true"></span><small style="color:inherit;opacity:1">${html(text(open ? 'open' : 'closed'))}</small><b>${html(cell.available_units)} <span>${html(text('units'))}</span></b>` : '<span aria-hidden="true">—</span>'}</div>`;
+      : `<p role="status" aria-busy="true">${html(text('loading'))}</p><div class="phw-skeleton"></div>`) + '</section>';
+    if (!rooms.length) return header + `<p>${html(text('empty'))}</p></section>`;
+    const dates = Array.from({length:Number(availability.to.slice(-2))},(_,i)=>selectedMonth+'-'+String(i+1).padStart(2,'0'));
+    const cells = new Map(availability.cells.map(c=>[c.room_type_id+':'+c.stay_date,c]));
+    const mine = new Set(monthRead.meta.manual.map(([id,d])=>id+':'+d));
+    const week = new Intl.DateTimeFormat(state.language,{weekday:'short',timeZone:'UTC'});
+    const headings = dates.map(d=>`<th scope="col" ${d===today?'aria-current="date"':''}><time datetime="${d}">${week.format(new Date(d+'T12:00Z'))}<b>${Number(d.slice(-2))}</b></time></th>`).join('');
+    const kinds = new Set();
+    const rows = rooms.map(room=>{
+      const name = localized(room.name_i18n,room.code);
+      const external = new Set(monthRead.meta.external[room.id] || []);
+      const days = dates.map(date=>{
+        const key = room.id+':'+date, c = cells.get(key);
+        const kind = !c ? 'unknown' : external.has(date) ? 'ical' : c.booked_units ? 'booked' : c.held_units ? 'held'
+          : c.safety_closed || c.blocked_unit_count ? 'closed' : mine.has(key) ? 'manual'
+          : c.available_units>0 && !c.operational_closed ? 'open' : 'closed';
+        kinds.add(kind);
+        const action = date<today ? '' : kind==='manual' ? 'release' : kind==='open' ? 'block' : '';
+        const label = [name,deskDate(date,{day:'numeric',month:'long',year:'numeric'}),nightLabel(kind),action && nightLabel(action)].filter(Boolean).join(' · ');
+        const glyph = {open:c?.available_units>1?c.available_units:'+',ical:'iCal',manual:icon('lock'),booked:icon('bookings'),held:'◷',closed:'×',unknown:'—'}[kind];
+        return `<td><button type="button" data-ce-night="${date}" data-ce-room="${html(room.id)}" data-kind="${kind}" data-calendar-state="${!c?'unknown':kind==='open'?'open':'closed'}" ${action?`data-stay-action="${action}"`:'disabled'} title="${html(label)}" aria-label="${html(label)}">${glyph}</button></td>`;
       }).join('');
-      return `<div data-phw-calendar-grid data-room-id="${room.id}" data-month="${month}" ${room.id !== selectedRoom || month !== selectedMonth ? 'hidden' : ''}><div class="phw-calendar-week">${weekdays.map((day) => `<span>${html(day)}</span>`).join('')}</div><div class="phw-calendar-month">${'<span aria-hidden="true"></span>'.repeat(leading)}${days}</div></div>`;
-    })).join('');
-    return header + `<div data-ce-alert role="status"></div>${grids || `<p>${html(text('empty'))}</p>`}<footer><span style="color:white;background:#8c263c;padding:4px 10px;border-radius:8px">${html(t[6])}</span>${statusBadge(text('open'), 'success')}${statusBadge(text('closed'), 'muted')}<span>— ${html(text('unknownDay'))}</span><small>${html(availability.from)} – ${html(availability.to)}</small></footer></section>`;
+      return `<tr data-phw-calendar-grid data-room-id="${html(room.id)}" data-month="${selectedMonth}" data-focused="${room.id===selectedRoom}"><th scope="row" dir="auto">${html(name)}</th>${days}</tr>`;
+    }).join('');
+    const legend = ['open','manual','ical','booked','held','closed','unknown'].filter(k=>kinds.has(k)).map(k=>`<span data-kind="${k}">${html(nightLabel(k))}</span>`).join('');
+    return header + `<div class="ce-night-rail" data-stay-scroll tabindex="0" role="region" aria-label="${html(text('availability'))}"><table><thead><tr><th scope="col">${html(text('room'))}</th>${headings}</tr></thead><tbody>${rows}</tbody></table></div><footer class="ce-night-key">${legend}</footer></section>`;
   }
 
+  function deskMessage(error, saving) {
+    const code = error?.message || '';
+    if (code.includes('stay_pending')) return albumText('Ta zmiana czeka już na akceptację.','A change is already awaiting approval.','שינוי כבר ממתין לאישור.');
+    if (code.includes('unchanged')) return albumText('Wprowadź zmianę przed zapisem.','Make a change before saving.','יש לבצע שינוי לפני שמירה.');
+    if (code.includes('protected_nights')) return albumText('Sprawdź zakres. Wybierz wyłącznie wolne noce lub wyłącznie własne blokady.','Select only free nights or only nights you blocked.','בחרו רק לילות פנויים או רק לילות שחסמתם.');
+    return saving ? albumText('Nie udało się potwierdzić zapisu. Odśwież panel i sprawdź wynik.','Save not verified. Refresh to check the result.','השמירה לא אומתה. יש לרענן ולבדוק.')
+      : albumText('Sprawdź dane i odśwież, jeśli dostępność lub uprawnienia się zmieniły.','Check your entries. Refresh if access or availability changed.','בדקו את הפרטים ורעננו אם הזמינות או הגישה השתנו.');
+  }
+
+  function stayDialog(opener, notes, original) {
+    if (state.loading || state.pending || state.root.querySelector('.ce-stay-dialog')) return;
+    const {workspace, partnerId, generation} = state;
+    const revision = directRevision(), kind = notes ? 'notes' : opener.dataset.stayAction;
+    const room = notes ? null : workspace.rooms.find(r=>r.id===opener.dataset.ceRoom && r.status==='active');
+    if (!notes && !room) return;
+    const start = opener.dataset.ceNight, title = notes ? text('policies') : nightLabel(kind);
+    const dialog = document.createElement('dialog');
+    dialog.className='ce-stay-dialog';
+    dialog.setAttribute('aria-labelledby','ceStayTitle');
+    const checkout = albumText('Do dnia wyjazdu (bez tej nocy)','Until checkout (night excluded)','עד העזיבה (לא כולל הלילה)');
+    const impact = revision ? albumText('Zmiana wejdzie w życie po zapisaniu.','Changes take effect on save.','השינויים יחולו בשמירה.')
+      : albumText('Zmiana wymaga akceptacji administratora.','An administrator must approve this change.','השינוי דורש אישור מנהל.');
+    dialog.innerHTML=`<form class="partner-hotel-workspace__form">
+      <header><h2 id="ceStayTitle">${html(title)}</h2><button class="btn-sm" data-dismiss type="button" aria-label="${html(text('close'))}">×</button></header>
+      <strong dir="auto">${html(notes ? propertyName() : localized(room.name_i18n,room.code))}</strong>
+      ${notes ? '' : `<fieldset>
+        <label class="partner-hotel-workspace__field">${html(albumText('Pierwsza noc','First night','לילה ראשון'))}<input name="start" type="date" min="${hotelDay()}" required value="${start}"></label>
+        <label class="partner-hotel-workspace__field">${html(checkout)}<input name="end" type="date" required value="${addDays(start,1)}"></label>
+        <label class="partner-hotel-workspace__field">${html(albumText('Notatka wewnętrzna','Internal note','הערה פנימית'))}<input name="reason" maxlength="200" placeholder="${html(title)}"></label>
+      </fieldset>`}
+      <div data-summary></div><small>${html(impact)}</small>
+      <span role="alert"></span><button type="submit" class="btn-sm primary">${html(text('review'))}</button></form>`;
+    state.root.append(dialog);
+    const form = dialog.querySelector('form'), button = form.querySelector('[type=submit]'), field = form.querySelector('fieldset');
+    const warning = form.querySelector('[role=alert]'), summary = form.querySelector('[data-summary]');
+    const current = ()=>dialog.open && state.generation===generation && state.workspace===workspace && partnerId===state.partnerId && revision===directRevision();
+    let pending = null, busy=false;
+    dialog.onclose=()=>{dialog.remove();if(opener.isConnected)opener.focus({preventScroll:true});};
+    dialog.oncancel=e=>{if(busy && pending)e.preventDefault();};
+    dialog.querySelector('[data-dismiss]').onclick=()=>{if(!busy || !pending)dialog.close();};
+    if (field) {
+      const first=form.elements.start, end=form.elements.end;
+      first.onchange=()=>{
+        if(!first.value || !first.validity.valid)return;
+        end.min=addDays(first.value,1); end.max=addDays(first.value,62);
+        if(!end.value || end.value<end.min || end.value>end.max)end.value=end.min;
+      };
+      first.onchange();
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();event.stopPropagation();
+      if(busy || !current())return;
+      busy=true;button.disabled=true;warning.textContent='';
+      const data = pending || notes || {kind,detail:{room:room.id,start:form.elements.start.value,end:form.elements.end.value,reason:form.elements.reason.value.trim()||title}};
+      const saving=!!pending;
+      if(field)field.disabled=true;
+      try {
+        const receipt=await Repository.stayDesk(partnerId,workspace,revision,saving?'save':'review',data);
+        if(!current())return;
+        if(receipt?.hotel!==workspace.hotel_id || receipt?.kind!==kind || receipt?.immediate!==!!revision || !(saving?receipt.id:receipt.stamp))throw new Error('receipt');
+        if(!saving){
+          pending={...data,stamp:receipt.stamp};
+          if(field){
+            const nights=(Date.parse(data.detail.end)-Date.parse(data.detail.start))/86400000;
+            summary.textContent=`${data.detail.start} → ${data.detail.end} · ${albumText('Liczba nocy','Nights','לילות')} ${nights}`;
+          }else{
+            summary.innerHTML=notesSummary(data.detail,original);
+          }
+          button.textContent=revision?albumText('Zapisz','Save','שמירה'):albumText('Wyślij do akceptacji','Submit for approval','שליחה לאישור');
+        }else{
+          dialog.close();
+          const msg=revision?albumText('Zapisano zmiany.','Changes saved.','השינויים נשמרו.'):albumText('Wysłano do akceptacji.','Sent for approval.','נשלח לאישור.');
+          if(notes) { const pane=opener.closest('[data-stay-notes]'); delete pane.dataset.loaded; await loadStayRules(); }
+          else { monthRead=null; await load(); }
+          if(state.workspace?.hotel_id===workspace.hotel_id && state.partnerId===partnerId)setStatus(msg,'success');
+        }
+      } catch(error) {
+        if(current()) {
+          warning.textContent=deskMessage(error,saving);
+          if(saving)button.hidden=true;
+          else if(notes)button.hidden=true;
+          else field.disabled=false;
+        }
+      } finally {busy=false;button.disabled=false;}
+    };
+    dialog.showModal();
+    if(notes)void form.requestSubmit();
+  }
+
+  function ruleNames() {
+    return {
+      arrival:albumText('Zameldowanie i odbiór kluczy','Check-in and keys','כניסה ומפתחות'),
+      departure:albumText('Wymeldowanie','Check-out','עזיבה'),
+      cancellation:albumText('Anulowanie i zmiany pobytu','Cancellation and changes','ביטולים ושינויים'),
+      children:albumText('Dzieci i dodatkowe łóżka','Children and extra beds','ילדים ומיטות נוספות'),
+      house:albumText('Zasady obiektu, zwierzęta i cisza nocna','House rules, pets and quiet hours','כללי הבית, חיות ושעות שקטות'),
+      included:albumText('Co obejmuje cena','What’s included','מה כלול')
+    };
+  }
+  function notesSummary(body, original) {
+    return Object.entries(ruleNames()).map(([key,label])=>['en','pl','he'].map(lang=>{
+      const value=body[key]?.[lang] || '';
+      if(value===(original[key]?.[lang] || ''))return '';
+      return `<p><b>${html(label)} · ${lang.toUpperCase()}</b><br><span dir="auto">${html(value || albumText('Usuń tekst','Remove text','מחיקת טקסט'))}</span></p>`;
+    }).join('')).join('');
+  }
+  async function loadStayRules() {
+    const pane = state.root.querySelector('[data-phw-property-pane="policies"]:not([hidden]) [data-stay-notes]');
+    if (!pane || pane.dataset.loaded || !capability('edit_property_content'))return;
+    pane.dataset.loaded='true';
+    pane.textContent=text('loading');
+    const workspace=state.workspace;
+    try {
+      const rules = await Repository.stayDesk(state.partnerId,workspace,null,'rules',{});
+      if(!pane.isConnected || workspace!==state.workspace)return;
+      const body=rules.pending || rules.body;
+      const facts = [
+        rules.arrival && propertyLabel('check_in_from')+' '+rules.arrival,
+        rules.departure && propertyLabel('check_out_until')+' '+rules.departure,
+        rules.minimum && albumText('Min. liczba nocy','Minimum nights','מינימום לילות')+' '+rules.minimum,
+        rules.children==='minimum_age' && rules.age!=null && albumText('Dzieci','Children','ילדים')+' '+rules.age+'+',
+        ...(rules.rates||[]).filter(rate=>rate.type==='non_refundable').map(rate=>localized(rate.name)+' · '+albumText('Bezzwrotna','Non-refundable','ללא החזר'))
+      ].filter(Boolean);
+      const locales=['en','pl','he'];
+      pane.innerHTML=`<form class="partner-hotel-workspace__form">
+        <h3>${html(albumText('Informacje dla gości','Guest information','מידע לאורחים'))}</h3>
+        <div class="ce-night-key">${facts.map(f=>`<span>${html(f)}</span>`).join('')}</div>
+        <p>${html(albumText('Teksty zobaczą goście. Godziny zmienisz w danych obiektu. Zasady zwrotu określa taryfa.','Guests will see these notes. Edit times in Details. The rate determines refunds.','ההערות יוצגו לאורחים. השעות נערכות בפרטי הנכס. ההחזר נקבע לפי התעריף.'))}</p>
+        <div class="phw-room-tabs">${locales.map(lang=>`<button type="button" class="btn-sm" data-notes-lang="${lang}">${({en:'English',pl:'Polski',he:'עברית'})[lang]}</button>`).join('')}</div>
+        ${locales.map(lang=>`<div class="partner-hotel-workspace__form-grid" data-note-fields="${lang}">${Object.entries(ruleNames()).map(([key,label])=>`<label class="partner-hotel-workspace__field">${html(label)}<textarea maxlength="1000" lang="${lang}" dir="auto" name="${key}_${lang}" ${rules.pending?'readonly':''}>${html(body[key]?.[lang] || '')}</textarea></label>`).join('')}</div>`).join('')}
+        ${rules.pending ? `<p role="status">${html(text('pendingReview'))}</p>` : `<button type="submit" class="btn-sm primary">${html(text('review'))}</button>`}</form>`;
+      const pick = lang=>{
+        pane.querySelectorAll('[data-note-fields]').forEach(item=>{item.hidden=item.dataset.noteFields!==lang;});
+        pane.querySelectorAll('[data-notes-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.notesLang===lang)));
+      };
+      pane.querySelectorAll('[data-notes-lang]').forEach(b=>{b.onclick=()=>pick(b.dataset.notesLang);});
+      pick(state.language);
+      pane.querySelector('form').onsubmit=e=>{
+        e.preventDefault();e.stopPropagation();
+        if (rules.pending || workspace!==state.workspace) return;
+        const fields=new FormData(e.target),detail={};
+        for(const key of Object.keys(ruleNames()))for(const lang of locales){
+          const value=String(fields.get(key+'_'+lang)||'').trim();
+          if(value)(detail[key]||={})[lang]=value;
+        }
+        stayDialog(e.target.querySelector('[type=submit]'),{kind:'notes',base:rules.revision,detail},body);
+      };
+    } catch {
+      pane.innerHTML=`<p role="alert">${html(text('unavailable'))} <button type="button" class="btn-sm">${html(monthLabels[state.language][5])}</button></p>`;
+      pane.querySelector('button').onclick=()=>{delete pane.dataset.loaded;void loadStayRules();};
+    }
+  }
   function calendarContent(eligibleRooms){
     const availability=monthRead?.workspace===state.workspace ? monthRead.data : null;
     const calendar=availabilityCalendar(availability,eligibleRooms);
     if(!availability)return calendar;
-    const minimumDate=availability.from>todayIso()?availability.from:todayIso();
-    return calendar+`${availability.to < todayIso() ? `<p>${html(operationText('pastReadOnly'))}</p>` : ''}<details class="partner-hotel-workspace__card phw-availability-editor" ${availability.to < todayIso() ? 'hidden' : ''}><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}" ${room.id===state.calendarRoom?"selected":""}>${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>`;
+    const minimumDate=availability.from>hotelDay()?availability.from:hotelDay();
+    return calendar+`${availability.to < hotelDay() ? `<p>${html(operationText('pastReadOnly'))}</p>` : ''}<details class="partner-hotel-workspace__card phw-availability-editor" ${availability.to < hotelDay() ? 'hidden' : ''}><summary>${html(text('dailyInventory'))}</summary><form class="partner-hotel-workspace__form" data-phw-availability><h3>${html(text('dailyInventory'))}</h3><div class="partner-hotel-workspace__form-grid"><label class="partner-hotel-workspace__field">${html(text('room'))}<select name="room_type_id" ${eligibleRooms.length ? '' : 'disabled'}>${eligibleRooms.map((room) => `<option value="${room.id}" ${room.id===state.calendarRoom?"selected":""}>${html(localized(room.name_i18n, room.code))}</option>`).join('')}</select></label><label class="partner-hotel-workspace__field">${html(text('stayDate'))}<input name="stay_date" type="date" min="${minimumDate}" max="${availability.to}" value="${minimumDate}" required /></label><label class="partner-hotel-workspace__field">${html(text('sellableUnits'))}<select name="sellable_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('units'))}<input name="sellable_units" type="number" min="0" max="10000" /></label><label class="partner-hotel-workspace__field">${html(text('closure'))}<select name="closed_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set_closed">${html(text('closed'))}</option><option value="set_open">${html(text('open'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('expiry'))}<select name="expiry_mode"><option value="no_change">${html(text('unchanged'))}</option><option value="set">${html(text('set'))}</option><option value="clear">${html(text('clear'))}</option></select></label><label class="partner-hotel-workspace__field">${html(text('futureExpiry'))}<input name="expires_at" type="datetime-local" /></label></div><label class="partner-hotel-workspace__field">${html(text('reason'))}<input name="reason" maxlength="500" required /></label><button class="btn-sm primary" ${eligibleRooms.length ? '' : 'disabled'}>${html(text('review'))}</button></form></details>`;
   }
   function renderAvailability(){
     if(!state.workspace.availability)return '';
@@ -1638,7 +1820,6 @@
     const renderPanel = {
       overview: renderOverview,
       property_content: renderProperty,
-      rooms: renderRooms,
       rates_pricing: renderPricing,
       calendar_availability: renderAvailability,
       bookings: renderBookings,
@@ -1646,26 +1827,25 @@
     }[state.section];
     state.root.dir = state.language === 'he' ? 'rtl' : 'ltr';
     state.root.lang = state.language;
-    const primary = definitions.filter(([key]) => ['overview', 'property_content', 'rooms', 'rates_pricing'].includes(key));
+    const primary = definitions.filter(([key]) => ['overview', 'property_content', 'calendar_availability', 'rates_pricing'].includes(key));
     state.root.innerHTML = `
       <div class="phw-shell">
         <aside class="phw-sidebar">
           ${brand()}
           <span class="partner-hotel-workspace__eyebrow">${html(text('management'))}</span>
           <nav class="partner-hotel-workspace__nav" aria-label="${html(text('workspace'))}">${definitions.map(([key, label]) => navButton(key, label)).join('')}</nav>
-          <div class="phw-sidebar-footer"><div class="phw-sidebar-status"><button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div><div class="phw-sidebar-support">${icon('support')}<strong>${html(text('needHelp'))}</strong><button type="button" data-phw-support>${html(text('contactSupport'))}<span aria-hidden="true">↗</span></button></div></div>
+          <div class="phw-sidebar-footer"><div class="phw-sidebar-support">${icon('support')}<strong>${html(text('needHelp'))}</strong><button type="button" data-phw-support>${html(text('contactSupport'))}<span aria-hidden="true">↗</span></button></div></div>
         </aside>
         <div class="phw-main">
           <div class="phw-mobile-header"><button type="button" data-phw-menu aria-label="${html(text('menu'))}" aria-haspopup="dialog">${icon('menu')}</button>${brand(true)}<button type="button" data-phw-support aria-label="${html(text('support'))}">${icon('support')}</button></div>
           <header class="partner-hotel-workspace__header">
             <div class="partner-hotel-workspace__identity"><div class="partner-hotel-workspace__eyebrow">${html(text('hotel'))}</div><div class="phw-hotel-heading"><h1 id="partnerHotelWorkspaceTitle" dir="auto">${html(propertyName())}</h1></div><div class="partner-hotel-workspace__meta">${icon('location')}${html([state.workspace.property.city, state.workspace.property.country].filter(Boolean).join(', '))}</div></div>
-            <div class="partner-hotel-workspace__header-actions"><label class="partner-hotel-workspace__field">${html(text('language'))}<select data-phw-language><option value="en" ${state.language === 'en' ? 'selected' : ''}>English</option><option value="pl" ${state.language === 'pl' ? 'selected' : ''}>Polski</option><option value="he" ${state.language === 'he' ? 'selected' : ''}>עברית</option></select></label><button type="button" class="btn-sm" data-phw-refresh>${html(text('refresh'))}</button><button type="button" class="btn-sm phw-back" data-phw-close>${html(text('back'))}</button></div>
+            <div class="partner-hotel-workspace__header-actions"><label class="partner-hotel-workspace__field">${html(text('language'))}<select data-phw-language><option value="en" ${state.language === 'en' ? 'selected' : ''}>English</option><option value="pl" ${state.language === 'pl' ? 'selected' : ''}>Polski</option><option value="he" ${state.language === 'he' ? 'selected' : ''}>עברית</option></select></label><button type="button" class="btn-sm" data-phw-refresh>${html(text('refresh'))}</button><button type="button" class="btn-sm phw-back" data-phw-close aria-label="${html(text('back'))}" title="${html(text('back'))}"><span>${html(text('back'))}</span></button></div>
           </header>
-          ${overview ? '' : statusStrip()}
-          ${!overview && state.lastRefresh ? `<div class="phw-last-update">${html(text('updatedAt'))} <time>${html(refreshTime())}</time></div>` : ''}
           <div class="partner-hotel-workspace__status" data-phw-status role="status" aria-live="polite"></div>
           <div class="partner-hotel-workspace__body">${renderPanel()}</div>
-          ${overview ? '' : `<details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary><p>${html(publicLifecycleNote())}</p>${lifecycleBannerMarkup()}</details>`}
+          ${overview ? '' : `<details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary>${statusStrip()}${lifecycleBannerMarkup()}</details>`}
+
         </div>
       </div>
       <nav class="phw-mobile-nav" aria-label="${html(text('workspace'))}">${primary.map(([key, label]) => navButton(key, label, true)).join('')}<button type="button" data-phw-more aria-haspopup="dialog">${icon('more')}<span>${html(text('more'))}</span></button></nav>
@@ -1676,7 +1856,7 @@
       if(monthRead?.workspace!==state.workspace)void requestMonth(state.calendarMonth||localMonth());
       else markMonth(state.root);
     }
-    if (state.section === 'property_content' || state.section === 'rooms') bindAlbums();
+    if (state.section === 'property_content') { bindAlbums(); void loadStayRules(); }
     if (state.section === 'rates_pricing') syncPricingTargets();
     decorateHelp();
     if (state.section === 'bookings') filterBookingHistory();
@@ -1685,11 +1865,10 @@
   function openUtilityDrawer(kind, opener) {
     const drawer = state.root.querySelector('[data-phw-drawer]');
     if (!drawer) return;
-    const title = text(kind === 'menu' ? 'management' : kind === 'more' ? 'more' : kind === 'support' ? 'support' : 'technical');
+    const title = text(kind === 'menu' ? 'management' : kind === 'more' ? 'more' : 'support');
     const content = kind === 'more' || kind === 'menu'
-      ? `<nav class="partner-hotel-workspace__nav">${sectionDefinitions().filter(([key]) => kind === 'menu' || ['calendar_availability', 'bookings', 'payments'].includes(key)).map(([key, label]) => navButton(key, label)).join('')}<button type="button" data-phw-diagnostics>${html(text('technical'))}</button><button type="button" data-phw-support>${html(text('support'))}</button><button type="button" data-phw-close>${html(text('back'))}</button></nav>`
-      : kind === 'support' ? `<p>${html(text('supportCopy'))}</p>`
-        : `<dl><dt>${html(text('workspace'))}</dt><dd>${html(state.workspace.contract_version)}</dd><dt>${html(text('hotel'))}</dt><dd><code>${html(state.workspace.hotel_id)}</code></dd><dt>${html(text('publicBooking'))}</dt><dd>${publicStatus()}</dd></dl>${lifecycleBannerMarkup()}`;
+      ? `<nav class="partner-hotel-workspace__nav">${sectionDefinitions().filter(([key]) => kind === 'menu' || ['bookings', 'payments'].includes(key)).map(([key, label]) => navButton(key, label)).join('')}<button type="button" data-phw-support>${html(text('support'))}</button><button type="button" data-phw-close>${html(text('back'))}</button></nav>`
+      : `<p>${html(text('supportCopy'))}</p>`;
     drawer.innerHTML = `<header><h2 id="phwDrawerTitle">${html(title)}</h2><button class="btn-sm" type="button" data-phw-drawer-close>${html(text('close'))}</button></header>${content}`;
     drawer.onclose = () => (opener?.isConnected ? opener : state.root.querySelector('[data-phw-more]'))?.focus();
     if (!drawer.open) drawer.showModal();
@@ -1771,7 +1950,7 @@
     state.dialog.dir = state.language === 'he' ? 'rtl' : 'ltr';
     const affectedRooms = impact.affected_room_type_ids || [];
     const affectedRates = impact.affected_room_rate_ids || [];
-    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}${diagnostics(impact.id)}</div>${roomGalleryComparison}${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(revision && (roomOperation || ['property_content','property_photos'].includes(impact.entity)) ? publishLabel() : isRoomPhotoProposal ? galleryCopy('submit') : text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
+    state.dialog.innerHTML = `<div class="partner-hotel-workspace-review__shell"><header class="partner-hotel-workspace-review__header"><h2 id="partnerHotelWorkspaceReviewTitle">${html(text('reviewTitle'))}</h2><button class="btn-sm" type="button" data-phw-review-cancel aria-label="${html(text('cancel'))}">×</button></header><div class="partner-hotel-workspace-review__body"><div class="partner-hotel-workspace-review__impact"><strong>${html(text('impacted'))}</strong><p>${html(impactLabel(impact.entity))} · ${html(impactLabel(impact.action))}</p><p>${html(impact.fields.map(fieldLabel).join(', '))}</p>${affectedRooms.map((id) => html(roomName(id))).join(', ')} ${affectedRates.map((id) => html(rateName(id))).join(', ')}</div>${roomGalleryComparison}${domain === 'pricing' ? `<h3>${html(text('before'))}</h3>${commercialColumns(preview.commercial_before)}<h3>${html(text('after'))}</h3>${commercialColumns(preview.commercial_after)}${preview.example_before ? `<h3>${html(text('exampleBefore'))}</h3>${exampleCommercial(preview.example_before)}` : ''}${preview.example_after ? `<h3>${html(text('exampleAfter'))}</h3>${exampleCommercial(preview.example_after)}` : ''}<p>${html(text('readOnly'))}</p>` : ''}${domain === 'external_calendar' ? `<p>${html(text('calendarUrlNeverShown'))}</p>` : ''}${preview.blocking_reasons.map((reason) => `<div class="partner-hotel-workspace__status" data-tone="warning">${html(blockerLabel(reason))}</div>`).join('')}</div><footer class="partner-hotel-workspace-review__footer"><button class="btn-sm" type="button" data-phw-review-cancel>${html(text('cancel'))}</button><button class="btn-sm primary" type="button" data-phw-review-save ${preview.blocking_reasons.length ? 'disabled' : ''}>${html(revision && (roomOperation || ['property_content','property_photos'].includes(impact.entity)) ? publishLabel() : isRoomPhotoProposal ? galleryCopy('submit') : text(domain === 'external_calendar' && !state.pending.directCalendar ? 'submitProposal' : 'save'))}</button></footer></div>`;
     state.dialog.showModal();
     focusables(state.dialog)[0]?.focus();
   }
@@ -2160,7 +2339,7 @@
       if(event.target.matches('[data-phw-calendar-room]')){
         const month=state.calendarMonth||localMonth();
         calendar.querySelectorAll('[data-phw-calendar-grid]').forEach(grid=>{
-          grid.hidden = grid.dataset.roomId !== room || grid.dataset.month !== month;
+          grid.dataset.focused = String(grid.dataset.roomId === room);
         });
         const editor=state.root.querySelector('[data-phw-availability] select[name="room_type_id"]');
         if(editor)editor.value=room;
@@ -2182,6 +2361,7 @@
     });
     state.root.addEventListener('click', (event) => {
       const button = event.target.closest('button'); if (!button) return;
+      if(button.matches('[data-stay-action]')){stayDialog(button);return;}
       if(button.matches('[data-ce-shift]')){
         const action=button.dataset.ceShift,current=state.calendarMonth||localMonth();
         void requestMonth(action==='today'?localMonth():action==='retry'?current:shiftMonth(current,Number(action)),action==='retry'||action==='today');
@@ -2277,7 +2457,7 @@
       }
       if (button.matches('[data-phw-more]')) { openUtilityDrawer('more', button); return; }
       if (button.matches('[data-phw-menu]')) { openUtilityDrawer('menu', button); return; }
-      if (button.matches('[data-phw-diagnostics]')) { openUtilityDrawer('diagnostics', button); return; }
+
       if (button.matches('[data-phw-support]')) { openUtilityDrawer('support', button); return; }
       if (button.matches('[data-phw-drawer-close]')) { button.closest('dialog').close(); return; }
       if (button.matches('[data-phw-album]')) {
@@ -2326,17 +2506,12 @@
         root.dispatchEvent(new CustomEvent('ce:partner-hotel-bookings', { detail: { destination } }));
         return;
       }
-      if (button.matches('[data-phw-room-tab]')) {
-        const panel = button.closest('[data-phw-panel]');
-        panel.querySelectorAll('[data-phw-room-tab]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab === button)));
-        panel.querySelectorAll('[data-phw-room-edit]').forEach((action) => { action.hidden = button.dataset.phwRoomTab !== 'all' && action.dataset.phwRoomEdit !== button.dataset.phwRoomTab; });
-        return;
-      }
       if (button.matches('[data-phw-property-tab]')) {
         const panel = button.closest('[data-phw-panel]');
         state.propertyTab = button.dataset.phwPropertyTab;
         panel.querySelectorAll('[data-phw-property-tab]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab === button)));
         panel.querySelectorAll('[data-phw-property-pane]').forEach((pane) => { pane.hidden = pane.dataset.phwPropertyPane !== button.dataset.phwPropertyTab; });
+        void loadStayRules();
         return;
       }
       if (button.matches('[data-phw-pricing-room]')) {
@@ -2347,8 +2522,24 @@
       }
       if (button.matches('[data-phw-remove-photo]')) { void removePhotoFromDraft(button); return; }
       if (button.matches('[data-phw-room-edit]')) {
-        if (button.dataset.phwRoomEdit === 'photos') { void openRoomPhotoEditor(button.dataset.roomId); return; }
-        capturePhotoDrafts(); state.roomEditor = { id: button.dataset.roomId, mode: button.dataset.phwRoomEdit }; render();
+        if (button.dataset.phwRoomEdit === 'photos') {
+          if(root.CEHotelAlbum){
+            const tab=state.root.querySelector('[data-phw-property-tab="photos"]');
+            tab?.click();
+            state.root.querySelector(`[data-phw-album="${button.dataset.roomId}"]`)?.click();
+            tab?.scrollIntoView({block:'center'});
+          }else void openRoomPhotoEditor(button.dataset.roomId);
+          return;
+        }
+        capturePhotoDrafts();
+        const room=state.workspace.rooms.find(r=>r.id===button.dataset.roomId);
+        if(!room)return;
+        state.roomEditor={id:room.id,mode:button.dataset.phwRoomEdit};
+        const panel=button.closest('[data-phw-panel]');
+        panel.querySelector('.phw-room-editor')?.remove();
+        button.closest('article').insertAdjacentHTML('afterend',`<section class="phw-room-editor"><header><h3 dir="auto">${html(localized(room.name_i18n,room.code))}</h3></header>${renderRoomEditor(room)}</section>`);
+        panel.querySelector('.phw-room-editor').scrollIntoView({block:'start'});
+        return;
       }
       if (button.matches('[data-phw-add-bed]')) { button.closest('form')?.querySelector('[data-phw-bed-rows]')?.insertAdjacentHTML('beforeend', bedRow()); return; }
       if (button.matches('[data-phw-remove-bed]')) { button.closest('[data-phw-bed-row]')?.remove(); return; }
@@ -2446,8 +2637,16 @@
         try { state.commercialPreview = await Repository.previewCommercialStay(request); state.commercialRequest = request; render(); setStatus(state.commercialPreview.ok ? text('readOnly') : text('blocked'), state.commercialPreview.ok ? 'success' : 'warning'); } catch (error) { setStatus(error.userMessage || error.message, 'error'); } return;
       }
       if (form.matches('[data-phw-availability]')) {
-        if (!state.workspace?.availability || calendarData().to < todayIso() || String(data.get('stay_date')) < todayIso()) { setStatus(operationText('pastReadOnly'), 'warning'); return; }
+        if (!state.workspace?.availability || calendarData().to < hotelDay() || String(data.get('stay_date')) < hotelDay()) { setStatus(operationText('pastReadOnly'), 'warning'); return; }
         const payload = { room_type_id: String(data.get('room_type_id')), stay_date: String(data.get('stay_date')) };
+        const meta = monthRead?.workspace===state.workspace ? monthRead.meta : null;
+        const day=calendarData()?.cells?.find(c=>c.room_type_id===payload.room_type_id && c.stay_date===payload.stay_date);
+        if (!day || !meta || day.committed_units || day.safety_closed || day.blocked_unit_count
+          || meta.external[payload.room_type_id]?.includes(payload.stay_date)
+          || meta.manual.some(([id,date])=>id===payload.room_type_id && date===payload.stay_date)) {
+          setStatus(albumText('Noc chroniona. Własne blokady zmienisz, klikając kłódkę w kalendarzu.','Protected night. Use the calendar lock to release your own block.','לילה מוגן. שחררו את החסימה שלכם דרך המנעול בלוח.'),'warning');
+          return;
+        }
         const sellableMode = String(data.get('sellable_mode')); if (sellableMode !== 'no_change') { payload.sellable_units_mode = sellableMode; payload.sellable_units = sellableMode === 'clear' ? null : Number(data.get('sellable_units')); }
         const closedMode = String(data.get('closed_mode')); if (closedMode !== 'no_change') { payload.closed_mode = closedMode === 'clear' ? 'clear' : 'set'; payload.closed = closedMode === 'clear' ? null : closedMode === 'set_closed'; }
         const expiryMode = String(data.get('expiry_mode'));
