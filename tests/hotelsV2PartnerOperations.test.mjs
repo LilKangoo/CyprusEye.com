@@ -28,3 +28,33 @@ test('closing or switching the workspace invalidates outstanding reads and reque
  repo.resetWorkspaceSession();slow.resolve({data:w});await rejection;
  await assert.rejects(repo.listPendingRequests114497(w.partner.id,w.hotel_id));
 });
+
+test('parallel workspace and approval reads accept only the same current assignment and permission version',async()=>{
+  const w=fixture();
+  const mode={partner_id:w.partner.id,hotel_id:w.hotel_id,assignment_id:w.assignment.id,
+    permission_version:w.assignment.permission_version,approval_required:false,revision:order};
+  for (const [result,expected] of [
+    [{data:mode},order], [{data:{...mode,assignment_id:order}},null],
+    [{data:{...mode,permission_version:-1}},null], [{data:{...mode,approval_required:true}},null],
+    [{error:{message:'unavailable'}},null], [{data:{...mode,revision:'invalid'}},null],
+  ]) {
+    const pending=deferred(),calls=[];
+    const repo=make(async name=>{
+      calls.push(name);
+      return name==='ce_hotel_approval'?result:pending.promise;
+    });
+    const read=repo.getWorkspaceAndApproval(...args(w));
+    assert.deepEqual(calls,['hotel_v2_partner_get_workspace_114493','ce_hotel_approval']);
+    pending.resolve({data:w});
+    assert.equal((await read).revision,expected);
+  }
+});
+test('a late approval response cannot restore a workspace closed while loading',async()=>{
+  const w=fixture(),pending=deferred();
+  const repo=make(async name=>name==='ce_hotel_approval'?pending.promise:{data:w});
+  const read=repo.getWorkspaceAndApproval(...args(w));
+  await new Promise(resolve=>setImmediate(resolve));
+  repo.resetWorkspaceSession();
+  pending.resolve({data:null});
+  await assert.rejects(read,/superseded/);
+});

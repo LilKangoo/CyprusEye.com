@@ -2807,19 +2807,21 @@
   }
 
   async function loadMyProfile() {
-    if (!state.sb || !state.user?.id) return null;
+    const userId = state.user?.id;
+    if (!state.sb || !userId) return null;
 
     try {
       const { data, error } = await withRateLimitRetry(() => state.sb
         .from('profiles')
         .select('id,email,name,username,referral_code,referred_by')
-        .eq('id', state.user.id)
+        .eq('id', userId)
         .maybeSingle());
       if (error) throw error;
+      if (state.user?.id !== userId) return null;
       state.profile = data || null;
       return state.profile;
     } catch (_e) {
-      state.profile = null;
+      if (state.user?.id === userId) state.profile = null;
       return null;
     }
   }
@@ -7175,54 +7177,36 @@
     return applySession(current);
   }
 
+  const partnerFields = 'id, name, slug, status, shop_vendor_id, can_manage_shop, can_manage_cars, can_manage_trips, can_manage_hotels, can_manage_blog, can_auto_publish_blog, can_manage_transport, cars_locations, affiliate_enabled';
+  const legacyPartnerFields = 'id, name, slug, status, shop_vendor_id, can_manage_shop, can_manage_cars, can_manage_trips, can_manage_hotels, can_manage_blog, can_auto_publish_blog';
+
+  async function readPartnerColumns(fetchWithColumns) {
+    try {
+      return (await fetchWithColumns(partnerFields)).data;
+    } catch (error) {
+      // The retry wrapper throws schema errors instead of returning them.
+      if (!/cars_locations|affiliate_enabled|can_manage_transport/i.test(error?.message || '')) throw error;
+      return (await fetchWithColumns(legacyPartnerFields)).data;
+    }
+  }
+
   async function loadPartnersByIds(partnerIds) {
     const ids = Array.from(new Set((partnerIds || []).filter(Boolean)));
     if (!ids.length) return [];
-
-    const fullSelect = 'id, name, slug, status, shop_vendor_id, can_manage_shop, can_manage_cars, can_manage_trips, can_manage_hotels, can_manage_blog, can_auto_publish_blog, can_manage_transport, cars_locations, affiliate_enabled';
-    const legacySelect = 'id, name, slug, status, shop_vendor_id, can_manage_shop, can_manage_cars, can_manage_trips, can_manage_hotels, can_manage_blog, can_auto_publish_blog';
-
-    const fetchWithColumns = async (columns) => withRateLimitRetry(() => {
-      return state.sb
-        .from('partners')
-        .select(columns)
-        .in('id', ids)
-        .limit(Math.max(50, ids.length));
-    });
-
-    let data = null;
-    let error = null;
-    ({ data, error } = await fetchWithColumns(fullSelect));
-
-    if (error && (/cars_locations/i.test(String(error.message || '')) || /affiliate_enabled/i.test(String(error.message || '')) || /can_manage_transport/i.test(String(error.message || '')))) {
-      ({ data, error } = await fetchWithColumns(legacySelect));
-    }
-
-    if (error) throw error;
+    const data = await readPartnerColumns(columns => withRateLimitRetry(() => state.sb
+      .from('partners')
+      .select(columns)
+      .in('id', ids)
+      .limit(Math.max(50, ids.length))));
     return Array.isArray(data) ? data : [];
   }
 
   async function loadAccessiblePartnersFallback() {
-    const fullSelect = 'id, name, slug, status, shop_vendor_id, can_manage_shop, can_manage_cars, can_manage_trips, can_manage_hotels, can_manage_blog, can_auto_publish_blog, can_manage_transport, cars_locations, affiliate_enabled';
-    const legacySelect = 'id, name, slug, status, shop_vendor_id, can_manage_shop, can_manage_cars, can_manage_trips, can_manage_hotels, can_manage_blog, can_auto_publish_blog';
-
-    const fetchWithColumns = async (columns) => withRateLimitRetry(() => {
-      return state.sb
-        .from('partners')
-        .select(columns)
-        .order('name', { ascending: true })
-        .limit(100);
-    });
-
-    let data = null;
-    let error = null;
-    ({ data, error } = await fetchWithColumns(fullSelect));
-
-    if (error && (/cars_locations/i.test(String(error.message || '')) || /affiliate_enabled/i.test(String(error.message || '')) || /can_manage_transport/i.test(String(error.message || '')))) {
-      ({ data, error } = await fetchWithColumns(legacySelect));
-    }
-
-    if (error) throw error;
+    const data = await readPartnerColumns(columns => withRateLimitRetry(() => state.sb
+      .from('partners')
+      .select(columns)
+      .order('name', { ascending: true })
+      .limit(100)));
     return Array.isArray(data) ? data : [];
   }
 
@@ -7240,21 +7224,27 @@
     }
 
     let rows = [];
-    let partnerUsersError = null;
+    let joinedPartners = null;
     if (membershipUserId) {
-      const { data: partnerUsers, error } = await withRateLimitRetry(() => state.sb
+      const read = columns => withRateLimitRetry(() => state.sb
         .from('partner_users')
-        .select('partner_id, role')
+        .select(columns)
         .eq('user_id', membershipUserId)
         .order('created_at', { ascending: true }));
-
-      if (error) {
-        partnerUsersError = error;
-        if (!isPartnerPermissionError(error)) {
-          throw error;
+      // Both sides of the relation use the signed-in user's existing RLS policies.
+      // Keep the separate lookup for older schemas and incomplete embeds.
+      let data;
+      try {
+        ({ data } = await read(`partner_id, role, partner:partners!partner_users_partner_id_fkey(${partnerFields})`));
+      } catch (error) {
+        if (!['PGRST200', 'PGRST201', 'PGRST204', '42703', '42501'].includes(error?.code)) throw error;
+        ({ data } = await read('partner_id, role'));
+      }
+      if (Array.isArray(data)) {
+        rows = data.map(({ partner_id, role }) => ({ partner_id, role }));
+        if (data.every(row => row.partner_id && row.partner?.id === row.partner_id)) {
+          joinedPartners = data.map(row => row.partner);
         }
-      } else {
-        rows = Array.isArray(partnerUsers) ? partnerUsers : [];
       }
     }
 
@@ -7265,7 +7255,7 @@
     let partners = [];
 
     if (partnerIds.length) {
-      partners = await loadPartnersByIds(partnerIds);
+      partners = joinedPartners || await loadPartnersByIds(partnerIds);
     } else {
       // Fallback: some environments expose partners via RLS helper policies while partner_users returns empty.
       const fallbackPartners = await loadAccessiblePartnersFallback();
@@ -7297,10 +7287,6 @@
     } else {
       partnerIds = [];
       state.memberships = [];
-    }
-
-    if (!partnerIds.length && partnerUsersError && !isPartnerPermissionError(partnerUsersError)) {
-      throw partnerUsersError;
     }
 
     const persisted = getPersistedPartnerId();
@@ -14076,11 +14062,10 @@
       }
 
       setHidden(els.loginPrompt, true);
+      const profileReady = loadMyProfile();
       try {
-        await Promise.all([loadMyProfile(), loadMemberships(bootstrapUserId)]);
+        await loadMemberships(bootstrapUserId);
         if (state.user?.id !== bootstrapUserId) return;
-        renderProfileSettings();
-        void refreshReferralWidget().catch(() => setHidden(els.partnerReferralWidget, true));
       } catch (error) {
         console.error(error);
         showWarning(partnerUserMessage(error, 'Failed to load partner.'));
@@ -14088,6 +14073,30 @@
         setHidden(els.noPartner, true);
         return;
       }
+
+      const partner = state.partnersById[state.selectedPartnerId];
+      // A hotel-only account can start at its property. Never override utility views,
+      // deep links, an explicit return to orders or an in-progress editing session.
+      const firstVisit = landingUserId !== bootstrapUserId;
+      // Only reuse a saved partner after loadMemberships has verified access for this session.
+      const selectedAccount = Object.keys(state.partnersById).length === 1
+        || getPersistedPartnerId() === state.selectedPartnerId;
+      const hotelOnly = selectedAccount && partner?.can_manage_hotels
+        && partner.status !== 'suspended' && !partner.can_manage_shop && !partner.can_manage_cars
+        && !partner.can_manage_trips && !partner.can_manage_blog && !partner.can_manage_transport;
+      const plainEntry = !location.hash && [...new URLSearchParams(location.search).keys()].every(key => key === 'lang');
+      const enterHotel = firstVisit && hotelOnly && plainEntry && state.selectedCategory === 'all'
+          && !els.partnerPortalView?.hidden && window.HotelsV2PartnerWorkspace?.begin;
+      // Only profile/referral controls need this read. Start the verified hotel
+      // load without waiting on the profile or its network retries.
+      const finishProfile = async () => {
+        await profileReady;
+        if (state.user?.id !== bootstrapUserId) return;
+        renderProfileSettings();
+        void refreshReferralWidget().catch(() => setHidden(els.partnerReferralWidget, true));
+      };
+      if (!enterHotel) await finishProfile();
+      if (state.user?.id !== bootstrapUserId) return;
 
       if (!state.selectedPartnerId) {
         setHidden(els.noPartner, false);
@@ -14111,27 +14120,17 @@
       syncAnalyticsFilterVisibility();
       ensureCalendarMonthInput();
 
-      const partner = state.selectedPartnerId ? state.partnersById[state.selectedPartnerId] : null;
       if (partner && els.blockResourceType && els.blockResourceId) {
         if (els.blockResourceType.value === 'shop' && !els.blockResourceId.value && partner.shop_vendor_id) {
           els.blockResourceId.value = partner.shop_vendor_id;
         }
       }
 
-      // A hotel-only account can start at its property. Never override utility views,
-      // deep links, an explicit return to orders or an in-progress editing session.
-      const firstVisit = landingUserId !== bootstrapUserId;
       landingUserId = bootstrapUserId;
-      // Only reuse a saved partner after loadMemberships has verified access for this session.
-      const selectedAccount = Object.keys(state.partnersById).length === 1
-        || getPersistedPartnerId() === state.selectedPartnerId;
-      const hotelOnly = selectedAccount && partner?.can_manage_hotels
-        && partner.status !== 'suspended' && !partner.can_manage_shop && !partner.can_manage_cars
-        && !partner.can_manage_trips && !partner.can_manage_blog && !partner.can_manage_transport;
-      const plainEntry = !location.hash && [...new URLSearchParams(location.search).keys()].every(key => key === 'lang');
-      if (firstVisit && hotelOnly && plainEntry && state.selectedCategory === 'all'
-          && !els.partnerPortalView?.hidden && window.HotelsV2PartnerWorkspace?.begin) {
+      if (enterHotel) {
         navToCategory('hotels', true);
+        await finishProfile();
+        if (state.user?.id !== bootstrapUserId) return;
       } else if (els.partnerAnalyticsView && !els.partnerAnalyticsView.hidden) {
         await refreshPartnerAnalyticsView({ silent: true });
       } else if (!document.body.classList.contains('phw-open')) {

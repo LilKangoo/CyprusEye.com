@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures';
 import { enableSupabaseStub, waitForSupabaseStub } from './utils/supabase';
 
@@ -12,7 +13,6 @@ const FULFILLMENT_A_ID = '70000000-0000-4000-8000-000000000001';
 
 function seedHotelsH1aPartnerPortal() {
   return () => {
-    const PARTNER_A_ID = '40000000-0000-4000-8000-000000000001';
     const PARTNER_A_USER_ID = '30000000-0000-4000-8000-000000000001';
     const PARTNER_B_ID = '40000000-0000-4000-8000-000000000002';
     const HOTEL_A_ID = '50000000-0000-4000-8000-000000000001';
@@ -24,12 +24,17 @@ function seedHotelsH1aPartnerPortal() {
     (window as any).__supabaseStub = {
       ...(window as any).__supabaseStub,
       onReady: (stub: any) => {
+        const assigned = (window as any).__assignedWorkspace;
+        const PARTNER_A_ID = assigned?.partner.id || '40000000-0000-4000-8000-000000000001';
         stub.clearPersistence?.();
         stub.reset?.();
 
         (window as any).__rawHotelBookingSelectCount = 0;
         stub.selectErrorsByTable = new Proxy({}, {
           get(_target, property) {
+            if (property === 'partners' && (window as any).__embeddedPartner) {
+              (window as any).__separatePartnerReads = ((window as any).__separatePartnerReads || 0) + 1;
+            }
             if (String(property) === 'hotel_bookings') {
               (window as any).__rawHotelBookingSelectCount += 1;
               return { message: 'raw_hotel_bookings_access_forbidden_in_h1a_fixture' };
@@ -83,6 +88,7 @@ function seedHotelsH1aPartnerPortal() {
         }] : []), {
           id: '41000000-0000-4000-8000-000000000001',
           partner_id: PARTNER_A_ID,
+          partner: (window as any).__embeddedPartner,
           user_id: user.id,
           role: 'owner',
           created_at: '2026-08-11T08:00:00.000Z',
@@ -254,6 +260,19 @@ function seedHotelsH1aPartnerPortal() {
             return { data: rows, error: null };
           },
         );
+        if (assigned) {
+          stub.setRpcHandler('hotel_v2_partner_get_workspace_114493', (params:any) => {
+            if (params.p_partner_id !== assigned.partner.id || params.p_hotel_id !== assigned.hotel_id
+              || params.p_from !== assigned.availability.from || params.p_to !== assigned.availability.to) {
+              return {data:null,error:{message:'Unexpected scope'}};
+            }
+            return {data:assigned,error:null};
+          });
+          stub.setRpcHandler('ce_hotel_approval', () => ({data:{
+            hotel_id:assigned.hotel_id,partner_id:assigned.partner.id,assignment_id:assigned.assignment.id,
+            permission_version:assigned.assignment.permission_version,approval_required:true,
+          }, error:null}));
+        }
         stub.setRpcHandler('hotel_v2_partner_get_workspace', () => ({
           data: null, error: { code: '42501', message: 'Fixture access denied' }
         }));
@@ -285,15 +304,17 @@ function seedHotelsH1aPartnerPortal() {
               foundation_only: true,
               workspace_available: false,
               properties: [{
-                assignment_id: '80000000-0000-4000-8000-000000000001',
-                hotel_id: HOTEL_A_ID,
+                assignment_id: assigned?.assignment.id || '80000000-0000-4000-8000-000000000001',
+                hotel_id: assigned?.hotel_id || HOTEL_A_ID,
                 slug: 'synthetic-boutique-a',
                 name_i18n: { pl: 'Syntetyczny hotel butikowy', en: 'Synthetic Boutique Hotel', he: 'מלון בוטיק לדוגמה' },
                 city: 'Ayia Napa',
                 cover_image_url: '/images/hotels/synthetic-a.webp',
                 foundation_status: 'foundation_only',
                 workspace_available: false,
-                permission: { exists: true, version: 1, has_mutation_capability: false, capabilities },
+                permission: assigned
+                  ? {exists:true,version:assigned.assignment.permission_version,has_mutation_capability:true,capabilities:assigned.assignment.capabilities}
+                  : { exists: true, version: 1, has_mutation_capability: false, capabilities },
               }],
             },
             error: null,
@@ -505,4 +526,64 @@ test('Hotel landing uses the previously selected membership and allows a return 
   await expect(page.locator('#partnerSelect')).toHaveValue(PARTNER_A_ID);
   await expect(page.locator('#partnerSelect option')).toHaveCount(2);
   await expect(desk).toBeHidden();
+});
+
+
+test('mobile reload rechecks the linked membership without an extra partner lookup', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(id => {
+    (window as any).__embeddedPartner = { id, name:'Synthetic Hotel Partner A', status:'active', can_manage_hotels:true };
+  }, PARTNER_A_ID);
+  await page.addInitScript(seedHotelsH1aPartnerPortal());
+  await enableSupabaseStub(page);
+  await page.goto('/partners/', {waitUntil:'domcontentloaded'});
+  for (const reload of [false,true]) {
+    if (reload) await page.reload({waitUntil:'domcontentloaded'});
+    // The synthetic workspace denies access. A joined row does not grant access by itself.
+    await expect(page.locator('#partnerHotelWorkspaceView [role="alert"]')).toBeVisible();
+    const counts = await page.evaluate(() => ({
+      separateReads:(window as any).__separatePartnerReads || 0,
+      assigned:(window as any).__supabaseStub.getRpcCalls()
+        .filter((c:any)=>c.name==='hotel_v2_partner_list_assigned_properties_114491').map((c:any)=>c.params.p_partner_id),
+    }));
+    expect(counts).toEqual({separateReads:0,assigned:[PARTNER_A_ID]});
+  }
+});
+
+test.describe('Partner mobile workspace', () => {
+  test.use({hasTouch:true,viewport:{width:390,height:844}});
+  test('refresh opens the verified hotel and touch navigation mounts only the selected section', async ({page}) => {
+    const workspace = JSON.parse(readFileSync('tests/integration/fixtures/hotels-v2-114492-synthetic-workspace.json','utf8'));
+    let imageLoads = 0;
+    await page.route('**/images/7a-*.webp', route => {
+      imageLoads++;
+      return route.fulfill({ contentType:'image/png', path:'assets/cyprus_logo-128.png' });
+    });
+    await page.clock.setFixedTime(new Date(workspace.availability.from + 'T12:00:00Z'));
+    await page.addInitScript(w => {
+      (window as any).__assignedWorkspace = w;
+      (window as any).__embeddedPartner = {id:w.partner.id,name:'Hotel A',status:'active',can_manage_hotels:true};
+    }, workspace);
+    await page.addInitScript(seedHotelsH1aPartnerPortal());
+    await enableSupabaseStub(page);
+    await page.goto('/partners/', {waitUntil:'domcontentloaded'});
+    const overview = page.locator('[data-phw-panel="overview"]');
+    await expect(overview).toBeVisible();
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(overview).toBeVisible();
+    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
+    const reads = await page.evaluate(() => (window as any).__supabaseStub.getRpcCalls().map((c:any)=>c.name));
+    for (const name of ['hotel_v2_partner_list_assigned_properties_114491','hotel_v2_partner_get_workspace_114493','ce_hotel_approval']) {
+      expect(reads.filter((n:string)=>n===name)).toHaveLength(1);
+    }
+    expect(imageLoads).toBe(0);
+    await page.locator('.phw-mobile-nav [data-phw-section="property_content"]').tap();
+    await page.locator('[data-phw-property-tab="photos"]').tap();
+    await expect(page.locator('[data-phw-album="property"]')).toBeVisible();
+    await expect.poll(() => imageLoads).toBeGreaterThan(0);
+    await page.locator('.phw-mobile-nav [data-phw-section="overview"]').tap();
+    await expect(overview).toBeVisible();
+    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
 });

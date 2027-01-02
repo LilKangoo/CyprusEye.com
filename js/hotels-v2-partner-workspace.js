@@ -1515,7 +1515,17 @@
     if (!state.root || !state.workspace) return;
     const definitions = sectionDefinitions();
     if (!definitions.some(([key]) => key === state.section)) state.section = definitions[0]?.[0] || 'overview';
-    const panels = [renderOverview(), renderProperty(), renderRooms(), renderPricing(), renderAvailability(), renderBookings(), renderPayments()].join('');
+    // Navigation re-renders from state. Mounting hidden sections also starts their
+    // image downloads and builds every room editor and calendar on each click.
+    const renderPanel = {
+      overview: renderOverview,
+      property_content: renderProperty,
+      rooms: renderRooms,
+      rates_pricing: renderPricing,
+      calendar_availability: renderAvailability,
+      bookings: renderBookings,
+      payments: renderPayments,
+    }[state.section];
     state.root.dir = state.language === 'he' ? 'rtl' : 'ltr';
     state.root.lang = state.language;
     const primary = definitions.filter(([key]) => ['overview', 'property_content', 'rooms', 'rates_pricing'].includes(key));
@@ -1536,23 +1546,22 @@
           <div class="phw-status-strip" data-phw-public-status>${statusGroups().map(([label, value, tone], i) => `<div class="phw-status-cell" data-tone="${tone}">${icon(['overview', 'pricing', 'shield', 'availability', 'public'][i])}<div><span>${html(label)}</span><strong>${html(value)}</strong></div></div>`).join('')}</div>
           ${state.lastRefresh ? `<div class="phw-refresh-banner">${icon('check')}<div><strong>${html(text('refreshed'))}</strong><span>${html(text('lastRefresh'))}: <time>${html(refreshTime())}</time></span></div><button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div>` : ''}
           <div class="partner-hotel-workspace__status" data-phw-status role="status" aria-live="polite"></div>
-          <div class="partner-hotel-workspace__body">${panels}</div>
+          <div class="partner-hotel-workspace__body">${renderPanel()}</div>
           <details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary><p>${html(publicLifecycleNote())}</p>${lifecycleBannerMarkup()}</details>
         </div>
       </div>
       <nav class="phw-mobile-nav" aria-label="${html(text('workspace'))}">${primary.map(([key, label]) => navButton(key, label, true)).join('')}<button type="button" data-phw-more aria-haspopup="dialog">${icon('more')}<span>${html(text('more'))}</span></button></nav>
       <dialog class="phw-drawer" data-phw-drawer aria-labelledby="phwDrawerTitle"></dialog>`;
-    state.root.querySelectorAll('[data-phw-panel]').forEach((panel) => { panel.hidden = panel.getAttribute('data-phw-panel') !== state.section; });
     state.root.querySelectorAll('[data-phw-panel] > h2').forEach((heading) => { heading.tabIndex = -1; });
     if(state.section==='calendar_availability' && state.workspace.availability && capability('manage_availability')){
       window.CEHotelIcal?.bind(state.root,state.workspace.hotel_id,state.partnerId,state.language);
       if(monthRead?.workspace!==state.workspace)void requestMonth(state.calendarMonth||localMonth());
       else markMonth(state.root);
     }
-    bindAlbums();
-    syncPricingTargets();
+    if (state.section === 'property_content' || state.section === 'rooms') bindAlbums();
+    if (state.section === 'rates_pricing') syncPricingTargets();
     decorateHelp();
-    filterBookingHistory();
+    if (state.section === 'bookings') filterBookingHistory();
   }
 
   function openUtilityDrawer(kind, opener) {
@@ -1949,7 +1958,14 @@
     loadingShell();
     try {
       const from = state.windowFrom || todayIso(); const to = addDays(from, 30);
-      const workspace = await Repository.getWorkspace(partnerId, hotelId, from, to);
+      // Only overlap the approval read for an assignment with an explicit grant
+      // from the scoped hotel list. Direct entries must validate the workspace first.
+      const combined = hotelId === Core.PUBLISHED_ARCHITECTURE_TARGET
+        && state.assignment.permission?.exists === true
+        && typeof Repository.getWorkspaceAndApproval === 'function';
+      const { workspace, revision: approval } = combined
+        ? await Repository.getWorkspaceAndApproval(partnerId, hotelId, from, to)
+        : { workspace: await Repository.getWorkspace(partnerId, hotelId, from, to) };
       if (generation !== state.generation) return;
       if (workspace.assignment.id !== state.assignment.assignment_id) throw new Error(text('unavailable'));
       state.workspace = workspace;
@@ -1957,7 +1973,7 @@
       state.presentation = null; state.presentationError = null;
       state.pendingPartnerRequests = []; state.partnerRequestInboxReady = false; state.partnerRequestInboxError = null;
       if (workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET && Repository.getApproval) {
-        const revision = await Repository.getApproval(partnerId, workspace.hotel_id).catch(() => null);
+        const revision = combined ? approval : await Repository.getApproval(partnerId, workspace.hotel_id).catch(() => null);
         if (!current()) return;
         if (revision) state.approval = { assignment: workspace.assignment.id, revision };
       }

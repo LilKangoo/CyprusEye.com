@@ -672,10 +672,13 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
       const w=window as any;
       w.HotelsV2PartnerMedia.uploadRoom=async (options:any)=>['https://example.test/'+options.roomId+'.webp'];
     });
-    await expect(page.locator('[data-phw-panel="overview"] .cea-quick')).toHaveCount(0);
+    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
+    await expect(page.locator('[data-phw-panel="overview"]')).toBeVisible();
+    await expect(page.locator('[data-phw-panel] form, [data-phw-panel] .cea-quick')).toHaveCount(0);
     await expect(page.locator('.phw-mobile-wordmark img')).toHaveAttribute('src','/assets/cyprus_logo-128.png');
     await navigatePartner(page,'property_content');
     const city = page.locator('[data-phw-property-content] [name="city"]');
+    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
     await city.fill('Local change');
     await page.getByRole('button',{name:'Photos',exact:true}).click();
     await expect(page.locator('[data-phw-album="property"]')).toHaveAttribute('aria-pressed','true');

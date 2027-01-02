@@ -164,6 +164,45 @@
     return workspace;
   }
 
+  // The server checks this exact assignment again inside each write transaction.
+  function approvalRevision(current, partnerId, hotelId, mode) {
+    if (!current || currentWorkspaces.get(`${partnerId}:${hotelId}`) !== current) return null;
+    if (mode?.hotel_id !== hotelId || mode.partner_id !== partnerId
+        || mode.assignment_id !== current.assignment.id || mode.permission_version !== current.assignment.permission_version
+        || mode.approval_required !== false) return null;
+    return exactUuid(mode.revision, 'approval_revision');
+  }
+
+  function readApproval(partnerId, hotelId) {
+    return call('ce_hotel_approval', { p_hotel: hotelId, p_partner: partnerId }, 'workspace');
+  }
+
+  async function getApproval(partnerId, hotelId) {
+    const current = currentWorkspaces.get(`${partnerId}:${hotelId}`);
+    if (!current || hotelId !== Core.PUBLISHED_ARCHITECTURE_TARGET) return null;
+    return approvalRevision(current, partnerId, hotelId, await readApproval(partnerId, hotelId));
+  }
+
+  async function getWorkspaceAndApproval(partnerId, hotelId, from, to) {
+    exactUuid(partnerId, 'partner_id');
+    exactUuid(hotelId, 'hotel_id');
+    exactDate(from, 'from');
+    exactDate(to, 'to');
+    // Run independent reads together. A failed or outdated approval read never
+    // enables direct publishing, and must not hide an otherwise valid workspace.
+    const [workspace, mode] = await Promise.all([
+      getWorkspace(partnerId, hotelId, from, to),
+      hotelId === Core.PUBLISHED_ARCHITECTURE_TARGET ? readApproval(partnerId, hotelId).catch(() => null) : null,
+    ]);
+    if (currentWorkspaces.get(`${partnerId}:${hotelId}`) !== workspace) throw new Error('The workspace load was superseded.');
+    let revision = null;
+    if (mode) {
+      try { revision = approvalRevision(workspace, partnerId, hotelId, mode); }
+      catch { /* Invalid revision: require review. */ }
+    }
+    return { workspace, revision };
+  }
+
   // Existing 111500, exact-partner, non-PII operational context; no table fallback.
   const BOOKING_HISTORY_RPC = 'partner_get_hotel_booking_operational_context';
   const BOOKING_HISTORY_LIMIT = 1000;
@@ -248,17 +287,6 @@
         rooms: settings.availability.room_types || settings.rooms || [],
       })
       : Presentation.unavailablePresentation({ ...presentationOptions, bookingsVisible: false });
-  }
-
-  // The server checks this exact assignment again inside each write transaction.
-  async function getApproval(partnerId, hotelId) {
-    const current = currentWorkspaces.get(`${partnerId}:${hotelId}`);
-    if (!current || hotelId !== Core.PUBLISHED_ARCHITECTURE_TARGET) return null;
-    const mode = await call('ce_hotel_approval', { p_hotel: hotelId, p_partner: partnerId }, 'workspace');
-    if (mode?.hotel_id !== hotelId || mode.partner_id !== partnerId
-        || mode.assignment_id !== current.assignment.id || mode.permission_version !== current.assignment.permission_version
-        || mode.approval_required !== false) return null;
-    return exactUuid(mode.revision, 'approval_revision');
   }
 
   async function preview(domain, draft, revision) {
@@ -761,6 +789,7 @@
   return Object.freeze({
     RPC,
     getWorkspace,
+    getWorkspaceAndApproval,
     getApproval,
     getRoomPhotoReview,
     removeRoomPhoto,
