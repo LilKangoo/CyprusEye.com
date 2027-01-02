@@ -48,7 +48,12 @@ test('Partner workspace inbox '+scenario+' (offline RPC)',async({page})=>{
     await page.addScriptTag({path});
   await page.evaluate(async d=>{await (window as any).HotelsV2PartnerWorkspace.open({
     partnerId:d.partner.id,assignment:{assignment_id:d.assignment.id,hotel_id:d.hotel_id}});},dto);
-  await page.locator('[data-phw-section="bookings"]').first().click();
+  const notice = page.locator('[data-phw-review-requests]');
+  await expect(notice).toContainText(scenario==='denied' ? 'Partner request inbox is unavailable.' : 'Requests awaiting your confirmation · 1');
+  await expect(page.locator('.phw-desk')).not.toContainText('guest@example.invalid');
+  await expect(page.locator('.phw-desk')).not.toContainText(ORDER);
+  await notice.click();
+  await expect(page.locator('[data-phw-request-inbox]')).toBeFocused();
   const inbox=page.locator('[data-phw-request-inbox]');
   if(scenario==='denied'){
     await expect(inbox).toContainText('Partner request inbox is unavailable.');
@@ -406,7 +411,10 @@ for (const gate of ['enabled','disabled','unknown','invalid','unavailable','fail
   await expect(status).toContainText('Request-only booking (A)');
   await expect(status).toContainText(statusText);
   await expect(status).toHaveAttribute('data-tone',enabled?'success':'muted');
-  if(gate==='unassigned')await expect(inbox).toHaveCount(0);
+  if(gate==='unassigned'){
+    await expect(inbox).toHaveCount(0);
+    await expect(page.locator('.phw-stays,[data-phw-review-requests],.phw-desk [data-phw-section="bookings"]')).toHaveCount(0);
+  }
   else {
     await page.locator('[data-phw-section="bookings"]').first().click();
     await expect(inbox).toContainText(enabled?'No matching bookings':statusText);
@@ -423,7 +431,10 @@ for (const gate of ['enabled','disabled','unknown','invalid','unavailable','fail
   const next=enabled?'disabled':'enabled';
   await page.evaluate(value=>{(window as any).__requestGate=value;},next);
   await page.locator('[data-phw-refresh]').first().click();
-  if(gate==='unassigned')await expect(inbox).toHaveCount(0);
+  if(gate==='unassigned'){
+    await expect(inbox).toHaveCount(0);
+    await expect(page.locator('.phw-stays,[data-phw-review-requests],.phw-desk [data-phw-section="bookings"]')).toHaveCount(0);
+  }
   else {
     await expect(inbox).toContainText(next==='enabled'?'No matching bookings':'Requests disabled');
     await page.locator('[data-phw-section="overview"]').first().click();

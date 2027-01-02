@@ -175,7 +175,10 @@ function visibleHelpDialog(page: Page) {
 test('Partner renders exactly one section help trigger per main section and one shared accessible help surface', async ({ page }) => {
   await installPartnerHarness(page, { emptyBookings: true });
 
+  // The portal mounts the selected section only. Visit each to verify its help controls.
   for (const [section, topic] of Object.entries(SECTION_TOPICS)) {
+    if (section !== 'overview') await page.locator(`.phw-sidebar [data-phw-section="${section}"]`).click();
+    await expect(page.locator('[data-phw-panel]')).toHaveCount(1);
     const triggers = page.locator(`[data-phw-panel="${section}"] [data-hv2-section-help]`);
     await expect(triggers).toHaveCount(1);
     await expect(triggers).toHaveAttribute('data-hv2-help-topic', topic);
@@ -183,13 +186,13 @@ test('Partner renders exactly one section help trigger per main section and one 
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     await expect(triggers).toHaveAttribute('aria-controls', /.+/);
     await expect(triggers).toHaveAttribute('aria-label', /.+/);
+    if (section !== 'overview') {
+      const area = topic.slice('section.'.length);
+      const controls = page.locator(`[data-hv2-help-topic="controls.${area}"]:not([data-hv2-section-help])`);
+      await expect(controls).toHaveCount(['pricing', 'calendar'].includes(area) ? 0 : 1);
+    }
   }
-  for (const topic of ['property', 'rooms', 'bookings', 'payments']) {
-    await expect(page.locator(`[data-hv2-help-topic="controls.${topic}"]:not([data-hv2-section-help])`)).toHaveCount(1);
-  }
-  for (const topic of ['pricing', 'calendar']) {
-    await expect(page.locator(`[data-hv2-help-topic="controls.${topic}"]`)).toHaveCount(0);
-  }
+  await page.locator('.phw-sidebar [data-phw-section="overview"]').click();
 
   const overview = page.locator('[data-hv2-help-topic="section.overview"]');
   await overview.click();

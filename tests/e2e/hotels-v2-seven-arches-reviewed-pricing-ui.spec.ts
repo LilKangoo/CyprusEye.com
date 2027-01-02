@@ -589,6 +589,7 @@ async function installAdminHarness(page: Page, real114415 = false, postConversio
       }
     }
   }, { workspaceValue: workspace, pricingValue: pricingControl, reviewedValue: reviewedControl, adminId: ADMIN, reviewId: REVIEW, hash: HASH, useReal: real114415, activationValue: activation });
+  await page.addScriptTag({ path: path.join(process.cwd(), 'admin/hotel-desk.js') });
   await page.addScriptTag({ path: path.join(process.cwd(), 'admin/hotels-v2-workspace.js') });
   await page.evaluate(async (hotelId) => {
     await (window as any).HotelsV2Workspace.openWorkspace(hotelId, { tab: 'pricing' });
@@ -869,13 +870,14 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await expect(page.locator('#hotelPricingProducts')).toContainText('ground · 27 tiers');
     // The converted property uses the exact 114493 successor, not the retired writer.
     await expect(page.locator('[data-start-reviewed-pricing]')).toBeVisible();
-    await expect(page.locator('.hotel-workspace-header__status')).toContainText('LIVE');
     await expect(page.locator('.hotel-pricing-safety-banner')).toContainText('Rooms V2 prices are authoritative');
     await expect(page.locator('.hotel-pricing-safety-banner')).not.toContainText('inert');
     await expect(page.locator('#hotelPricingSchedules')).toContainText('Current linked Room prices');
     await expect(page.locator('#hotelPricingActivityDetails')).not.toHaveAttribute('open', '');
     await expect(page.getByText('Reviewed live pricing could not be loaded.',{exact:false})).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).HotelsV2Workspace.state.pricingControl.pricing_schedules.map((s: any) => s.tiers.length))).toEqual([27, 27]);
+    await page.locator('#dh-jump').selectOption('overview');
+    await expect(page.locator('[data-published-runtime] .hotel-workspace-status')).toHaveText('LIVE');
     const calls = await page.evaluate(() => (window as any).__reviewedAdmin.rpcCalls.map((c: any) => c.name));
     expect(calls.filter((name: string) => name === 'hotel_v2_admin_get_pricing_control_114490')).toHaveLength(1);
     expect(calls.filter((name: string) => name === 'hotel_v2_admin_get_seven_arches_reviewed_pricing_114493')).toHaveLength(1);
@@ -919,7 +921,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await expect(page.locator('[data-cancel-v1-ref]')).toHaveValue('11111111-1111-4111-8111-111111111111');
     await expect(page.locator('[data-cancel-v1-feedback]')).toContainText('Not eligible for cancellation');
     await expect(page.locator('[data-cancel-v1-apply]')).toBeDisabled();
-    await page.locator('[data-hotel-workspace-tab="payments"]').click();
+    await page.locator('#dh-jump').selectOption('payments');
     await expect(page.locator('.hotel-workspace-booking-card')).toContainText('Recorded online amount');
     await expect(page.locator('.hotel-workspace-booking-card')).toContainText('30.00');
     await page.locator('[data-refresh-published-history]').click();
@@ -1468,6 +1470,7 @@ test.describe('7 Arches reviewed pricing UI integration', () => {
     await room.selectOption(UPPER_ROOM);
     await request.locator('[name="name"]').fill('Ada Lovelace');
     await request.locator('[name="email"]').fill('ada@example.invalid');
+    await request.locator('[name="phone"]').fill('+357 22 000 000');
     await expect(request.locator('[data-request-total]')).toContainText('300.00');
     await expect(request.locator('[data-request-submit]')).toBeEnabled();
     await request.evaluate((form) => {
@@ -1515,11 +1518,11 @@ test('published Admin navigates all eleven workspace sections without legacy boo
     ['bookings','Bookings'], ['payments','Payments'], ['content','Content & Media'],
     ['partner','Partner & Access'], ['distribution','Distribution & Sync'], ['activity','Activity'],
   ];
-  await expect(page.locator('[data-hotel-workspace-tab]')).toHaveCount(11);
+  await expect(page.locator('#dh-jump option')).toHaveCount(11);
   for (const [tab, title] of sections) {
-    const button = page.locator('[data-hotel-workspace-tab="' + tab + '"]');
-    await button.click();
-    await expect(button).toHaveAttribute('aria-selected','true');
+    const jump = page.locator('#dh-jump');
+    await jump.selectOption(tab);
+    await expect(jump).toHaveValue(tab);
     const panel = page.locator('#hotelWorkspaceActivePanel');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.hotel-workspace-panel-header h3').first()).toHaveText(title);

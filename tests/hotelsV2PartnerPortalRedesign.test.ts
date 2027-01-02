@@ -31,16 +31,18 @@ describe('Partner hotel redesign presentation boundaries', () => {
     expect(ui).toContain('phw-payment-layout');
   });
   test('V2 composes Overview status, permissions and navigation without changing business authority', () => {
-    const overview = ui.slice(ui.indexOf('  function renderOverview()'), ui.indexOf('  function i18nFields('));
+    const overview = ui.slice(ui.indexOf('  function hotelDay()'), ui.indexOf('  function i18nFields('));
     expect(overview).toContain('Core.CAPABILITIES.filter((key) => capability(key))');
     expect(overview).toContain('phw-permission-list');
-    expect(overview).toContain('phw-status-summary');
+    expect(overview).toContain('phw-access');
+    expect(overview).toContain('phw-desk-actions');
+    expect(overview).toContain('data-phw-open-photos');
+    expect(overview).not.toMatch(/Repository\.|setInterval|setTimeout|fetch\(|phw-metrics|phw-status-summary/);
     expect(overview).not.toContain('<form');
     expect(ui).toContain('phw-mobile-header');
     expect(ui).toContain('phw-status-cell');
-    expect(ui).toContain("state.lastRefresh ? `<div class=\"phw-refresh-banner\"");
-    expect(css).toContain('.phw-status-summary, .phw-overview-quick { display: none; }');
-    expect(css).toContain('grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr)');
+    expect(ui).not.toContain('phw-refresh-banner');
+    expect(css).toContain('.phw-desk-actions { grid-template-columns:repeat(2,minmax(0,1fr))');
   });
   test('new presentation copy covers the same keys in EN, PL and HE', () => {
     const literal = ui.match(/const PORTAL_COPY = (\{[\s\S]*?\n  \});/)?.[1];

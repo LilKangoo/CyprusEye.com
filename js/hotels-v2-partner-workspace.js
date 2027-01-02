@@ -349,6 +349,12 @@
   // Presentation-only copy. Backend permission and review contracts remain in Core/Repository.
   const PORTAL_COPY = {
     en: {
+      openCalendar: 'Open calendar', viewBookings: 'View bookings', viewRates: 'Check rates', managePhotos: 'Manage photos',
+      accessStatus: 'Status & permissions', updatedAt: 'Updated', confirmedStays: 'Confirmed stays · CyprusEye',
+      arriveToday: 'Arrivals today', inHouse: 'Stays tonight', leaveTomorrow: 'Departures tomorrow',
+      noArrivals: 'No confirmed arrivals in the next 7 days.', showWeek: 'Show the next 7 days',
+      freeUnits: 'Free units per night', stockGuide: '0 means fully booked or closed. A dash means no data. Stay rules still apply.',
+      calendarReadFailed: 'Could not verify calendar sync. Check calendars.',
       basicInfo: 'Basic information', locationInfo: 'Location', stayInfo: 'Stay information', proposalHelp: 'Your changes, reviewed', proposalHelpCopy: 'Prepare a proposal here, then review its exact changes before saving. Active property information stays separate until Admin approval.', roomHint: 'Manage room content, photos and structure through the approval workflow.', contentTab: 'Details', photosTab: 'Photos', chooseHotel: 'Choose a property', noHotels: 'No properties assigned yet.', checking: 'Checking…', month: 'Month', unknownDay: 'No availability returned', commercialHint: 'Exact stay and commercial impact are returned by the server when you preview a pricing proposal. No totals are estimated here.', paymentOverview: 'Payment overview', noSources: 'No external calendars configured',
       portalLabel: 'PARTNER PORTAL', permissionsHint: 'The actions available to your assignment',
       approvalNote: 'Some changes need Admin approval before they become active.',
@@ -380,6 +386,12 @@
       noResults: 'No matching results', retry: 'Try refresh again', ratesShort: 'Rates', roomList: 'Room list',
     },
     pl: {
+      openCalendar: 'Otwórz kalendarz', viewBookings: 'Zobacz rezerwacje', viewRates: 'Sprawdź ceny', managePhotos: 'Zarządzaj zdjęciami',
+      accessStatus: 'Status i uprawnienia', updatedAt: 'Odświeżono', confirmedStays: 'Potwierdzone pobyty · CyprusEye',
+      arriveToday: 'Przyjazdy dzisiaj', inHouse: 'Pobyty tej nocy', leaveTomorrow: 'Wyjazdy jutro',
+      noArrivals: 'Brak potwierdzonych przyjazdów w najbliższych 7 dniach.', showWeek: 'Pokaż najbliższe 7 dni',
+      freeUnits: 'Wolne pokoje na noc', stockGuide: '0 oznacza brak wolnych pokoi, a kreska brak danych. Obowiązują zasady pobytu.',
+      calendarReadFailed: 'Nie udało się potwierdzić synchronizacji. Sprawdź kalendarze.',
       basicInfo: 'Podstawowe informacje', locationInfo: 'Lokalizacja', stayInfo: 'Informacje o pobycie', proposalHelp: 'Zmiany pod Twoją kontrolą', proposalHelpCopy: 'Przygotuj propozycję i sprawdź dokładny zakres zmian przed zapisaniem. Aktywne informacje o obiekcie pozostają bez zmian do akceptacji Admina.', roomHint: 'Zarządzaj treścią, zdjęciami i strukturą pokoi w procesie akceptacji.', contentTab: 'Informacje', photosTab: 'Zdjęcia', chooseHotel: 'Wybierz obiekt', noHotels: 'Brak przypisanych obiektów.', checking: 'Sprawdzam…', month: 'Miesiąc', unknownDay: 'Brak danych dostępności', commercialHint: 'Serwer zwraca dokładny pobyt i wpływ finansowy podczas podglądu propozycji cen. Panel nie szacuje kwot.', paymentOverview: 'Przegląd płatności', noSources: 'Nie skonfigurowano kalendarzy zewnętrznych',
       portalLabel: 'PORTAL PARTNERA', permissionsHint: 'Działania dostępne dla Twojego przypisania',
       approvalNote: 'Niektóre zmiany wymagają zgody Admina przed aktywacją.',
@@ -411,6 +423,12 @@
       noResults: 'Brak pasujących wyników', retry: 'Spróbuj odświeżyć ponownie', ratesShort: 'Ceny', roomList: 'Lista pokoi',
     },
     he: {
+      openCalendar: 'פתיחת היומן', viewBookings: 'הצגת הזמנות', viewRates: 'בדיקת מחירים', managePhotos: 'ניהול תמונות',
+      accessStatus: 'מצב והרשאות', updatedAt: 'עודכן', confirmedStays: 'שהיות מאושרות · CyprusEye',
+      arriveToday: 'הגעות היום', inHouse: 'שהיות הלילה', leaveTomorrow: 'עזיבות מחר',
+      noArrivals: 'אין הגעות מאושרות בשבעת הימים הקרובים.', showWeek: 'הצגת שבעת הימים הקרובים',
+      freeUnits: 'יחידות פנויות ללילה', stockGuide: '0 מציין שאין יחידות פנויות. מקף מציין שאין נתונים. תנאי השהייה חלים.',
+      calendarReadFailed: 'לא ניתן לאמת את הסנכרון. יש לבדוק את היומנים.',
       basicInfo: 'מידע בסיסי', locationInfo: 'מיקום', stayInfo: 'פרטי השהייה', proposalHelp: 'השינויים שלך, לבדיקה', proposalHelpCopy: 'הכינו הצעה ובדקו את השינויים המדויקים לפני השמירה. המידע הפעיל על הנכס נשאר ללא שינוי עד לאישור מנהל.', roomHint: 'ניהול תוכן, תמונות ומבנה החדרים בתהליך האישור.', contentTab: 'פרטים', photosTab: 'תמונות', chooseHotel: 'בחירת נכס', noHotels: 'עדיין לא הוקצו נכסים.', checking: 'בבדיקה…', month: 'חודש', unknownDay: 'לא הוחזרו נתוני זמינות', commercialHint: 'פרטי השהייה וההשפעה הכספית המדויקים מוחזרים מהשרת בתצוגה המקדימה של הצעת המחיר. אין כאן הערכת סכומים.', paymentOverview: 'סקירת תשלומים', noSources: 'לא הוגדרו לוחות שנה חיצוניים',
       portalLabel: 'פורטל שותפים', permissionsHint: 'הפעולות הזמינות בהתאם להרשאות שלך',
       approvalNote: 'חלק מהשינויים דורשים אישור מנהל לפני הפעלתם.',
@@ -519,6 +537,7 @@
       property: 'M3 21V7l9-4 9 4v14M8 21v-5h8v5M7 9h2m6 0h2M7 12h2m6 0h2',
       rooms: 'M3 18V8m18 10V8M3 14h18M5 14V9h14v5M7 6h10',
       pricing: 'M4 20V10m8 10V4m8 16v-7', availability: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2',
+      photos: 'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M15 9a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
       bookings: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6',
       payments: 'M3 6h18v13H3zM3 10h18m-5 5h2', more: 'M5 12h1m5 0h1m5 0h1',
       support: 'M9 8a3 3 0 116 0c0 2-3 2-3 4m0 4h.01M22 12a10 10 0 11-20 0 10 10 0 0120 0',
@@ -530,9 +549,6 @@
     return `<svg class="phw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key] || paths.overview}"/></svg>`;
   }
   function statusBadge(label, tone = 'info') { return `<span class="phw-badge" data-state="${tone}">${html(label)}</span>`; }
-  function metricCard(label, value, tone, detail, symbol) {
-    return `<article class="phw-metric" data-tone="${tone}"><div class="phw-metric-top"><span class="phw-icon-tile">${icon(symbol)}</span>${statusBadge(value, tone)}</div><h3>${html(label)}</h3><p>${html(detail)}</p></article>`;
-  }
   function refreshTime() {
     return state.lastRefresh ? new Intl.DateTimeFormat(state.language, { hour: '2-digit', minute: '2-digit' }).format(state.lastRefresh) : text('notProvided');
   }
@@ -886,28 +902,126 @@
       : state.workspace?.sections?.[key]?.visible);
   }
 
+  // Only the already-authorized workspace snapshot feeds this view.
+  function hotelDay() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Nicosia', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    return ['year', 'month', 'day'].map(key => parts.find(part => part.type === key).value).join('-');
+  }
+  function deskDate(date, options = { day: 'numeric', month: 'short' }) {
+    return new Intl.DateTimeFormat(state.language, { ...options, timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+  }
+  function overviewActions() {
+    const visible = new Set(sectionDefinitions().map(([key]) => key));
+    const photos = capability('edit_property_photos') || (root.CEHotelAlbum && capability('edit_room_photos')
+      && state.workspace.rooms.some(room => ['active', 'draft'].includes(room.status)));
+    const links = [
+      ['calendar_availability', 'availability', 'openCalendar'],
+      ['bookings', 'bookings', 'viewBookings'],
+      ['rates_pricing', 'pricing', 'viewRates'],
+      ['property_content', photos ? 'photos' : 'property', photos ? 'managePhotos' : 'property'],
+      ['rooms', 'rooms', 'rooms'], ['payments', 'payments', 'payments'],
+    ].filter(([key]) => visible.has(key) && (key === 'property_content' || state.workspace.sections[key].available)).slice(0, 4);
+    if (!links.length) return '';
+    return `<nav class="phw-desk-actions" aria-label="${html(text('quickTitle'))}">${links.map(([key, symbol, label]) =>
+      `<button type="button" data-phw-section="${key}" ${symbol === 'photos' ? 'data-phw-open-photos' : ''}><span>${icon(symbol)}</span>${html(text(label))}<i aria-hidden="true">→</i></button>`
+    ).join('')}</nav>`;
+  }
+  function overviewRequests() {
+    if (!historyAllowed() || state.workspace.hotel_id !== Core.PUBLISHED_ARCHITECTURE_TARGET) return '';
+    if (state.reads.requests) return `<span>${html(text('bookings'))} · ${html(text('checking'))}</span>`;
+    if (state.requestOnlyCapability === false) return '';
+    const ready = requestOnlyInboxEnabled() && !state.partnerRequestInboxError;
+    if (ready && !state.pendingPartnerRequests.length) return '';
+    const label = ready ? `${text('pendingPartnerRequests')} · ${state.pendingPartnerRequests.length}` : text('partnerRequestInboxUnavailable');
+    return `<button type="button" data-phw-section="bookings" data-phw-review-requests>${icon('bookings')}${html(label)}<i aria-hidden="true">→</i></button>`;
+  }
+  function overviewCalendarIssue() {
+    if (!capability('manage_availability') || state.reads.calendar) return '';
+    const status = calendarOperationalStatus(state.externalCalendar, state.workspace.feature_flags.hotel_external_sync_enabled);
+    if (!state.externalCalendarError && status.key !== 'syncWarning') return '';
+    return `<button type="button" data-phw-section="calendar_availability">${icon('availability')}${html(state.externalCalendarError ? text('calendarReadFailed') : releaseStatusText('syncWarning'))}<i aria-hidden="true">→</i></button>`;
+  }
+  function overviewStays(day, last) {
+    if (!historyAllowed()) return '';
+    const source = state.presentation;
+    const heading = `<h3>${html(text('confirmedStays'))}</h3>`;
+    if (!source?.capabilities.bookings_visible || !state.workspace.availability) {
+      return state.presentationError ? `<article>${heading}<p>${html(text('bookingPresentationUnavailable'))}</p></article>` : '';
+    }
+    const tomorrow = addDays(day, 1);
+    // The first night of a range excludes stays checking out on that date.
+    // Tomorrow's departures, unlike today's, are covered by tonight's inventory.
+    const stays = source.bookings.filter(row => row.status === 'confirmed' && row.allocation.length
+      && row.arrival_date <= last && row.departure_date > day);
+    const counts = [
+      ['arriveToday', stays.filter(row => row.arrival_date === day).length],
+      ['inHouse', stays.filter(row => row.arrival_date <= day).length],
+      ['leaveTomorrow', stays.filter(row => row.departure_date === tomorrow).length],
+    ];
+    const next = stays.filter(row => row.arrival_date >= day).slice(0, 3);
+    return `<article class="phw-stays">${heading}
+      <dl>${counts.map(([key, count]) => `<div><dt>${html(text(key))}</dt><dd data-phw-count="${key}">${count}</dd></div>`).join('')}</dl>
+      ${next.length ? `<ul>${next.map(row => `<li><bdi>${html(deskDate(row.arrival_date))} – ${html(deskDate(row.departure_date))}</bdi>
+        <span>${row.allocation.map(room => html(localized(room.room_name_i18n, text('room'))) + (room.units > 1 ? ' × ' + room.units : '')).join(', ')}</span></li>`).join('')}</ul>`
+        : `<p>${html(text('noArrivals'))}</p>`}
+    </article>`;
+  }
+  function overviewWeek(day, last) {
+    const range = state.workspace.availability;
+    if (!capability('manage_availability') || !state.workspace.sections.calendar_availability.available || !range) return '';
+    const rooms = state.workspace.rooms.filter(room => room.status === 'active');
+    if (!rooms.length) return '';
+    const dates = Array.from({length: 7}, (_, i) => addDays(day, i));
+    const cells = new Map();
+    const addRange = data => {
+      for (const cell of data.cells) {
+        if (cell.stay_date >= day && cell.stay_date <= last) cells.set(cell.room_type_id + cell.stay_date, cell);
+      }
+    };
+    addRange(range);
+    if (monthRead?.workspace === state.workspace && monthRead.data) addRange(monthRead.data);
+    const night = (room, date) => {
+      const cell = cells.get(room.id + date);
+      const n = !Number.isInteger(cell?.available_units) ? null : cell.operational_closed || cell.safety_closed ? 0 : cell.available_units;
+      const label = n === null ? text('unknownDay') : n ? text('freeUnits') + ' · ' + n : text('unavailableValue');
+      return `<span data-stock="${n === null ? 'unknown' : n ? 'free' : 'full'}" role="img" aria-label="${html(deskDate(date) + ' · ' + label)}">${n ?? '–'}</span>`;
+    };
+    return `<article class="phw-week">
+      <header><h3>${html(text('freeUnits'))}</h3><bdi>${html(deskDate(day))} – ${html(deskDate(last))}</bdi></header>
+      <div class="phw-week-row phw-week-dates" aria-hidden="true">${dates.map(date => `<span>${html(deskDate(date, {weekday:'short'}))}<b>${Number(date.slice(8))}</b></span>`).join('')}</div>
+      ${rooms.slice(0, 4).map(room => `<div class="phw-week-room">
+        <button type="button" data-phw-section="calendar_availability" data-phw-week-room="${html(room.id)}"><bdi>${html(localized(room.name_i18n, room.code))}</bdi><i aria-hidden="true">→</i></button>
+        <div class="phw-week-row">${dates.map(date => night(room, date)).join('')}</div></div>`).join('')}
+      ${rooms.length > 4 ? `<button type="button" data-phw-section="calendar_availability">${html(text('rooms'))} · ${rooms.length} →</button>` : ''}
+      <p>${html(text('stockGuide'))}</p>
+    </article>`;
+  }
+  function statusStrip() {
+    return `<div class="phw-status-strip" data-phw-public-status>${statusGroups().map(([label, value, tone], i) => `<div class="phw-status-cell" data-tone="${tone}">${icon(['overview', 'pricing', 'shield', 'availability', 'public'][i])}<div><span>${html(label)}</span><strong>${html(value)}</strong></div></div>`).join('')}</div>`;
+  }
   function renderOverview() {
+    const day = hotelDay(), last = addDays(day, 6);
+    const range = state.workspace.availability;
+    const covered = !range || (range.from <= day && range.to >= last);
+    const content = covered ? overviewStays(day, last) + overviewWeek(day, last)
+      : `<button class="btn-sm" type="button" data-phw-window="today">${html(text('showWeek'))}</button>`;
     const enabled = Core.CAPABILITIES.filter((key) => capability(key));
-    const symbols = ['overview', 'pricing', 'shield', 'availability'];
-    const details = ['workspaceCard', 'pricingCard', 'approvalCard', 'calendarsCard'];
-    const deferred = [
-      capability('request_booking_changes') ? `<p>${html(text('bookingChanges'))} · ${html(text('future'))}</p>` : '',
-      capability('initiate_stripe_onboarding') ? `<p>${html(text('stripeOnboarding'))} · ${html(text('future'))}</p>` : '',
-    ].join('');
-    return `<section class="partner-hotel-workspace__panel" data-phw-panel="overview">
-      <h2>${html(text('overview'))}</h2><p class="partner-hotel-workspace__panel-copy">${html(text('overviewSummary'))}</p>
-      <div class="phw-metrics">${workspaceStatuses().map(([label, value, tone], i) => metricCard(label, value, tone, text(details[i]), symbols[i])).join('')}</div>
-      <div class="phw-overview-details">
-        <article class="phw-section-card phw-permissions"><header><span class="phw-section-icon">${icon('shield')}</span><div><h3>${html(text('access'))}</h3><p>${html(text('permissionsHint'))}</p></div></header>
-          <ul class="phw-permission-list">${enabled.map((key) => `<li>${icon('check')}<span>${html(capabilityLabel(key))}</span></li>`).join('') || `<li>${html(text('unavailable'))}</li>`}</ul>
-          <div class="phw-approval-note">${icon('support')}<span>${html(text('approvalNote'))}</span></div>${deferred ? `<div class="phw-deferred">${deferred}</div>` : ''}
-        </article>
-        <article class="phw-section-card phw-status-summary"><header><span class="phw-section-icon">${icon('overview')}</span><h3>${html(text('statusSummary'))}</h3></header><dl>
-          ${statusGroups().map(([label, value, tone]) => `<div><dt>${html(label)}</dt><dd>${statusBadge(value, tone)}</dd></div>`).join('')}
-          <div><dt>${html(text('lastRefresh'))}</dt><dd><time>${html(refreshTime())}</time></dd></div>
-        </dl></article>
-      </div>
-      <section class="phw-overview-quick"><h3>${html(text('quickTitle'))}</h3><div class="phw-quick-links">${sectionDefinitions().filter(([key]) => key !== 'overview').map(([key, label]) => `<button type="button" data-phw-section="${key}" class="phw-quick-link"><span class="phw-quick-icon">${icon(label)}</span><strong>${html(text(label))}</strong><span>${html(text(`${label}Hint`))}</span><b aria-hidden="true">↗</b></button>`).join('')}</div></section>
+    const deferred = ['request_booking_changes', 'initiate_stripe_onboarding'];
+    return `<section class="partner-hotel-workspace__panel phw-desk" data-phw-panel="overview">
+      <h2>${html(text('overview'))}<time datetime="${day}">${html(deskDate(day, {weekday:'long', day:'numeric', month:'long'}))}</time></h2>
+      ${overviewActions()}
+      <div class="phw-desk-alerts" aria-live="polite"><div data-phw-desk-inbox>${overviewRequests()}</div><div data-phw-desk-sync>${overviewCalendarIssue()}</div></div>
+      ${content ? `<div class="phw-desk-grid">${content}</div>` : ''}
+      <details class="phw-workspace-notes phw-access">
+        <summary>${html(text('accessStatus'))}<span>${html(text('updatedAt'))} <time>${html(refreshTime())}</time></span></summary>
+        ${statusStrip()}
+        <h3>${html(text('access'))}</h3>
+        <ul class="phw-permission-list">${enabled.filter(key => !deferred.includes(key)).map(key => `<li>${icon('check')}<span>${html(capabilityLabel(key))}</span></li>`).join('') || `<li>${html(text('unavailable'))}</li>`}</ul>
+        ${enabled.filter(key => deferred.includes(key)).map(key => `<p>${html(capabilityLabel(key))} · ${html(text('future'))}</p>`).join('')}
+        ${lifecycleBannerMarkup()}
+      </details>
     </section>`;
   }
 
@@ -1462,7 +1576,7 @@
   }
   function lifecycleBannerMarkup() {
     const messages = [];
-    if (capability('manage_prices') && !state.pricingControl) messages.push(text('pricingControlUnavailable'));
+    if (capability('manage_prices') && !state.reads.pricing && !state.pricingControl) messages.push(text('pricingControlUnavailable'));
     if (state.pricingControl?.proposals?.some((proposal) => proposal.status === 'pending_admin_review')) messages.push(text('pricingPendingLifecycle'));
     const control = state.externalCalendar;
     if (capability('manage_availability') && state.externalCalendarError) messages.push(text('providerUnavailable'));
@@ -1470,11 +1584,14 @@
       if (control.provider_capability?.stage !== 'provider_types_active') messages.push(text('providerUnavailable'));
       else {
         if (control.provider_proposals?.some((proposal) => proposal.status === 'pending_admin_review')) messages.push(text('adminReviewRequired'));
-        if (control.sources?.some((source) => source.is_enabled)) messages.push(releaseStatusText(calendarOperationalStatus(control, state.workspace.feature_flags.hotel_external_sync_enabled).key));
-        else if (control.sources?.some((source) => source.review_status === 'reviewed' && source.secret_configured)) messages.push(releaseStatusText(calendarOperationalStatus(control, state.workspace.feature_flags.hotel_external_sync_enabled).key));
-        else if (control.sources?.some((source) => !source.secret_configured)) messages.push(text('privateUrlRequired'));
+        if (control.sources?.some(source => source.is_enabled || (source.review_status === 'reviewed' && source.secret_configured))) {
+          if (state.section !== 'overview') messages.push(releaseStatusText(calendarOperationalStatus(control, state.workspace.feature_flags.hotel_external_sync_enabled).key));
+        } else if (control.sources?.some(source => !source.secret_configured)) messages.push(text('privateUrlRequired'));
         else if (!control.sources?.length) messages.push(text('providerSetupLifecycle'));
       }
+    }
+    if (state.section === 'overview') {
+      return `<div data-phw-lifecycle>${[...messages, publicLifecycleNote()].map(message => `<p>${html(message)}</p>`).join('')}</div>`;
     }
     if (!messages.length) messages.push(publicLifecycleNote());
     return `<aside class="partner-hotel-workspace__lifecycle" data-phw-lifecycle><strong>${html(text('lifecycleTitle'))}</strong><ul>${messages.map((message) => `<li>${html(message)}</li>`).join('')}</ul></aside>`;
@@ -1517,6 +1634,7 @@
     if (!definitions.some(([key]) => key === state.section)) state.section = definitions[0]?.[0] || 'overview';
     // Navigation re-renders from state. Mounting hidden sections also starts their
     // image downloads and builds every room editor and calendar on each click.
+    const overview = state.section === 'overview';
     const renderPanel = {
       overview: renderOverview,
       property_content: renderProperty,
@@ -1535,19 +1653,19 @@
           ${brand()}
           <span class="partner-hotel-workspace__eyebrow">${html(text('management'))}</span>
           <nav class="partner-hotel-workspace__nav" aria-label="${html(text('workspace'))}">${definitions.map(([key, label]) => navButton(key, label)).join('')}</nav>
-          <div class="phw-sidebar-footer"><div class="phw-sidebar-status"><span>${html(text('workspace'))}</span>${statusBadge(workspaceStatuses()[0][1], workspaceStatuses()[0][2])}<button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div><div class="phw-sidebar-support">${icon('support')}<strong>${html(text('needHelp'))}</strong><button type="button" data-phw-support>${html(text('contactSupport'))}<span aria-hidden="true">↗</span></button></div></div>
+          <div class="phw-sidebar-footer"><div class="phw-sidebar-status"><button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div><div class="phw-sidebar-support">${icon('support')}<strong>${html(text('needHelp'))}</strong><button type="button" data-phw-support>${html(text('contactSupport'))}<span aria-hidden="true">↗</span></button></div></div>
         </aside>
         <div class="phw-main">
           <div class="phw-mobile-header"><button type="button" data-phw-menu aria-label="${html(text('menu'))}" aria-haspopup="dialog">${icon('menu')}</button>${brand(true)}<button type="button" data-phw-support aria-label="${html(text('support'))}">${icon('support')}</button></div>
           <header class="partner-hotel-workspace__header">
-            <div class="partner-hotel-workspace__identity"><div class="partner-hotel-workspace__eyebrow">${html(text('hotel'))}</div><div class="phw-hotel-heading"><h1 id="partnerHotelWorkspaceTitle" dir="auto">${html(propertyName())}</h1><span class="phw-mobile-workspace-state">${statusBadge(workspaceStatuses()[0][1], workspaceStatuses()[0][2])}</span></div><div class="partner-hotel-workspace__meta">${icon('location')}${html([state.workspace.property.city, state.workspace.property.country].filter(Boolean).join(', '))}</div></div>
+            <div class="partner-hotel-workspace__identity"><div class="partner-hotel-workspace__eyebrow">${html(text('hotel'))}</div><div class="phw-hotel-heading"><h1 id="partnerHotelWorkspaceTitle" dir="auto">${html(propertyName())}</h1></div><div class="partner-hotel-workspace__meta">${icon('location')}${html([state.workspace.property.city, state.workspace.property.country].filter(Boolean).join(', '))}</div></div>
             <div class="partner-hotel-workspace__header-actions"><label class="partner-hotel-workspace__field">${html(text('language'))}<select data-phw-language><option value="en" ${state.language === 'en' ? 'selected' : ''}>English</option><option value="pl" ${state.language === 'pl' ? 'selected' : ''}>Polski</option><option value="he" ${state.language === 'he' ? 'selected' : ''}>עברית</option></select></label><button type="button" class="btn-sm" data-phw-refresh>${html(text('refresh'))}</button><button type="button" class="btn-sm phw-back" data-phw-close>${html(text('back'))}</button></div>
           </header>
-          <div class="phw-status-strip" data-phw-public-status>${statusGroups().map(([label, value, tone], i) => `<div class="phw-status-cell" data-tone="${tone}">${icon(['overview', 'pricing', 'shield', 'availability', 'public'][i])}<div><span>${html(label)}</span><strong>${html(value)}</strong></div></div>`).join('')}</div>
-          ${state.lastRefresh ? `<div class="phw-refresh-banner">${icon('check')}<div><strong>${html(text('refreshed'))}</strong><span>${html(text('lastRefresh'))}: <time>${html(refreshTime())}</time></span></div><button type="button" data-phw-diagnostics>${html(text('technical'))}<span aria-hidden="true">↗</span></button></div>` : ''}
+          ${overview ? '' : statusStrip()}
+          ${!overview && state.lastRefresh ? `<div class="phw-last-update">${html(text('updatedAt'))} <time>${html(refreshTime())}</time></div>` : ''}
           <div class="partner-hotel-workspace__status" data-phw-status role="status" aria-live="polite"></div>
           <div class="partner-hotel-workspace__body">${renderPanel()}</div>
-          <details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary><p>${html(publicLifecycleNote())}</p>${lifecycleBannerMarkup()}</details>
+          ${overview ? '' : `<details class="phw-workspace-notes"><summary>${html(text('lifecycleTitle'))}</summary><p>${html(publicLifecycleNote())}</p>${lifecycleBannerMarkup()}</details>`}
         </div>
       </div>
       <nav class="phw-mobile-nav" aria-label="${html(text('workspace'))}">${primary.map(([key, label]) => navButton(key, label, true)).join('')}<button type="button" data-phw-more aria-haspopup="dialog">${icon('more')}<span>${html(text('more'))}</span></button></nav>
@@ -1832,16 +1950,12 @@
   // Never replace an unrelated form, reset focus, or discard a file selection when a read completes.
   function refreshIndicators() {
     const cells = state.root.querySelectorAll('[data-phw-public-status] .phw-status-cell');
-    const metrics = state.root.querySelectorAll('.phw-metrics .phw-metric');
-    const summary = state.root.querySelectorAll('.phw-status-summary dd .phw-badge');
     statusGroups().forEach(([,value,tone], index) => {
-      const cell = cells[index], metric = metrics[index];
+      const cell = cells[index];
       if (cell) { cell.dataset.tone = tone; cell.querySelector('strong').textContent = value; }
-      if (metric) metric.dataset.tone = tone;
-      for (const badge of [metric?.querySelector('.phw-badge'), summary[index]]) {
-        if (badge) { badge.textContent = value; badge.dataset.state = tone; }
-      }
     });
+    const issue = state.root.querySelector('[data-phw-desk-sync]');
+    if (issue && !issue.firstElementChild) issue.innerHTML = overviewCalendarIssue();
     const lifecycle = state.root.querySelector('[data-phw-lifecycle]');
     if (lifecycle) lifecycle.outerHTML = lifecycleBannerMarkup();
   }
@@ -1877,6 +1991,8 @@
       }
       if (!current()) return;
       reads.requests = false;
+      const notice = state.root.querySelector('[data-phw-desk-inbox]');
+      if (notice) notice.innerHTML = overviewRequests();
       const slot = state.root.querySelector('[data-phw-request-inbox]');
       if (slot) slot.outerHTML = renderPartnerRequestInbox();
     }
@@ -2187,7 +2303,23 @@
         }
         return;
       }
-      if (button.matches('[data-phw-section]')) { state.root.querySelector('[data-phw-drawer]')?.close(); capturePhotoDrafts(); state.section = button.dataset.phwSection; render(); state.root.querySelector(`[data-phw-panel="${state.section}"] h2`)?.focus(); return; }
+      if (button.matches('[data-phw-section]')) {
+        state.root.querySelector('[data-phw-drawer]')?.close();
+        capturePhotoDrafts();
+        if (button.hasAttribute('data-phw-open-photos')) state.propertyTab = 'photos';
+        if (button.dataset.phwWeekRoom && capability('manage_availability')
+          && state.workspace.rooms.some(room => room.id === button.dataset.phwWeekRoom && room.status === 'active')) {
+          state.calendarRoom = button.dataset.phwWeekRoom;
+          state.calendarMonth = localMonth();
+          if (monthRead?.month !== state.calendarMonth) monthRead = null;
+        }
+        state.section = button.dataset.phwSection;
+        render();
+        const inbox = button.hasAttribute('data-phw-review-requests') && state.root.querySelector('[data-phw-request-inbox]');
+        if (inbox) { inbox.tabIndex = -1; inbox.focus(); }
+        else state.root.querySelector(`[data-phw-panel="${state.section}"] h2`)?.focus();
+        return;
+      }
       if (button.matches('[data-phw-existing-flow]')) {
         const destination = button.dataset.phwExistingFlow || 'bookings';
         close({ restorePortal: true });

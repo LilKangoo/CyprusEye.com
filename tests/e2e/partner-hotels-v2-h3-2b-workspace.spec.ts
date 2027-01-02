@@ -443,7 +443,7 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
       if (width === 768) await expect(page.locator('.phw-mobile-nav')).toBeVisible();
       else await expect(page.locator('.phw-sidebar')).toBeVisible();
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      expect(await page.locator('.phw-metric').first().evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+      expect(await page.locator('.phw-desk-actions button').first().evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
       await expectNoBrowserErrors(page);
     });
   }
@@ -462,25 +462,31 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
       const overview = page.locator('[data-phw-panel="overview"]');
       await expect(overview).toBeVisible();
       await expect(page.locator('.phw-status-cell')).toHaveCount(5);
-      await expect(overview.locator('.phw-metric')).toHaveCount(4);
+      await expect(overview.locator('.phw-metric,.phw-status-summary')).toHaveCount(0);
+      await expect(overview.locator('.phw-desk-actions button')).toHaveCount(4);
+      await expect(overview.locator('.phw-week [data-stock]')).toHaveCount(7);
+      await expect(overview.locator('[data-phw-public-status]')).toBeHidden();
+      await expect(overview.locator('.phw-access summary time')).toBeVisible();
+      await overview.locator('.phw-access summary').click();
+      await expect(overview.locator('[data-phw-public-status]')).toBeVisible();
       await expect(overview.locator('.phw-permission-list li')).toHaveCount(10);
       await expect(overview.locator('form')).toHaveCount(0);
-      await expect(page.locator('.phw-refresh-banner')).toBeVisible();
+      await expect(page.locator('.phw-refresh-banner,.phw-mobile-workspace-state,.phw-sidebar-status .phw-badge')).toHaveCount(0);
+      await overview.locator('.phw-access summary').click();
+      const columns = await overview.locator('.phw-desk-actions').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      expect(columns).toBe(width === 390 ? 2 : 4);
       await expect(page.locator('#partnerHotelWorkspaceView')).toHaveAttribute('dir', language === 'he' ? 'rtl' : 'ltr');
       if (width === 390) {
         await expect(page.locator('.phw-sidebar')).not.toBeVisible();
         await expect(page.locator('.phw-mobile-header')).toBeVisible();
         await expect(page.locator('.phw-mobile-nav')).toBeVisible();
-        await expect(overview.locator('.phw-overview-quick')).not.toBeVisible();
+        await expect(overview.locator('.phw-desk-actions')).toBeVisible();
         await page.locator('[data-phw-menu]').click();
         await expect(page.locator('[data-phw-drawer] [data-phw-section]')).toHaveCount(7);
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-phw-menu]')).toBeFocused();
       } else {
         await expect(page.locator('.phw-sidebar')).toBeVisible();
-        await expect(overview.locator('.phw-status-summary')).toBeVisible();
-        const columns = await overview.locator('.phw-metrics').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-        expect(columns).toBe(4);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await page.locator('#partnerHotelWorkspaceTitle').click();
@@ -566,7 +572,23 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await expect(page.locator('#partnerPortalView')).toBeVisible();
   });
 
+  test('hotel overview uses the Cyprus date and routes directly to photos and the selected room', async ({page}) => {
+    await page.clock.setFixedTime(new Date('2027-01-31T23:30:00Z'));
+    await installHarness(page, { width: 360, height: 800 }, 'pl', { commercialOwnerPreset: true });
+    const desk = page.locator('.phw-desk');
+    await expect(desk.locator('h2 time')).toHaveAttribute('datetime','2027-02-01');
+    await expect(desk.locator('.phw-week-dates b')).toHaveText(['1','2','3','4','5','6','7']);
+    await desk.locator('[data-phw-open-photos]').click();
+    await expect(page.locator('[data-phw-property-pane="photos"]')).toBeVisible();
+    await navigatePartner(page, 'overview');
+    await desk.locator('[data-phw-week-room]').click();
+    await expect(page.locator('[data-phw-calendar-room]')).toHaveValue(ROOM_ID);
+    await expect(page.locator('[data-phw-calendar-grid]:visible')).toHaveAttribute('data-month', '2027-02');
+    await expectNoBrowserErrors(page);
+  });
+
   test('redesign authorized booking rows adapt to desktop/mobile without invented financial data', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2027-01-02T09:00:00Z'));
     await installHarness(page, { width: 1440, height: 960 }, 'en', { commercialOwnerPreset: true });
     await page.evaluate(({ roomId, planId, rateId }) => {
       const dates = (window as any).__h32b.workspace.availability;
@@ -581,7 +603,10 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
       }];
     }, { roomId: ROOM_ID, planId: PLAN_ID, rateId: RATE_ID });
     await page.locator('[data-phw-refresh]').click();
-    await navigatePartner(page, 'bookings');
+    await expect(page.locator('[data-phw-count="arriveToday"]')).toHaveText('1');
+    await expect(page.locator('[data-phw-count="inHouse"]')).toHaveText('1');
+    await expect(page.locator('[data-phw-count="leaveTomorrow"]')).toHaveText('0');
+    await page.locator('.phw-desk-actions [data-phw-section="bookings"]').click();
     await expect(page.locator('.phw-booking-table')).toBeVisible();
     await expect(page.locator('.phw-booking-table')).toContainText('#eeeeeeee');
     await expect(page.locator('.phw-booking-table')).not.toContainText('Customer pays');
@@ -596,6 +621,20 @@ test.describe('Hotels V2 H3.2B Partner workspace', () => {
     await expect(page.locator('.phw-booking-mobile')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('bookings-populated-mobile.png'), fullPage: true });
+    await navigatePartner(page, 'overview');
+    await page.evaluate(() => {
+      const store = (window as any).__h32b;
+      const row = store.bookingAllocations[0];
+      row.departure_date = '2027-01-03';
+      store.bookingAllocations.push({ ...row, current_booking_status: 'pending',
+        id: 'dddddddd-dddd-4ddd-8ddd-222222222222', booking_id: 'eeeeeeee-eeee-4eee-8eee-222222222222' },
+        { ...row, current_booking_status: 'cancelled', status: 'released',
+        id: 'dddddddd-dddd-4ddd-8ddd-333333333333', booking_id: 'eeeeeeee-eeee-4eee-8eee-333333333333' });
+    });
+    await page.locator('[data-phw-refresh]').click();
+    await expect(page.locator('[data-phw-count="leaveTomorrow"]')).toHaveText('1');
+    await expect(page.locator('[data-phw-count="inHouse"]')).toHaveText('1');
+    await expect(page.locator('.phw-stays li')).toHaveCount(1);
     const calls = await page.evaluate(() => (window as any).__h32b.rpcCalls);
     expect(calls.filter((call: any) => /preview|apply|submit|create_booking/.test(call.name))).toHaveLength(0);
   });
