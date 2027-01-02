@@ -14122,7 +14122,10 @@
       // deep links, an explicit return to orders or an in-progress editing session.
       const firstVisit = landingUserId !== bootstrapUserId;
       landingUserId = bootstrapUserId;
-      const hotelOnly = Object.keys(state.partnersById).length === 1 && partner?.can_manage_hotels
+      // Only reuse a saved partner after loadMemberships has verified access for this session.
+      const selectedAccount = Object.keys(state.partnersById).length === 1
+        || getPersistedPartnerId() === state.selectedPartnerId;
+      const hotelOnly = selectedAccount && partner?.can_manage_hotels
         && partner.status !== 'suspended' && !partner.can_manage_shop && !partner.can_manage_cars
         && !partner.can_manage_trips && !partner.can_manage_blog && !partner.can_manage_transport;
       const plainEntry = !location.hash && [...new URLSearchParams(location.search).keys()].every(key => key === 'lang');

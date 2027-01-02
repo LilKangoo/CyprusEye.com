@@ -110,7 +110,7 @@ test('PL EN HE copy and safe scoped responsive/RTL styling', () => {
 test('both Partner entrypoints load the same cache-busted wizard JS and CSS', () => {
   for (const page of htmlPages) {
     assert.match(page, /hotel-ical-controls\.js\?v=20261231_sync"[\s\S]+hotels-v2-partner-workspace\.js/);
-    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20270102approval&amp;rev=20270102desk"/);
+    assert.match(page, /hotels-v2-partner-workspace\.js\?v=20270102approval&amp;rev=20270102desk2"/);
     assert.match(page, /hotel-album-editor\.css\?v=20270102albums"/);
     assert.match(page, /hotel-album-editor\.js\?v=20270102albums"/);
     assert.ok(page.indexOf('hotel-album-editor.js') < page.indexOf('hotels-v2-partner-workspace.js'));

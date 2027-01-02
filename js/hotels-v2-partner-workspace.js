@@ -705,9 +705,9 @@
   }
   function galleryCopy(key) {
     const copy = {
-      en: {instructions: 'Select all photos that should remain in the Room gallery. Previously uploaded photos can be selected again. Remove saves the exclusion from this room editor. Changes to the public gallery require Admin approval.', pending: 'The current public gallery remains unchanged until Admin accepts this proposal.', rejected: 'The last proposal was rejected. You can submit a corrected gallery.', submit: 'Send to Admin for approval', before: 'Current gallery', after: 'Proposed gallery'},
-      pl: {instructions: 'Zaznacz wszystkie zdjęcia, które mają pozostać w galerii pokoju. Możesz ponownie wybrać wcześniej przesłane zdjęcia. Usuń zapisuje wykluczenie z edytora tego pokoju. Zmiany publicznej galerii wymagają akceptacji Admina.', pending: 'Aktualna galeria pozostaje bez zmian do decyzji Admina.', rejected: 'Ostatnia propozycja została odrzucona. Możesz przesłać poprawioną galerię.', submit: 'Wyślij do akceptacji Admina', before: 'Aktualna galeria', after: 'Proponowana galeria'},
-      he: {instructions: 'בחרו את כל התמונות שיישארו בגלריית החדר. ניתן לבחור שוב תמונות שהועלו בעבר. הסרה נשמרת בעורך החדר. שינוי בגלריה הציבורית דורש אישור מנהל.', pending: 'הגלריה הנוכחית לא תשתנה עד לאישור המנהל.', rejected: 'ההצעה האחרונה נדחתה. ניתן להגיש גלריה מתוקנת.', submit: 'שליחה לאישור מנהל', before: 'גלריה נוכחית', after: 'גלריה מוצעת'}
+      en: {loading: 'Loading photos…', instructions: 'Select all photos that should remain in the Room gallery. Previously uploaded photos can be selected again. Remove saves the exclusion from this room editor. Changes to the public gallery require Admin approval.', pending: 'The current public gallery remains unchanged until Admin accepts this proposal.', rejected: 'The last proposal was rejected. You can submit a corrected gallery.', submit: 'Send to Admin for approval', before: 'Current gallery', after: 'Proposed gallery'},
+      pl: {loading: 'Wczytywanie zdjęć…', instructions: 'Zaznacz wszystkie zdjęcia, które mają pozostać w galerii pokoju. Możesz ponownie wybrać wcześniej przesłane zdjęcia. Usuń zapisuje wykluczenie z edytora tego pokoju. Zmiany publicznej galerii wymagają akceptacji Admina.', pending: 'Aktualna galeria pozostaje bez zmian do decyzji Admina.', rejected: 'Ostatnia propozycja została odrzucona. Możesz przesłać poprawioną galerię.', submit: 'Wyślij do akceptacji Admina', before: 'Aktualna galeria', after: 'Proponowana galeria'},
+      he: {loading: 'טוען תמונות…', instructions: 'בחרו את כל התמונות שיישארו בגלריית החדר. ניתן לבחור שוב תמונות שהועלו בעבר. הסרה נשמרת בעורך החדר. שינוי בגלריה הציבורית דורש אישור מנהל.', pending: 'הגלריה הנוכחית לא תשתנה עד לאישור המנהל.', rejected: 'ההצעה האחרונה נדחתה. ניתן להגיש גלריה מתוקנת.', submit: 'שליחה לאישור מנהל', before: 'גלריה נוכחית', after: 'גלריה מוצעת'}
     };
     return (copy[state.language] || copy.en)[key];
   }
@@ -960,7 +960,10 @@
     if (mode === 'photos' && capability('edit_room_photos')) {
       const isPilot = state.workspace.hotel_id === Core.PUBLISHED_ARCHITECTURE_TARGET;
       const roomReview = state.roomPhotoReview?.room_id === room.id ? state.roomPhotoReview : null;
-      if (isPilot && !roomReview) return `<div class="partner-hotel-workspace__card" role="status">${html(state.roomPhotoReviewError || text('loading'))}<button type="button" class="btn-sm" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></div>`;
+      if (isPilot && !roomReview) {
+        if (!state.roomPhotoReviewError) return `<div class="partner-hotel-workspace__card" role="status" aria-busy="true">${html(galleryCopy('loading'))}</div>`;
+        return `<div class="partner-hotel-workspace__card" role="alert">${html(state.roomPhotoReviewError)} <button type="button" class="btn-sm" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('retry'))}</button></div>`;
+      }
       if (roomReview?.pending) return `<section class="partner-hotel-workspace__card"><h3>${html(text('pendingReview'))}</h3><p>${html(galleryCopy('pending'))}</p>${galleryPreview(roomReview.pending.gallery)}<p>${html(roomReview.pending.reason)}</p><button class="btn-sm" type="button" data-phw-room-edit="photos" data-room-id="${html(room.id)}">${html(text('refresh'))}</button></section>`;
       const uploaded = state.mediaDraft.rooms[room.id] || [];
       const removed = new Set((roomReview?.removed || []).filter(url => !room.gallery.includes(url)));

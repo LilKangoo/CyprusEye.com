@@ -72,7 +72,15 @@ function seedHotelsH1aPartnerPortal() {
             can_manage_hotels: true,
           },
         ]);
-        stub.seedTable('partner_users', [{
+        const multi = (window as any).__multiplePartnerAccounts;
+        if (multi) localStorage.setItem('ce_partner_selected_v1', multi);
+        stub.seedTable('partner_users', [...(multi ? [{
+          id: '41000000-0000-4000-8000-000000000002',
+          partner_id: PARTNER_B_ID,
+          user_id: user.id,
+          role: 'owner',
+          created_at: '2026-07-11T08:00:00.000Z',
+        }] : []), {
           id: '41000000-0000-4000-8000-000000000001',
           partner_id: PARTNER_A_ID,
           user_id: user.id,
@@ -479,4 +487,22 @@ test('Hotels handles a cancelled lookup and lets a multi-property partner choose
   expect(await page.evaluate(()=>(window as any).__supabaseStub.getRpcCalls()
     .filter((c:any)=>c.name==='hotel_v2_partner_get_workspace').map((c:any)=>c.params.p_hotel_id)))
     .toEqual(['50000000-0000-4000-8000-000000000003']);
+});
+
+test('Hotel landing uses the previously selected membership and allows a return to the partner selector', async ({page})=>{
+  await page.addInitScript(() => {
+    (window as any).__multiplePartnerAccounts = '40000000-0000-4000-8000-000000000001';
+  });
+  await page.addInitScript(seedHotelsH1aPartnerPortal());
+  await enableSupabaseStub(page);
+  await page.goto('/partners/', {waitUntil:'domcontentloaded'});
+  const desk=page.locator('#partnerHotelWorkspaceView');
+  await expect(desk.locator('[role="alert"]')).toBeVisible();
+  const lookups = () => page.evaluate(()=>(window as any).__supabaseStub.getRpcCalls()
+    .filter((c:any)=>c.name==='hotel_v2_partner_list_assigned_properties_114491').map((c:any)=>c.params.p_partner_id));
+  expect(await lookups()).toEqual([PARTNER_A_ID]);
+  await desk.locator('[data-phw-close]').click();
+  await expect(page.locator('#partnerSelect')).toHaveValue(PARTNER_A_ID);
+  await expect(page.locator('#partnerSelect option')).toHaveCount(2);
+  await expect(desk).toBeHidden();
 });
